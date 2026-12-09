@@ -1,7 +1,7 @@
 # Binge Pilot
 
 A light Plex client for Android TV, built for the **NVIDIA Shield 2019 (2GB RAM)**.
-Code name and package: `playlon` / `app.playlon`.
+Package: `app.bingepilot` (renamed from `app.playlon` on 2026-12-09; folder `binge-pilot`).
 
 It shows **only your own content**: no Discover, no free movies or Live TV from Plex, and no streaming-service suggestions. The Watchlist is the only exception, and items not on your server show "Not in library". Playback is **home network only**: local connections only, with no relay.
 

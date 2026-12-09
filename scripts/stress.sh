@@ -5,7 +5,7 @@
 set -u
 ADB="${ADB:-$(ls "$LOCALAPPDATA"/Android/Sdk/platform-tools/adb.exe 2>/dev/null || which adb)}"
 DEV="${DEV:-192.168.0.16:5555}"
-PKG=app.playlon
+PKG=app.bingepilot
 a() { "$ADB" -s "$DEV" "$@"; }
 key() { a shell input keyevent "$1"; sleep "${2:-0.7}"; }
 top() { a shell dumpsys activity activities | grep -m1 -E "mResumedActivity" | grep -o "$PKG/[^ ]*"; }

@@ -8,7 +8,7 @@
 |---|---|
 | `app/src/main/res/values/strings.xml` | אנגלית. **המקור:** כל מחרוזת חדשה נכתבת קודם כאן. |
 | `app/src/main/res/values-iw/strings.xml` | עברית (Android שומר את השם הישן `iw`). |
-| `app/src/main/kotlin/app/playlon/data/Languages.kt` | הרשימה היחידה של השפות: קוד, תג BCP-47 ושם בשפה עצמה. |
+| `app/src/main/kotlin/app/bingepilot/data/Languages.kt` | הרשימה היחידה של השפות: קוד, תג BCP-47 ושם בשפה עצמה. |
 
 כותרות שמגיעות מהשרת לא מתורגמות. הן מוצגות עם `TextDirection.Content`, כך שהכיוון נקבע לפי הטקסט עצמו.
 

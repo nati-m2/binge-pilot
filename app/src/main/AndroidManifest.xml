@@ -10,14 +10,14 @@
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
 
     <application
-        android:name=".PlaylonApp"
+        android:name=".BingePilotApp"
         android:allowBackup="false"
         android:banner="@drawable/banner"
         android:icon="@drawable/ic_launcher"
         android:label="@string/app_name"
         android:supportsRtl="true"
         android:usesCleartextTraffic="true"
-        android:theme="@style/Theme.Playlon">
+        android:theme="@style/Theme.BingePilot">
 
         <activity
             android:name=".MainActivity"
@@ -36,7 +36,7 @@
             android:exported="false"
             android:configChanges="keyboard|keyboardHidden|navigation|screenSize|screenLayout|smallestScreenSize|orientation"
             android:screenOrientation="landscape"
-            android:theme="@style/Theme.Playlon.Player" />
+            android:theme="@style/Theme.BingePilot.Player" />
 
         <!-- Pictures for the Play Next row (read-only, one cache folder) -->
         <provider

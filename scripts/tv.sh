@@ -6,7 +6,7 @@
 set -u
 ADB="${ADB:-$(ls "$LOCALAPPDATA"/Android/Sdk/platform-tools/adb.exe 2>/dev/null || which adb)}"
 DEV="${DEV:-192.168.0.16:5555}"
-PKG=app.playlon
+PKG=app.bingepilot
 OUT="${OUT:-test-results/$(date +%Y%m%d)}"
 a() { "$ADB" -s "$DEV" "$@"; }
 plex() { curl -s -H "Accept: application/json" "${PLEX_URL:?set PLEX_URL}$1$( [[ $1 == *\?* ]] && echo '&' || echo '?' )X-Plex-Token=${PLEX_TOKEN:?set PLEX_TOKEN}"; }
@@ -37,11 +37,11 @@ play)                                         # play <item id> [offset ms] [pref
 prefs)                                        # prefs k=v,...: set settings, restart the app
   a shell am force-stop $PKG; a shell am start -n $PKG/.MainActivity --es test_prefs "$2" >/dev/null; echo "set $2" ;;
 prefs-save)                                   # keep the user's settings before testing
-  mkdir -p "$OUT"; a exec-out run-as $PKG cat shared_prefs/playlon.xml > "$OUT/prefs-backup.xml" && echo "saved $OUT/prefs-backup.xml" ;;
+  mkdir -p "$OUT"; a exec-out run-as $PKG cat shared_prefs/bingepilot.xml > "$OUT/prefs-backup.xml" && echo "saved $OUT/prefs-backup.xml" ;;
 prefs-restore)                                # put the user's settings back
   f="${2:-$OUT/prefs-backup.xml}"; [[ -s "$f" ]] || { echo "no backup $f"; exit 1; }
   a shell am force-stop $PKG
-  a shell "run-as $PKG sh -c 'cat > shared_prefs/playlon.xml'" < "$f" && echo "restored from $f" ;;
+  a shell "run-as $PKG sh -c 'cat > shared_prefs/bingepilot.xml'" < "$f" && echo "restored from $f" ;;
 log-mark) a logcat -c && echo "log cleared" ;;  # start a clean log for one test
 log)                                          # log [pattern]: app log since the mark
   pid=$(a shell pidof $PKG | tr -d '\r'); a logcat -d ${pid:+--pid=$pid} | grep -iE "${2:-.}" | tail -"${3:-60}" ;;

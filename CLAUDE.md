@@ -1,7 +1,7 @@
-# Binge Pilot (קוד: Playlon, תיקייה: binge-pilot): הקשר לפרויקט
+# Binge Pilot: הקשר לפרויקט
 
 ## מה זה
-השם שמוצג למשתמש הוא **Binge Pilot**. בקוד הוא נשאר `playlon`: ה-`applicationId` `app.playlon`, ה-packages וה-SharedPreferences. שינוי שלהם מתקין אפליקציה חדשה ומוחק את הכניסה.
+השם הוא **Binge Pilot** בכל מקום: ה-`applicationId` וה-packages הם `app.bingepilot`, והתיקייה היא `binge-pilot`. עד 2026-12-09 הקוד נקרא `playlon` (`app.playlon`), ושינוי ה-`applicationId` התקין אפליקציה חדשה. אין לשנות אותו שוב, כי זה מוחק את הכניסה וההגדרות.
 לקוח Plex קל ל-Android TV, ל-**NVIDIA Shield 2019 עם 2GB RAM** (Android 11, 4K). שואב השראה ממראה PM4K, אבל בלי Kodi. מנוע הניגון הראשי הוא **Media3** (הוחלט 2026-12-09); libVLC נשאר כגיבוי לקבצים ש-Media3 לא מנגן, ולא מקבל פיצ'רים חדשים.
 הסיבה לאפליקציה: האפליקציות הקיימות צורכות יותר מדי זיכרון, וממשק Plex מלא בתוכן שלא שייך למשתמש.
 
@@ -39,7 +39,7 @@ Compose for TV (`androidx.tv:tv-material` 1.0.0, compose-bom 2025.06.00), OkHttp
   - `PlexServer`: דפדוף, פעולות, timeline, כתובות לתמונות, ל-direct play ול-HLS דרך השרת (`transcodeUrl`: המרת שמע ל-AC3 ו/או וידאו).
   - `Models`.
 - **`app/`:**
-  - `PlaylonApp`: הגדרות Coil, ניקוי המטמון ב-onTrimMemory.
+  - `BingePilotApp`: הגדרות Coil, ניקוי המטמון ב-onTrimMemory.
   - `AppContainer`: מחזיק `MediaServer` אחד (שרת אחד בכל רגע). הקובץ היחיד, חוץ ממסכי הכניסה, שמכיר את Plex.
   - `data/`: Prefs, TokenStore (Keystore AES-GCM), Languages (הרשימה היחידה של שפות הממשק; הוראות ב-`docs/TRANSLATIONS.md`), Locales (attachBaseContext + recreate), WatchlistRepo.
   - `media/ThemeMusic`: מוזיקת נושא בדף סדרה (MediaPlayer של המערכת), נעצרת ביציאה מסדרה/פרק.

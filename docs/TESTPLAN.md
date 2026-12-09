@@ -93,7 +93,7 @@ For each item V1–V10:
    - Open stats with `key MENU` and screenshot `fmt-Vn-stats`, then `key MENU` again to close.
    - Run `tv.sh display` and `tv.sh audio`.
 4. Seek: `key DPAD_RIGHT 3`, `key MEDIA_FAST_FORWARD`, `key DPAD_LEFT 2`. Wait 5s, then take a screenshot.
-5. Run `tv.sh log "Media3Engine|Playlon|Exo|error"` and save it.
+5. Run `tv.sh log "Media3Engine|BingePilot|Exo|error"` and save it.
 6. Back out with `key BACK 3`.
 
 **Pass:**

@@ -1,0 +1,200 @@
+package app.bingepilot.data
+
+import android.content.Context
+import java.util.UUID
+
+/** Small key/value settings; secrets go through TokenStore. */
+class Prefs(context: Context) {
+    private val sp = context.getSharedPreferences("bingepilot", Context.MODE_PRIVATE)
+
+    val clientId: String
+        get() = sp.getString("clientId", null) ?: UUID.randomUUID().toString().also {
+            sp.edit().putString("clientId", it).apply()
+        }
+
+    /** Language code from [Languages] ("en" default). Independent of the system language. */
+    var language: String
+        get() = sp.getString("lang", "en") ?: "en"
+        set(v) = sp.edit().putString("lang", v).apply()
+
+    /** Accent color id (ui/Theme.kt Accents); "orange" is the only one for now. */
+    var accent: String
+        get() = sp.getString("accent", "orange") ?: "orange"
+        set(v) = sp.edit().putString("accent", v).apply()
+
+    var serverId: String?
+        get() = sp.getString("serverId", null)
+        set(v) = sp.edit().putString("serverId", v).apply()
+
+    var serverName: String?
+        get() = sp.getString("serverName", null)
+        set(v) = sp.edit().putString("serverName", v).apply()
+
+    /** Last connection that worked; re-checked on start. */
+    var serverUri: String?
+        get() = sp.getString("serverUri", null)
+        set(v) = sp.edit().putString("serverUri", v).apply()
+
+    /** auto | dolby | dolby_dts | ac3 | pcm */
+    var audioMode: String
+        get() = sp.getString("audioMode", "auto") ?: "auto"
+        set(v) = sp.edit().putString("audioMode", v).apply()
+
+    /** 2 = stereo speakers (surround is decoded and downmixed on device), 6 = 5.1 system. */
+    var speakers: Int
+        get() = sp.getInt("speakers", 6)
+        set(v) = sp.edit().putInt("speakers", v).apply()
+
+    /** 5.1 only: non-Dolby surround via "server" (AC3 conversion) or "device" (decoded here, no server work). */
+    var surroundVia: String
+        get() = sp.getString("surroundVia", "server") ?: "server"
+        set(v) = sp.edit().putString("surroundVia", v).apply()
+
+    /** System click/focus sounds while browsing. */
+    var uiSounds: Boolean
+        get() = sp.getBoolean("uiSounds", true)
+        set(v) = sp.edit().putBoolean("uiSounds", v).apply()
+
+    /** Show theme song on the show page (like PM4K). */
+    var themeMusic: Boolean
+        get() = sp.getBoolean("themeMusic", true)
+        set(v) = sp.edit().putBoolean("themeMusic", v).apply()
+
+    /** Theme gain (linear). The Shield's Dolby chain makes small cuts inaudible, so steps are wide. */
+    var themeVolume: Float
+        get() = sp.getFloat("themeVolume", 0.03f)
+        set(v) = sp.edit().putFloat("themeVolume", v).apply()
+
+    /** Intro marker: "button" | "auto" | "off". */
+    var skipIntro: String
+        get() = sp.getString("skipIntro", "button") ?: "button"
+        set(v) = sp.edit().putString("skipIntro", v).apply()
+
+    /** Credits marker: "button" | "auto" | "off". Skipping credits goes to the next episode. */
+    var skipCredits: String
+        get() = sp.getString("skipCredits", "button") ?: "button"
+        set(v) = sp.edit().putString("skipCredits", v).apply()
+
+    /** Video engine: "media3" (main) | "vlc" (fallback) (player/PlaybackEngine.kt EngineKind). */
+    var engine: String
+        get() = sp.getString("engine", "media3") ?: "media3"
+        set(v) = sp.edit().putString("engine", v).apply()
+
+    /** Seek previews: "all" (server images, else made on the device), "server", "off". */
+    var seekPreviews: String
+        get() = sp.getString("seekPreviews", "all") ?: "all"
+        set(v) = sp.edit().putString("seekPreviews", v).apply()
+
+    /** Auto skip waits this many seconds (5 or 10), counting down on the button. */
+    var skipCountdown: Int
+        get() = sp.getInt("skipCountdown", 5)
+        set(v) = sp.edit().putInt("skipCountdown", v).apply()
+
+    /** Show the skip button 2 seconds before the intro/credits start. */
+    var skipEarly: Boolean
+        get() = sp.getBoolean("skipEarly", false)
+        set(v) = sp.edit().putBoolean("skipEarly", v).apply()
+
+    /** Player options shown in the audio & subtitles panel (Settings > Player); off hides them. */
+    var sleepTimerOption: Boolean
+        get() = sp.getBoolean("sleepTimerOption", false)
+        set(v) = sp.edit().putBoolean("sleepTimerOption", v).apply()
+    var nightOption: Boolean
+        get() = sp.getBoolean("nightOption", false)
+        set(v) = sp.edit().putBoolean("nightOption", v).apply()
+
+    /** Start in the last Plex Home profile; off: ask who is watching (when there are several). */
+    var autoProfile: Boolean
+        get() = sp.getBoolean("autoProfile", true)
+        set(v) = sp.edit().putBoolean("autoProfile", v).apply()
+
+    /** Night mode: loud parts softer, dialogue up (only when the device decodes the audio). */
+    var nightMode: Boolean
+        get() = sp.getBoolean("nightMode", false)
+        set(v) = sp.edit().putBoolean("nightMode", v).apply()
+
+    /** Start the next episode when one ends. */
+    var autoNext: Boolean
+        get() = sp.getBoolean("autoNext", true)
+        set(v) = sp.edit().putBoolean("autoNext", v).apply()
+
+    /** No subtitle in [subLang] when playback starts: download the best match in it (none, nothing). */
+    var autoDownloadSub: Boolean
+        get() = sp.getBoolean("autoDownloadSub", false)
+        set(v) = sp.edit().putBoolean("autoDownloadSub", v).apply()
+
+    /** After a subtitle download, check its timing against the speech and sync it if it is off. */
+    var syncAfterDownload: Boolean
+        get() = sp.getBoolean("syncAfterDownload", true)
+        set(v) = sp.edit().putBoolean("syncAfterDownload", v).apply()
+
+    /** Subtitle size as VLC text scale percent (60 small, 80 medium, 100 large). */
+    var subScale: Int
+        get() = sp.getInt("subScale", 80)
+        set(v) = sp.edit().putInt("subScale", v).apply()
+
+    /** Subtitle look: names of SubFont / SubColor / SubEdge. */
+    var subFont: String
+        get() = sp.getString("subFont", null) ?: "Sans"
+        set(v) = sp.edit().putString("subFont", v).apply()
+    var subColor: String
+        get() = sp.getString("subColor", null) ?: "White"
+        set(v) = sp.edit().putString("subColor", v).apply()
+    var subEdge: String
+        get() = sp.getString("subEdge", null) ?: "Outline"
+        set(v) = sp.edit().putString("subEdge", v).apply()
+
+    /** Subtitle search language (ISO 639-1); defaults to the UI language. */
+    var subLang: String
+        get() = sp.getString("subLang", null) ?: if (language == "iw") "he" else "en"
+        set(v) = sp.edit().putString("subLang", v).apply()
+
+    var av1Convert: Boolean
+        get() = sp.getBoolean("av1Convert", true)
+        set(v) = sp.edit().putBoolean("av1Convert", v).apply()
+
+    /** Per-library sort and filter, remembered between visits. */
+    fun libSort(key: String, def: String): String = sp.getString("sort_$key", def) ?: def
+    fun setLibSort(key: String, v: String) = sp.edit().putString("sort_$key", v).apply()
+    fun libFilter(key: String): String = sp.getString("filter_$key", "all") ?: "all"
+    fun setLibFilter(key: String, v: String) = sp.edit().putString("filter_$key", v).apply()
+
+    /** Library keys shown in the app, per server; null = not chosen yet (shows the wizard). */
+    fun visibleSections(serverId: String?): Set<String>? =
+        serverId?.let { sp.getStringSet("sections_$it", null) }
+
+    fun setVisibleSections(serverId: String?, keys: Set<String>) {
+        if (serverId != null) sp.edit().putStringSet("sections_$serverId", keys).apply()
+    }
+
+    /** Library keys in the user's order, per server; null = server order. */
+    fun sectionOrder(serverId: String?): List<String>? =
+        serverId?.let { sp.getString("order_$it", null) }?.split(',')?.filter { it.isNotEmpty() }
+
+    fun setSectionOrder(serverId: String?, keys: List<String>) {
+        if (serverId != null) sp.edit().putString("order_$serverId", keys.joinToString(",")).apply()
+    }
+
+    fun clearServer() = sp.edit().remove("serverId").remove("serverName").remove("serverUri").remove("profileName").apply()
+
+    /** Plex Home profile in use, once the user switched (shown in the server dialog). */
+    var profileName: String?
+        get() = sp.getString("profileName", null)
+        set(v) = sp.edit().putString("profileName", v).apply()
+
+    /** Debug test hook (docs/TESTPLAN.md): sets a stored value by its key, typed like the value already there. */
+    fun debugSet(key: String, value: String) {
+        val e = sp.edit()
+        when (val old = sp.all[key]) {
+            is Int -> e.putInt(key, value.toInt())
+            is Boolean -> e.putBoolean(key, value.toBoolean())
+            is Long -> e.putLong(key, value.toLong())
+            else -> when {
+                old == null && value.toIntOrNull() != null -> e.putInt(key, value.toInt())
+                old == null && (value == "true" || value == "false") -> e.putBoolean(key, value.toBoolean())
+                else -> e.putString(key, value)
+            }
+        }
+        e.commit()
+    }
+}

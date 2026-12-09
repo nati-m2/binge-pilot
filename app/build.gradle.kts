@@ -10,11 +10,11 @@ plugins {
 val stamp = providers.gradleProperty("versionCode").orNull?.toIntOrNull() ?: 1
 
 android {
-    namespace = "app.playlon"
+    namespace = "app.bingepilot"
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "app.playlon"
+        applicationId = "app.bingepilot"
         minSdk = 30
         targetSdk = 36
         versionCode = stamp

@@ -7,7 +7,7 @@
   .\install.bat -Release         build minified release (closest to real memory use)
   .\install.bat -NoBuild         reinstall the newest APK in dist\
   .\install.bat -List            list saved versions in dist\
-  .\install.bat -Apk dist\playlon-0.1.0-20261208-1530-debug.apk   install an older version
+  .\install.bat -Apk dist\bingepilot-0.1.0-20261208-1530-debug.apk   install an older version
   .\install.bat -Logcat          install, then follow the app's log
   .\install.bat -Mem             print memory use of the running app (no install)
   .\install.bat -Device 192.168.0.20
@@ -26,7 +26,7 @@ param(
 $ErrorActionPreference = "Stop"
 $Root = Split-Path -Parent $PSScriptRoot
 $Dist = Join-Path $Root "dist"
-$Package = "app.playlon"
+$Package = "app.bingepilot"
 $Target = "${Device}:$Port"
 New-Item -ItemType Directory -Force -Path $Dist | Out-Null
 
@@ -102,7 +102,7 @@ if (-not $Apk) {
         $out = Join-Path $Root "app\build\outputs\apk\$($variant.ToLower())"
         $built = Get-ChildItem $out -Filter *.apk | Sort-Object LastWriteTime -Descending | Select-Object -First 1
         $stamp = Get-Date -Format "yyyyMMdd-HHmm"
-        $Apk = Join-Path $Dist "playlon-0.1.0-$stamp-$($variant.ToLower()).apk"
+        $Apk = Join-Path $Dist "bingepilot-0.1.0-$stamp-$($variant.ToLower()).apk"
         Copy-Item $built.FullName $Apk
         Write-Host "Saved $Apk" -ForegroundColor Green
     } else {
