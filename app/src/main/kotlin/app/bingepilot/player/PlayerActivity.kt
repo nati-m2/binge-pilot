@@ -334,7 +334,7 @@ class PlayerActivity : ComponentActivity() {
             EngineEvent.Ended -> {
                 report(PlayState.Stopped, ui.durationMs.value)
                 val n = nextEp
-                if (n != null && app.prefs.autoNext && sleepMinutes != SLEEP_END) switchTo(n) else finish()
+                if (n != null && app.prefs.autoNext && sleepMinutes != SLEEP_END) switchTo(n) else leave()
             }
             EngineEvent.Error -> { ui.buffering.value = false; if (!retryTranscode()) ui.error.value = true }
         }
@@ -518,7 +518,7 @@ class PlayerActivity : ComponentActivity() {
         sleepJob = lifecycleScope.launch {
             delay(min * 60_000L)
             engine?.pause()
-            finish()
+            leave()
         }
     }
 
@@ -859,7 +859,7 @@ class PlayerActivity : ComponentActivity() {
         Btn.Tracks -> openPanel("tracks")
         Btn.Prev -> previous()
         Btn.Play -> togglePause()
-        Btn.Stop -> finish()
+        Btn.Stop -> leave()
         Btn.Next -> next()
         Btn.Episodes -> openPanel("episodes")
         Btn.Chapters -> openPanel("chapters")
@@ -1074,7 +1074,7 @@ class PlayerActivity : ComponentActivity() {
     private fun onNavKey(e: KeyEvent) {
         val code = e.keyCode
         val ok = code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER || code == KeyEvent.KEYCODE_NUMPAD_ENTER
-        if (ui.error.value) { if (code == KeyEvent.KEYCODE_BACK) finish(); return }
+        if (ui.error.value) { if (code == KeyEvent.KEYCODE_BACK) leave(); return }
 
         // Side panel
         if (ui.panel.value != null) {
@@ -1110,7 +1110,7 @@ class PlayerActivity : ComponentActivity() {
                 code == KeyEvent.KEYCODE_DPAD_RIGHT -> { ui.focus.value = Focus.Seek; arrowScrub(1, e) }
                 code == KeyEvent.KEYCODE_DPAD_UP -> openPanel("tracks")
                 code == KeyEvent.KEYCODE_DPAD_DOWN -> showOverlay()
-                code == KeyEvent.KEYCODE_BACK -> finish()
+                code == KeyEvent.KEYCODE_BACK -> leave()
             }
             return
         }
@@ -1158,7 +1158,26 @@ class PlayerActivity : ComponentActivity() {
     // Home button ends playback (keeps memory low). Not onStop: an HDMI mode switch also stops us.
     override fun onUserLeaveHint() {
         super.onUserLeaveHint()
+        leave()
+    }
+
+    private var leaving = false
+
+    /**
+     * Ends playback before the window goes: stop the engine (sound and picture end now), then give the
+     * display back its own rate while the player is still on top, so the home screen opens in it.
+     * With finish() alone the HDMI mode changed three times (60 for home, back to 23.976 while the
+     * player window closed, 60 again), about 1s of black each, and the player ran on for 2s (2026-12-09).
+     */
+    private fun leave() {
+        if (leaving) return
+        leaving = true
+        stopTranscodeAsync()
+        engine?.let { report(PlayState.Stopped, posMs) }
+        releasePlayer()
+        DisplayMode.reset(this)
         finish()
+        @Suppress("DEPRECATION") overridePendingTransition(0, 0)
     }
 
     private val transcoding get() = route == AudioRoute.TranscodeAc3 || videoConvert
@@ -1179,7 +1198,7 @@ class PlayerActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
-        stopTranscodeAsync()
+        if (!leaving) stopTranscodeAsync()
         engine?.let { report(PlayState.Stopped, posMs) }
         // The TV's Play Next row follows what was just watched (after the server has the position)
         if (isFinishing) window.decorView.postDelayed({ WatchNext.refresh(app, applicationContext) }, 0)
