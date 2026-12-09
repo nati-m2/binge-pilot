@@ -73,6 +73,7 @@ OK: מציג את הפקדים כשהם מוסתרים; OK נוסף (על Play) 
 
 ## קישורים
 - **רשימת העבודה הפתוחה (פיצ'רים, באגים, Media3, זיכרון, פורמטים):** `docs/SPEC.md`. לעדכן אותה כשמשהו נסגר.
+- **בדיקות אוטומטיות על הטלוויזיה:** `docs/TESTPLAN.md` (שלבים, תנאי הצלחה, כללי בטיחות) עם `scripts/tv.sh` (פקודות ADB). בגרסת debug ‏`MainActivity` מקבל `--es test_play <id> --el test_offset <ms>` ו-`--es test_prefs "k=v,..."`.
 - **עתידי:** `docs/SPEC2.md`. פריט עובר משם ל-SPEC כשמחליטים להתחיל אותו.
 - המפרט המלא (Claude Docs): https://claude.ai/artifact/2fK2j89wtsSZd8RrFiEzLa
 - הדמיות המסכים: https://claude.ai/artifact/GUFZV7f9w4ZWYh7iQYh82m

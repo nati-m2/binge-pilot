@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import app.playlon.data.Locales
+import app.playlon.player.PlayerActivity
 import app.playlon.ui.*
 import app.playlon.ui.screens.*
 
@@ -23,12 +24,22 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Debug test hook (docs/TESTPLAN.md): --es test_prefs "engine=vlc,speakers=2" before anything reads them
+        if (BuildConfig.DEBUG) intent.getStringExtra("test_prefs")?.split(',')?.forEach { kv ->
+            val (k, v) = kv.split('=', limit = 2).takeIf { it.size == 2 } ?: return@forEach
+            app.prefs.debugSet(k.trim(), v.trim())
+        }
         setContent {
             PlaylonTheme {
                 var start by remember { mutableStateOf<Screen?>(null) }
                 LaunchedEffect(Unit) {
                     // Debug: "am start ... --es screen login" opens the login screen without signing out
                     start = if (BuildConfig.DEBUG && intent.getStringExtra("screen") == "login") Screen.Login else Boot.decide(app)
+                    // Debug test hook: --es test_play <item id> [--el test_offset <ms>] opens the player once signed in
+                    if (BuildConfig.DEBUG && start != Screen.Login) intent.getStringExtra("test_play")?.let {
+                        PlayerActivity.start(this@MainActivity, it, intent.getLongExtra("test_offset", 0))
+                        intent.removeExtra("test_play")
+                    }
                 }
                 val s = start
                 val focus = LocalFocusManager.current

@@ -10,3 +10,4 @@ captures/
 *.keystore
 .claude/settings.local.json
 .DS_Store
+test-results/

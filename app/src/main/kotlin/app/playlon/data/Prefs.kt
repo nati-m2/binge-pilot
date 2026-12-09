@@ -148,4 +148,20 @@ class Prefs(context: Context) {
     }
 
     fun clearServer() = sp.edit().remove("serverId").remove("serverName").remove("serverUri").apply()
+
+    /** Debug test hook (docs/TESTPLAN.md): sets a stored value by its key, typed like the value already there. */
+    fun debugSet(key: String, value: String) {
+        val e = sp.edit()
+        when (val old = sp.all[key]) {
+            is Int -> e.putInt(key, value.toInt())
+            is Boolean -> e.putBoolean(key, value.toBoolean())
+            is Long -> e.putLong(key, value.toLong())
+            else -> when {
+                old == null && value.toIntOrNull() != null -> e.putInt(key, value.toInt())
+                old == null && (value == "true" || value == "false") -> e.putBoolean(key, value.toBoolean())
+                else -> e.putString(key, value)
+            }
+        }
+        e.commit()
+    }
 }
