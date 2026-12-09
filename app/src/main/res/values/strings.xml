@@ -200,7 +200,7 @@
     <string name="sub_delay_reset">Reset</string>
     <string name="sync_in_time">Subtitle is in sync</string>
     <string name="sync_en">Sync to English subtitles</string>
-    <string name="auto_sync_english">Sync automatically to the recommended English subtitle (files with no text subtitle inside)</string>
+    <string name="smart_sync">Smart sync: subtitles line up with the video on their own</string>
     <string name="sync_en_auto">Automatic</string>
     <string name="sync_en_now">Now: %1$s</string>
     <string name="sync_en_hash">Matches this file</string>
@@ -212,7 +212,6 @@
     <string name="sync_en_none">No English subtitle matched; pick one from Sync to English</string>
     <string name="sync_en_lost">Synced, but the server lost your subtitle: download it again for next time</string>
     <string name="auto_download_sub">Download a subtitle automatically, only in the search language (none found, none)</string>
-    <string name="sync_after_download">Check sync after a subtitle download (and fix it if off)</string>
     <string name="search_hint">Search movies, shows, episodes, actors</string>
     <string name="search_none">Nothing found for “%1$s”</string>
     <string name="search_movies">Movies</string>

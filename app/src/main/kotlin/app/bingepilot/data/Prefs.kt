@@ -124,14 +124,14 @@ class Prefs(context: Context) {
         set(v) = sp.edit().putBoolean("autoDownloadSub", v).apply()
 
     /** After a subtitle download, check its timing against the file's own subtitle and sync it if it is off. */
-    /** No text subtitle in the file: sync a subtitle file to the recommended English one, by itself. */
-    var autoSyncEnglish: Boolean
-        get() = sp.getBoolean("autoSyncEnglish", true)
-        set(v) = sp.edit().putBoolean("autoSyncEnglish", v).apply()
-
-    var syncAfterDownload: Boolean
-        get() = sp.getBoolean("syncAfterDownload", true)
-        set(v) = sp.edit().putBoolean("syncAfterDownload", v).apply()
+    /**
+     * Smart sync: at the start of playback and after each download, a subtitle file is synced by itself:
+     * to the text subtitle inside the video, else to the recommended English one. Replaces "check after a
+     * download" and "sync to English automatically" (2026-12-10); the old "off" of the first is kept.
+     */
+    var smartSync: Boolean
+        get() = sp.getBoolean("smartSync", sp.getBoolean("syncAfterDownload", true))
+        set(v) = sp.edit().putBoolean("smartSync", v).apply()
 
     /** Subtitle size, percent of the default (60 small, 80 medium, 100 large). */
     var subScale: Int

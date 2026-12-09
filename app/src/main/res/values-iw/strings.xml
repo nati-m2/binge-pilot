@@ -198,7 +198,7 @@
     <string name="sub_delay_reset">איפוס</string>
     <string name="sync_in_time">הכתובית מסונכרנת</string>
     <string name="sync_en">סנכרון לפי כתוביות באנגלית</string>
-    <string name="auto_sync_english">סנכרון אוטומטי לפי הכתובית המומלצת באנגלית (קבצים בלי כתובית טקסט בפנים)</string>
+    <string name="smart_sync">סנכרון חכם: הכתוביות מתיישרות לסרט מעצמן</string>
     <string name="sync_en_auto">אוטומטי</string>
     <string name="sync_en_now">עכשיו: %1$s</string>
     <string name="sync_en_hash">תואמת לקובץ הזה</string>
@@ -210,7 +210,6 @@
     <string name="sync_en_none">אף כתובית באנגלית לא התאימה; אפשר לבחור אחת ב"סנכרון לפי כתוביות באנגלית"</string>
     <string name="sync_en_lost">סונכרן, אבל הכתובית שלך נמחקה בשרת: צריך להוריד אותה שוב לפעם הבאה</string>
     <string name="auto_download_sub">הורדת כתובית אוטומטית, רק בשפת החיפוש (אם אין, אין)</string>
-    <string name="sync_after_download">בדיקת סנכרון אחרי הורדת כתובית (ותיקון אם צריך)</string>
     <string name="search_hint">חיפוש סרטים, סדרות, פרקים ושחקנים</string>
     <string name="search_none">לא נמצא כלום עבור “%1$s”</string>
     <string name="search_movies">סרטים</string>

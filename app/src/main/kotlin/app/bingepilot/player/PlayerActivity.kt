@@ -377,26 +377,33 @@ class PlayerActivity : ComponentActivity() {
             else -> pairs(subs, eng.subtitleTracks).firstOrNull { it.first === chosen }?.let { eng.selectSubtitle(it.second.id) }
         }
         autoDownloadSub(p)
-        autoSyncEnglish()
+        smartSyncStart()
     }
 
     private var autoEnTried: String? = null
 
     /**
-     * Setting: a subtitle file on screen and no text subtitle inside the video -> sync it to the recommended
-     * English one at the start (user's call, 2026-12-10). Nothing is saved on the server; the English choice
-     * is kept on the device, so the next time costs no download.
+     * Smart sync ([app.bingepilot.data.Prefs.smartSync]) at the start: a subtitle file on screen is synced to
+     * the text subtitle inside the video, else to the recommended English one (user's call, 2026-12-10).
+     * Nothing is saved on the server; the English choice is kept on the device, so next time costs no download.
      */
-    private fun autoSyncEnglish() {
+    private fun smartSyncStart() {
         val m = item ?: return
-        if (!app.prefs.autoSyncEnglish || !server.features.subtitleSearch || autoEnTried == m.id) return
+        if (!app.prefs.smartSync || autoEnTried == m.id) return
         autoEnTried = m.id
         lifecycleScope.launch {
             delay(3000) // the engine loads its subtitle file first
             // A download running (automatic download) syncs when it ends
-            if (item?.id != m.id || subBusy || engine?.canDelaySubtitles != true || syncRefs().isNotEmpty()) return@launch
-            if (currentSubUrl() != null) syncToEnglish(null, auto = true)
+            if (item?.id != m.id || subBusy || engine?.canDelaySubtitles != true) return@launch
+            val url = currentSubUrl() ?: return@launch
+            smartSync(url)
         }
+    }
+
+    /** The subtitle file [url]: to the one inside the video, else to English; one already in time stays. */
+    private fun smartSync(url: String) {
+        if (syncRefs().isNotEmpty()) autoSync(check = true, fileUrl = url)
+        else if (server.features.subtitleSearch) syncToEnglish(null, fileUrl = url, auto = true)
     }
 
     private var autoSubTried: String? = null
@@ -608,7 +615,7 @@ class PlayerActivity : ComponentActivity() {
 
     private fun stopSync() {
         if (syncJob?.isActive != true) return
-        syncJob?.cancel(); ui.syncStatus.value = null
+        syncJob?.cancel(); clearSyncRing()
     }
 
     /** The engine's subtitle file was deleted on the server: put back the one the server has selected now. */
@@ -649,20 +656,22 @@ class PlayerActivity : ComponentActivity() {
         val url = fileUrl ?: currentSubUrl()
         if (url == null) { syncNotice(getString(R.string.sync_need_external), failed = true); return }
         syncJob = lifecycleScope.launch {
+            ui.syncProgress.value = null; syncStep(0.08f)
             ui.syncStatus.value = getString(if (check) R.string.sync_ref_checking else R.string.sync_ref_running,
                 refs.first().language ?: refs.first().languageCode ?: "")
-            ui.syncFailed.value = false
             val started = System.currentTimeMillis()
             var res: RefSync.Result? = null
             var cues: List<LongRange> = emptyList()
             var text = ""
             try {
                 text = readSub(m, url) ?: error("subtitle file not found")
+                syncStep(0.3f)
                 cues = RefSync.cueTimes(text)
                 if (cues.size < 20) error("too few line times in the subtitle (${cues.size})")
                 // First reference that has enough lines and matches; at most three tries
                 for (ref in refs.take(3)) {
                     val times = server.subtitleTimes(p, ref) ?: continue
+                    syncStep(0.6f)
                     if (times.size < 100 || times.size < cues.size / 2) continue
                     res = withContext(Dispatchers.Default) { RefSync.align(cues, times) } ?: continue
                     if (BuildConfig.DEBUG) android.util.Log.d("BingePilot", "ref sync: track ${ref.streamIndex} ${ref.languageCode} " +
@@ -766,7 +775,7 @@ class PlayerActivity : ComponentActivity() {
             ?: s.firstOrNull { it.external && it.selected } }
         subBusy = true
         syncJob = lifecycleScope.launch {
-            ui.syncFailed.value = false
+            ui.syncProgress.value = null; syncStep(0.05f)
             ui.syncStatus.value = getString(R.string.sync_en_searching)
             val started = System.currentTimeMillis()
             var chosen: Pair<String, List<LongRange>>? = null
@@ -776,6 +785,7 @@ class PlayerActivity : ComponentActivity() {
             var lost = false
             try {
                 text = readSub(m, url) ?: error("subtitle file not found")
+                syncStep(0.15f)
                 cues = RefSync.cueTimes(text)
                 if (cues.size < 20) error("too few line times in the subtitle (${cues.size})")
                 // An English image subtitle in the file (PGS/VobSub) is the referee: an English text one is
@@ -794,8 +804,10 @@ class PlayerActivity : ComponentActivity() {
                 } }
                 // The saved choice only for the check after a download (no downloads there); "Automatic" in
                 // the menu chooses again: a hand pick saved earlier was wrong once (10834, 2026-12-10)
+                syncStep(0.25f)
                 if (check || auto) loadEnRef(m.id)?.let { c ->
                     offs = match(c.second)
+                    syncStep(0.8f)
                     if (offs != null) chosen = c
                 }
                 if (offs == null && check) error("cached English reference does not match")
@@ -809,6 +821,7 @@ class PlayerActivity : ComponentActivity() {
                     try {
                         for ((i, c) in cands.withIndex()) {
                             ui.syncStatus.value = getString(R.string.sync_en_running, i + 1, cands.size)
+                            syncStep(0.25f + 0.55f * i / cands.size)
                             val t = attempt { server.downloadSubtitle(m, c) }
                             val times = t?.let { server.subtitleUrl(it) }
                                 ?.let { u -> withContext(Dispatchers.IO) { runCatching { java.net.URL(u).readText() }.getOrNull() } }
@@ -817,6 +830,7 @@ class PlayerActivity : ComponentActivity() {
                             if (BuildConfig.DEBUG) android.util.Log.d("BingePilot", "en sync try ${i + 1}: ${c.name} perfect=${c.perfectMatch} " +
                                 "lines=${times?.size} " + (o?.let { "median ${it.sorted()[it.size / 2]}ms" } ?: "no match"))
                             trials += RefPick.Trial(c.perfectMatch, o, RefPick.release(c.name)); got += times
+                            syncStep(0.25f + 0.55f * (i + 1) / cands.size)
                             // Checked against the file itself: the first that passes is right
                             if (o != null && events != null || RefPick.done(trials)) break
                         }
@@ -824,6 +838,7 @@ class PlayerActivity : ComponentActivity() {
                         // Put the user's subtitle back on the server, even when cancelled
                         withContext(kotlinx.coroutines.NonCancellable) {
                             ui.syncStatus.value = getString(R.string.sync_en_restoring)
+                            syncStep(0.85f)
                             lost = !restoreSub(m, orig)
                         }
                     }
@@ -844,7 +859,7 @@ class PlayerActivity : ComponentActivity() {
             if (item?.id != m.id || engine !== eng) return@launch
             val o = offs
             if (o != null && !((check || auto) && RefSync.inSync(o))) applySections(eng, cues, o, text, url)
-            if (check && o == null) { ui.syncStatus.value = null; return@launch } // nothing cached that fits: quiet
+            if (check && o == null) { clearSyncRing(); return@launch } // nothing cached that fits: quiet
             syncNotice(when {
                 lost -> getString(R.string.sync_en_lost)
                 o != null && RefSync.inSync(o) -> getString(R.string.sync_en_in_time, chosen?.first ?: "")
@@ -881,11 +896,24 @@ class PlayerActivity : ComponentActivity() {
     /** Last word of auto sync at the top of the screen, gone after a few seconds. */
     private fun syncNotice(text: String, failed: Boolean = false) {
         ui.syncStatus.value = text; ui.syncFailed.value = failed
+        ui.syncProgress.value = 1f; ui.syncDone.value = true
         syncNoticeJob?.cancel()
         syncNoticeJob = lifecycleScope.launch {
-            delay(if (failed) 10_000 else 4_000)
-            if (ui.syncStatus.value == text) { ui.syncStatus.value = null; ui.syncFailed.value = false }
+            // Success: the ring fills, turns green and goes; a failure stays to be read
+            delay(if (failed) 8_000 else 2_000)
+            if (ui.syncStatus.value == text) clearSyncRing()
         }
+    }
+
+    /** Sync progress for the ring (0..1); stages, not time: a download can take 1-9 s. */
+    private fun syncStep(f: Float) {
+        syncNoticeJob?.cancel()
+        ui.syncDone.value = false; ui.syncFailed.value = false
+        ui.syncProgress.value = maxOf(f, ui.syncProgress.value ?: 0f)
+    }
+
+    private fun clearSyncRing() {
+        ui.syncStatus.value = null; ui.syncFailed.value = false; ui.syncProgress.value = null; ui.syncDone.value = false
     }
 
     /** "-3.768s", kept left to right inside Hebrew text. */
@@ -990,14 +1018,8 @@ class PlayerActivity : ComponentActivity() {
             if (!quiet && ui.panel.value == "subsearch") closePanel()
             refreshTracks()
             // Setting: check the new file against the built-in subtitle; it is synced only if it is off
-            if (url != null && app.prefs.syncAfterDownload && eng.canDelaySubtitles) {
-                if (syncRefs().isNotEmpty()) autoSync(check = true, fileUrl = url)
-                // The English subtitle chosen before for this item (no download)
-                else if (!app.prefs.autoSyncEnglish && loadEnRef(m.id) != null) syncToEnglish(null, check = true, fileUrl = url)
-            }
-            // Setting: no text subtitle inside -> the recommended English one (saved choice, else a new one)
-            if (url != null && app.prefs.autoSyncEnglish && server.features.subtitleSearch && eng.canDelaySubtitles && syncRefs().isEmpty())
-                syncToEnglish(null, fileUrl = url, auto = true)
+            // Smart sync: the new file is checked and synced if it is off
+            if (url != null && app.prefs.smartSync && eng.canDelaySubtitles) smartSync(url)
         }
     }
 
@@ -1166,7 +1188,7 @@ class PlayerActivity : ComponentActivity() {
         prevEp = null; nextEp = null
         ui.skip.value = null; ui.panel.value = null; ui.error.value = false
         ui.timeMs.value = 0; ui.subDelayMs.value = 0; ui.syncBreaks.value = null; shiftedFrom = null; ui.playing.value = false
-        syncJob?.cancel(); ui.syncStatus.value = null
+        syncJob?.cancel(); clearSyncRing()
         seekTarget = null
         switchJob = lifecycleScope.launch {
             if (stopOld) attempt { server.stopStream(transcodeSession) }
@@ -1506,6 +1528,9 @@ class PlayerUi {
     val syncStatus = mutableStateOf<String?>(null)
     /** The status is a failure: the one sync message that should catch the eye. */
     val syncFailed = mutableStateOf(false)
+    /** Sync ring in the corner: progress 0..1 while running, 1 with [syncDone] at the end; null: hidden. */
+    val syncProgress = mutableStateOf<Float?>(null)
+    val syncDone = mutableStateOf(false)
     val title = mutableStateOf("")
     val timeMs = mutableStateOf(0L)
     val durationMs = mutableStateOf(0L)

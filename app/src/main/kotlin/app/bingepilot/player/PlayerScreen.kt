@@ -5,6 +5,8 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -145,17 +147,13 @@ fun PlayerScreen(video: android.view.View, ui: PlayerUi) {
             "enref" -> SubSearchDialog(ui, Modifier.align(Alignment.Center), arrows = false)
             "subdelay" -> DelayBar(ui, Modifier.align(Alignment.TopCenter))
         }
-        // Auto sync: a small, dim line in the top-left corner (progress, then the delay it found).
-        // Only a failure stands out. The delay bar shows the status itself.
-        val sync = ui.syncStatus.value
-        if (sync != null && panel != "subdelay") {
-            val failed = ui.syncFailed.value
-            Text(sync, style = TextStyle(shadow = BarShadow, fontSize = if (failed) 15.sp else 12.sp,
-                fontWeight = if (failed) FontWeight.Medium else FontWeight.Normal,
-                color = if (failed) Pal.Accent else Pal.Text.copy(alpha = 0.6f)),
-                modifier = Modifier.align(androidx.compose.ui.AbsoluteAlignment.TopLeft).padding(start = 40.dp, top = 64.dp)
-                    .then(if (failed) Modifier.clip(RoundedCornerShape(6.dp)).background(Color.Black.copy(alpha = 0.5f))
-                        .padding(horizontal = 12.dp, vertical = 6.dp) else Modifier))
+        // Sync: a small ring in the top-left corner fills with the percentage, turns green and goes.
+        // Only a failure says something in words. The delay bar shows the status itself.
+        AnimatedVisibility(ui.syncProgress.value != null && panel != "subdelay",
+            modifier = Modifier.align(androidx.compose.ui.AbsoluteAlignment.TopLeft).padding(start = 40.dp, top = 56.dp),
+            enter = fadeIn(tween(250)) + scaleIn(tween(350), initialScale = 0.6f),
+            exit = fadeOut(tween(450)) + scaleOut(tween(450), targetScale = 0.7f)) {
+            SyncRing(ui)
         }
 
         // Short notice for track changes
@@ -286,6 +284,49 @@ private fun CtlButton(icon: ImageVector, focused: Boolean, size: Dp = 34.dp, pri
     Box(Modifier.size(size).scale(s).clip(CircleShape).background(bg),
         contentAlignment = Alignment.Center) {
         Icon(icon, null, Modifier.size(size * 0.45f), tint = ink)
+    }
+}
+
+private val SyncGreen = Color(0xFF3DDC84)
+private val SyncRed = Color(0xFFFF5A5F)
+
+/** Progress ring: the arc follows the stages, a faint comet circles while it works; full -> green tick. */
+@Composable
+private fun SyncRing(ui: PlayerUi) {
+    // Keep the last values while it fades out
+    var last by remember { mutableStateOf(0f) }
+    ui.syncProgress.value?.let { last = it }
+    val failed = ui.syncFailed.value && ui.syncDone.value
+    val shown by animateFloatAsState(last, tween(700), label = "syncArc")
+    val complete = ui.syncDone.value && !failed && shown > 0.995f
+    val tint by androidx.compose.animation.animateColorAsState(when { failed -> SyncRed; complete -> SyncGreen; else -> Pal.Accent },
+        tween(350), label = "syncTint")
+    val pop by animateFloatAsState(if (complete || failed) 1f else 0f, tween(420), label = "syncPop")
+    val spin by rememberInfiniteTransition(label = "syncSpin")
+        .animateFloat(0f, 360f, infiniteRepeatable(tween(1300, easing = LinearEasing)), label = "syncAngle")
+    val working = !ui.syncDone.value
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(46.dp).scale(1f + 0.14f * kotlin.math.sin(Math.PI * pop).toFloat())
+            .clip(CircleShape).background(Color.Black.copy(alpha = 0.5f)), contentAlignment = Alignment.Center) {
+            Canvas(Modifier.fillMaxSize().padding(5.dp)) {
+                val st = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round)
+                drawArc(Color.White.copy(alpha = 0.14f), 0f, 360f, false, style = st)
+                if (working) drawArc(Brush.sweepGradient(listOf(Color.Transparent, tint.copy(alpha = 0.45f))),
+                    spin, 70f, false, style = st)
+                drawArc(tint, -90f, 360f * shown, false, style = st)
+            }
+            when {
+                failed -> Text("!", style = TextStyle(fontSize = 18.sp, fontWeight = FontWeight.Bold, color = tint))
+                complete -> Text("✓", style = TextStyle(fontSize = 18.sp, fontWeight = FontWeight.Bold, color = tint))
+                else -> Text("${(shown * 100).toInt()}%", style = TextStyle(fontSize = 11.sp, fontWeight = FontWeight.Bold,
+                    color = Pal.Text, textDirection = TextDirection.Ltr))
+            }
+        }
+        if (failed) ui.syncStatus.value?.let {
+            Text(it, style = TextStyle(shadow = BarShadow, fontSize = 14.sp, fontWeight = FontWeight.Medium, color = Pal.Text),
+                modifier = Modifier.padding(start = 12.dp).clip(RoundedCornerShape(6.dp))
+                    .background(Color.Black.copy(alpha = 0.5f)).padding(horizontal = 12.dp, vertical = 6.dp))
+        }
     }
 }
 
