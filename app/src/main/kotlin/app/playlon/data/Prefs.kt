@@ -100,6 +100,11 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("autoNext", true)
         set(v) = sp.edit().putBoolean("autoNext", v).apply()
 
+    /** After a subtitle download, check its timing against the speech and sync it if it is off. */
+    var syncAfterDownload: Boolean
+        get() = sp.getBoolean("syncAfterDownload", true)
+        set(v) = sp.edit().putBoolean("syncAfterDownload", v).apply()
+
     /** Subtitle size as VLC text scale percent (60 small, 80 medium, 100 large). */
     var subScale: Int
         get() = sp.getInt("subScale", 80)

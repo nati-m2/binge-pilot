@@ -491,19 +491,25 @@ class PlayerActivity : ComponentActivity() {
         }
     }
 
-    private fun autoSync() {
+    /**
+     * [check]: started by itself after a download; a file already in time (every section within
+     * [IN_SYNC_MS]) is left as it is. [fileUrl]: the file just added, before the engine reports it.
+     */
+    private fun autoSync(check: Boolean = false, fileUrl: String? = null) {
         if (syncJob?.isActive == true) return
         val m = item ?: return; val p = part ?: return; val eng = engine ?: return
         if (ui.panel.value == "submenu") closePanel()
         // Needs the subtitle as a file from the server (downloaded or side file), not one inside the video
         // The engine knows its side file; otherwise match server and engine tracks
-        val url = eng.selectedSubtitleUrl ?: pairs(serverSubs(p), eng.subtitleTracks)
+        val url = fileUrl ?: eng.selectedSubtitleUrl ?: pairs(serverSubs(p), eng.subtitleTracks)
             .firstOrNull { it.second.id == ui.subId.value }?.first?.takeIf { it.external }?.let { server.subtitleUrl(it) }
         if (url == null) { syncNotice(getString(R.string.sync_need_external)); return }
         val dur = p.durationMs ?: 0L
         if (dur < 4 * 60_000) { syncNotice(getString(R.string.sync_failed)); return }
         syncJob = lifecycleScope.launch {
-            ui.syncStatus.value = getString(R.string.sync_running, 0)
+            val running = if (check) R.string.sync_checking else R.string.sync_running
+            ui.syncStatus.value = getString(running, 0)
+            var last: LongArray? = null
             val started = System.currentTimeMillis()
             var applied = false
             try {
@@ -525,9 +531,9 @@ class PlayerActivity : ComponentActivity() {
                     withContext(kotlinx.coroutines.Dispatchers.Main) {
                         if (item?.id != m.id || engine !== eng) return@withContext
                         val pct = (heard * 100 / dur).toInt().coerceIn(0, 100)
-                        if (offs != null) { applySections(eng, cues, offs); applied = true }
+                        if (offs != null) { applySections(eng, cues, offs); applied = true; last = offs }
                         ui.syncStatus.value = if (applied) getString(R.string.sync_progress, pct, delayText(ui.subTotalMs()))
-                            else getString(R.string.sync_running, pct)
+                            else getString(running, pct)
                     }
                 }
             } catch (e: kotlinx.coroutines.CancellationException) {
@@ -537,7 +543,13 @@ class PlayerActivity : ComponentActivity() {
             }
             if (BuildConfig.DEBUG) android.util.Log.d("Playlon", "auto sync applied=$applied in ${System.currentTimeMillis() - started}ms")
             if (item?.id != m.id || engine !== eng) return@launch
-            syncNotice(if (applied) getString(R.string.sync_done, delayText(ui.subTotalMs())) else getString(R.string.sync_failed))
+            val inSync = check && last?.all { kotlin.math.abs(it) <= IN_SYNC_MS } == true
+            if (inSync) { ui.syncBreaks.value = null; eng.setSubtitleSections(null) } // keep the file's own timing
+            syncNotice(when {
+                inSync -> getString(R.string.sync_in_time)
+                applied -> getString(R.string.sync_done, delayText(ui.subTotalMs()))
+                else -> getString(R.string.sync_failed)
+            })
             if (ui.panel.value == "subdelay") ui.panelItems.value = delayItems()
         }
     }
@@ -635,8 +647,11 @@ class PlayerActivity : ComponentActivity() {
             attempt { server.item(m.id) }?.let { fresh -> if (item?.id == m.id) { item = fresh; part = fresh.version } }
             // The server deletes the subtitle this one replaces: keep only files it still has
             val keep = part?.subtitles.orEmpty().filter { it.external }.mapNotNull { server.subtitleUrl(it) }.toSet()
-            server.subtitleUrl(t)?.let { eng.addSubtitle(it, select = true, codec = t.codec, keep = keep + it) }
+            val url = server.subtitleUrl(t)
+            url?.let { eng.addSubtitle(it, select = true, codec = t.codec, keep = keep + it) }
             if (ui.panel.value == "subsearch") closePanel()
+            // Setting: check the new file against the speech; it is synced only if it is off
+            if (url != null && app.prefs.syncAfterDownload && eng.canDelaySubtitles) autoSync(check = true, fileUrl = url)
         }
     }
 
@@ -1140,6 +1155,8 @@ class PlayerActivity : ComponentActivity() {
         const val LONG_REPEAT = 1
         /** Subtitle delay limit, each way. */
         const val MAX_SUB_DELAY_MS = 180_000L
+        /** A downloaded subtitle this close to the speech everywhere counts as in sync. */
+        const val IN_SYNC_MS = 300L
         /** Held ←/→ with chapters: one chapter per this many key repeats (~0.3s). */
         const val CHAPTER_REPEAT = 6
         private const val EXTRA_KEY = "key"
