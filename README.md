@@ -52,7 +52,7 @@ Tested against an embedded reference subtitle: 83% of lines land within 0.3s. Co
 | ← / → | −10 / +10 seconds |
 | ⏪ / ⏩ | −30 / +60 seconds (hold: previous/next chapter) |
 | ↑ | Audio and subtitle tracks |
-| ↓ | Subtitles |
+| ↓ | Show the controls (subtitles: the last button) |
 | Menu / Info | Stats overlay |
 | Back | Hide the controls, or exit |
 
