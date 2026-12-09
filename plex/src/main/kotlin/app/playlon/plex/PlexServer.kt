@@ -160,7 +160,8 @@ class PlexServer(
      */
     suspend fun transcodeDecision(ratingKey: String, session: String, offsetMs: Long = 0,
                                   copyVideo: Boolean = true, copyAudio: Boolean = false) =
-        get(transcode("decision", ratingKey, session, offsetMs, copyVideo, copyAudio))
+        // Not parsed: the planned Part has no "key", which our model requires (failed on the Shield 2026-12-10)
+        send("GET", transcode("decision", ratingKey, session, offsetMs, copyVideo, copyAudio))
 
     /**
      * Audio for subtitle sync: mono AAC in MPEG-TS over plain HTTP, with the smallest video the server
@@ -193,8 +194,9 @@ class PlexServer(
     private fun transcode(endpoint: String, ratingKey: String, session: String, offsetMs: Long,
                           copyVideo: Boolean, copyAudio: Boolean): HttpUrl {
         val audio = if (copyAudio) "ac3,eac3" else "ac3"
-        val profile = "add-transcode-target(type=videoProfile&context=streaming&protocol=hls" +
-            "&container=mpegts&videoCodec=h264,hevc,mpeg2video&audioCodec=$audio)" +
+        // Adds AC3 to the server's own HLS target. A new target (add-transcode-target) was ignored:
+        // the server sent AAC stereo (tested 2026-12-10). HEVC copy could not be enabled at all.
+        val profile = "add-transcode-target-audio-codec(type=videoProfile&context=streaming&protocol=hls&audioCodec=$audio)" +
             "+add-limitation(scope=videoAudioCodec&scopeName=ac3&type=upperBound&name=audio.channels&value=6)"
         return url("/video/:/transcode/universal/$endpoint",
             "path" to "/library/metadata/$ratingKey",

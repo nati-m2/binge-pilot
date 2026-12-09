@@ -126,7 +126,8 @@ class PlayerActivity : ComponentActivity() {
         val audio = p.audio.firstOrNull { it.selected } ?: p.audio.firstOrNull()
         val canConvert = server.features.serverConversion
         route = AudioPolicy.route(audio, Caps.bitstreams(this, app.prefs.audioMode),
-            allowServer = canConvert && app.prefs.speakers > 2 && app.prefs.surroundVia == "server")
+            // The server copies only H.264 video; anything else it would re-encode (4K HDR -> 1080p SDR), so decode here
+            allowServer = canConvert && app.prefs.speakers > 2 && app.prefs.surroundVia == "server" && p.videoCodec == "h264")
         // No AV1 hardware on the Shield: software dav1d copes up to 1080p, above that the server converts
         videoConvert = canConvert && p.videoCodec == "av1" && app.prefs.av1Convert &&
             (p.height ?: 0) > 1080 && !Caps.hasHwDecoder("video/av01")
@@ -1067,6 +1068,7 @@ class PlayerActivity : ComponentActivity() {
     } catch (e: kotlinx.coroutines.CancellationException) {
         throw e
     } catch (e: Exception) {
+        android.util.Log.w("Playlon", "player call failed: $e")
         null
     }
 
