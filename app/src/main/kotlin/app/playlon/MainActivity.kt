@@ -1,0 +1,106 @@
+package app.playlon
+
+import android.content.Context
+import android.media.AudioManager
+import android.os.Bundle
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.focus.FocusManager
+import androidx.compose.ui.input.key.*
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import app.playlon.data.Locales
+import app.playlon.ui.*
+import app.playlon.ui.screens.*
+
+class MainActivity : ComponentActivity() {
+    override fun attachBaseContext(newBase: Context) = super.attachBaseContext(Locales.wrap(newBase))
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContent {
+            PlaylonTheme {
+                var start by remember { mutableStateOf<Screen?>(null) }
+                LaunchedEffect(Unit) {
+                    // Debug: "am start ... --es screen login" opens the login screen without signing out
+                    start = if (BuildConfig.DEBUG && intent.getStringExtra("screen") == "login") Screen.Login else Boot.decide(app)
+                }
+                val s = start
+                val focus = LocalFocusManager.current
+                val audio = remember { getSystemService(AudioManager::class.java) }
+                androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().background(Pal.Bg)
+                    // Click sound first (a focused button consumes OK); arrows last, so screens can take them
+                    .onPreviewKeyEvent { e -> clickSound(e, audio) }
+                    .onKeyEvent { e -> navSound(e, focus, audio) }) {
+                    if (s == null) LoadingView() else AppNav(s)
+                }
+            }
+        }
+        if (!app.prefs.uiSounds) muteUiSounds()
+    }
+
+    override fun onStop() {
+        super.onStop()
+        app.theme.stop() // leaving the app or opening the player
+    }
+}
+
+private fun MainActivity.clickSound(e: KeyEvent, audio: AudioManager): Boolean {
+    // repeatCount 0 only: a held OK (long press) repeats KeyDown and would click twice
+    if (e.type == KeyEventType.KeyDown && e.nativeKeyEvent.repeatCount == 0 && app.prefs.uiSounds &&
+        (e.key == Key.DirectionCenter || e.key == Key.Enter || e.key == Key.NumPadEnter)) {
+        audio.playSoundEffect(AudioManager.FX_KEY_CLICK, -1f)
+    }
+    return false
+}
+
+/**
+ * Compose moves focus without the View system, so no system sounds play.
+ * Runs after the screen had the key (onKeyEvent): move focus here and click only when it really moved.
+ */
+private fun MainActivity.navSound(e: KeyEvent, focus: FocusManager, audio: AudioManager): Boolean {
+    if (e.type != KeyEventType.KeyDown || !app.prefs.uiSounds) return false
+    val (dir, fx) = when (e.key) {
+        Key.DirectionUp -> FocusDirection.Up to AudioManager.FX_FOCUS_NAVIGATION_UP
+        Key.DirectionDown -> FocusDirection.Down to AudioManager.FX_FOCUS_NAVIGATION_DOWN
+        Key.DirectionLeft -> FocusDirection.Left to AudioManager.FX_FOCUS_NAVIGATION_LEFT
+        Key.DirectionRight -> FocusDirection.Right to AudioManager.FX_FOCUS_NAVIGATION_RIGHT
+        else -> return false
+    }
+    // -1f: music volume -3dB; the float overload ignores the system toggle, ours decides
+    return if (focus.moveFocus(dir)) { audio.playSoundEffect(fx, -1f); true } else false
+}
+
+@Composable
+private fun AppNav(start: Screen) {
+    val nav = remember { Nav(start) }
+    BackHandler(enabled = nav.stack.size > 1) { nav.pop() }
+    val app = LocalContextApp()
+    // Theme belongs to a show and its episodes; anything else silences it
+    LaunchedEffect(nav.current) {
+        val c = nav.current
+        if (c !is Screen.Show && c !is Screen.Detail) app.theme.stop()
+    }
+    CompositionLocalProvider(LocalNav provides nav, LocalServer provides app.server) {
+        when (val s = nav.current) {
+            Screen.Login -> LoginScreen()
+            Screen.Servers -> ServersScreen()
+            Screen.Home -> HomeScreen()
+            is Screen.Library -> LibraryScreen(s.section)
+            is Screen.Show -> ShowScreen(s.id)
+            is Screen.Detail -> DetailScreen(s.id)
+            Screen.Settings -> SettingsScreen()
+            Screen.Watchlist -> WatchlistScreen()
+            is Screen.Libraries -> LibrariesScreen(s.firstRun)
+            is Screen.Person -> PersonScreen(s)
+        }
+    }
+}
+
+@Composable
+fun LocalContextApp(): AppContainer = androidx.compose.ui.platform.LocalContext.current.app

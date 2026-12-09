@@ -1,0 +1,101 @@
+# Binge Pilot
+
+A light Plex client for Android TV, built for the **NVIDIA Shield 2019 (2GB RAM)**.
+Code name and package: `playlon` / `app.playlon`.
+
+It shows **only your own content**: no Discover, no free movies or Live TV from Plex, and no streaming-service suggestions. The Watchlist is the only exception, and items not on your server show "Not in library". Playback is **home network only**: local connections only, with no relay.
+
+## Features
+
+- **Sign in** with a plex.tv PIN, then pick a server: found on the network (GDM), from your account, or added by address.
+- **Library setup wizard:** choose and order the libraries shown on the home screen.
+- **Screens:** home (libraries, continue watching, recently added), library grid (sort and filter), show, episode, cast member, watchlist, settings.
+- **Context menu** (long OK or Menu): mark watched/unwatched, playback settings, refresh metadata, delete (with confirmation), go to show or library.
+- **Theme music** on show pages.
+- **Interface languages:** English (default) and Hebrew (RTL), chosen inside the app.
+- **Player**, with two engines picked in settings:
+  - **Media3:** ExoPlayer with FFmpeg audio through NextLib.
+  - **libVLC:** a new instance per item, SurfaceView for HDR.
+- **Player features:** intro/credits markers, chapters, next/previous episode, refresh-rate matching, and a stats overlay (decoder, HDR, display, memory).
+- **Subtitles:**
+  - Search and download through the server.
+  - A PM4K-style subtitles button: download, delay, previous/next, off.
+  - Look settings: font, color, edge.
+  - Delay applies instantly, without pausing.
+  - **Automatic sync** by the speech in the audio, section by section (see below).
+
+## Audio
+
+Tuned for a soundbar or amp on HDMI ARC.
+
+- Dolby Digital and DD+ go out as **passthrough**.
+- Stereo in other codecs is decoded on the device to PCM.
+- Surround in a codec the receiver does not take (TrueHD, DTS, AAC 5.1): the server converts **only the audio** to AC3 5.1, and the video streams as is.
+- With a 2.0 speaker setup, or "decode on device", the server never converts audio.
+
+## Subtitle auto sync
+
+Downloaded subtitles are often made for another release, so their timing is off: a few seconds off, or different in each part of the file when the edit differs.
+
+1. **Audio from the server.** It converts the audio to mono AAC at 16kHz, with a tiny video, at about 28× real time. The device decodes it while it downloads, and keeps one speech/no-speech value per 10ms. There is no model: it measures energy in the voice band.
+2. **Order.** Listening starts two minutes before the current position, so that part is fixed first (about 15–20 seconds). Then the rest of the item is covered (about 90 seconds for 45 minutes).
+3. **Sections.** Every 3-minute window is aligned by FFT cross-correlation (±60s). Clear windows are merged into sections. Between two sections, the single switch point that best fits the speech is chosen.
+4. **Drawing.** Each line is drawn with its own section's offset. The manual delay still adds on top.
+
+Tested against an embedded reference subtitle: 83% of lines land within 0.3s. Code: `core/SpeechSync.kt`, `app/player/SubSync.kt`.
+
+## Remote in the player
+
+| Key | Action |
+|---|---|
+| OK | Show the controls; OK again (on Play) pauses |
+| ← / → | −10 / +10 seconds |
+| ⏪ / ⏩ | −30 / +60 seconds (hold: previous/next chapter) |
+| ↑ | Audio and subtitle tracks |
+| ↓ | Subtitles |
+| Menu / Info | Stats overlay |
+| Back | Hide the controls, or exit |
+
+## Project layout
+
+| Module | What it holds |
+|---|---|
+| `core/` | Pure Kotlin: the neutral model (`Item`, `MediaVersion`, `Track`…), the `MediaServer` interface, `AudioPolicy`, `TrackMatcher`, `SpeechSync`. Screens and player talk only to `MediaServer`. |
+| `plex/` | Pure Kotlin: the Plex implementation. Covers plex.tv sign-in, GDM discovery, local connection picking, the server API and HLS conversion. |
+| `app/` | Android TV app: Compose for TV screens, players (`player/`), diagnostics (`diag/`). Manual DI in `AppContainer`. |
+| `docs/` | `SPEC.md` (open work), `SPEC2.md` (future), `TRANSLATIONS.md`, mockups. |
+| `scripts/` | `install.ps1` (build, keep, install over ADB), `make_icons.py`. |
+
+**Stack:** Kotlin 2.2, AGP 8.13, minSdk 30, compile/target 36. Libraries: Compose for TV, Media3 1.11 + NextLib FFmpeg, libVLC 3.7, OkHttp, kotlinx.serialization, Coil 3. The build is 32-bit only (`armeabi-v7a`), because the Shield runs 32-bit apps.
+
+**Memory budget:** under 120MB PSS while browsing and 160MB while playing. To stay there:
+
+- Coil's image cache is capped at 24MB, with hardware bitmaps.
+- The server scales images down.
+- No `largeHeap` and no DI framework.
+
+## Build and install (Windows)
+
+Requirements:
+
+- Android Studio, for the SDK and JBR.
+- On the Shield: Developer options → **Network debugging** on.
+
+```bat
+install.bat                 :: build debug, install on the Shield, launch
+install.bat -Release        :: R8 build, closest to real memory use
+install.bat -List           :: builds kept in dist\
+install.bat -Apk dist\<file>.apk
+install.bat -NoBuild        :: reinstall the last APK
+install.bat -Logcat         :: install, then follow the app log
+install.bat -Mem            :: app memory (PSS) while running
+install.bat -Device 192.168.0.20
+```
+
+Each build is kept in `dist\` with a timestamp. The version code comes from the time, and installs use `-r -d`, so going back to an older build works. The first time, accept the ADB prompt on the TV.
+
+Tests (no Android needed):
+
+```bat
+gradlew -PplexOnly :core:test :plex:test
+```

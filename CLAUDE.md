@@ -1,0 +1,82 @@
+# Binge Pilot (קוד: Playlon): הקשר לפרויקט
+
+## מה זה
+השם שמוצג למשתמש הוא **Binge Pilot**. בקוד הוא נשאר `playlon`: ה-`applicationId` `app.playlon`, ה-packages וה-SharedPreferences. שינוי שלהם מתקין אפליקציה חדשה ומוחק את הכניסה.
+לקוח Plex קל ל-Android TV, ל-**NVIDIA Shield 2019 עם 2GB RAM** (Android 11, 4K). שואב השראה ממראה PM4K, אבל בלי Kodi. מנוע הניגון הוא **libVLC**.
+הסיבה לאפליקציה: האפליקציות הקיימות צורכות יותר מדי זיכרון, וממשק Plex מלא בתוכן שלא שייך למשתמש.
+
+## עקרונות שהוחלטו (לא לשנות בלי לשאול)
+- **רק התוכן שלך:** בלי Discover, בלי סרטים חינמיים או Live TV של Plex, ובלי המלצות של שירותי סטרימינג.
+- **Watchlist נשאר.** זה החריג היחיד. פריט שלא נמצא בשרת מוצג "לא בספרייה", בלי קישורים לשירותי סטרימינג.
+- **צפייה ברשת הביתית בלבד:** רק חיבורים מקומיים, בלי relay.
+- **שפה:** ברירת המחדל היא English (LTR), ויש תמיכה בעברית (RTL). הבחירה נעשית בתוך האפליקציה, בלי קשר לשפת המערכת. כותרות מהשרת משתמשות ב-`TextDirection.Content`. סרגל הזמן בנגן תמיד LTR.
+- **שמע:** Sonos Amp דרך HDMI ARC.
+  - Dolby (AC3, EAC3) עובר passthrough.
+  - סטריאו בקודקים אחרים מפוענח ל-PCM במכשיר.
+  - סראונד בקודק שהמגבר לא מקבל: השרת ממיר רק את השמע ל-**AC3 5.1**, והווידאו עובר direct stream.
+  - הגדרת "רמקולים" (`Prefs.speakers`, `surroundVia`): בסטריאו 2.0, או בסראונד עם "פענוח במכשיר", השרת לא ממיר שמע אף פעם (`AudioPolicy.route(allowServer=false)`). למשתמש יש 2 רמקולים בלבד על ה-Amp.
+- **Live TV:** בעתיד, ורק מכתובות או M3U שהמשתמש מוסיף.
+- **תפריט הקשר (כמו ב-PM4K):** סימון נצפה/לא נצפה (פרק ועונה), הגדרות ניגון, רענון מידע, מחיקה (באדום ועם אישור), מעבר לסדרה, מעבר לספרייה.
+- **תקציב זיכרון:**
+  - יעד PSS: עד 120MB בדפדוף ועד 160MB בניגון (בערך 180MB ב-4K).
+  - מטמון התמונות ב-Coil מוגבל ל-24MB, כ-hardware bitmap (רק ב-GPU; RGB_565 החזיק כל תמונה פעמיים, ראו SPEC סעיף 5), והשרת מקטין את התמונות (פוסטר 300×450, רקע 960×540; מטושטש במסך הבית, חד ומעומעם בדפי סדרה ופרק לבקשת המשתמש, כמו PM4K).
+  - בלי largeHeap ובלי DI framework. R8 פעיל, ורק `armeabi-v7a` (ה-Shield מריץ אפליקציות 32 ביט בלבד).
+- **הערות קוד:** קצרות ובאנגלית. **התשובות למשתמש בעברית.**
+
+## סטאק
+Kotlin 2.2.21, AGP 8.13.0, Gradle 8.14.3, minSdk 30, compileSdk/targetSdk 36. FFmpeg ל-Media3 דרך NextLib (`nextlib-media3ext`, הגרסה צמודה ל-Media3).
+Compose for TV (`androidx.tv:tv-material` 1.0.0, compose-bom 2025.06.00), OkHttp 4.12, kotlinx.serialization 1.9, Coil 3.3, libvlc-all 3.7.8, Media3 1.11.1.
+ה-DI ידני (`AppContainer`), והניווט הוא back stack פשוט (`ui/Nav.kt`).
+גרסאות הפלאגינים מוגדרות ב-`settings.gradle.kts` (pluginManagement), והספריות ב-`gradle/libs.versions.toml`.
+
+## מבנה
+- **`core/`:** Kotlin JVM טהור, בלי Android ובלי שרת מסוים. מודל ניטרלי (`Item`, `Library`, `MediaVersion`, `Track`, `Marker`) וממשק `MediaServer` (דפדוף, פעולות, תמונות, `stream()` שמחזיר `StreamSource`, דיווח התקדמות, `PersonalList` ל-Watchlist/מועדפים, `Features`). גם `AudioPolicy` כאן. **המסכים והנגן מדברים רק עם `MediaServer`;** שרת חדש = מימוש חדש. הארכיטקטורה ב-SPEC שלב 3.
+- **`plex/`:** Kotlin JVM טהור, מממש את `core` (`PlexMediaServer`). נבדק בלי Android: `gradlew -PplexOnly :core:test :plex:test`.
+  - `PlexAccount`: PIN בלי strong, user, resources.
+  - `PlexWatchlist`: ה-Watchlist מ-plex.tv (עם טוקן החשבון, עמודים של 100 לכל היותר).
+  - `PlexGdm`: גילוי שרתים ברשת הביתית (UDP 32414).
+  - `ConnectionPicker`: בודק במקביל רק חיבורים מקומיים מול `/identity`, וגם `http://IP:port`.
+  - `PlexServer`: דפדוף, פעולות, timeline, כתובות לתמונות, ל-direct play ול-HLS דרך השרת (`transcodeUrl`: המרת שמע ל-AC3 ו/או וידאו).
+  - `Models`.
+- **`app/`:**
+  - `PlaylonApp`: הגדרות Coil, ניקוי המטמון ב-onTrimMemory.
+  - `AppContainer`: מחזיק `MediaServer` אחד (שרת אחד בכל רגע). הקובץ היחיד, חוץ ממסכי הכניסה, שמכיר את Plex.
+  - `data/`: Prefs, TokenStore (Keystore AES-GCM), Languages (הרשימה היחידה של שפות הממשק; הוראות ב-`docs/TRANSLATIONS.md`), Locales (attachBaseContext + recreate), WatchlistRepo.
+  - `media/ThemeMusic`: מוזיקת נושא בדף סדרה (MediaPlayer של המערכת), נעצרת ביציאה מסדרה/פרק.
+  - `ui/`: Theme (`Accents`: ערכות צבע מבטא; כרגע רק כתום `#F28C28`, נבחר מ-`Prefs.accent`. בקוד משתמשים ב-`Pal.Accent`/`Pal.OnAccent`, לא בצבע קבוע), Nav, Components, Controls (כפתורים ודיאלוגים משותפים), ContextMenu, TrackDialog, Sounds (צלילי ניווט).
+  - `ui/screens/`: Boot, Login, Servers, Libraries (אשף: בחירה וסדר של ספריות), Home (כותרת, אריחי ספריות, להמשך צפייה, נוסף לאחרונה), Watchlist, Library (רשת בעמודים), Show, Detail, Person (שחקן), Settings (שפה, שמע, רמקולים, ניגון, שרת, אבחון).
+  - `player/`: `PlaybackEngine` (ממשק מנוע: open/play/seek/tracks/events), `Media3Engine` (נבחר בהגדרות, `Prefs.engine`) ו-`VlcEngine` (libVLC נוצר לכל פריט ומשתחרר ביציאה; SurfaceView בשביל HDR; `--spdif` ב-passthrough). `PlayerActivity` מדבר רק עם `MediaServer` ו-`PlaybackEngine`: מיפוי פסקולים וכתוביות לפי שפה וקודק (`TrackMatcher`), דיווח התקדמות כל 10 שניות. `PlayerScreen` (OSD וסטטיסטיקה), `DisplayMode` (התאמת תדר רענון).
+  - `diag/Caps.kt`: קידודי HDMI, `isDirectPlaybackSupported`, HDR, זיכרון PSS.
+- **אייקון ו-banner:** נוצרים מ-`docs/mockups/icon-concept.jpg` עם `scripts/make_icons.py` (adaptive icon: `drawable/ic_launcher.xml` + `drawable-nodpi/ic_launcher_fg.png`; ‏`drawable-xhdpi/banner.png`).
+- **`install.bat` + `scripts/install.ps1`:** בנייה, שמירה ב-`dist\` עם חותמת זמן, `adb connect 192.168.0.16:5555`, ‏`install -r -d`, הפעלה.
+  - אפשרויות: `-Release`, `-NoBuild`, `-List`, `-Apk <file>`, `-Logcat`, `-Mem`, `-Device`.
+  - ה-versionCode נקבע לפי הזמן ומועבר כ-`-PversionCode`.
+
+## מקשים בנגן
+OK: מציג את הפקדים כשהם מוסתרים; OK נוסף (על Play) עוצר. ←/→: ‎±10 שניות. ⏪/⏩: ‎-30/+60 שניות (החזקה: קטע קודם/הבא, כשיש chapters). ↑: פסקול. ↓: כתוביות. Menu/Info: סטטיסטיקה. Back: הסתרת OSD או יציאה.
+ברשימות: לחיצה ארוכה על OK או מקש Menu פותחת את תפריט ההקשר.
+
+## מצב נוכחי (2026-12-09)
+- **האפליקציה נבנית ורצה על ה-Shield.** גרסאות debug נשמרות ב-`dist\`. בדיבאג נמדדו 127MB PSS במסך הבית; release עוד לא נמדד.
+- **קיים בקוד:** כניסה, בחירת שרת (גם לפי כתובת), התנתקות מהכותרת, אשף ספריות, בית, ספרייה (מיון וסינון), סדרה, פרק, דף שחקן, Watchlist, מוזיקת נושא, תפריט הקשר, הגדרות (כולל רמקולים), נגן עם markers, chapters, פרק הבא/קודם, פקדי OSD וחלון פסקול/כתוביות, חיפוש והורדת כתוביות דרך השרת, כפתור כתוביות בנגן בסגנון PM4K (הורדה, השהיה בלי עצירה, קודמת/הבאה, כיבוי), סנכרון כתוביות אוטומטי לפי הדיבור באודיו (`core/SpeechSync`, `player/SubSync`), מראה כתוביות (גופן מערכת, צבע, מסגרת), גילוי שרתים ב-GDM, כותרים דומים.
+- **עוד צריך לאמת על המכשיר:**
+  1. ההזרמה דרך השרת (`PlexServer.transcodeUrl`, start.m3u8) על המכשיר. ה-400 נפתר (קודם `decision`, ואז `start`), ודילוג הוא דילוג רגיל ב-HLS כי הרשימה מכסה את כל הפרק. נבדק רק מה-PC.
+  2. ‏`--spdif` של libVLC מול ה-Sonos, ומה המגבר מקבל בפועל (DD+? DTS?). מסך האבחון מציג את זה.
+  3. מיפוי הפסקולים והכתוביות בין Plex למנוע (`core/TrackMatcher`: לפי שפה, קודק וערוצים).
+  4. צריכת הזיכרון ב-release (`install.bat -Release -Mem`).
+- **חסר:** הרשימה הפתוחה ב-`docs/SPEC.md`. מה שעתידי (Jellyfin, שפות נוספות, Live TV, Heebo, 64 ביט, צבעי מבטא, הכרעה VLC/Media3) ב-`docs/SPEC2.md`.
+
+## שלבים הבאים
+1. בדיקות על המכשיר: ההזרמה דרך השרת, תדר רענון ו-HDR (שורות Decoder ו-Display בסטטיסטיקה), כתוביות מעל ה-OSD.
+2. למדוד זיכרון ב-release ולהריץ תרחישי דליפה (SPEC סעיף 5).
+3. להמשיך לפי `docs/SPEC.md`: כתוביות, preview thumbnails, chapters, סידור ספריות, הוספת שרת לפי IP.
+
+## קישורים
+- **רשימת העבודה הפתוחה (פיצ'רים, באגים, Media3, זיכרון, פורמטים):** `docs/SPEC.md`. לעדכן אותה כשמשהו נסגר.
+- **עתידי:** `docs/SPEC2.md`. פריט עובר משם ל-SPEC כשמחליטים להתחיל אותו.
+- המפרט המלא (Claude Docs): https://claude.ai/artifact/2fK2j89wtsSZd8RrFiEzLa
+- הדמיות המסכים: https://claude.ai/artifact/GUFZV7f9w4ZWYh7iQYh82m
+  - בית, סדרה, פרק, ספרייה, נגן. ההדמיות בעברית RTL, ב-1920×1080, בצבע מבטא #F28C28.
+
+## סביבה
+Windows, הפרויקט ב-`D:\AppsProject\playlon`. ה-Shield ב-`192.168.0.16`, עם ADB ברשת.
