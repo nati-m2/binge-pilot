@@ -129,9 +129,11 @@ class PlayerActivity : ComponentActivity() {
         route = AudioPolicy.route(audio, Caps.bitstreams(this, app.prefs.audioMode),
             // The server copies only H.264 video; anything else it would re-encode (4K HDR -> 1080p SDR), so decode here
             allowServer = canConvert && app.prefs.speakers > 2 && app.prefs.surroundVia == "server" && p.videoCodec == "h264")
-        // No AV1 hardware on the Shield: software dav1d copes up to 1080p, above that the server converts
-        videoConvert = canConvert && p.videoCodec == "av1" && app.prefs.av1Convert &&
-            (p.height ?: 0) > 1080 && !Caps.hasHwDecoder("video/av01")
+        // No AV1 hardware on the Shield: software decoding copes up to 1080p 8-bit; above that, or with
+        // no decoder at all for the file (10-bit), the server converts the video
+        videoConvert = canConvert && p.videoCodec == "av1" && (
+            !Caps.canDecodeAv1(p.width, p.height, p.video?.bitDepth) ||
+            app.prefs.av1Convert && (p.height ?: 0) > 1080 && !Caps.hasHwDecoder("video/av01"))
 
         // Server-made AC3 goes out as bitstream too; only DecodePcm decodes on device
         val config = EngineConfig(passthrough = route != AudioRoute.DecodePcm,
@@ -804,28 +806,11 @@ class PlayerActivity : ComponentActivity() {
         showOverlay(keepFocus = true)
     }
 
-    private var mediaHeld = -1
-    private var toastJob: Job? = null
 
     private fun currentChapter(t: Long = posMs) = item?.chapters?.lastOrNull { it.startMs <= t + 500 }
 
     private fun chapterTitle(c: app.bingepilot.core.Chapter) = c.title ?: getString(R.string.chapter_n, c.index)
 
-    /** Long press on ⏪/⏩: start of this chapter (or the one before, near its start), or the next one. */
-    private fun jumpChapter(d: Int): Boolean {
-        val cs = item?.chapters?.takeIf { it.size > 1 } ?: return false
-        val t = ui.scrubMs.value ?: posMs
-        val target = if (d > 0) cs.firstOrNull { it.startMs > t + 1000 }
-            else cs.lastOrNull { it.startMs < t - 3000 } ?: cs.first()
-        target ?: return true
-        scrubJob?.cancel(); ui.scrubMs.value = null; clearPreview()
-        seekTo(target.startMs)
-        ui.chapterToast.value = chapterTitle(target)
-        toastJob?.cancel()
-        toastJob = lifecycleScope.launch { delay(2500); ui.chapterToast.value = null }
-        showOverlay(keepFocus = true)
-        return true
-    }
 
     private fun previous() {
         if (engine == null) return
@@ -964,22 +949,8 @@ class PlayerActivity : ComponentActivity() {
         if (!eng.isPlaying) { eng.play(); showOverlay(keepFocus = true) }
     }
 
-    /**
-     * ←/→: a tap moves 10s. Held, it speeds up (10s, 30s, 60s steps), or with chapters
-     * moves the scrub point chapter by chapter (the Shield remote has no ⏪/⏩ to hold).
-     */
-    private fun arrowScrub(d: Int, e: KeyEvent) {
-        val cs = item?.chapters?.takeIf { it.size > 1 }
-        if (cs == null || e.repeatCount == 0) { scrub(d * step(e)); return }
-        if (e.repeatCount % CHAPTER_REPEAT != 1) return // first repeat, then one chapter every few repeats
-        val t = ui.scrubMs.value ?: posMs
-        val target = if (d > 0) cs.firstOrNull { it.startMs > t + 1000 } else cs.lastOrNull { it.startMs < t - 1000 }
-        target ?: return
-        scrub(target.startMs - t)
-        ui.chapterToast.value = chapterTitle(target)
-        toastJob?.cancel()
-        toastJob = lifecycleScope.launch { delay(2500); ui.chapterToast.value = null }
-    }
+    /** ←/→: a tap moves 10s; held, it speeds up (10s, 30s, 60s steps). Chapters only via the Chapters panel. */
+    private fun arrowScrub(d: Int, e: KeyEvent) = scrub(d * step(e))
 
     /** Holding a direction speeds up: 10s, then 30s, then 60s steps. */
     private fun step(e: KeyEvent) = when { e.repeatCount > 12 -> 60_000L; e.repeatCount > 4 -> 30_000L; else -> 10_000L }
@@ -1052,21 +1023,6 @@ class PlayerActivity : ComponentActivity() {
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         val code = event.keyCode
         if (code !in navKeys) return super.dispatchKeyEvent(event) // volume etc.
-        // ⏪/⏩ with chapters: a tap scrubs (on release), holding jumps a chapter
-        if ((code == KeyEvent.KEYCODE_MEDIA_REWIND || code == KeyEvent.KEYCODE_MEDIA_FAST_FORWARD) &&
-            (item?.chapters?.size ?: 0) > 1 && ui.panel.value == null && !ui.error.value) {
-            val back = code == KeyEvent.KEYCODE_MEDIA_REWIND
-            when {
-                event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0 -> mediaHeld = code
-                event.action == KeyEvent.ACTION_DOWN && event.repeatCount == LONG_REPEAT && mediaHeld == code -> {
-                    mediaHeld = -1; jumpChapter(if (back) -1 else 1)
-                }
-                event.action == KeyEvent.ACTION_UP && mediaHeld == code -> {
-                    mediaHeld = -1; scrub(if (back) -30_000 else 60_000)
-                }
-            }
-            return true
-        }
         if (event.action != KeyEvent.ACTION_DOWN) return true
         when (code) {
             KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, KeyEvent.KEYCODE_MEDIA_PLAY, KeyEvent.KEYCODE_MEDIA_PAUSE -> togglePause()
@@ -1249,12 +1205,8 @@ class PlayerActivity : ComponentActivity() {
         const val SLEEP_END = -1
         /** Bottom OSD (gradient ~170dp of 540dp) as a fraction of the height. */
         const val OSD_SUB_LIFT = 0.24f
-        /** First key repeat (after ~0.5s): a held ⏪/⏩ is a long press. */
-        const val LONG_REPEAT = 1
         /** Subtitle delay limit, each way. */
         const val MAX_SUB_DELAY_MS = 180_000L
-        /** Held ←/→ with chapters: one chapter per this many key repeats (~0.3s). */
-        const val CHAPTER_REPEAT = 6
         private const val EXTRA_KEY = "key"
         private const val EXTRA_OFFSET = "offset"
         /** A reported time this close to the target means the seek landed. */
@@ -1311,7 +1263,6 @@ class PlayerUi {
     /** Chapter starts after the first, drawn as cuts on the bar. */
     val chapterMarks = mutableStateOf<List<Long>>(emptyList())
     /** Chapter just jumped to, shown briefly above the bar. */
-    val chapterToast = mutableStateOf<String?>(null)
     val panelTitle = mutableStateOf("")
     val panelItems = mutableStateOf<List<PanelItem>>(emptyList())
     val panelIndex = mutableStateOf(0)

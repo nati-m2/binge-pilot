@@ -84,6 +84,24 @@ object Caps {
     /** e.g. "video/av01", "video/hevc", "video/avc". */
     fun hasHwDecoder(mime: String) = mime.lowercase() in hwVideo
 
+    /**
+     * Whether any decoder here (hardware or software) takes this AV1 file: size and, for 10-bit, Main10.
+     * The Shield's software AV1 decoder (libgav1) is 8-bit only, so 10-bit AV1 played black.
+     */
+    fun canDecodeAv1(width: Int?, height: Int?, bitDepth: Int?): Boolean {
+        val tenBit = (bitDepth ?: 8) > 8
+        val main10 = setOf(android.media.MediaCodecInfo.CodecProfileLevel.AV1ProfileMain10,
+            android.media.MediaCodecInfo.CodecProfileLevel.AV1ProfileMain10HDR10)
+        return android.media.MediaCodecList(android.media.MediaCodecList.REGULAR_CODECS).codecInfos.any { info ->
+            !info.isEncoder && info.supportedTypes.any { it.equals("video/av01", true) } && runCatching {
+                val caps = info.getCapabilitiesForType("video/av01")
+                val sizeOk = width == null || height == null || caps.videoCapabilities.isSizeSupported(width, height)
+                val profileOk = !tenBit || caps.profileLevels.any { it.profile in main10 }
+                sizeOk && profileOk
+            }.getOrDefault(false)
+        }
+    }
+
     private val audioDecoders by lazy {
         android.media.MediaCodecList(android.media.MediaCodecList.REGULAR_CODECS).codecInfos
             .filter { !it.isEncoder }.flatMap { it.supportedTypes.toList() }.map { it.lowercase() }.toSet()

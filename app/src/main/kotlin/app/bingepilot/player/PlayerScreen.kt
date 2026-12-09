@@ -195,9 +195,6 @@ private fun BoxScope.Overlay(ui: PlayerUi) {
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
         Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(start = 40.dp, end = 40.dp, bottom = 30.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            ui.chapterToast.value?.let {
-                Text(it, style = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.Medium, color = Pal.Text, textDirection = TextDirection.Content))
-            }
             SeekBar(shown, dur, focus == Focus.Seek, ui.scrubMs.value != null, ui.preview.value, ui.chapterMarks.value)
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(formatDuration(shown), style = Big, modifier = Modifier.width(180.dp))
