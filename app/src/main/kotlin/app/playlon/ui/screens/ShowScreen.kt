@@ -101,11 +101,6 @@ fun ShowScreen(id: String) {
                         IconAction(Ic.Play, {
                             scope.launch { nextUp(server, id)?.let { PlayerActivity.start(ctx, it.id, it.resumeMs ?: 0) } }
                         }, Modifier.focusRequester(playFocus))
-                        IconAction(Ic.Shuffle, {
-                            scope.launch {
-                                runCatching { server.episodes(id) }.getOrNull()?.let { all -> PlayerActivity.shuffle(ctx, all.shuffled().map { it.id }) }
-                            }
-                        })
                         if (meta != null) WatchlistAction(meta)
                         if (meta != null) IconAction(Ic.More, { menuFor = meta })
                     }

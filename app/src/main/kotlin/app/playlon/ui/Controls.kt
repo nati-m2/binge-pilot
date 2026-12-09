@@ -49,7 +49,6 @@ object Ic {
     val Next = build("next", true, 0f, "M15.5 5H18v14h-2.5zM5 5v14l10-7z")
     val Tracks = build("tracks", false, 2f, "M6 4v16M12 4v16M18 4v16", "M3.5 9h5M9.5 15h5M15.5 8h5")
     val More = build("more", true, 0f, circle(5f, 12f, 2f), circle(12f, 12f, 2f), circle(19f, 12f, 2f))
-    val Shuffle = build("shuffle", false, 2f, "M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5")
     val List = build("list", false, 2f, "M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01")
     /** Chapters: a list with a marker on each line. */
     val Chapters = build("chapters", false, 2f, "M10 6h10M10 12h10M10 18h10", "M4 4.5v3l2.5-1.5zM4 10.5v3l2.5-1.5zM4 16.5v3l2.5-1.5z")
@@ -174,7 +173,7 @@ fun LinesDialog(title: String, lines: kotlin.collections.List<String>, onDismiss
 
 /** Pill with a value and a down arrow ("Sort: Title ⌄"). */
 @Composable
-fun DropPill(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, icon: ImageVector? = null) {
+fun DropPill(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
     Surface(
         onClick = onClick,
         modifier = modifier.height(26.dp),
@@ -187,9 +186,8 @@ fun DropPill(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, i
     ) {
         Row(Modifier.fillMaxHeight().padding(horizontal = 11.dp), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-            if (icon != null) Icon(icon, null, Modifier.size(12.dp))
             Text(text, style = Type.Meta.copy(color = Color.Unspecified), maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (icon == null) Icon(Ic.Down, null, Modifier.size(8.dp))
+            Icon(Ic.Down, null, Modifier.size(8.dp))
         }
     }
 }

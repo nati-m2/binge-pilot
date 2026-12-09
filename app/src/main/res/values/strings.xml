@@ -217,7 +217,6 @@
     <string name="night_mode_passthrough">Night mode works only when the audio is decoded on this device (not with passthrough to the receiver).</string>
     <string name="night_mode_note">Night mode: quieter loud scenes and clearer dialogue. Only when the audio is decoded on this device.</string>
     <string name="minutes_n">%1$d min</string>
-    <string name="shuffle">Shuffle</string>
     <string name="profile">Profile (Plex Home)</string>
     <string name="profile_pin">PIN for %1$s</string>
     <string name="profile_wrong_pin">Wrong PIN</string>

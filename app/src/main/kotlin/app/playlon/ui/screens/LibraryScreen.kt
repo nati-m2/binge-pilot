@@ -17,7 +17,6 @@ import app.playlon.LocalContextApp
 import app.playlon.R
 import app.playlon.core.Library
 import app.playlon.core.LibraryType
-import app.playlon.player.PlayerActivity
 import app.playlon.core.Filter
 import app.playlon.core.SortBy
 import app.playlon.core.Item
@@ -148,7 +147,6 @@ fun LibraryScreen(section: Library) {
     val jumpFocus = remember { FocusRequester() }
     // After the card is placed
     LaunchedEffect(jumps) { if (jumps > 0) { kotlinx.coroutines.delay(60); runCatching { jumpFocus.requestFocus() } } }
-    val ctx = androidx.compose.ui.platform.LocalContext.current
     val scope = rememberCoroutineScope()
     fun jumpTo(index: Int) {
         scope.launch {
@@ -175,13 +173,6 @@ fun LibraryScreen(section: Library) {
         Row(Modifier.fillMaxWidth().padding(start = 48.dp, end = 48.dp, top = 2.dp, bottom = 6.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Spacer(Modifier.weight(1f))
-            // Movies in random order, within the current filter
-            if (section.type == LibraryType.Movies && total > 0) DropPill(stringResource(R.string.shuffle), {
-                scope.launch {
-                    runCatching { server.browse(section, 0, total.coerceAtMost(2000), sort, filterOf(filter)).items }
-                        .getOrNull()?.let { all -> PlayerActivity.shuffle(ctx, all.shuffled().map { it.id }) }
-                }
-            }, icon = Ic.Shuffle)
             DropPill(stringResource(R.string.filter_label, filterLabel), { picker = "filter" })
             DropPill(stringResource(R.string.sort_label, stringResource(sorts.firstOrNull { it.first == sort }?.second ?: sorts[0].second)), { picker = "sort" })
         }

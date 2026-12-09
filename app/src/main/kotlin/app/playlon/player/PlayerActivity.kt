@@ -65,8 +65,6 @@ class PlayerActivity : ComponentActivity() {
     private var videoConvert = false
     private var prevEp: Item? = null
     private var nextEp: Item? = null
-    /** Shuffle: the play order (ids); previous/next follow it instead of the season. */
-    private var queue: List<String> = emptyList()
     private var autoSkipped: Long = -1
     // Skip button: the marker it acts on, a running auto-skip countdown, and one the user cancelled
     private var skipMarker: app.playlon.core.Marker? = null
@@ -115,7 +113,6 @@ class PlayerActivity : ComponentActivity() {
 
         val key = intent.getStringExtra(EXTRA_KEY) ?: return finish()
         val offset = intent.getLongExtra(EXTRA_OFFSET, 0)
-        queue = intent.getStringArrayListExtra(EXTRA_QUEUE).orEmpty()
         switchJob = lifecycleScope.launch {
             val m = attempt { server.item(key) }
             if (m == null) { ui.error.value = true; return@launch }
@@ -175,22 +172,16 @@ class PlayerActivity : ComponentActivity() {
             else listOfNotNull(m.title, m.year?.toString()).joinToString(" · ")
         ui.isEpisode.value = m.type == ItemType.Episode
         ui.chapterMarks.value = m.chapters.drop(1).map { it.startMs }
-        val qi = queue.indexOf(m.id)
-        val stepping = m.type == ItemType.Episode || qi >= 0
         ui.buttons.value = buildList {
             // Balanced around Play: episodes list on the left, subtitles on the right
             if (m.type == ItemType.Episode) add(Btn.Episodes)
-            add(Btn.Tracks); if (m.chapters.size > 1) add(Btn.Chapters); if (stepping) add(Btn.Prev)
+            add(Btn.Tracks); if (m.chapters.size > 1) add(Btn.Chapters); if (m.type == ItemType.Episode) add(Btn.Prev)
             add(Btn.Play); add(Btn.Stop)
-            if (stepping) add(Btn.Next)
+            if (m.type == ItemType.Episode) add(Btn.Next)
             add(Btn.Subs)
         }
         ui.currentKey.value = m.id
-        if (qi >= 0) lifecycleScope.launch {
-            val p0 = queue.getOrNull(qi - 1)?.let { attempt { server.item(it) } }
-            val n0 = queue.getOrNull(qi + 1)?.let { attempt { server.item(it) } }
-            if (item?.id == m.id) { prevEp = p0; nextEp = n0 }
-        } else if (m.type == ItemType.Episode) lifecycleScope.launch {
+        if (m.type == ItemType.Episode) lifecycleScope.launch {
             attempt { server.adjacentEpisodes(m) }?.let { (p0, n0) ->
                 if (item?.id == m.id) { prevEp = p0; nextEp = n0 }
             }
@@ -1268,21 +1259,9 @@ class PlayerActivity : ComponentActivity() {
         private const val PREVIEW_SETTLE_MS = 900L
         private const val DEVICE_STEP_MS = 5_000L
 
-        private const val EXTRA_QUEUE = "queue"
-
         fun start(ctx: Context, itemId: String, offsetMs: Long) =
             ctx.startActivity(Intent(ctx, PlayerActivity::class.java)
                 .putExtra(EXTRA_KEY, itemId).putExtra(EXTRA_OFFSET, offsetMs))
-
-        /** Plays [ids] in this order from the first, each from the start. */
-        fun shuffle(ctx: Context, ids: List<String>) {
-            if (ids.isEmpty()) return
-            // Intent extras share a 1MB binder buffer: a few hundred ids is plenty for one evening
-            val q = ArrayList(ids.take(MAX_QUEUE))
-            ctx.startActivity(Intent(ctx, PlayerActivity::class.java)
-                .putExtra(EXTRA_KEY, q[0]).putExtra(EXTRA_OFFSET, 0L).putStringArrayListExtra(EXTRA_QUEUE, q))
-        }
-        private const val MAX_QUEUE = 300
     }
 }
 

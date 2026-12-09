@@ -122,12 +122,6 @@ fun DetailScreen(id: String) {
                         IconAction(Ic.Tracks, { tracks = true })
                         if (m.type == ItemType.Movie) WatchlistAction(m)
                         IconAction(Ic.More, { menu = true })
-                        if (isEpisode) IconAction(Ic.Shuffle, {
-                            scope.launch {
-                                val all = runCatching { server.episodes(m.showId!!) }.getOrNull().orEmpty()
-                                PlayerActivity.shuffle(ctx, all.shuffled().map { it.id })
-                            }
-                        })
                     }
                 }
 

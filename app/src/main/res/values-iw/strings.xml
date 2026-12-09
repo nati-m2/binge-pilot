@@ -215,7 +215,6 @@
     <string name="night_mode_passthrough">מצב לילה עובד רק כשהשמע מפוענח במכשיר (לא ב-passthrough למגבר).</string>
     <string name="night_mode_note">מצב לילה: סצנות רועשות שקטות יותר ודיבור ברור יותר. רק כשהשמע מפוענח במכשיר.</string>
     <string name="minutes_n">%1$d דק\'</string>
-    <string name="shuffle">ערבוב</string>
     <string name="profile">פרופיל (Plex Home)</string>
     <string name="profile_pin">קוד PIN של %1$s</string>
     <string name="profile_wrong_pin">קוד שגוי</string>
