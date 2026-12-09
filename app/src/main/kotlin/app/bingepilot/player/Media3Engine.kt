@@ -229,6 +229,10 @@ class Media3Engine(
                 for (i in 0 until g.length) Log.d(TAG, "video track ${g.getTrackFormat(i).sampleMimeType} ${g.getTrackFormat(i).codecs} " +
                     "${g.getTrackFormat(i).width}x${g.getTrackFormat(i).height} support=${g.getTrackSupport(i)} selected=${g.isTrackSelected(i)}")
             }
+            if (BuildConfig.DEBUG) tracks.groups.filter { it.type == C.TRACK_TYPE_AUDIO }.forEach { g ->
+                for (i in 0 until g.length) g.getTrackFormat(i).let { f -> Log.d(TAG, "audio track group=${g.mediaTrackGroup.id} id=${f.id} " +
+                    "${f.sampleMimeType} lang=${f.language} ch=${f.channelCount} support=${g.getTrackSupport(i)} selected=${g.isTrackSelected(i)}") }
+            }
             followTextTrack(tracks)
         }
         override fun onIsPlayingChanged(isPlaying: Boolean) { if (isPlaying) onEvent(EngineEvent.Playing) }
