@@ -145,6 +145,8 @@ data class Track(
     val external: Boolean = false,
     /** Kept by the server only while it is the selected subtitle (Plex: a downloaded one, tested 2026-12-10). */
     val temporary: Boolean = false,
+    /** Position of the track in the file (0-based, all kinds counted); Matroska track number = this + 1. */
+    val streamIndex: Int? = null,
     val dolbyVision: Boolean = false,
     /** Dolby Vision profile (5, 7, 8...) when known. */
     val dolbyVisionProfile: Int? = null,

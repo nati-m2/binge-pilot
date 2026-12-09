@@ -1,5 +1,8 @@
 package app.bingepilot.plex
 
+import app.bingepilot.core.MkvCues
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
@@ -147,6 +150,21 @@ class PlexServer(
         http.fetchBytes(info.apply(Request.Builder(), token).url(url("/library/parts/$partId/indexes/sd")).get().build())
 
     fun directPlayUrl(partKey: String): String = url(partKey, "X-Plex-Token" to token).toString()
+
+    /** Subtitle line times of Matroska track [trackNumber] from the file's index, by Range requests. */
+    suspend fun fileTimes(partKey: String, trackNumber: Int): List<LongRange>? = withContext(Dispatchers.IO) {
+        val file = url(partKey)
+        runCatching {
+            MkvCues.subtitleTimes({ offset, length ->
+                val req = info.apply(Request.Builder(), token).url(file).header("Range", "bytes=$offset-${offset + length - 1}").build()
+                http.newCall(req).execute().use { r ->
+                    // 200 would be the whole file (Range ignored): never read that
+                    if (r.code != 206) throw PlexException(r.code, "HTTP ${r.code} for a range")
+                    r.body?.bytes() ?: ByteArray(0)
+                }
+            }, trackNumber)
+        }.getOrNull()
+    }
 
     /** Streams through the server (theme songs). */
     fun mediaUrl(path: String): String = url(path, "X-Plex-Token" to token).toString()

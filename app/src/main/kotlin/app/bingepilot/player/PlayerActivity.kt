@@ -29,6 +29,7 @@ import app.bingepilot.core.MarkerType
 import app.bingepilot.core.MediaServer
 import app.bingepilot.core.MediaVersion
 import app.bingepilot.core.PlayState
+import app.bingepilot.core.RefSync
 import app.bingepilot.core.SpeechSync
 import app.bingepilot.core.StreamRequest
 import app.bingepilot.core.StreamSource
@@ -162,6 +163,11 @@ class PlayerActivity : ComponentActivity() {
         // converts on the GPU, smooth at 1080p; Media3 with FFmpeg dropped a third of the frames
         if (kind == EngineKind.Media3 && !videoConvert && (p.video?.bitDepth ?: 8) > 8 && !Caps.decodes10Bit(p.videoCodec)) {
             kind = EngineKind.Vlc; vlcWhy = "10-bit ${p.videoCodec?.uppercase()}"
+        }
+        // AV1 with no hardware decoder: Android's software one declares low levels only, so Media3 drops
+        // even 8-bit 1080p (level 4.0, "unsupported subtype": black picture, Vikings 2026-12-09); VLC's dav1d plays it
+        if (kind == EngineKind.Media3 && !videoConvert && p.videoCodec == "av1" && !Caps.hasHwDecoder("video/av01")) {
+            kind = EngineKind.Vlc; vlcWhy = "AV1, no hardware decoder"
         }
         engineKind = kind
         eng = Engines.create(kind, this, videoHost, config) { e -> if (engine === eng) onEvent(e) }
@@ -531,7 +537,8 @@ class PlayerActivity : ComponentActivity() {
             if (server.features.subtitleSearch) add(PanelItem.Choice(getString(R.string.subs_download), false) { openSubSearch(app.prefs.subLang) })
             if (engine?.canDelaySubtitles == true) {
                 add(PanelItem.Choice(getString(R.string.sub_delay), false) { openDelay() })
-                add(PanelItem.Choice(getString(R.string.sync_auto), false) { autoSync() })
+                // Only with a subtitle inside the file to sync against (user's call, 2026-12-09)
+                if (syncRefs().isNotEmpty()) add(PanelItem.Choice(getString(R.string.sync_auto), false) { autoSync() })
             }
             add(PanelItem.Choice(getString(R.string.subs_prev), false) { cycleSub(-1) })
             add(PanelItem.Choice(getString(R.string.subs_next), false) { cycleSub(1) })
@@ -589,7 +596,16 @@ class PlayerActivity : ComponentActivity() {
         }
     }
 
+    /** Subtitles inside the file to sync against (none: no auto sync). */
+    private fun syncRefs(): List<Track> {
+        val p = part ?: return emptyList()
+        val audioLang = p.audio.firstOrNull { it.selected }?.languageCode ?: p.audio.firstOrNull()?.languageCode
+        return RefSync.references(p, audioLang)
+    }
+
     /**
+     * Sync the selected (downloaded) subtitle against a subtitle inside the file ([RefSync]); only line
+     * times are compared, read from the file's index ([MediaServer.subtitleTimes]): no server work, ~1s.
      * [check]: started by itself after a download; a file already in time ([SpeechSync.inSync])
      * is left as it is. [fileUrl]: the file just added, before the engine reports it.
      */
@@ -597,63 +613,55 @@ class PlayerActivity : ComponentActivity() {
         if (syncJob?.isActive == true) return
         val m = item ?: return; val p = part ?: return; val eng = engine ?: return
         if (ui.panel.value == "submenu") closePanel()
+        val refs = syncRefs()
+        if (refs.isEmpty()) { if (!check) syncNotice(getString(R.string.sync_failed), failed = true); return }
         // Needs the subtitle as a file from the server (downloaded or side file), not one inside the video
         // The engine knows its side file; otherwise match server and engine tracks
         val url = fileUrl ?: eng.selectedSubtitleUrl ?: pairs(serverSubs(p), eng.subtitleTracks)
             .firstOrNull { it.second.id == ui.subId.value }?.first?.takeIf { it.external }?.let { server.subtitleUrl(it) }
         if (url == null) { syncNotice(getString(R.string.sync_need_external), failed = true); return }
-        val dur = p.durationMs ?: 0L
-        if (dur < 4 * 60_000) { syncNotice(getString(R.string.sync_failed), failed = true); return }
         syncJob = lifecycleScope.launch {
-            val running = if (check) R.string.sync_checking else R.string.sync_running
-            ui.syncStatus.value = getString(running, 0); ui.syncFailed.value = false
-            var last: LongArray? = null
+            ui.syncStatus.value = getString(if (check) R.string.sync_ref_checking else R.string.sync_ref_running,
+                refs.first().language ?: refs.first().languageCode ?: "")
+            ui.syncFailed.value = false
             val started = System.currentTimeMillis()
-            var applied = false
+            var res: RefSync.Result? = null
+            var cues: List<LongRange> = emptyList()
             try {
-                                // The server keeps one downloaded subtitle per item: if this one was replaced
+                // The server keeps one downloaded subtitle per item: if this one was replaced
                 // meanwhile, take the one it has selected now
                 val text = withContext(Dispatchers.IO) { runCatching { java.net.URL(url).readText() }.getOrNull() }
                     ?: attempt { server.item(m.id) }?.version?.subtitles?.firstOrNull { it.external && it.selected }
                         ?.let { server.subtitleUrl(it) }
                         ?.let { u -> withContext(Dispatchers.IO) { runCatching { java.net.URL(u).readText() }.getOrNull() } }
                     ?: error("subtitle file not found")
-                val cues = SpeechSync.cueTimes(text)
+                cues = SpeechSync.cueTimes(text)
                 if (cues.size < 20) error("too few line times in the subtitle (${cues.size})")
-                val sync = SpeechSync.Sections(cues)
-                // Start a little before the viewer, so their part is fixed first
-                val from = (eng.timeMs - 2 * 60_000).coerceAtLeast(0)
-                SubSync.listen(this@PlayerActivity, server, m, dur, from, onHeard = { heard ->
-                    withContext(Dispatchers.Main) {
-                        if (item?.id != m.id || engine !== eng) return@withContext
-                        val pct = (heard * 100 / dur).toInt().coerceIn(0, 100)
-                        ui.syncStatus.value = if (applied) getString(R.string.sync_progress, pct, delayText(ui.subTotalMs()))
-                            else getString(running, pct)
-                    }
-                }) { map, heard, final ->
-                    val offs = withContext(Dispatchers.Default) { sync.update(map, final) }
-                    withContext(Dispatchers.Main) {
-                        if (item?.id != m.id || engine !== eng) return@withContext
-                        val pct = (heard * 100 / dur).toInt().coerceIn(0, 100)
-                        if (offs != null) { applySections(eng, cues, offs); applied = true; last = offs }
-                        ui.syncStatus.value = if (applied) getString(R.string.sync_progress, pct, delayText(ui.subTotalMs()))
-                            else getString(running, pct)
-                    }
+                // First reference that has enough lines and matches; at most three tries
+                for (ref in refs.take(3)) {
+                    val times = server.subtitleTimes(p, ref) ?: continue
+                    if (times.size < 100 || times.size < cues.size / 2) continue
+                    res = withContext(Dispatchers.Default) { RefSync.align(cues, times) } ?: continue
+                    if (BuildConfig.DEBUG) android.util.Log.d("BingePilot", "ref sync: track ${ref.streamIndex} ${ref.languageCode} " +
+                        "(${times.size} lines) ratio ${res.ratio} score ${"%.2f".format(res.score)} z ${"%.1f".format(res.z)}")
+                    break
                 }
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
                 android.util.Log.w("BingePilot", "auto sync failed: $e")
             }
-            if (BuildConfig.DEBUG) android.util.Log.d("BingePilot", "auto sync applied=$applied in ${System.currentTimeMillis() - started}ms, offsets ${last?.joinToString()}")
+            if (BuildConfig.DEBUG) android.util.Log.d("BingePilot", "auto sync ${res != null} in ${System.currentTimeMillis() - started}ms")
             if (item?.id != m.id || engine !== eng) return@launch
-            val inSync = check && last?.let { SpeechSync.inSync(it) } == true
-            if (inSync) { ui.syncBreaks.value = null; eng.setSubtitleSections(null) } // keep the file's own timing
+            val offs = res?.offsets
+            val inSync = offs != null && SpeechSync.inSync(offs)
+            if (offs != null && !(check && inSync)) applySections(eng, cues, offs)
+            if (check && inSync) { ui.syncBreaks.value = null; eng.setSubtitleSections(null) } // keep the file's own timing
             syncNotice(when {
                 inSync -> getString(R.string.sync_in_time)
-                applied -> getString(R.string.sync_done, delayText(ui.subTotalMs()))
+                offs != null -> getString(R.string.sync_done, delayText(ui.subTotalMs()))
                 else -> getString(R.string.sync_failed)
-            }, failed = !applied && !inSync)
+            }, failed = offs == null)
             if (ui.panel.value == "subdelay") ui.panelItems.value = delayItems()
         }
     }
@@ -761,7 +769,7 @@ class PlayerActivity : ComponentActivity() {
             if (!quiet && ui.panel.value == "subsearch") closePanel()
             refreshTracks()
             // Setting: check the new file against the speech; it is synced only if it is off
-            if (url != null && app.prefs.syncAfterDownload && eng.canDelaySubtitles) autoSync(check = true, fileUrl = url)
+            if (url != null && app.prefs.syncAfterDownload && eng.canDelaySubtitles && syncRefs().isNotEmpty()) autoSync(check = true, fileUrl = url)
         }
     }
 

@@ -63,6 +63,11 @@ interface MediaServer {
     suspend fun downloadSubtitle(item: Item, result: SubtitleResult): Track? = null
     /** URL of an external subtitle track (one added after [stream] was made). */
     fun subtitleUrl(track: Track): String? = null
+    /**
+     * Line times (ms) of a subtitle inside the file, without fetching the file ([MkvCues]: Matroska only),
+     * for sync against it ([RefSync]). Null: not readable this way.
+     */
+    suspend fun subtitleTimes(version: MediaVersion, track: Track): List<LongRange>? = null
 
     // URLs
 

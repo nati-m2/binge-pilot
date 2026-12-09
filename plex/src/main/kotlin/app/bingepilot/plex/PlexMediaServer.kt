@@ -76,6 +76,13 @@ class PlexMediaServer(
         return null
     }
 
+    override suspend fun subtitleTimes(version: MediaVersion, track: Track): List<LongRange>? {
+        if (track.external || version.container?.lowercase() != "mkv") return null
+        val part = version.ref ?: return null
+        val number = (track.streamIndex ?: return null) + 1
+        return api.fileTimes(part, number)
+    }
+
     override fun subtitleUrl(track: Track) =
         api.url("/library/streams/${track.id}", "X-Plex-Token" to api.token).toString()
 
@@ -195,6 +202,7 @@ private fun Stream.toTrack(): Track? {
         codec = codec, language = language, languageCode = languageCode, title = title,
         label = extendedDisplayTitle ?: displayTitle, channels = channels, profile = profile,
         selected = selected, default = default, forced = forced, external = isExternal, temporary = transient == "1",
+        streamIndex = index,
         dolbyVision = doviPresent, dolbyVisionProfile = doviProfile, dolbyVisionCompat = doviCompat, colorTransfer = colorTrc, bitDepth = bitDepth, frameRate = frameRate,
     )
 }

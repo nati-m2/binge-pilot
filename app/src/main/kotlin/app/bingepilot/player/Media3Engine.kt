@@ -210,7 +210,13 @@ class Media3Engine(
             if (v.width > 0 && v.height > 0) frame.setAspectRatio(v.width * v.pixelWidthHeightRatio / v.height)
         }
         override fun onCues(cueGroup: CueGroup) { if (manualId == null) show(cueGroup.cues) }
-        override fun onTracksChanged(tracks: Tracks) = followTextTrack(tracks)
+        override fun onTracksChanged(tracks: Tracks) {
+            if (BuildConfig.DEBUG) tracks.groups.filter { it.type == C.TRACK_TYPE_VIDEO }.forEach { g ->
+                for (i in 0 until g.length) Log.d(TAG, "video track ${g.getTrackFormat(i).sampleMimeType} ${g.getTrackFormat(i).codecs} " +
+                    "${g.getTrackFormat(i).width}x${g.getTrackFormat(i).height} support=${g.getTrackSupport(i)} selected=${g.isTrackSelected(i)}")
+            }
+            followTextTrack(tracks)
+        }
         override fun onIsPlayingChanged(isPlaying: Boolean) { if (isPlaying) onEvent(EngineEvent.Playing) }
         override fun onAudioSessionIdChanged(audioSessionId: Int) { applyNight() }
         override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {

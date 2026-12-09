@@ -194,6 +194,8 @@
     <string name="sub_delay_hint">‹ › 0.1s (hold to go faster) · later: right · OK or Back to close</string>
     <string name="sync_auto">Auto sync</string>
     <string name="sync_running">Syncing… %1$d%%</string>
+    <string name="sync_ref_running">Syncing to the built-in subtitle (%1$s)…</string>
+    <string name="sync_ref_checking">Checking against the built-in subtitle (%1$s)…</string>
     <string name="sync_failed">Auto sync failed</string>
     <string name="sync_need_external">Auto sync works on a downloaded subtitle (a file from the server)</string>
     <string name="sync_progress">Syncing… %1$d%% · %2$s</string>

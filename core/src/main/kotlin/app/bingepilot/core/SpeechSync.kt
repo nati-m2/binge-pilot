@@ -282,7 +282,7 @@ private class Biquad(private val b0: Double, private val b1: Double, private val
 }
 
 /** In-place radix-2 complex FFT; [re]/[im] size must be a power of two. Inverse is scaled by 1/n. */
-private object Fft {
+internal object Fft {
     fun transform(re: DoubleArray, im: DoubleArray, inverse: Boolean) {
         val n = re.size
         var j = 0
