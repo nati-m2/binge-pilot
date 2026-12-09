@@ -39,6 +39,8 @@ import androidx.media3.exoplayer.analytics.AnalyticsListener
 import androidx.media3.exoplayer.audio.AudioRendererEventListener
 import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
 import io.github.anilbeesetti.nextlib.media3ext.ffdecoder.FfmpegAudioRenderer
+import io.github.anilbeesetti.nextlib.media3ext.ffdecoder.FfmpegVideoRenderer
+import androidx.media3.exoplayer.video.VideoRendererEventListener
 import io.github.anilbeesetti.nextlib.media3ext.ffdecoder.FfmpegLibrary
 import androidx.media3.extractor.DefaultExtractorsFactory
 import androidx.media3.extractor.text.CuesWithTiming
@@ -130,6 +132,17 @@ class Media3Engine(
                 super.buildAudioRenderers(context, extensionRendererMode, mediaCodecSelector, enableDecoderFallback,
                     audioSink, eventHandler, eventListener, out)
                 out.add(FfmpegAudioRenderer(eventHandler, eventListener, audioSink))
+            }
+
+            // FFmpeg video after the hardware decoders: AV1 (dav1d) on devices without AV1 hardware.
+            // Android's own software AV1 declares low levels only, so Media3 dropped 1080p (black picture)
+            override fun buildVideoRenderers(context: Context, extensionRendererMode: Int, mediaCodecSelector: MediaCodecSelector,
+                                             enableDecoderFallback: Boolean, eventHandler: Handler,
+                                             eventListener: VideoRendererEventListener, allowedVideoJoiningTimeMs: Long,
+                                             out: ArrayList<Renderer>) {
+                super.buildVideoRenderers(context, extensionRendererMode, mediaCodecSelector, enableDecoderFallback,
+                    eventHandler, eventListener, allowedVideoJoiningTimeMs, out)
+                out.add(FfmpegVideoRenderer(allowedVideoJoiningTimeMs, eventHandler, eventListener, MAX_DROPPED_FRAMES))
             }
         }.setEnableDecoderFallback(true)
 
@@ -528,6 +541,8 @@ class Media3Engine(
 
     companion object {
         private const val TAG = "Media3Engine"
+        /** Dropped frames in a row before the video renderer reports them (Media3's own default). */
+        private const val MAX_DROPPED_FRAMES = 50
 
         /** Whether Media3 can decode this server audio codec: Android's decoders, else FFmpeg. */
         fun canDecodeAudio(codec: String?): Boolean {

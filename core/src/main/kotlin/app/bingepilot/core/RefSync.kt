@@ -228,6 +228,38 @@ object RefSync {
         return out.filter { it.last > it.first }.sortedBy { it.first }
     }
 
+    /**
+     * [text] with each line moved by its offset: [offsets] belong to [cues] ([cueTimes] of the same text);
+     * a line between two cues takes the nearest one's. Same format back (SRT/WebVTT or ASS).
+     */
+    fun shift(text: String, cues: List<LongRange>, offsets: LongArray): String {
+        if (cues.isEmpty()) return text
+        val starts = LongArray(cues.size) { cues[it].first }
+        fun off(t: Long): Long {
+            val i = starts.binarySearch(t).let { if (it >= 0) it else -it - 1 }
+            val k = when { i <= 0 -> 0; i >= starts.size -> starts.size - 1
+                t - starts[i - 1] <= starts[i] - t -> i - 1; else -> i }
+            return offsets[k]
+        }
+        fun two(v: Long) = v.toString().padStart(2, '0')
+        val arrow = Regex("""(?:(\d+):)?(\d{2}):(\d{2})([,.])(\d{1,3})(\s*-->\s*)(?:(\d+):)?(\d{2}):(\d{2})[,.](\d{1,3})""")
+        if (arrow.containsMatchIn(text)) return arrow.replace(text) { m ->
+            val g = m.groupValues
+            val a = ms(g[1], g[2], g[3], g[5]); val b = ms(g[7], g[8], g[9], g[10]); val o = off(a)
+            fun fmt(t: Long): String { val v = maxOf(0L, t + o)
+                return "${two(v / 3_600_000)}:${two(v / 60_000 % 60)}:${two(v / 1000 % 60)}${g[4]}${(v % 1000).toString().padStart(3, '0')}" }
+            fmt(a) + g[6] + fmt(b)
+        }
+        val ass = Regex("""^(Dialogue:\s*[^,]*,)(\d+):(\d{2}):(\d{2})\.(\d{1,3}),(\d+):(\d{2}):(\d{2})\.(\d{1,3}),""", RegexOption.MULTILINE)
+        return ass.replace(text) { m ->
+            val g = m.groupValues
+            val a = ms(g[2], g[3], g[4], g[5]); val b = ms(g[6], g[7], g[8], g[9]); val o = off(a)
+            fun fmt(t: Long): String { val v = maxOf(0L, t + o)
+                return "${v / 3_600_000}:${two(v / 60_000 % 60)}:${two(v / 1000 % 60)}.${two(v % 1000 / 10)}" }
+            "${g[1]}${fmt(a)},${fmt(b)},"
+        }
+    }
+
     private fun ms(h: String, m: String, s: String, frac: String): Long {
         val f = frac.padEnd(3, '0').take(3).toLong()
         return (((h.toLongOrNull() ?: 0) * 60 + m.toLong()) * 60 + s.toLong()) * 1000 + f

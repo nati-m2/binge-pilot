@@ -52,6 +52,17 @@ class RefSyncTest {
         assertEquals(listOf(4856L..8295L), RefSync.cueTimes(vtt))
     }
 
+    @Test fun shiftMovesEachLineByItsOffset() {
+        val srt = "1\n00:00:04,856 --> 00:00:08,295\nA\n\n2\n01:02:03,500 --> 01:02:04,000\nB\n"
+        val out = RefSync.shift(srt, RefSync.cueTimes(srt), longArrayOf(-4_000, 1_250))
+        assertEquals(listOf(856L..4295L, 3_724_750L..3_725_250L), RefSync.cueTimes(out))
+        assertTrue("\nA\n" in out && "\nB\n" in out)
+        val ass = "[Events]\nDialogue: 0,0:00:04.85,0:00:08.29,Default,,0,0,0,,Hi\n"
+        assertEquals(listOf(14850L..18290L), RefSync.cueTimes(RefSync.shift(ass, RefSync.cueTimes(ass), longArrayOf(10_000))))
+        val vtt = "WEBVTT\n\n00:04.856 --> 00:08.295\nA\n"
+        assertEquals(listOf(0L..3295L), RefSync.cueTimes(RefSync.shift(vtt, RefSync.cueTimes(vtt), longArrayOf(-5_000))))
+    }
+
     @Test fun inSyncNeedsNearlyEveryLine() {
         assertTrue(RefSync.inSync(LongArray(100) { if (it < 95) 100L else 5000L }))
         assertTrue(!RefSync.inSync(LongArray(100) { if (it < 80) 0L else 2000L }))

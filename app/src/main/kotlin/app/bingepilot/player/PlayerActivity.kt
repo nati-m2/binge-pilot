@@ -163,11 +163,6 @@ class PlayerActivity : ComponentActivity() {
         if (kind == EngineKind.Media3 && !videoConvert && (p.video?.bitDepth ?: 8) > 8 && !Caps.decodes10Bit(p.videoCodec)) {
             kind = EngineKind.Vlc; vlcWhy = "10-bit ${p.videoCodec?.uppercase()}"
         }
-        // AV1 with no hardware decoder: Android's software one declares low levels only, so Media3 drops
-        // even 8-bit 1080p (level 4.0, "unsupported subtype": black picture, Vikings 2026-12-09); VLC's dav1d plays it
-        if (kind == EngineKind.Media3 && !videoConvert && p.videoCodec == "av1" && !Caps.hasHwDecoder("video/av01")) {
-            kind = EngineKind.Vlc; vlcWhy = "AV1, no hardware decoder"
-        }
         engineKind = kind
         eng = Engines.create(kind, this, videoHost, config) { e -> if (engine === eng) onEvent(e) }
         engine = eng
@@ -433,7 +428,7 @@ class PlayerActivity : ComponentActivity() {
     private fun selectSub(id: Int) {
         val eng = engine ?: return
         stopSync() // its offsets belong to the subtitle on screen now
-        ui.syncBreaks.value = null
+        ui.syncBreaks.value = null; shiftedFrom = null
         eng.selectSubtitle(id)
         ui.subId.value = id
         val p = part ?: return
@@ -458,6 +453,7 @@ class PlayerActivity : ComponentActivity() {
         val eng = engine ?: return
         stopSync()
         ui.syncBreaks.value = null; eng.setSubtitleSections(null)
+        shiftedFrom?.let { eng.addSubtitle(it, select = true) }; shiftedFrom = null
         ui.subDelayMs.value = 0; eng.setSubtitleDelay(0)
         ui.panelItems.value = delayItems()
     }
@@ -626,10 +622,11 @@ class PlayerActivity : ComponentActivity() {
             val started = System.currentTimeMillis()
             var res: RefSync.Result? = null
             var cues: List<LongRange> = emptyList()
+            var text = ""
             try {
                 // The server keeps one downloaded subtitle per item: if this one was replaced
                 // meanwhile, take the one it has selected now
-                val text = withContext(Dispatchers.IO) { runCatching { java.net.URL(url).readText() }.getOrNull() }
+                text = withContext(Dispatchers.IO) { runCatching { java.net.URL(url).readText() }.getOrNull() }
                     ?: attempt { server.item(m.id) }?.version?.subtitles?.firstOrNull { it.external && it.selected }
                         ?.let { server.subtitleUrl(it) }
                         ?.let { u -> withContext(Dispatchers.IO) { runCatching { java.net.URL(u).readText() }.getOrNull() } }
@@ -654,7 +651,7 @@ class PlayerActivity : ComponentActivity() {
             if (item?.id != m.id || engine !== eng) return@launch
             val offs = res?.offsets
             val inSync = offs != null && RefSync.inSync(offs)
-            if (offs != null && !(check && inSync)) applySections(eng, cues, offs)
+            if (offs != null && !(check && inSync)) applySections(eng, cues, offs, text, url)
             if (check && inSync) { ui.syncBreaks.value = null; eng.setSubtitleSections(null) } // keep the file's own timing
             syncNotice(when {
                 inSync -> getString(R.string.sync_in_time)
@@ -680,8 +677,15 @@ class PlayerActivity : ComponentActivity() {
     /** "-3.768s", kept left to right inside Hebrew text. */
     private fun delayText(ms: Long) = "\u2066%+.3fs\u2069".format(ms / 1000f)
 
-    /** Offsets per line -> breakpoints for the engine; an engine that cannot do sections gets the offset here. */
-    private fun applySections(eng: PlaybackEngine, cues: List<LongRange>, offs: LongArray) {
+    /** The subtitle's own file while a shifted copy of it is shown (engines without sections). */
+    private var shiftedFrom: String? = null
+
+    /**
+     * Offsets per line -> breakpoints for the engine. An engine that cannot do sections (VLC) gets a copy
+     * of the subtitle with the times moved: a negative delay of 44s made VLC buffer that long first,
+     * a frozen picture for ~40s (Vikings, 2026-12-09).
+     */
+    private fun applySections(eng: PlaybackEngine, cues: List<LongRange>, offs: LongArray, text: String, url: String) {
         val breaks = mutableListOf<Pair<Long, Long>>()
         cues.forEachIndexed { i, c -> if (breaks.lastOrNull()?.second != offs[i]) breaks += c.first to offs[i] }
         if (BuildConfig.DEBUG) android.util.Log.d("BingePilot", "sync sections " + breaks.filterIndexed { i, b -> i == 0 ||
@@ -691,10 +695,15 @@ class PlayerActivity : ComponentActivity() {
             ui.syncBreaks.value = breaks
             if (ui.subDelayMs.value != 0L) { ui.subDelayMs.value = 0; eng.setSubtitleDelay(0) }
         } else {
-            ui.syncBreaks.value = null
-            val pos = eng.timeMs
-            val near = cues.indices.minByOrNull { kotlin.math.abs(cues[it].first + offs[it] - pos) } ?: return
-            ui.subDelayMs.value = offs[near]; eng.setSubtitleDelay(offs[near])
+            val ext = when { text.trimStart().startsWith("WEBVTT") -> "vtt"; "[Script Info]" in text || "\nDialogue:" in text -> "ass"; else -> "srt" }
+            val dir = java.io.File(cacheDir, "synced").apply { mkdirs(); listFiles()?.forEach { it.delete() } }
+            // A new name each time: VLC adds every file as another track
+            val f = java.io.File(dir, "sync-${System.currentTimeMillis()}.$ext")
+            f.writeText(RefSync.shift(text, cues, offs))
+            shiftedFrom = shiftedFrom ?: url
+            eng.addSubtitle(android.net.Uri.fromFile(f).toString(), select = true)
+            ui.syncBreaks.value = breaks
+            if (ui.subDelayMs.value != 0L) { ui.subDelayMs.value = 0; eng.setSubtitleDelay(0) }
         }
         if (ui.panel.value == "subdelay") ui.panelItems.value = delayItems()
     }
@@ -749,7 +758,7 @@ class PlayerActivity : ComponentActivity() {
         val m = item ?: return
         if (subBusy) return
         subBusy = true
-        stopSync(); ui.syncBreaks.value = null
+        stopSync(); ui.syncBreaks.value = null; shiftedFrom = null
         if (!quiet) { subStatus = getString(R.string.sub_downloading); buildSubPanel() }
         lifecycleScope.launch {
             val t = attempt { server.downloadSubtitle(m, r) }
@@ -936,7 +945,7 @@ class PlayerActivity : ComponentActivity() {
         countdownFor = -1; cancelledFor = -1; skipMarker = null; ui.skipLeft.value = null
         prevEp = null; nextEp = null
         ui.skip.value = null; ui.panel.value = null; ui.error.value = false
-        ui.timeMs.value = 0; ui.subDelayMs.value = 0; ui.syncBreaks.value = null; ui.playing.value = false
+        ui.timeMs.value = 0; ui.subDelayMs.value = 0; ui.syncBreaks.value = null; shiftedFrom = null; ui.playing.value = false
         syncJob?.cancel(); ui.syncStatus.value = null
         seekTarget = null
         switchJob = lifecycleScope.launch {
