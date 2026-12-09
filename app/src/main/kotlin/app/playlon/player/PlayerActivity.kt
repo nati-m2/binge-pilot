@@ -1,5 +1,6 @@
 package app.playlon.player
 
+import app.playlon.data.WatchNext
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
@@ -1182,6 +1183,8 @@ class PlayerActivity : ComponentActivity() {
     override fun onDestroy() {
         stopTranscodeAsync()
         engine?.let { report(PlayState.Stopped, posMs) }
+        // The TV's Play Next row follows what was just watched (after the server has the position)
+        if (isFinishing) window.decorView.postDelayed({ WatchNext.refresh(app, applicationContext) }, 0)
         dropPreviews()
         releasePlayer()
         DisplayMode.reset(this)

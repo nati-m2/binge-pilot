@@ -1,5 +1,6 @@
 package app.playlon.ui.screens
 
+import app.playlon.data.WatchNext
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -50,6 +51,7 @@ private data class HomeData(val sections: List<Library>, val rows: List<Pair<Str
 @Composable
 fun HomeScreen() {
     val app = LocalContextApp()
+    val ctxApp = androidx.compose.ui.platform.LocalContext.current.applicationContext
     val nav = LocalNav.current
     var reload by remember { mutableIntStateOf(0) }
     val tick = resumeTick()
@@ -65,6 +67,8 @@ fun HomeScreen() {
         coroutineScope {
             // On Deck is server-wide: drop items from hidden libraries
             val deck = async { server.continueWatching().filter { it.libraryId == null || it.libraryId in keys } }
+            // The TV's home screen gets the same list
+            WatchNext.post(app, ctxApp, deck.await())
             val recent = sections.map { s -> async { recentFmt.format(s.title) to server.recentlyAdded(s) } }
             HomeData(entries, listOf(continueLabel to deck.await()) + recent.awaitAll())
         }

@@ -1,5 +1,6 @@
 package app.playlon.ui
 
+import app.playlon.data.WatchNext
 import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -33,6 +34,7 @@ fun signOut(ctx: Context, nav: Nav) {
     val app = ctx.app
     app.theme.stop()
     app.tokens.clear()
+    WatchNext.clear(ctx)
     app.prefs.clearServer()
     app.disconnect()
     SingletonImageLoader.get(ctx).memoryCache?.clear()

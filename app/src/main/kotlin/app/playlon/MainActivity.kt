@@ -1,5 +1,6 @@
 package app.playlon
 
+import app.playlon.data.WatchNext
 import android.content.Context
 import android.media.AudioManager
 import android.os.Bundle
@@ -39,6 +40,11 @@ class MainActivity : ComponentActivity() {
                     if (BuildConfig.DEBUG && start != Screen.Login) intent.getStringExtra("test_play")?.let {
                         PlayerActivity.start(this@MainActivity, it, intent.getLongExtra("test_offset", 0))
                         intent.removeExtra("test_play")
+                    }
+                    // From the Play Next row on the TV's home screen
+                    if (start != Screen.Login) intent.getStringExtra(WatchNext.EXTRA_PLAY)?.let {
+                        PlayerActivity.start(this@MainActivity, it, intent.getLongExtra(WatchNext.EXTRA_OFFSET, 0))
+                        intent.removeExtra(WatchNext.EXTRA_PLAY)
                     }
                 }
                 val s = start
