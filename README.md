@@ -1,6 +1,8 @@
 # Binge Pilot
 
-A light Plex client for Android TV, built for the **NVIDIA Shield 2019 (2GB RAM)**.
+A light Plex client for **Android TV / Google TV** (Android 11 or newer). It runs on any Android TV device: tested on an NVIDIA Shield 2019 (2GB RAM) and a CHiQ TV, and tuned to stay light on low-memory boxes.
+
+**Install:** download the APK from [Releases](https://github.com/nati-m2/binge-pilot/releases) and sideload it (for example `adb install binge-pilot-0.1.0.apk`, or with a file manager on the TV).
 Package: `app.bingepilot` (renamed from `app.playlon` on 2026-12-09; folder `binge-pilot`).
 
 It shows **only your own content**: no Discover, no free movies or Live TV from Plex, and no streaming-service suggestions. The Watchlist is the only exception, and items not on your server show "Not in library". Playback is **home network only**: local connections only, with no relay.
@@ -75,7 +77,7 @@ Tested against an embedded reference subtitle: 83% of lines land within 0.3s. Co
 | `docs/` | `SPEC.md` (open work), `SPEC2.md` (future), `TRANSLATIONS.md`, mockups. |
 | `scripts/` | `install.ps1` (build, keep, install over ADB), `make_icons.py`. |
 
-**Stack:** Kotlin 2.2, AGP 8.13, minSdk 30, compile/target 36. Libraries: Compose for TV, Media3 1.11 + NextLib FFmpeg, libVLC 3.7, OkHttp, kotlinx.serialization, Coil 3. The build is 32-bit only (`armeabi-v7a`), because the Shield runs 32-bit apps.
+**Stack:** Kotlin 2.2, AGP 8.13, minSdk 30, compile/target 36. Libraries: Compose for TV, Media3 1.11 + NextLib FFmpeg, libVLC 3.7, OkHttp, kotlinx.serialization, Coil 3. The build is 32-bit (`armeabi-v7a`), which most Android TV devices run (the Shield runs only 32-bit apps); a device that is 64-bit only would need an `arm64-v8a` build.
 
 **Memory budget:** under 120MB PSS while browsing and 160MB while playing. To stay there:
 
@@ -88,10 +90,10 @@ Tested against an embedded reference subtitle: 83% of lines land within 0.3s. Co
 Requirements:
 
 - Android Studio, for the SDK and JBR.
-- On the Shield: Developer options → **Network debugging** on.
+- On the TV: Developer options → **Network debugging** (Shield) or **Wireless debugging** (Android 11+: pair once with `adb pair`).
 
 ```bat
-install.bat                 :: build debug, install on the Shield, launch
+install.bat                 :: build debug, install on the TV, launch
 install.bat -Release        :: R8 build, closest to real memory use
 install.bat -List           :: builds kept in dist\
 install.bat -Apk dist\<file>.apk
@@ -101,7 +103,7 @@ install.bat -Mem            :: app memory (PSS) while running
 install.bat -Device 192.168.0.20
 ```
 
-Each build is kept in `dist\` with a timestamp. The version code comes from the time, and installs use `-r -d`, so going back to an older build works. The first time, accept the ADB prompt on the TV.
+Each build is kept in `dist\` with a timestamp. The version code is the build time in minutes, so every new build installs over the last one. Installs use `-r -d`, so going back to an older debug build works. The first time, accept the ADB prompt on the TV.
 
 Tests (no Android needed):
 
