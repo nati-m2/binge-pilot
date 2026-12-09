@@ -73,6 +73,9 @@ class PlexServer(
         get(url("/library/all", "guid" to guid), 0, 1).metadata.firstOrNull()
 
     /** Library titles like this one (Plex's "More like this"). */
+    suspend fun search(query: String, limit: Int): List<Hub> =
+        get(url("/hubs/search", "query" to query, "limit" to limit, "includeCollections" to 0)).hubs
+
     suspend fun similar(ratingKey: String, count: Int): List<Metadata> =
         get(url("/library/metadata/$ratingKey/similar", "count" to count)).metadata
 

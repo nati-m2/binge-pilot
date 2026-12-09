@@ -227,6 +227,9 @@ private fun HomeHeader(interactive: Boolean) {
             if (open) ServerDialog { open = false }
             Spacer(Modifier.width(10.dp))
         }
+        IconAction(Ic.Search, { nav.push(Screen.Search) },
+            Modifier.focusProperties { canFocus = interactive })
+        Spacer(Modifier.width(18.dp))
         IconAction(Ic.Settings, { nav.push(Screen.Settings) },
             Modifier.focusProperties { canFocus = interactive })
         Spacer(Modifier.width(18.dp))

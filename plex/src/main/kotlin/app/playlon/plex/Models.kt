@@ -88,6 +88,8 @@ data class Hub(
     val key: String? = null,
     val size: Int = 0,
     @SerialName("Metadata") val metadata: List<Metadata> = emptyList(),
+    /** Tags in search hubs (actors, genres...); kept loose, their fields differ by hub. */
+    @SerialName("Directory") val directories: List<kotlinx.serialization.json.JsonObject> = emptyList(),
 )
 
 @Serializable

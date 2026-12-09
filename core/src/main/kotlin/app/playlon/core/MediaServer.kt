@@ -31,6 +31,9 @@ interface MediaServer {
     /** Every episode of a show, in order. */
     suspend fun episodes(showId: String): List<Item>
 
+    /** Titles, episodes and people matching [query], from this server's libraries only. */
+    suspend fun search(query: String, limit: Int = 20): SearchResults = SearchResults()
+
     /** Titles like this movie or show, from this server's libraries (empty when unknown). */
     suspend fun similar(id: String, limit: Int = 20): List<Item> = emptyList()
 
@@ -108,6 +111,16 @@ data class SubtitleResult(
     val score: Int = 0,
     val hearingImpaired: Boolean = false,
 )
+
+/** A search, by kind. [people] ids filter a library ([Filter.Person]). */
+data class SearchResults(
+    val movies: List<Item> = emptyList(),
+    val shows: List<Item> = emptyList(),
+    val episodes: List<Item> = emptyList(),
+    val people: List<Tag> = emptyList(),
+) {
+    val isEmpty get() = movies.isEmpty() && shows.isEmpty() && episodes.isEmpty() && people.isEmpty()
+}
 
 enum class ListKind { Watchlist, Favorites }
 

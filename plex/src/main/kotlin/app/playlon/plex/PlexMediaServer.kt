@@ -29,6 +29,16 @@ class PlexMediaServer(
     override suspend fun recentlyAdded(library: Library, limit: Int) = api.recentlyAdded(library.id, limit).map { it.toItem() }
     override suspend fun item(id: String) = api.metadata(id, markers = true)?.toItem()
     override suspend fun children(id: String) = api.children(id).map { it.toItem() }
+    override suspend fun search(query: String, limit: Int): SearchResults {
+        val hubs = api.search(query, limit).associateBy { it.type }
+        fun items(type: String) = hubs[type]?.metadata.orEmpty().map { it.toItem() }
+        val people = hubs["actor"]?.directories.orEmpty().mapNotNull { o ->
+            fun str(k: String) = (o[k] as? kotlinx.serialization.json.JsonPrimitive)?.content
+            val name = str("tag") ?: return@mapNotNull null
+            Tag(str("id"), name, null, str("thumb"))
+        }
+        return SearchResults(items("movie"), items("show"), items("episode"), people)
+    }
     override suspend fun similar(id: String, limit: Int) = api.similar(id, limit).map { it.toItem() }
     override suspend fun episodes(showId: String) = api.allLeaves(showId).map { it.toItem() }
 

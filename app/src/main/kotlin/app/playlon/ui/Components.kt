@@ -259,11 +259,11 @@ fun SimilarRow(items: List<Item>, modifier: Modifier = Modifier) {
 }
 
 @Composable
-fun CastRow(roles: List<Tag>, modifier: Modifier = Modifier) {
+fun CastRow(roles: List<Tag>, modifier: Modifier = Modifier, title: String? = null) {
     if (roles.isEmpty()) return
     val nav = LocalNav.current
     Column(modifier) {
-        SectionHeader(stringResource(R.string.cast))
+        SectionHeader(title ?: stringResource(R.string.cast))
         LazyRow(horizontalArrangement = Arrangement.spacedBy(18.dp),
             contentPadding = PaddingValues(horizontal = 8.dp, vertical = 10.dp)) {
             items(roles.take(20), key = { it.name + it.role }) { r ->

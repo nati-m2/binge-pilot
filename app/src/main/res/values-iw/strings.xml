@@ -201,4 +201,10 @@
     <string name="sync_in_time">הכתובית מסונכרנת</string>
     <string name="auto_download_sub">הורדת כתובית אוטומטית, רק בשפת החיפוש (אם אין, אין)</string>
     <string name="sync_after_download">בדיקת סנכרון אחרי הורדת כתובית (ותיקון אם צריך)</string>
+    <string name="search_hint">חיפוש סרטים, סדרות, פרקים ושחקנים</string>
+    <string name="search_none">לא נמצא כלום עבור “%1$s”</string>
+    <string name="search_movies">סרטים</string>
+    <string name="search_shows">סדרות</string>
+    <string name="search_episodes">פרקים</string>
+    <string name="search_people">שחקנים</string>
 </resources>

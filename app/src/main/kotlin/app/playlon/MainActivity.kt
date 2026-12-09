@@ -107,6 +107,7 @@ private fun AppNav(start: Screen) {
             is Screen.Detail -> DetailScreen(s.id)
             Screen.Settings -> SettingsScreen()
             Screen.Watchlist -> WatchlistScreen()
+            Screen.Search -> SearchScreen()
             is Screen.Libraries -> LibrariesScreen(s.firstRun)
             is Screen.Person -> PersonScreen(s)
         }
