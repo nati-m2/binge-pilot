@@ -75,9 +75,9 @@ class Prefs(context: Context) {
         get() = sp.getString("skipCredits", "button") ?: "button"
         set(v) = sp.edit().putString("skipCredits", v).apply()
 
-    /** Video engine: "vlc" | "media3" (player/PlaybackEngine.kt EngineKind). */
+    /** Video engine: "media3" (main) | "vlc" (fallback) (player/PlaybackEngine.kt EngineKind). */
     var engine: String
-        get() = sp.getString("engine", "vlc") ?: "vlc"
+        get() = sp.getString("engine", "media3") ?: "media3"
         set(v) = sp.edit().putString("engine", v).apply()
 
     /** Seek previews: "all" (server images, else made on the device), "server", "off". */

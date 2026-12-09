@@ -14,8 +14,8 @@ It shows **only your own content**: no Discover, no free movies or Live TV from 
 - **Theme music** on show pages.
 - **Interface languages:** English (default) and Hebrew (RTL), chosen inside the app.
 - **Player**, with two engines picked in settings:
-  - **Media3:** ExoPlayer with FFmpeg audio through NextLib.
-  - **libVLC:** a new instance per item, SurfaceView for HDR.
+  - **Media3** (main, default): ExoPlayer with FFmpeg audio through NextLib. New player features land here.
+  - **libVLC** (fallback): for files Media3 cannot play (styled ASS, Hi10P, ISO/VOB). It gets fixes, not new features.
 - **Player features:** intro/credits markers, chapters, next/previous episode, refresh-rate matching, and a stats overlay (decoder, HDR, display, memory).
 - **Subtitles:**
   - Search and download through the server.
