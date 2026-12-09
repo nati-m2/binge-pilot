@@ -85,19 +85,20 @@ object Caps {
     fun hasHwDecoder(mime: String) = mime.lowercase() in hwVideo
 
     /**
-     * Whether any decoder here (hardware or software) takes this AV1 file: size and, for 10-bit, Main10.
-     * The Shield's software AV1 decoder (libgav1) is 8-bit only, so 10-bit AV1 played black.
+     * Whether a decoder here (hardware or software) takes 10-bit video of this codec ("av1", "h264").
+     * The Shield has none: its AV1 decoder is software and 8-bit only, and no Android device decodes
+     * 10-bit H.264 (Hi10P). Other codecs: assumed yes.
      */
-    fun canDecodeAv1(width: Int?, height: Int?, bitDepth: Int?): Boolean {
-        val tenBit = (bitDepth ?: 8) > 8
-        val main10 = setOf(android.media.MediaCodecInfo.CodecProfileLevel.AV1ProfileMain10,
-            android.media.MediaCodecInfo.CodecProfileLevel.AV1ProfileMain10HDR10)
+    fun decodes10Bit(codec: String?): Boolean {
+        val (mime, profiles) = when (codec?.lowercase()) {
+            "av1" -> "video/av01" to setOf(android.media.MediaCodecInfo.CodecProfileLevel.AV1ProfileMain10,
+                android.media.MediaCodecInfo.CodecProfileLevel.AV1ProfileMain10HDR10)
+            "h264" -> "video/avc" to setOf(android.media.MediaCodecInfo.CodecProfileLevel.AVCProfileHigh10)
+            else -> return true
+        }
         return android.media.MediaCodecList(android.media.MediaCodecList.REGULAR_CODECS).codecInfos.any { info ->
-            !info.isEncoder && info.supportedTypes.any { it.equals("video/av01", true) } && runCatching {
-                val caps = info.getCapabilitiesForType("video/av01")
-                val sizeOk = width == null || height == null || caps.videoCapabilities.isSizeSupported(width, height)
-                val profileOk = !tenBit || caps.profileLevels.any { it.profile in main10 }
-                sizeOk && profileOk
+            !info.isEncoder && info.supportedTypes.any { it.equals(mime, true) } && runCatching {
+                info.getCapabilitiesForType(mime).profileLevels.any { it.profile in profiles }
             }.getOrDefault(false)
         }
     }

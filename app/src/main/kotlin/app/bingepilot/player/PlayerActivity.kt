@@ -120,6 +120,9 @@ class PlayerActivity : ComponentActivity() {
         }
     }
 
+    /** Why this item plays in VLC though Media3 is chosen (stats). */
+    private var vlcWhy: String? = null
+
     private suspend fun start(m: Item, offsetMs: Long) {
         item = m
         val p = m.version ?: run { ui.error.value = true; return }
@@ -129,11 +132,9 @@ class PlayerActivity : ComponentActivity() {
         route = AudioPolicy.route(audio, Caps.bitstreams(this, app.prefs.audioMode),
             // The server copies only H.264 video; anything else it would re-encode (4K HDR -> 1080p SDR), so decode here
             allowServer = canConvert && app.prefs.speakers > 2 && app.prefs.surroundVia == "server" && p.videoCodec == "h264")
-        // No AV1 hardware on the Shield: software decoding copes up to 1080p 8-bit; above that, or with
-        // no decoder at all for the file (10-bit), the server converts the video
-        videoConvert = canConvert && p.videoCodec == "av1" && (
-            !Caps.canDecodeAv1(p.width, p.height, p.video?.bitDepth) ||
-            app.prefs.av1Convert && (p.height ?: 0) > 1080 && !Caps.hasHwDecoder("video/av01"))
+        // No AV1 hardware on the Shield: software decoding copes up to 1080p; above that the server converts
+        videoConvert = canConvert && p.videoCodec == "av1" && app.prefs.av1Convert &&
+            (p.height ?: 0) > 1080 && !Caps.hasHwDecoder("video/av01")
 
         // Server-made AC3 goes out as bitstream too; only DecodePcm decodes on device
         val config = EngineConfig(passthrough = route != AudioRoute.DecodePcm,
@@ -150,7 +151,15 @@ class PlayerActivity : ComponentActivity() {
         lateinit var eng: PlaybackEngine
         // Media3 decodes with Android's decoders, then FFmpeg; only if neither can (unexpected) the item plays in VLC
         var kind = EngineKind.of(app.prefs.engine)
-        if (kind == EngineKind.Media3 && route == AudioRoute.DecodePcm && !Media3Engine.canDecodeAudio(audio?.codec)) kind = EngineKind.Vlc
+        vlcWhy = null
+        if (kind == EngineKind.Media3 && route == AudioRoute.DecodePcm && !Media3Engine.canDecodeAudio(audio?.codec)) {
+            kind = EngineKind.Vlc; vlcWhy = "${audio?.codec?.uppercase()} audio"
+        }
+        // 10-bit AV1/H.264 with no decoder for it (the Shield): VLC decodes on the CPU (dav1d/FFmpeg) and
+        // converts on the GPU, smooth at 1080p; Media3 with FFmpeg dropped a third of the frames
+        if (kind == EngineKind.Media3 && !videoConvert && (p.video?.bitDepth ?: 8) > 8 && !Caps.decodes10Bit(p.videoCodec)) {
+            kind = EngineKind.Vlc; vlcWhy = "10-bit ${p.videoCodec?.uppercase()}"
+        }
         engineKind = kind
         eng = Engines.create(kind, this, videoHost, config) { e -> if (engine === eng) onEvent(e) }
         engine = eng
@@ -194,7 +203,7 @@ class PlayerActivity : ComponentActivity() {
             AudioRoute.DecodePcm -> "PCM (decoded)"
             AudioRoute.TranscodeAc3 -> "Server → AC3 5.1"
         } + (if (videoConvert) " · video converted by server" else "") +
-            (if (engineKind != EngineKind.of(app.prefs.engine)) " · VLC (${audio?.codec?.uppercase()} not decodable by Media3)" else "")
+            (if (engineKind != EngineKind.of(app.prefs.engine)) " · VLC (${vlcWhy ?: "fallback"})" else "")
         ui.videoLabel.value = listOfNotNull(p.videoResolution, p.videoCodec?.uppercase(),
             p.video?.let { if (it.dolbyVision) "DV" else if (it.isHdr10) "HDR10" else null }).joinToString(" ")
 
