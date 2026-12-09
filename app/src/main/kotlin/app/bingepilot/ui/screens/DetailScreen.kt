@@ -142,7 +142,7 @@ fun DetailScreen(id: String) {
                     val subs = part?.subtitles.orEmpty()
                     val sub = subs.firstOrNull { it.selected }
                     InfoRow(listOfNotNull(
-                        audio?.let { stringResource(R.string.audio) to streamLabel(it) },
+                        audio?.let { stringResource(R.string.audio) to audioShort(it) },
                         if (subs.isEmpty()) null else stringResource(R.string.subtitles) to buildString {
                             append(sub?.let { streamLabel(it) } ?: stringResource(R.string.player_subs_off))
                             val more = subs.size - (if (sub != null) 1 else 0)
@@ -203,13 +203,30 @@ fun DetailScreen(id: String) {
 private fun play(ctx: Context, m: Item, offset: Long) = PlayerActivity.start(ctx, m.id, offset)
 
 @Composable
+/** What the audio track is ("English · AAC 5.1"): a track's own name in the file can say something else
+ *  (an AAC track named "DTS-HD Master Audio / 5.1 / ...", Vikings S6E3). The full name is in the track dialog. */
+private fun audioShort(t: app.bingepilot.core.Track): String {
+    val codec = when (val c = t.codec?.lowercase()) {
+        null -> null; "dca", "dts" -> "DTS"; "dca-ma" -> "DTS-HD MA"; "truehd" -> "TrueHD"; "eac3" -> "E-AC3"; "pcm" -> "PCM"
+        else -> c.uppercase()
+    }
+    val ch = when (val n = t.channels) { null -> null; 1 -> "1.0"; 2 -> "2.0"; 6 -> "5.1"; 8 -> "7.1"; else -> "${n}ch" }
+    val tech = listOfNotNull(codec, ch).joinToString(" ").ifEmpty { null }
+    return listOfNotNull(t.language, tech).joinToString(" · ").ifEmpty { streamLabel(t) }
+}
+
+@Composable
 private fun InfoRow(pairs: List<Pair<String, String>>) {
     if (pairs.isEmpty()) return
-    Row(horizontalArrangement = Arrangement.spacedBy(28.dp)) {
+    // Each pair at most an equal share; the value is cut, never the key. A track name from the file can be
+    // very long ("DTS-HD Master Audio / 5.1 / 48 kHz / 2173 kbps / 1 (English AAC)", Vikings S6E3) and
+    // squeezed SUBTITLES into one letter per line (2026-12-10)
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(28.dp)) {
         pairs.forEach { (k, v) ->
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(k.uppercase(), style = PageKey)
-                Text(v, style = PageLine, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Row(Modifier.weight(1f, fill = false), horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                Text(k.uppercase(), style = PageKey, maxLines = 1, softWrap = false)
+                Text(v, style = PageLine, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
             }
         }
     }

@@ -36,6 +36,8 @@ class MainActivity : ComponentActivity() {
                 LaunchedEffect(Unit) {
                     // Debug: "am start ... --es screen login" opens the login screen without signing out
                     start = if (BuildConfig.DEBUG && intent.getStringExtra("screen") == "login") Screen.Login else Boot.decide(app)
+                    // Debug: --es test_detail <item id> opens that item's page
+                    if (BuildConfig.DEBUG && start != Screen.Login) intent.getStringExtra("test_detail")?.let { start = Screen.Detail(it) }
                     // Debug test hook: --es test_play <item id> [--el test_offset <ms>] opens the player once signed in
                     if (BuildConfig.DEBUG && start != Screen.Login) intent.getStringExtra("test_play")?.let {
                         PlayerActivity.testFail = intent.getBooleanExtra("test_fail", false)
