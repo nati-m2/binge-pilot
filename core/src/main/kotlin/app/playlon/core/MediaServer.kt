@@ -19,6 +19,8 @@ interface MediaServer {
     /** Movie and show libraries only. */
     suspend fun libraries(): List<Library>
     suspend fun browse(library: Library, start: Int, size: Int, sort: SortBy, filter: Filter): Page<Item>
+    /** First letters of the titles under [filter], in title order, with how many start with each (empty: not offered). */
+    suspend fun letters(library: Library, filter: Filter): List<Pair<String, Int>> = emptyList()
     /** Genres used in a library; [Tag.id] goes into [Filter.Genre]. */
     suspend fun genres(library: Library): List<Tag>
     /** In-progress items and next episodes. */

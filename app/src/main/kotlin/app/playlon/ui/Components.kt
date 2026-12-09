@@ -83,9 +83,10 @@ fun FocusCard(
 
 @Composable
 fun PosterCard(item: Item, onClick: () -> Unit, onMenu: (() -> Unit)? = null, width: Dp = 150.dp,
-               subtitle: String? = cardSubtitle(item), dim: Boolean = false) {
+               subtitle: String? = cardSubtitle(item), dim: Boolean = false, focusRequester: FocusRequester? = null) {
     Column(Modifier.width(width)) {
-        FocusCard(onClick, Modifier.width(width).aspectRatio(2f / 3f), onMenu) {
+        val m = Modifier.width(width).aspectRatio(2f / 3f)
+        FocusCard(onClick, if (focusRequester != null) m.focusRequester(focusRequester) else m, onMenu) {
             ServerImage(item.posterPath, POSTER_W, POSTER_H, Modifier.fillMaxSize())
             // Watchlist entries the server doesn't have
             if (dim) Box(Modifier.fillMaxSize().background(Color(0x990B0E14)))

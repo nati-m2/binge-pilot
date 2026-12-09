@@ -53,6 +53,10 @@ class PlexServer(
         get(url("/library/sections/$sectionId/all", "sort" to sort, "includeCollections" to 0,
             *filters.map { it.key to it.value }.toTypedArray()), start, size)
 
+    /** First letters of titles in title order, with counts. */
+    suspend fun firstCharacters(sectionId: String, filters: Map<String, String>): List<Directory> =
+        get(url("/library/sections/$sectionId/firstCharacter", *filters.map { it.key to it.value }.toTypedArray())).directories
+
     /** Genres used in a library (key = filter id). */
     suspend fun genres(sectionId: String): List<Directory> =
         get(url("/library/sections/$sectionId/genre")).directories

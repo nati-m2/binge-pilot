@@ -25,6 +25,12 @@ import app.playlon.ui.*
 import app.playlon.visibleSections
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 
 private const val PAGE = 50
 
@@ -47,6 +53,33 @@ private fun filterOf(f: String): Filter = when {
     f == "inprogress" -> Filter.InProgress
     f.startsWith("genre:") -> Filter.Genre(f.split(':')[1])
     else -> Filter.All
+}
+
+/** Letters down the side; OK jumps to the first title with that letter. */
+@Composable
+private fun LetterBar(letters: List<Pair<String, Int>>, onJump: (Int) -> Unit) {
+    val starts = remember(letters) { letters.runningFold(0) { acc, l -> acc + l.second } }
+    LazyColumn(Modifier.fillMaxHeight().width(44.dp).padding(end = 12.dp),
+        contentPadding = PaddingValues(top = 12.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(1.dp),
+        horizontalAlignment = Alignment.CenterHorizontally) {
+        items(letters.size) { i ->
+            androidx.tv.material3.Surface(
+                onClick = { onJump(starts[i]) },
+                modifier = Modifier.size(30.dp, 26.dp),
+                shape = androidx.tv.material3.ClickableSurfaceDefaults.shape(androidx.compose.foundation.shape.RoundedCornerShape(5.dp)),
+                colors = androidx.tv.material3.ClickableSurfaceDefaults.colors(
+                    containerColor = androidx.compose.ui.graphics.Color.Transparent, focusedContainerColor = Pal.Accent,
+                    contentColor = Pal.TextDim, focusedContentColor = Pal.OnAccent,
+                ),
+                scale = androidx.tv.material3.ClickableSurfaceDefaults.scale(focusedScale = 1.1f),
+            ) {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Text(letters[i].first, style = Type.Small.copy(fontSize = 12.sp, fontWeight = FontWeight.Medium,
+                        color = androidx.compose.ui.graphics.Color.Unspecified))
+                }
+            }
+        }
+    }
 }
 
 @Composable
@@ -79,23 +112,49 @@ fun LibraryScreen(section: Library) {
             total < 0 || (items.size < total && last >= items.size - 20)
         }
     }
+    // Pages are added by the scroll loop and by a letter jump: one at a time
+    val pageLock = remember(section.id, reload, sort, filter) { Mutex() }
+    /** Fetches the next page; false at the end or on failure. */
+    suspend fun nextPage(): Boolean = pageLock.withLock {
+        if (total >= 0 && items.size >= total) return false
+        val page = try {
+            server.browse(section, items.size, PAGE, sort, filterOf(filter))
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // A failed next page keeps what is already shown
+            if (items.isEmpty()) error = e
+            return false
+        }
+        items.addAll(page.items)
+        total = page.total
+        page.items.isNotEmpty() && items.size < total
+    }
     // One loop per library/sort/filter: wait until more is needed, fetch a page, repeat.
     // (Keying the effect on a "loading" flag cancelled the request it had just started.)
     LaunchedEffect(section.id, reload, sort, filter) {
         while (true) {
             snapshotFlow { needMore }.first { it }
-            val page = try {
-                server.browse(section, items.size, PAGE, sort, filterOf(filter))
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                // A failed next page keeps what is already shown
-                if (items.isEmpty()) error = e
-                break
-            }
-            items.addAll(page.items)
-            total = page.total
-            if (page.items.isEmpty() || items.size >= total) break
+            if (!nextPage()) break
+        }
+    }
+    // Letter bar, for title order only
+    val letters by load(section.id, reload, sort, filter) {
+        if (sort == SortBy.Title) server.letters(section, filterOf(filter)) else emptyList()
+    }
+    var jumpTarget by remember(section.id, sort, filter) { mutableIntStateOf(-1) }
+    var jumps by remember { mutableIntStateOf(0) }
+    val jumpFocus = remember { FocusRequester() }
+    // After the card is placed
+    LaunchedEffect(jumps) { if (jumps > 0) { kotlinx.coroutines.delay(60); runCatching { jumpFocus.requestFocus() } } }
+    val scope = rememberCoroutineScope()
+    fun jumpTo(index: Int) {
+        scope.launch {
+            while (items.size <= index && nextPage()) { /* load up to the letter */ }
+            val i = index.coerceAtMost(items.lastIndex)
+            if (i < 0) return@launch
+            grid.scrollToItem(i)
+            jumpTarget = i; jumps++
         }
     }
 
@@ -121,16 +180,22 @@ fun LibraryScreen(section: Library) {
             err != null -> ErrorView(err) { error = null; reload++ }
             total == 0 -> Centered { Text(stringResource(R.string.empty_library), style = Type.Body) }
             items.isEmpty() -> LoadingView()
-            else -> LazyVerticalGrid(
-                columns = GridCells.Fixed(6),
-                state = grid,
-                contentPadding = PaddingValues(start = 48.dp, end = 48.dp, top = 12.dp, bottom = 48.dp),
-                horizontalArrangement = Arrangement.spacedBy(26.dp),
-                verticalArrangement = Arrangement.spacedBy(22.dp),
-            ) {
-                itemsIndexed(items, key = { _, m -> m.id }) { _, m ->
-                    PosterCard(m, { openItem(nav, m) }, { menuFor = m }, width = 120.dp)
+            else -> Row(Modifier.fillMaxSize()) {
+                LazyVerticalGrid(
+                    columns = GridCells.Fixed(6),
+                    state = grid,
+                    modifier = Modifier.weight(1f),
+                    contentPadding = PaddingValues(start = 48.dp, end = 24.dp, top = 12.dp, bottom = 48.dp),
+                    horizontalArrangement = Arrangement.spacedBy(26.dp),
+                    verticalArrangement = Arrangement.spacedBy(22.dp),
+                ) {
+                    itemsIndexed(items, key = { _, m -> m.id }) { i, m ->
+                        // The same call for every card: switching it away would drop the focus just given
+                        PosterCard(m, { openItem(nav, m) }, { menuFor = m }, width = 120.dp,
+                            focusRequester = if (i == jumpTarget) jumpFocus else null)
+                    }
                 }
+                letters?.getOrNull()?.takeIf { it.size > 1 }?.let { ls -> LetterBar(ls, ::jumpTo) }
             }
         }
     }

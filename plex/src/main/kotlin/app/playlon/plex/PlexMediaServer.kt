@@ -24,6 +24,8 @@ class PlexMediaServer(
         return Page(items, c.totalSize ?: (start + items.size))
     }
 
+    override suspend fun letters(library: Library, filter: Filter) =
+        api.firstCharacters(library.id, filterQuery(filter, library.type == LibraryType.Shows)).map { it.title to it.size }
     override suspend fun genres(library: Library) = api.genres(library.id).map { Tag(it.key, it.title) }
     override suspend fun continueWatching(limit: Int) = api.onDeck(limit).map { it.toItem() }
     override suspend fun recentlyAdded(library: Library, limit: Int) = api.recentlyAdded(library.id, limit).map { it.toItem() }

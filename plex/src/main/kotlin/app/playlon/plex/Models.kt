@@ -78,6 +78,8 @@ data class Directory(
     val thumb: String? = null,
     val art: String? = null,
     val hidden: Int = 0,
+    /** Item count, in /firstCharacter. */
+    val size: Int = 0,
 )
 
 @Serializable
