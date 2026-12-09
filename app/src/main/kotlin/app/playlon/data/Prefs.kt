@@ -95,6 +95,19 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("skipEarly", false)
         set(v) = sp.edit().putBoolean("skipEarly", v).apply()
 
+    /** Player options shown in the audio & subtitles panel (Settings > Player); off hides them. */
+    var sleepTimerOption: Boolean
+        get() = sp.getBoolean("sleepTimerOption", false)
+        set(v) = sp.edit().putBoolean("sleepTimerOption", v).apply()
+    var nightOption: Boolean
+        get() = sp.getBoolean("nightOption", false)
+        set(v) = sp.edit().putBoolean("nightOption", v).apply()
+
+    /** Start in the last Plex Home profile; off: ask who is watching (when there are several). */
+    var autoProfile: Boolean
+        get() = sp.getBoolean("autoProfile", true)
+        set(v) = sp.edit().putBoolean("autoProfile", v).apply()
+
     /** Night mode: loud parts softer, dialogue up (only when the device decodes the audio). */
     var nightMode: Boolean
         get() = sp.getBoolean("nightMode", false)

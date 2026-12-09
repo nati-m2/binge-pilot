@@ -215,11 +215,16 @@
     <string name="sleep_set">Playback stops in %1$d min</string>
     <string name="night_mode">Night mode</string>
     <string name="night_mode_passthrough">Night mode works only when the audio is decoded on this device (not with passthrough to the receiver).</string>
-    <string name="night_mode_note">Night mode: quieter loud scenes and clearer dialogue. Only when the audio is decoded on this device.</string>
     <string name="minutes_n">%1$d min</string>
     <string name="profile">Profile (Plex Home)</string>
     <string name="profile_pin">PIN for %1$s</string>
     <string name="profile_wrong_pin">Wrong PIN</string>
     <string name="profile_failed">Could not switch: this profile may have no access to this server</string>
     <string name="profile_switching">Switching…</string>
+    <string name="sleep_timer_option">Sleep timer in the player</string>
+    <string name="night_option">Night mode in the player</string>
+    <string name="player_options_note">Shown in the player under Audio &amp; subtitles (↑). Night mode: quieter loud scenes and clearer dialogue, only when the audio is decoded on this device.</string>
+    <string name="auto_profile">Sign in to the last profile automatically</string>
+    <string name="auto_profile_note">Off: when the account has several Plex Home profiles, the app asks who is watching each time it starts.</string>
+    <string name="profile_who">Who is watching?</string>
 </resources>

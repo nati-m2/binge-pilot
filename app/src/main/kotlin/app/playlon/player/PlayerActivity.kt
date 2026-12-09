@@ -153,7 +153,7 @@ class PlayerActivity : ComponentActivity() {
         eng = Engines.create(kind, this, videoHost, config) { e -> if (engine === eng) onEvent(e) }
         engine = eng
         eng.liftSubtitles(subLift())
-        eng.setNightMode(app.prefs.nightMode && route == AudioRoute.DecodePcm)
+        eng.setNightMode(nightOn())
 
         startOffsetMs = offsetMs
         // Clear a transcode left running by a killed/crashed earlier run (same session id)
@@ -458,28 +458,35 @@ class PlayerActivity : ComponentActivity() {
             ui.subTracks.value.forEach { (id, name) ->
                 add(PanelItem.Choice(name, ui.subId.value == id) { selectSub(id); buildTracksPanel() })
             }
-            add(PanelItem.Header(getString(R.string.sleep_timer)))
-            listOf(0, 15, 30, 60, 90, SLEEP_END).forEach { min ->
-                val label = when (min) {
-                    0 -> getString(R.string.off)
-                    SLEEP_END -> getString(R.string.sleep_end_item)
-                    else -> getString(R.string.minutes_n, min)
+            // Sleep timer and night mode only when turned on in Settings > Player
+            if (app.prefs.sleepTimerOption) {
+                add(PanelItem.Header(getString(R.string.sleep_timer)))
+                listOf(0, 15, 30, 60, 90, SLEEP_END).forEach { min ->
+                    val label = when (min) {
+                        0 -> getString(R.string.off)
+                        SLEEP_END -> getString(R.string.sleep_end_item)
+                        else -> getString(R.string.minutes_n, min)
+                    }
+                    val left = if (min == sleepMinutes && min > 0) getString(R.string.sleep_left, ((sleepAt - System.currentTimeMillis()) / 60_000 + 1).toInt()) else null
+                    add(PanelItem.Choice(label, min == sleepMinutes, left) { setSleep(min); buildTracksPanel() })
                 }
-                val left = if (min == sleepMinutes && min > 0) getString(R.string.sleep_left, ((sleepAt - System.currentTimeMillis()) / 60_000 + 1).toInt()) else null
-                add(PanelItem.Choice(label, min == sleepMinutes, left) { setSleep(min); buildTracksPanel() })
             }
-            add(PanelItem.Header(getString(R.string.night_mode)))
-            val canNight = route == AudioRoute.DecodePcm && engine?.setNightMode(app.prefs.nightMode && route == AudioRoute.DecodePcm) == true
-            listOf(true to R.string.on, false to R.string.off).forEach { (on, label) ->
-                add(PanelItem.Choice(getString(label), app.prefs.nightMode == on) {
-                    app.prefs.nightMode = on
-                    engine?.setNightMode(on && route == AudioRoute.DecodePcm)
-                    buildTracksPanel()
-                })
+            if (app.prefs.nightOption) {
+                add(PanelItem.Header(getString(R.string.night_mode)))
+                listOf(true to R.string.on, false to R.string.off).forEach { (on, label) ->
+                    add(PanelItem.Choice(getString(label), app.prefs.nightMode == on) {
+                        app.prefs.nightMode = on
+                        engine?.setNightMode(nightOn())
+                        buildTracksPanel()
+                    })
+                }
+                if (route != AudioRoute.DecodePcm || engine?.setNightMode(nightOn()) != true)
+                    add(PanelItem.Note(getString(R.string.night_mode_passthrough)))
             }
-            if (!canNight) add(PanelItem.Note(getString(R.string.night_mode_passthrough)))
         }
     }
+
+    private fun nightOn() = app.prefs.nightOption && app.prefs.nightMode && route == AudioRoute.DecodePcm
 
     // ---- Sleep timer: kept across episodes while the player is open ----
 

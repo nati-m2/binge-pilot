@@ -114,7 +114,7 @@ class Media3Engine(
     }
 
     private fun build(): ExoPlayer {
-        val renderers = object : DefaultRenderersFactory(ctx) {
+        val renderers = object : DefaultRenderersFactory(ctx.applicationContext) {
             // The sink may send out only what the audio policy chose: PCM, or that one bitstream.
             // Built without a Context on purpose: with one, Media3 1.11 ignores the capabilities and
             // passes through whatever HDMI reports (DTS went out and crashed the audio server).
@@ -141,10 +141,12 @@ class Media3Engine(
             .build()
         // Files without a seek index (MPEG-TS, some AVI/MP3) still seek
         val extractors = DefaultExtractorsFactory().setConstantBitrateSeekingEnabled(true)
-        val sources = DefaultMediaSourceFactory(DefaultDataSource.Factory(ctx, http), extractors)
+        val sources = DefaultMediaSourceFactory(DefaultDataSource.Factory(ctx.applicationContext, http), extractors)
             .setSubtitleParserFactory(shifted)
 
-        val p = ExoPlayer.Builder(ctx, renderers)
+        // Application context: Media3 1.11's StuckPlayerDetector keeps a message holding the player after
+        // release, and through the codec factory it held the finished PlayerActivity (LeakCanary)
+        val p = ExoPlayer.Builder(ctx.applicationContext, renderers)
             .setLoadControl(load)
             .setMediaSourceFactory(sources)
             .setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA)

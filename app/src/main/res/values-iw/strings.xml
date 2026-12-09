@@ -213,11 +213,16 @@
     <string name="sleep_set">הניגון ייעצר בעוד %1$d דק\'</string>
     <string name="night_mode">מצב לילה</string>
     <string name="night_mode_passthrough">מצב לילה עובד רק כשהשמע מפוענח במכשיר (לא ב-passthrough למגבר).</string>
-    <string name="night_mode_note">מצב לילה: סצנות רועשות שקטות יותר ודיבור ברור יותר. רק כשהשמע מפוענח במכשיר.</string>
     <string name="minutes_n">%1$d דק\'</string>
     <string name="profile">פרופיל (Plex Home)</string>
     <string name="profile_pin">קוד PIN של %1$s</string>
     <string name="profile_wrong_pin">קוד שגוי</string>
     <string name="profile_failed">לא הצלחנו להחליף: ייתכן שלפרופיל הזה אין גישה לשרת</string>
     <string name="profile_switching">מחליף…</string>
+    <string name="sleep_timer_option">טיימר שינה בנגן</string>
+    <string name="night_option">מצב לילה בנגן</string>
+    <string name="player_options_note">מופיעים בנגן תחת שמע וכתוביות (↑). מצב לילה: סצנות רועשות שקטות יותר ודיבור ברור יותר, רק כשהשמע מפוענח במכשיר.</string>
+    <string name="auto_profile">כניסה אוטומטית לפרופיל האחרון</string>
+    <string name="auto_profile_note">כבוי: כשיש בחשבון כמה פרופילים של Plex Home, האפליקציה שואלת מי צופה בכל פתיחה.</string>
+    <string name="profile_who">מי צופה?</string>
 </resources>

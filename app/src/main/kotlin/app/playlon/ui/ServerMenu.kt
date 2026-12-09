@@ -50,14 +50,48 @@ fun ServerDialog(onDismiss: () -> Unit) {
     val ctx = LocalContext.current
     val app = ctx.app
     val nav = LocalNav.current
-    val scope = rememberCoroutineScope()
     var confirm by remember { mutableStateOf(false) }
+    Dialog(onDismissRequest = onDismiss) {
+        val first = remember { FocusRequester() }
+        Column(Modifier.width(440.dp).background(Pal.Surface, RoundedCornerShape(10.dp)).padding(22.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(app.prefs.serverName ?: "-", style = Type.H2.copy(textDirection = TextDirection.Content))
+            Text(listOfNotNull(app.server?.kind?.name, app.prefs.serverUri).joinToString(" · "), style = Type.Meta)
+            ProfileChooser(onSwitched = onDismiss)
+            if (confirm) Text(stringResource(R.string.sign_out_confirm), style = Type.Body, modifier = Modifier.padding(top = 8.dp))
+            Spacer(Modifier.height(8.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                PillButton(stringResource(R.string.sign_out), { if (confirm) { onDismiss(); signOut(ctx, nav) } else confirm = true },
+                    Modifier.focusRequester(first), danger = true)
+                PillButton(stringResource(R.string.cancel), onDismiss)
+            }
+        }
+        LaunchedEffect(confirm) { delay(50); runCatching { first.requestFocus() } }
+    }
+}
+
+/**
+ * Plex Home profiles as pills, the current one marked; a protected one asks for its PIN.
+ * After a switch: Home of the new profile. [pickCurrent]: choosing the current profile also goes on
+ * (start-up "who is watching"); otherwise it does nothing. Draws nothing for an account without profiles.
+ */
+@Composable
+fun ProfileChooser(onSwitched: () -> Unit, pickCurrent: Boolean = false, title: String? = null, loaded: (List<Profile>) -> Unit = {}) {
+    val ctx = LocalContext.current
+    val app = ctx.app
+    val nav = LocalNav.current
+    val scope = rememberCoroutineScope()
     var profiles by remember { mutableStateOf<List<Profile>>(emptyList()) }
-    LaunchedEffect(Unit) { profiles = runCatching { app.profiles() }.getOrDefault(emptyList()) }
+    LaunchedEffect(Unit) { profiles = runCatching { app.profiles() }.getOrDefault(emptyList()); loaded(profiles) }
     var pinFor by remember { mutableStateOf<Profile?>(null) }
     var pin by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var problem by remember { mutableStateOf<Int?>(null) }
+    val firstPill = remember { FocusRequester() }
+    fun done() {
+        onSwitched()
+        nav.replaceAll(homeOrWizard(app))
+    }
     fun switch(p: Profile, code: String?) {
         if (busy) return
         busy = true; problem = null
@@ -68,65 +102,62 @@ fun ServerDialog(onDismiss: () -> Unit) {
             busy = false
             when (ok) {
                 true -> {
-                    onDismiss()
                     app.theme.stop()
                     SingletonImageLoader.get(ctx).memoryCache?.clear() // watched marks differ per profile
                     WatchNext.refresh(app, ctx)
-                    nav.replaceAll(homeOrWizard(app))
+                    done()
                 }
                 false -> problem = R.string.profile_failed
                 null -> {}
             }
         }
     }
-    Dialog(onDismissRequest = onDismiss) {
-        val first = remember { FocusRequester() }
-        Column(Modifier.width(440.dp).background(Pal.Surface, RoundedCornerShape(10.dp)).padding(22.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(app.prefs.serverName ?: "-", style = Type.H2.copy(textDirection = TextDirection.Content))
-            Text(listOfNotNull(app.server?.kind?.name, app.prefs.serverUri).joinToString(" · "), style = Type.Meta)
-            // Plex Home: one pill per profile, the current one marked
-            if (profiles.isNotEmpty()) {
-                Text(stringResource(R.string.profile), style = Type.Meta, modifier = Modifier.padding(top = 6.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    profiles.forEach { p ->
-                        PillButton((if (p.current) "✓ " else "") + p.name + (if (p.hasPin && !p.current) " 🔒" else ""), {
-                            when {
-                                p.current -> {}
-                                p.hasPin -> { pinFor = p; pin = ""; problem = null }
-                                else -> switch(p, null)
-                            }
-                        })
+    if (profiles.isEmpty()) return
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(title ?: stringResource(R.string.profile), style = if (title != null) Type.H1 else Type.Meta,
+            modifier = Modifier.padding(top = 6.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            profiles.forEachIndexed { i, p ->
+                PillButton((if (p.current) "✓ " else "") + p.name + (if (p.hasPin && !p.current) " 🔒" else ""), {
+                    when {
+                        p.current -> if (pickCurrent) done()
+                        p.hasPin -> { pinFor = p; pin = ""; problem = null }
+                        else -> switch(p, null)
                     }
-                }
-                val target = pinFor
-                if (target != null) {
-                    val pinFocus = remember { FocusRequester() }
-                    var focused by remember { mutableStateOf(false) }
-                    Text(stringResource(R.string.profile_pin, target.name), style = Type.Body.copy(textDirection = TextDirection.Content))
-                    BasicTextField(pin, { v -> pin = v.filter(Char::isDigit).take(4); if (pin.length == 4) switch(target, pin) },
-                        singleLine = true,
-                        textStyle = Type.H2.copy(color = Pal.Text, textDirection = TextDirection.Ltr),
-                        cursorBrush = SolidColor(Pal.Accent),
-                        visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword, imeAction = ImeAction.Done),
-                        modifier = Modifier.width(160.dp).focusRequester(pinFocus).onFocusChanged { focused = it.isFocused }
-                            .border(2.dp, if (focused) Pal.Accent else Pal.TextDim, RoundedCornerShape(6.dp))
-                            .padding(horizontal = 12.dp, vertical = 8.dp))
-                    LaunchedEffect(target) { delay(50); runCatching { pinFocus.requestFocus() } }
-                }
-                if (busy) Text(stringResource(R.string.profile_switching), style = Type.Meta)
-                problem?.let { Text(stringResource(it), style = Type.Meta.copy(color = Pal.Danger)) }
-            }
-            if (confirm) Text(stringResource(R.string.sign_out_confirm), style = Type.Body, modifier = Modifier.padding(top = 8.dp))
-            Spacer(Modifier.height(8.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                PillButton(stringResource(R.string.sign_out), { if (confirm) { onDismiss(); signOut(ctx, nav) } else confirm = true },
-                    Modifier.focusRequester(first), danger = true)
-                PillButton(stringResource(R.string.cancel), onDismiss)
+                }, if (pickCurrent && p.current) Modifier.focusRequester(firstPill) else Modifier)
             }
         }
-        LaunchedEffect(confirm) { delay(50); runCatching { first.requestFocus() } }
+        if (pickCurrent) LaunchedEffect(profiles) { delay(80); runCatching { firstPill.requestFocus() } }
+        val target = pinFor
+        if (target != null) {
+            val pinFocus = remember { FocusRequester() }
+            var focused by remember { mutableStateOf(false) }
+            Text(stringResource(R.string.profile_pin, target.name), style = Type.Body.copy(textDirection = TextDirection.Content))
+            BasicTextField(pin, { v -> pin = v.filter(Char::isDigit).take(4); if (pin.length == 4) switch(target, pin) },
+                singleLine = true,
+                textStyle = Type.H2.copy(color = Pal.Text, textDirection = TextDirection.Ltr),
+                cursorBrush = SolidColor(Pal.Accent),
+                visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword, imeAction = ImeAction.Done),
+                modifier = Modifier.width(160.dp).focusRequester(pinFocus).onFocusChanged { focused = it.isFocused }
+                    .border(2.dp, if (focused) Pal.Accent else Pal.TextDim, RoundedCornerShape(6.dp))
+                    .padding(horizontal = 12.dp, vertical = 8.dp))
+            LaunchedEffect(target) { delay(50); runCatching { pinFocus.requestFocus() } }
+        }
+        if (busy) Text(stringResource(R.string.profile_switching), style = Type.Meta)
+        problem?.let { Text(stringResource(it), style = Type.Meta.copy(color = Pal.Danger)) }
+    }
+}
+
+/** Start-up "who is watching" (Settings > Server: automatic profile off). */
+@Composable
+fun ProfilesScreen() {
+    val nav = LocalNav.current
+    val app = LocalContext.current.app
+    Box(Modifier.fillMaxSize(), contentAlignment = androidx.compose.ui.Alignment.Center) {
+        ProfileChooser(onSwitched = {}, pickCurrent = true, title = stringResource(R.string.profile_who),
+            // Nothing to choose after all: straight on
+            loaded = { if (it.size < 2) nav.replaceAll(homeOrWizard(app)) })
     }
 }
 

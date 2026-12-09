@@ -102,6 +102,15 @@ fun SettingsScreen() {
                 OnOffRow(stringResource(R.string.auto_next), v) { v = it; app.prefs.autoNext = it }
             }
             item {
+                var v by remember { mutableStateOf(app.prefs.sleepTimerOption) }
+                OnOffRow(stringResource(R.string.sleep_timer_option), v) { v = it; app.prefs.sleepTimerOption = it }
+            }
+            item {
+                var v by remember { mutableStateOf(app.prefs.nightOption) }
+                OnOffRow(stringResource(R.string.night_option), v) { v = it; app.prefs.nightOption = it }
+            }
+            item { Text(stringResource(R.string.player_options_note), style = Type.Meta) }
+            item {
                 var v by remember { mutableStateOf(app.prefs.av1Convert) }
                 OnOffRow(stringResource(R.string.av1_convert), v) { v = it; app.prefs.av1Convert = it }
             }
@@ -186,11 +195,6 @@ fun SettingsScreen() {
             }
             item { Text(stringResource(if (speakers > 2) R.string.speakers_note_surround else R.string.speakers_note_stereo), style = Type.Meta) }
             item {
-                var v by remember { mutableStateOf(app.prefs.nightMode) }
-                OnOffRow(stringResource(R.string.night_mode), v) { v = it; app.prefs.nightMode = it }
-            }
-            item { Text(stringResource(R.string.night_mode_note), style = Type.Meta) }
-            item {
                 ChoiceRow(stringResource(R.string.audio_passthrough), listOf("auto" to R.string.audio_auto, "dolby" to R.string.audio_dolby,
                     "dolby_dts" to R.string.audio_dolby_dts, "ac3" to R.string.audio_ac3, "pcm" to R.string.audio_pcm,
                 ).map { it.first to stringResource(it.second) }, audioMode) { audioMode = it; app.prefs.audioMode = it }
@@ -198,6 +202,11 @@ fun SettingsScreen() {
                 }
                 Cat.Server -> {
             item { Text("${app.prefs.serverName ?: "-"}  ·  ${app.prefs.serverUri ?: ""}", style = Type.Meta) }
+            item {
+                var v by remember { mutableStateOf(app.prefs.autoProfile) }
+                OnOffRow(stringResource(R.string.auto_profile), v) { v = it; app.prefs.autoProfile = it }
+            }
+            item { Text(stringResource(R.string.auto_profile_note), style = Type.Meta) }
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     PillButton(stringResource(R.string.choose_libraries), { nav.push(Screen.Libraries(firstRun = false)) })

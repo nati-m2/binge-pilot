@@ -12,6 +12,7 @@ sealed interface Screen {
     data class Detail(val id: String) : Screen
     data object Settings : Screen
     data object Search : Screen
+    data object Profiles : Screen
     data object Watchlist : Screen
     /** Actor page: everything they appear in across your libraries. */
     data class Person(val id: String, val name: String, val thumb: String?) : Screen
