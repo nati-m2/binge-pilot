@@ -82,7 +82,10 @@ class PlexMediaServer(
         return StreamSource(url, converted = converted, subtitleUrls = subs)
     }
 
-    override suspend fun stopStream(session: String) = api.stopTranscode(session)
+    override suspend fun stopStream(session: String) {
+        // 404: no such session (nothing left over, or already ended), which is what stopping wants
+        try { api.stopTranscode(session) } catch (e: PlexException) { if (e.code != 404) throw e }
+    }
 
     override suspend fun speechAudio(item: Item, session: String, offsetMs: Long, surround: Boolean): StreamSource {
         // Whole seconds, as the server takes them: the stream then starts exactly there
@@ -179,7 +182,7 @@ private fun Stream.toTrack(): Track? {
         id = id.toString(), type = kind,
         codec = codec, language = language, languageCode = languageCode, title = title,
         label = extendedDisplayTitle ?: displayTitle, channels = channels, profile = profile,
-        selected = selected, default = default, forced = forced, external = isExternal,
+        selected = selected, default = default, forced = forced, external = isExternal, temporary = transient == "1",
         dolbyVision = doviPresent, colorTransfer = colorTrc, bitDepth = bitDepth, frameRate = frameRate,
     )
 }

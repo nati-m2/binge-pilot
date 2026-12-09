@@ -400,6 +400,8 @@ class PlayerActivity : ComponentActivity() {
         ui.subId.value = id
         val p = part ?: return
         if (!server.features.rememberTracks) return
+        // Saving another choice would make the server delete a downloaded subtitle: it stays the remembered one
+        if (p.subtitles.any { it.selected && it.temporary }) return
         val s = if (id == PlaybackEngine.NONE) null
             else pairs(serverSubs(p), eng.subtitleTracks).firstOrNull { it.second.id == id }?.first ?: return
         lifecycleScope.launch { attempt { server.rememberSubtitle(p, s) } }
@@ -943,7 +945,12 @@ class PlayerActivity : ComponentActivity() {
                     add("Audio: ${ui.routeLabel.value}")
                     if (st != null) {
                         st.video?.let { add("Decoder: $it") }
-                        add("Bitrate: %.1f Mb/s".format(st.bitrateMbps))
+                        // Media3 gets none from Matroska: then the file's own, from the server
+                        val fileMbps = part?.bitrate?.takeIf { it > 0 }?.let { it / 1000f }
+                        when {
+                            st.bitrateMbps > 0f -> add("Bitrate: %.1f Mb/s".format(st.bitrateMbps))
+                            fileMbps != null -> add("Bitrate: %.1f Mb/s (file)".format(fileMbps))
+                        }
                         add("Frames: shown ${st.shownFrames} · dropped ${st.droppedFrames}")
                     }
                     add("Display: ${displayLine()}")

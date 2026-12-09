@@ -237,6 +237,8 @@ data class Stream(
     val colorTrc: String? = null,
     val bitDepth: Int? = null,
     val frameRate: Double? = null,
+    /** "1" on a downloaded subtitle: the server deletes it once another subtitle (or none) is selected. */
+    val transient: String? = null,
     // Subtitle search results only
     val score: String? = null,
     val providerTitle: String? = null,

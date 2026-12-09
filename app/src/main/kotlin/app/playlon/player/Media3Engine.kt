@@ -207,7 +207,7 @@ class Media3Engine(
         override fun onVideoSizeChanged(v: VideoSize) {
             if (v.width > 0 && v.height > 0) frame.setAspectRatio(v.width * v.pixelWidthHeightRatio / v.height)
         }
-        override fun onCues(cueGroup: CueGroup) { if (manualId == null) subs.setCues(cueGroup.cues) }
+        override fun onCues(cueGroup: CueGroup) { if (manualId == null) show(cueGroup.cues) }
         override fun onTracksChanged(tracks: Tracks) = followTextTrack(tracks)
         override fun onIsPlayingChanged(isPlaying: Boolean) { if (isPlaying) onEvent(EngineEvent.Playing) }
         override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
@@ -356,7 +356,7 @@ class Media3Engine(
         Log.d(TAG, "text track format id=${f?.id} mime=${f?.sampleMimeType} -> manual=$id")
         manualId = id; manual = null; shown = emptyList(); scale = 1.0; breaks = null; view = null
         main.removeCallbacks(manualTick)
-        subs.setCues(emptyList())
+        show(emptyList())
         if (id == null) {
             // An embedded track: its cues come from Media3, shifted by a re-parse if the delay changed meanwhile
             if (shifted.shiftUs != delayMs * 1000) { main.removeCallbacks(reload); main.postDelayed(reload, DELAY_APPLY_MS) }
@@ -409,11 +409,30 @@ class Media3Engine(
         val p = player ?: return
         val t = ((p.currentPosition - delayMs) * 1000 / scale).toLong()
         val now = all.filter { t >= it.startUs && t < it.endUs }
-        if (now != shown) { shown = now; subs.setCues(now.flatMap { it.cues }) }
+        if (now != shown) { shown = now; show(now.flatMap { it.cues }) }
+    }
+
+    private var lift = 0f
+    private var onScreen: List<Cue> = emptyList()
+
+    /** Cues to the view, lifted above the controls while they show. */
+    private fun show(cues: List<Cue>) {
+        onScreen = cues
+        subs.setCues(if (lift == 0f) cues else cues.map { lifted(it, lift) })
+    }
+
+    /**
+     * The bottom padding moves only lines with no position of their own. Lines placed in the lower half
+     * by the file (PGS pictures, positioned text) are moved up by the same share of the height.
+     */
+    private fun lifted(c: Cue, f: Float): Cue {
+        if (c.line == Cue.DIMEN_UNSET || c.lineType != Cue.LINE_TYPE_FRACTION || c.line < 0.5f) return c
+        return c.buildUpon().setLine(c.line - f, Cue.LINE_TYPE_FRACTION).build()
     }
 
     override fun liftSubtitles(fraction: Float) {
         subs.setBottomPaddingFraction(SubtitleView.DEFAULT_BOTTOM_PADDING_FRACTION + fraction)
+        if (fraction != lift) { lift = fraction; show(onScreen) }
     }
 
     override val videoFrameRate: Double?

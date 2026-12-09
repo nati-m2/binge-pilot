@@ -143,6 +143,8 @@ data class Track(
     val forced: Boolean = false,
     /** A separate subtitle file rather than one inside the container. */
     val external: Boolean = false,
+    /** Kept by the server only while it is the selected subtitle (Plex: a downloaded one, tested 2026-12-10). */
+    val temporary: Boolean = false,
     val dolbyVision: Boolean = false,
     val colorTransfer: String? = null,
     val bitDepth: Int? = null,

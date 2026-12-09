@@ -64,6 +64,7 @@ fun TrackDialog(item: Item, onDismiss: () -> Unit, onChanged: () -> Unit) {
                     }
                 }
             }
+            // Choosing here is remembered on the server; Plex then deletes a downloaded subtitle that was selected
             item { Label(stringResource(R.string.subtitles)) }
             item(key = "s0") {
                 TrackRow(stringResource(R.string.player_subs_off), subSel == OFF) {
