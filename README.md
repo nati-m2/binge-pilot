@@ -5,6 +5,15 @@ Package: `app.bingepilot` (renamed from `app.playlon` on 2026-12-09; folder `bin
 
 It shows **only your own content**: no Discover, no free movies or Live TV from Plex, and no streaming-service suggestions. The Watchlist is the only exception, and items not on your server show "Not in library". Playback is **home network only**: local connections only, with no relay.
 
+![Home screen](docs/screenshots/home.jpg)
+
+<table>
+<tr><td width="50%"><img src="docs/screenshots/show.jpg" alt="Show page: seasons, cast, theme music"><br><sub>Show page: seasons, cast, theme music</sub></td><td width="50%"><img src="docs/screenshots/episode.jpg" alt="Episode page: tech details, audio and subtitles, season row"><br><sub>Episode page: tech details, audio and subtitles, season row</sub></td></tr>
+<tr><td width="50%"><img src="docs/screenshots/player.jpg" alt="Player: chapters, intro/credits skip, next episode"><br><sub>Player: chapters, intro/credits skip, next episode</sub></td><td width="50%"><img src="docs/screenshots/context-menu.jpg" alt="Context menu (long OK or Menu)"><br><sub>Context menu (long OK or Menu)</sub></td></tr>
+<tr><td width="50%"><img src="docs/screenshots/library.jpg" alt="Library grid with filter, sort and A–Z jump"><br><sub>Library grid with filter, sort and A–Z jump</sub></td><td width="50%"><img src="docs/screenshots/search.jpg" alt="Search across movies, shows, episodes and actors"><br><sub>Search across movies, shows, episodes and actors</sub></td></tr>
+<tr><td width="50%"><img src="docs/screenshots/profiles.jpg" alt="Plex Home profiles ("Who is watching?")"><br><sub>Plex Home profiles ("Who is watching?")</sub></td><td width="50%"><img src="docs/screenshots/settings.jpg" alt="Settings"><br><sub>Settings</sub></td></tr>
+</table>
+
 ## Features
 
 - **Sign in** with a plex.tv PIN, then pick a server: found on the network (GDM), from your account, or added by address.
