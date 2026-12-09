@@ -28,7 +28,7 @@ object Boot {
 }
 
 /** After connecting at start-up: "who is watching" when the user turned the automatic profile off. */
-private fun startScreen(app: AppContainer): Screen = if (!app.prefs.autoProfile) Screen.Profiles else homeOrWizard(app)
+private fun startScreen(app: AppContainer): Screen = if (!app.prefs.autoProfile) Screen.Profiles() else homeOrWizard(app)
 
 fun homeOrWizard(app: AppContainer): Screen =
     if (app.prefs.visibleSections(app.prefs.serverId) == null) Screen.Libraries(firstRun = true) else Screen.Home

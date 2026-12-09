@@ -12,7 +12,8 @@ sealed interface Screen {
     data class Detail(val id: String) : Screen
     data object Settings : Screen
     data object Search : Screen
-    data object Profiles : Screen
+    /** [fromMenu]: opened from the server window (Back returns) rather than at start-up. */
+    data class Profiles(val fromMenu: Boolean = false) : Screen
     data object Watchlist : Screen
     /** Actor page: everything they appear in across your libraries. */
     data class Person(val id: String, val name: String, val thumb: String?) : Screen

@@ -103,6 +103,11 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("nightOption", false)
         set(v) = sp.edit().putBoolean("nightOption", v).apply()
 
+    /** Debug builds: add made-up profiles to "Who is watching?" to try the screen (test_prefs demoProfiles=true). */
+    var demoProfiles: Boolean
+        get() = sp.getBoolean("demoProfiles", false)
+        set(v) = sp.edit().putBoolean("demoProfiles", v).apply()
+
     /** Start in the last Plex Home profile; off: ask who is watching (when there are several). */
     var autoProfile: Boolean
         get() = sp.getBoolean("autoProfile", true)

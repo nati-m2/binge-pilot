@@ -53,6 +53,7 @@ object Ic {
     /** Chapters: a list with a marker on each line. */
     val Chapters = build("chapters", false, 2f, "M10 6h10M10 12h10M10 18h10", "M4 4.5v3l2.5-1.5zM4 10.5v3l2.5-1.5zM4 16.5v3l2.5-1.5z")
     val Subtitles = build("subtitles", false, 2f, "M4 5h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H9l-4 3.5V17H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z", "M7 10h10M7 13h6")
+    val Lock = build("lock", false, 2f, "M6 11h12a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1z", "M8 11V7a4 4 0 0 1 8 0v4")
     val Check = build("check", false, 3f, "m5 12 5 5 9-10")
     val Bookmark = build("bookmark", false, 2f, "M6 3.5h12v17l-6-4.2-6 4.2z")
     val BookmarkOn = build("bookmark_on", true, 0f, "M6 3.5h12v17l-6-4.2-6 4.2z")

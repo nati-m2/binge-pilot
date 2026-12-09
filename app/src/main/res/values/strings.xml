@@ -227,4 +227,5 @@
     <string name="auto_profile">Sign in to the last profile automatically</string>
     <string name="auto_profile_note">Off: when the account has several Plex Home profiles, the app asks who is watching each time it starts.</string>
     <string name="profile_who">Who is watching?</string>
+    <string name="profile_switch">Switch profile</string>
 </resources>
