@@ -200,6 +200,7 @@
     <string name="sub_delay_reset">Reset</string>
     <string name="sync_in_time">Subtitle is in sync</string>
     <string name="sync_en">Sync to English subtitles</string>
+    <string name="auto_sync_english">Sync automatically to the recommended English subtitle (files with no text subtitle inside)</string>
     <string name="sync_en_auto">Automatic</string>
     <string name="sync_en_now">Now: %1$s</string>
     <string name="sync_en_hash">Matches this file</string>

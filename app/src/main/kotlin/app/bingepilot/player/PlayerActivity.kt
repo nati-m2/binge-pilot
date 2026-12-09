@@ -377,6 +377,26 @@ class PlayerActivity : ComponentActivity() {
             else -> pairs(subs, eng.subtitleTracks).firstOrNull { it.first === chosen }?.let { eng.selectSubtitle(it.second.id) }
         }
         autoDownloadSub(p)
+        autoSyncEnglish()
+    }
+
+    private var autoEnTried: String? = null
+
+    /**
+     * Setting: a subtitle file on screen and no text subtitle inside the video -> sync it to the recommended
+     * English one at the start (user's call, 2026-12-10). Nothing is saved on the server; the English choice
+     * is kept on the device, so the next time costs no download.
+     */
+    private fun autoSyncEnglish() {
+        val m = item ?: return
+        if (!app.prefs.autoSyncEnglish || !server.features.subtitleSearch || autoEnTried == m.id) return
+        autoEnTried = m.id
+        lifecycleScope.launch {
+            delay(3000) // the engine loads its subtitle file first
+            // A download running (automatic download) syncs when it ends
+            if (item?.id != m.id || subBusy || engine?.canDelaySubtitles != true || syncRefs().isNotEmpty()) return@launch
+            if (currentSubUrl() != null) syncToEnglish(null, auto = true)
+        }
     }
 
     private var autoSubTried: String? = null
@@ -732,11 +752,12 @@ class PlayerActivity : ComponentActivity() {
 
     /**
      * Times the selected subtitle by an English one downloaded for the purpose ([pick], or automatic:
-     * up to [RefPick.MAX_TRIES] results; [check]: only the choice saved for this item). The server keeps one downloaded subtitle
+     * up to [RefPick.MAX_TRIES] results; [check]: only the choice saved for this item; [auto]: that choice,
+     * else a new one). A subtitle already in time is left as it is by [check] and [auto]. The server keeps one downloaded subtitle
      * per item, so each English download replaces the user's; it is downloaded again at the end
      * (same [SubtitleResult.sourceKey]). The engine keeps showing the text it already has.
      */
-    private fun syncToEnglish(pick: SubtitleResult?, check: Boolean = false, fileUrl: String? = null) {
+    private fun syncToEnglish(pick: SubtitleResult?, check: Boolean = false, fileUrl: String? = null, auto: Boolean = false) {
         if (syncJob?.isActive == true || subBusy) return
         val m = item ?: return; val eng = engine ?: return; val p = part ?: return
         val url = fileUrl ?: currentSubUrl() ?: run { syncNotice(getString(R.string.sync_need_external), failed = true); return }
@@ -773,7 +794,7 @@ class PlayerActivity : ComponentActivity() {
                 } }
                 // The saved choice only for the check after a download (no downloads there); "Automatic" in
                 // the menu chooses again: a hand pick saved earlier was wrong once (10834, 2026-12-10)
-                if (check) loadEnRef(m.id)?.let { c ->
+                if (check || auto) loadEnRef(m.id)?.let { c ->
                     offs = match(c.second)
                     if (offs != null) chosen = c
                 }
@@ -822,7 +843,7 @@ class PlayerActivity : ComponentActivity() {
             attempt { server.item(m.id) }?.let { fresh -> if (item?.id == m.id) { item = fresh; part = fresh.version } }
             if (item?.id != m.id || engine !== eng) return@launch
             val o = offs
-            if (o != null && !(check && RefSync.inSync(o))) applySections(eng, cues, o, text, url)
+            if (o != null && !((check || auto) && RefSync.inSync(o))) applySections(eng, cues, o, text, url)
             if (check && o == null) { ui.syncStatus.value = null; return@launch } // nothing cached that fits: quiet
             syncNotice(when {
                 lost -> getString(R.string.sync_en_lost)
@@ -972,8 +993,11 @@ class PlayerActivity : ComponentActivity() {
             if (url != null && app.prefs.syncAfterDownload && eng.canDelaySubtitles) {
                 if (syncRefs().isNotEmpty()) autoSync(check = true, fileUrl = url)
                 // The English subtitle chosen before for this item (no download)
-                else if (loadEnRef(m.id) != null) syncToEnglish(null, check = true, fileUrl = url)
+                else if (!app.prefs.autoSyncEnglish && loadEnRef(m.id) != null) syncToEnglish(null, check = true, fileUrl = url)
             }
+            // Setting: no text subtitle inside -> the recommended English one (saved choice, else a new one)
+            if (url != null && app.prefs.autoSyncEnglish && server.features.subtitleSearch && eng.canDelaySubtitles && syncRefs().isEmpty())
+                syncToEnglish(null, fileUrl = url, auto = true)
         }
     }
 

@@ -175,6 +175,10 @@ fun SettingsScreen() {
                 var v by remember { mutableStateOf(app.prefs.syncAfterDownload) }
                 OnOffRow(stringResource(R.string.sync_after_download), v) { v = it; app.prefs.syncAfterDownload = it }
             }
+            item {
+                var v by remember { mutableStateOf(app.prefs.autoSyncEnglish) }
+                OnOffRow(stringResource(R.string.auto_sync_english), v) { v = it; app.prefs.autoSyncEnglish = it }
+            }
                     item { Text(stringResource(R.string.sub_delay_note), style = Type.Meta) }
                 }
                 Cat.Audio -> {

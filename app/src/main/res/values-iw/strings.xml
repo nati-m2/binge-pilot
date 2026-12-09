@@ -198,6 +198,7 @@
     <string name="sub_delay_reset">איפוס</string>
     <string name="sync_in_time">הכתובית מסונכרנת</string>
     <string name="sync_en">סנכרון לפי כתוביות באנגלית</string>
+    <string name="auto_sync_english">סנכרון אוטומטי לפי הכתובית המומלצת באנגלית (קבצים בלי כתובית טקסט בפנים)</string>
     <string name="sync_en_auto">אוטומטי</string>
     <string name="sync_en_now">עכשיו: %1$s</string>
     <string name="sync_en_hash">תואמת לקובץ הזה</string>

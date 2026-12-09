@@ -124,6 +124,11 @@ class Prefs(context: Context) {
         set(v) = sp.edit().putBoolean("autoDownloadSub", v).apply()
 
     /** After a subtitle download, check its timing against the file's own subtitle and sync it if it is off. */
+    /** No text subtitle in the file: sync a subtitle file to the recommended English one, by itself. */
+    var autoSyncEnglish: Boolean
+        get() = sp.getBoolean("autoSyncEnglish", true)
+        set(v) = sp.edit().putBoolean("autoSyncEnglish", v).apply()
+
     var syncAfterDownload: Boolean
         get() = sp.getBoolean("syncAfterDownload", true)
         set(v) = sp.edit().putBoolean("syncAfterDownload", v).apply()
