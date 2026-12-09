@@ -190,11 +190,12 @@
     <string name="subs_none">No subtitles in this file</string>
     <string name="subs_download_title">Download subtitles: %1$s</string>
     <string name="sub_score">%1$s, score %2$d</string>
-    <string name="sub_delay_hint">‹ › 0.1s (hold for 0.5s) · later: right · OK or Back to close</string>
+    <string name="sub_delay_hint">‹ › 0.1s (hold to go faster) · later: right · OK or Back to close</string>
     <string name="sync_auto">Auto sync</string>
-    <string name="sync_running">Listening to the audio… %1$d%%</string>
+    <string name="sync_running">Syncing… %1$d%%</string>
     <string name="sync_failed">Auto sync failed</string>
     <string name="sync_need_external">Auto sync works on a downloaded subtitle (a file from the server)</string>
-    <string name="sync_progress">Synced around you · checking the rest %1$d%%</string>
-    <string name="sync_done_sections">Synced, section by section</string>
+    <string name="sync_progress">Syncing… %1$d%% · %2$s</string>
+    <string name="sync_done">Synced %1$s</string>
+    <string name="sub_delay_reset">Reset</string>
 </resources>

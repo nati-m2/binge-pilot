@@ -188,11 +188,12 @@
     <string name="subs_none">אין כתוביות בקובץ</string>
     <string name="subs_download_title">הורדת כתוביות: %1$s</string>
     <string name="sub_score">%1$s, ציון %2$d</string>
-    <string name="sub_delay_hint">‹ › ‏0.1 שניות (החזקה: 0.5) · מאוחר יותר: ימינה · OK או חזרה לסגירה</string>
+    <string name="sub_delay_hint">‹ › ‏0.1 שניות (החזקה: מהר יותר) · מאוחר יותר: ימינה · OK או חזרה לסגירה</string>
     <string name="sync_auto">סנכרון אוטומטי</string>
-    <string name="sync_running">מאזין לפס הקול… %1$d%%</string>
+    <string name="sync_running">מסנכרן… %1$d%%</string>
     <string name="sync_failed">הסנכרון האוטומטי נכשל</string>
     <string name="sync_need_external">סנכרון אוטומטי עובד על כתובית שהורדה (קובץ מהשרת)</string>
-    <string name="sync_progress">סונכרן סביבך · בודק את השאר %1$d%%</string>
-    <string name="sync_done_sections">סונכרן, קטע אחר קטע</string>
+    <string name="sync_progress">מסנכרן… %1$d%% · %2$s</string>
+    <string name="sync_done">סונכרן %1$s</string>
+    <string name="sub_delay_reset">איפוס</string>
 </resources>

@@ -171,9 +171,11 @@ class PlayerActivity : ComponentActivity() {
         ui.isEpisode.value = m.type == ItemType.Episode
         ui.chapterMarks.value = m.chapters.drop(1).map { it.startMs }
         ui.buttons.value = buildList {
+            // Balanced around Play: episodes list on the left, subtitles on the right
+            if (m.type == ItemType.Episode) add(Btn.Episodes)
             add(Btn.Tracks); if (m.chapters.size > 1) add(Btn.Chapters); if (m.type == ItemType.Episode) add(Btn.Prev)
             add(Btn.Play); add(Btn.Stop)
-            if (m.type == ItemType.Episode) { add(Btn.Next); add(Btn.Episodes) }
+            if (m.type == ItemType.Episode) add(Btn.Next)
             add(Btn.Subs)
         }
         ui.currentKey.value = m.id
@@ -376,6 +378,7 @@ class PlayerActivity : ComponentActivity() {
     private fun selectSub(id: Int) {
         val eng = engine ?: return
         stopSync() // its offsets belong to the subtitle on screen now
+        ui.syncBreaks.value = null
         eng.selectSubtitle(id)
         ui.subId.value = id
         val p = part ?: return
@@ -385,10 +388,21 @@ class PlayerActivity : ComponentActivity() {
         lifecycleScope.launch { attempt { server.rememberSubtitle(p, s) } }
     }
 
+    /** Moves the shown delay (auto sync's offset here plus the manual part) by [deltaMs], within ±3 min. */
     private fun subDelay(deltaMs: Long) {
         val eng = engine ?: return
-        ui.subDelayMs.value += deltaMs
+        val base = ui.subTotalMs() - ui.subDelayMs.value
+        ui.subDelayMs.value = (ui.subDelayMs.value + deltaMs).coerceIn(-MAX_SUB_DELAY_MS - base, MAX_SUB_DELAY_MS - base)
         eng.setSubtitleDelay(ui.subDelayMs.value)
+    }
+
+    /** Back to the file's own timing: drops auto sync's sections and the manual delay. */
+    private fun resetSubDelay() {
+        val eng = engine ?: return
+        stopSync()
+        ui.syncBreaks.value = null; eng.setSubtitleSections(null)
+        ui.subDelayMs.value = 0; eng.setSubtitleDelay(0)
+        ui.panelItems.value = delayItems()
     }
 
     // ---- Side panels: rows built here, highlight index moved by the remote ----
@@ -448,9 +462,9 @@ class PlayerActivity : ComponentActivity() {
         ui.panel.value = "subdelay"
     }
 
-    /** The delay slider, and under it the auto-sync button. */
-    private fun delayItems() = listOf(PanelItem.Delay(ui.subDelayMs.value),
-        PanelItem.Choice(getString(R.string.sync_auto), false) { autoSync() })
+    /** The delay slider, and under it Reset (auto sync has its own entry in the subtitles menu). */
+    private fun delayItems() = listOf(PanelItem.Delay(ui.subTotalMs()),
+        PanelItem.Choice(getString(R.string.sub_delay_reset), false) { resetSubDelay() })
 
     // ---- Auto sync: subtitle lines aligned to the speech in the audio (core/SpeechSync) ----
 
@@ -480,14 +494,14 @@ class PlayerActivity : ComponentActivity() {
     private fun autoSync() {
         if (syncJob?.isActive == true) return
         val m = item ?: return; val p = part ?: return; val eng = engine ?: return
-        if (ui.panel.value != "subdelay") openDelay()
+        if (ui.panel.value == "submenu") closePanel()
         // Needs the subtitle as a file from the server (downloaded or side file), not one inside the video
         // The engine knows its side file; otherwise match server and engine tracks
         val url = eng.selectedSubtitleUrl ?: pairs(serverSubs(p), eng.subtitleTracks)
             .firstOrNull { it.second.id == ui.subId.value }?.first?.takeIf { it.external }?.let { server.subtitleUrl(it) }
-        if (url == null) { ui.syncStatus.value = getString(R.string.sync_need_external); return }
+        if (url == null) { syncNotice(getString(R.string.sync_need_external)); return }
         val dur = p.durationMs ?: 0L
-        if (dur < 4 * 60_000) { ui.syncStatus.value = getString(R.string.sync_failed); return }
+        if (dur < 4 * 60_000) { syncNotice(getString(R.string.sync_failed)); return }
         syncJob = lifecycleScope.launch {
             ui.syncStatus.value = getString(R.string.sync_running, 0)
             val started = System.currentTimeMillis()
@@ -512,7 +526,8 @@ class PlayerActivity : ComponentActivity() {
                         if (item?.id != m.id || engine !== eng) return@withContext
                         val pct = (heard * 100 / dur).toInt().coerceIn(0, 100)
                         if (offs != null) { applySections(eng, cues, offs); applied = true }
-                        ui.syncStatus.value = getString(if (applied) R.string.sync_progress else R.string.sync_running, pct)
+                        ui.syncStatus.value = if (applied) getString(R.string.sync_progress, pct, delayText(ui.subTotalMs()))
+                            else getString(R.string.sync_running, pct)
                     }
                 }
             } catch (e: kotlinx.coroutines.CancellationException) {
@@ -522,11 +537,22 @@ class PlayerActivity : ComponentActivity() {
             }
             if (BuildConfig.DEBUG) android.util.Log.d("Playlon", "auto sync applied=$applied in ${System.currentTimeMillis() - started}ms")
             if (item?.id != m.id || engine !== eng) return@launch
-            val msg = getString(if (applied) R.string.sync_done_sections else R.string.sync_failed)
-            ui.syncStatus.value = msg
-            if (ui.panel.value == "subdelay") ui.panelItems.value = delayItems() else ui.toast(msg)
+            syncNotice(if (applied) getString(R.string.sync_done, delayText(ui.subTotalMs())) else getString(R.string.sync_failed))
+            if (ui.panel.value == "subdelay") ui.panelItems.value = delayItems()
         }
     }
+
+    private var syncNoticeJob: kotlinx.coroutines.Job? = null
+
+    /** Last word of auto sync at the top of the screen, gone after a few seconds. */
+    private fun syncNotice(text: String) {
+        ui.syncStatus.value = text
+        syncNoticeJob?.cancel()
+        syncNoticeJob = lifecycleScope.launch { delay(6000); if (ui.syncStatus.value == text) ui.syncStatus.value = null }
+    }
+
+    /** "-3.768s", kept left to right inside Hebrew text. */
+    private fun delayText(ms: Long) = "\u2066%+.3fs\u2069".format(ms / 1000f)
 
     /** Offsets per line -> breakpoints for the engine; an engine that cannot do sections gets the offset here. */
     private fun applySections(eng: PlaybackEngine, cues: List<LongRange>, offs: LongArray) {
@@ -535,8 +561,10 @@ class PlayerActivity : ComponentActivity() {
         if (BuildConfig.DEBUG) android.util.Log.d("Playlon", "sync sections " + breaks.joinToString { "${it.first / 1000}s:${it.second}" })
         // The sections carry the whole shift; the slider stays for fine tuning on top
         if (eng.setSubtitleSections(breaks)) {
+            ui.syncBreaks.value = breaks
             if (ui.subDelayMs.value != 0L) { ui.subDelayMs.value = 0; eng.setSubtitleDelay(0) }
         } else {
+            ui.syncBreaks.value = null
             val pos = eng.timeMs
             val near = cues.indices.minByOrNull { kotlin.math.abs(cues[it].first + offs[it] - pos) } ?: return
             ui.subDelayMs.value = offs[near]; eng.setSubtitleDelay(offs[near])
@@ -593,7 +621,7 @@ class PlayerActivity : ComponentActivity() {
         val m = item ?: return
         if (subBusy) return
         subBusy = true
-        stopSync()
+        stopSync(); ui.syncBreaks.value = null
         subStatus = getString(R.string.sub_downloading); buildSubPanel()
         lifecycleScope.launch {
             val t = attempt { server.downloadSubtitle(m, r) }
@@ -793,7 +821,7 @@ class PlayerActivity : ComponentActivity() {
         countdownFor = -1; cancelledFor = -1; skipMarker = null; ui.skipLeft.value = null
         prevEp = null; nextEp = null
         ui.skip.value = null; ui.panel.value = null; ui.error.value = false
-        ui.timeMs.value = 0; ui.subDelayMs.value = 0; ui.playing.value = false
+        ui.timeMs.value = 0; ui.subDelayMs.value = 0; ui.syncBreaks.value = null; ui.playing.value = false
         syncJob?.cancel(); ui.syncStatus.value = null
         seekTarget = null
         switchJob = lifecycleScope.launch {
@@ -957,7 +985,7 @@ class PlayerActivity : ComponentActivity() {
                 ok -> if (ui.panel.value == "subdelay" && cur is PanelItem.Delay) closePanel() else activatePanel()
                 // Delay: 0.1s a press, 0.5s while held
                 cur is PanelItem.Delay && (code == KeyEvent.KEYCODE_DPAD_LEFT || code == KeyEvent.KEYCODE_DPAD_RIGHT) -> {
-                    val step = if (e.repeatCount > 8) 500L else 100L
+                    val step = when { e.repeatCount > 40 -> 5_000L; e.repeatCount > 8 -> 500L; else -> 100L }
                     subDelay(if (code == KeyEvent.KEYCODE_DPAD_LEFT) -step else step)
                     ui.panelItems.value = delayItems()
                 }
@@ -1110,6 +1138,8 @@ class PlayerActivity : ComponentActivity() {
         const val OSD_SUB_LIFT = 0.24f
         /** First key repeat (after ~0.5s): a held ⏪/⏩ is a long press. */
         const val LONG_REPEAT = 1
+        /** Subtitle delay limit, each way. */
+        const val MAX_SUB_DELAY_MS = 180_000L
         /** Held ←/→ with chapters: one chapter per this many key repeats (~0.3s). */
         const val CHAPTER_REPEAT = 6
         private const val EXTRA_KEY = "key"
@@ -1156,6 +1186,11 @@ class PlayerUi {
     val audioId = mutableStateOf(-1)
     val subId = mutableStateOf(-1)
     val subDelayMs = mutableStateOf(0L)
+    /** Auto sync's sections (line start -> offset), drawn by the engine; null when none. */
+    val syncBreaks = mutableStateOf<List<Pair<Long, Long>>?>(null)
+    /** The delay the viewer sees: auto sync's offset at the current time plus the manual part. */
+    fun subTotalMs(): Long =
+        (syncBreaks.value?.let { b -> (b.lastOrNull { it.first <= timeMs.value } ?: b.first()).second } ?: 0L) + subDelayMs.value
     val focus = mutableStateOf<Focus>(Focus.Button(Btn.Play))
     val buttons = mutableStateOf(listOf(Btn.Tracks, Btn.Play, Btn.Stop))
     /** Chapter starts after the first, drawn as cuts on the bar. */

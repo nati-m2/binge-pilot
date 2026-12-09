@@ -144,6 +144,13 @@ fun PlayerScreen(video: android.view.View, ui: PlayerUi) {
             "subsearch" -> SubSearchDialog(ui, Modifier.align(Alignment.Center))
             "subdelay" -> DelayBar(ui, Modifier.align(Alignment.TopCenter))
         }
+        // Auto sync: its own line at the top (progress, then the delay it found); the delay bar shows it instead
+        val sync = ui.syncStatus.value
+        if (sync != null && panel != "subdelay") {
+            Text(sync, style = TextStyle(shadow = BarShadow, fontSize = 16.sp, fontWeight = FontWeight.Medium, color = Pal.Text),
+                modifier = Modifier.align(Alignment.TopCenter).padding(top = 96.dp)
+                    .clip(RoundedCornerShape(8.dp)).background(Color.Black.copy(alpha = 0.45f)).padding(horizontal = 18.dp, vertical = 8.dp))
+        }
 
         // Short notice for track changes
         val osd = ui.osd.value
@@ -341,7 +348,7 @@ private fun SubSearchDialog(ui: PlayerUi, modifier: Modifier) {
 /** Subtitle delay at the top of the screen; the video stays in view and keeps playing. */
 @Composable
 private fun DelayBar(ui: PlayerUi, modifier: Modifier) {
-    val ms = (ui.panelItems.value.firstOrNull() as? PanelItem.Delay)?.ms ?: 0L
+    val ms = ui.subTotalMs() // live: auto sync's section changes as the episode plays
     // No panel behind it: the picture stays visible; text carries a shadow instead
     Column(modifier.fillMaxWidth(0.6f).padding(top = 28.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -356,7 +363,8 @@ private fun DelayBar(ui: PlayerUi, modifier: Modifier) {
                 Text("‹", style = TextStyle(shadow = BarShadow, fontSize = 22.sp, color = Pal.Accent))
                 BoxWithConstraints(Modifier.weight(1f).height(16.dp).clip(RoundedCornerShape(8.dp))
                     .background(Color.Black.copy(alpha = 0.35f)).border(2.dp, Pal.Text.copy(alpha = 0.85f), RoundedCornerShape(8.dp)), contentAlignment = Alignment.CenterStart) {
-                    val frac = ((ms.coerceIn(-DELAY_RANGE_MS, DELAY_RANGE_MS) + DELAY_RANGE_MS) / (2f * DELAY_RANGE_MS))
+                    val r = kotlin.math.sqrt(kotlin.math.abs(ms).coerceAtMost(DELAY_RANGE_MS).toFloat() / DELAY_RANGE_MS)
+                    val frac = 0.5f + 0.5f * r * kotlin.math.sign(ms.toFloat())
                     Box(Modifier.align(Alignment.Center).width(2.dp).height(10.dp).background(Dim.copy(alpha = 0.5f)))
                     Box(Modifier.offset(x = (maxWidth - 16.dp) * frac).size(16.dp).clip(CircleShape).background(Pal.Accent))
                 }
@@ -365,11 +373,11 @@ private fun DelayBar(ui: PlayerUi, modifier: Modifier) {
         }
         Spacer(Modifier.height(10.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
-            // Auto sync: the second row, reached with ↓
-            val sync = ui.panelItems.value.getOrNull(1) as? PanelItem.Choice
-            if (sync != null) {
+            // Reset: the second row, reached with ↓
+            val reset = ui.panelItems.value.getOrNull(1) as? PanelItem.Choice
+            if (reset != null) {
                 val f = ui.panelIndex.value == 1
-                Text(sync.label, style = TextStyle(shadow = BarShadow, fontSize = 14.sp, fontWeight = FontWeight.Medium, color = if (f) Pal.Bg else Pal.Text),
+                Text(reset.label, style = TextStyle(shadow = BarShadow, fontSize = 14.sp, fontWeight = FontWeight.Medium, color = if (f) Pal.Bg else Pal.Text),
                     modifier = Modifier.clip(RoundedCornerShape(6.dp)).background(if (f) Pal.Accent else Pal.Text.copy(alpha = 0.12f))
                         .padding(horizontal = 16.dp, vertical = 8.dp))
                 Spacer(Modifier.width(16.dp))
@@ -382,8 +390,8 @@ private fun DelayBar(ui: PlayerUi, modifier: Modifier) {
 
 private val BarShadow = androidx.compose.ui.graphics.Shadow(Color.Black, blurRadius = 8f)
 
-/** The bar spans ±10s; larger delays still work, the knob stays at the end. */
-private const val DELAY_RANGE_MS = 10_000L
+/** The bar spans ±3 min (the limit), on a square-root scale: 0.1s still moves the knob. */
+private const val DELAY_RANGE_MS = PlayerActivity.MAX_SUB_DELAY_MS
 
 @Composable
 private fun SidePanel(ui: PlayerUi) {
