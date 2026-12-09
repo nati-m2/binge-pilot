@@ -1,4 +1,4 @@
-# Binge Pilot (קוד: Playlon): הקשר לפרויקט
+# Binge Pilot (קוד: Playlon, תיקייה: binge-pilot): הקשר לפרויקט
 
 ## מה זה
 השם שמוצג למשתמש הוא **Binge Pilot**. בקוד הוא נשאר `playlon`: ה-`applicationId` `app.playlon`, ה-packages וה-SharedPreferences. שינוי שלהם מתקין אפליקציה חדשה ומוחק את הכניסה.

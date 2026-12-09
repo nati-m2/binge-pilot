@@ -24,7 +24,7 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "playlon"
+rootProject.name = "binge-pilot"
 include(":core")
 include(":plex")
 // -PplexOnly builds/tests the pure-Kotlin core and Plex modules without the Android SDK
