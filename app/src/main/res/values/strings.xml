@@ -200,6 +200,9 @@
     <string name="sub_delay_reset">Reset</string>
     <string name="sync_in_time">Subtitle is in sync</string>
     <string name="sync_en">Sync to English subtitles</string>
+    <string name="store_limit">Data saved on this device (sync choices, subtitle timing)</string>
+    <string name="store_used"> · %1$s MB used</string>
+    <string name="mb_n">%d MB</string>
     <string name="smart_sync">Smart sync: subtitles line up with the video on their own</string>
     <string name="sync_en_auto">Automatic</string>
     <string name="sync_en_now">Now: %1$s</string>

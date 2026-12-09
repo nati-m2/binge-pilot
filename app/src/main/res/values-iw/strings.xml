@@ -198,6 +198,9 @@
     <string name="sub_delay_reset">איפוס</string>
     <string name="sync_in_time">הכתובית מסונכרנת</string>
     <string name="sync_en">סנכרון לפי כתוביות באנגלית</string>
+    <string name="store_limit">מידע שנשמר במכשיר (בחירות סנכרון, תזמון כתוביות)</string>
+    <string name="store_used"> · בשימוש %1$s MB</string>
+    <string name="mb_n">%d MB</string>
     <string name="smart_sync">סנכרון חכם: הכתוביות מתיישרות לסרט מעצמן</string>
     <string name="sync_en_auto">אוטומטי</string>
     <string name="sync_en_now">עכשיו: %1$s</string>

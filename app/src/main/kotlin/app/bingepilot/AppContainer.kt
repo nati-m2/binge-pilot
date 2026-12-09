@@ -22,6 +22,7 @@ import java.util.concurrent.TimeUnit
 /** Manual DI: one of each, created once per process. */
 class AppContainer(context: Context) {
     val prefs = Prefs(context)
+    val store = app.bingepilot.data.LocalStore(context.filesDir, context.cacheDir) { prefs.storeLimitMb }
     val tokens = TokenStore(context)
 
     val clientInfo = ClientInfo(

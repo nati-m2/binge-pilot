@@ -25,6 +25,7 @@ import app.bingepilot.diag.Mem
 import app.bingepilot.ui.*
 import app.bingepilot.ui.setUiSounds
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 
 /** Settings groups, shown as a list on the side; the focused one fills the pane next to it. */
 private enum class Cat(val title: Int) {
@@ -80,6 +81,17 @@ fun SettingsScreen() {
                 ChoiceRow(stringResource(R.string.theme_volume), listOf(0.03f to stringResource(R.string.vol_low),
                     0.07f to stringResource(R.string.vol_medium), 0.15f to stringResource(R.string.vol_high)), v) {
                     v = it; app.prefs.themeVolume = it
+                }
+            }
+            item {
+                // Device data (sync choices, subtitle tuning): one cap in MB, least used goes first
+                var v by remember { mutableIntStateOf(app.prefs.storeLimitMb) }
+                var used by remember { mutableStateOf(-1L) }
+                LaunchedEffect(v) { used = withContext(kotlinx.coroutines.Dispatchers.IO) { app.store.trim(); app.store.sizeBytes() } }
+                val usedText = if (used < 0) "" else stringResource(R.string.store_used, "%.1f".format(used / 1048576f))
+                ChoiceRow(stringResource(R.string.store_limit) + usedText,
+                    listOf(5, 10, 20, 50, 100, 200).map { it to stringResource(R.string.mb_n, it) }, v) {
+                    v = it; app.prefs.storeLimitMb = it
                 }
             }
                 }

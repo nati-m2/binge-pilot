@@ -390,14 +390,15 @@ class PlayerActivity : ComponentActivity() {
      */
     private fun smartSyncStart() {
         val m = item ?: return
-        if (!app.prefs.smartSync || autoEnTried == m.id) return
+        if (autoEnTried == m.id) return
         autoEnTried = m.id
         lifecycleScope.launch {
             delay(3000) // the engine loads its subtitle file first
             // A download running (automatic download) syncs when it ends
             if (item?.id != m.id || subBusy || engine?.canDelaySubtitles != true) return@launch
             val url = currentSubUrl() ?: return@launch
-            smartSync(url)
+            restoreManualDelay() // last time's fine tuning for this subtitle file
+            if (app.prefs.smartSync) smartSync(url)
         }
     }
 
@@ -488,6 +489,7 @@ class PlayerActivity : ComponentActivity() {
         val base = ui.subTotalMs() - ui.subDelayMs.value
         ui.subDelayMs.value = (ui.subDelayMs.value + deltaMs).coerceIn(-MAX_SUB_DELAY_MS - base, MAX_SUB_DELAY_MS - base)
         eng.setSubtitleDelay(ui.subDelayMs.value)
+        saveManualDelay()
     }
 
     /** Back to the file's own timing: drops auto sync's sections and the manual delay. */
@@ -497,6 +499,7 @@ class PlayerActivity : ComponentActivity() {
         ui.syncBreaks.value = null; eng.setSubtitleSections(null)
         shiftedFrom?.let { eng.addSubtitle(it, select = true) }; shiftedFrom = null
         ui.subDelayMs.value = 0; eng.setSubtitleDelay(0)
+        saveManualDelay()
         ui.panelItems.value = delayItems()
     }
 
@@ -688,7 +691,7 @@ class PlayerActivity : ComponentActivity() {
             if (item?.id != m.id || engine !== eng) return@launch
             val offs = res?.offsets
             val inSync = offs != null && RefSync.inSync(offs)
-            if (offs != null && !(check && inSync)) applySections(eng, cues, offs, text, url)
+            if (offs != null && !(check && inSync)) applySections(eng, cues, offs, text, url, keepManual = check)
             if (check && inSync) { ui.syncBreaks.value = null; eng.setSubtitleSections(null) } // keep the file's own timing
             syncNotice(when {
                 inSync -> getString(R.string.sync_in_time)
@@ -720,18 +723,45 @@ class PlayerActivity : ComponentActivity() {
     /** English results for this item, in the order to try. */
     private var enResults: List<SubtitleResult>? = null
 
-    private fun enRefFile(id: String) = java.io.File(cacheDir, "enref/" + id.replace(Regex("[^A-Za-z0-9_-]"), "_") + ".txt")
-
     /** The English subtitle chosen for an item: its name, then one "start end" line per subtitle line. */
-    private fun saveEnRef(id: String, name: String, times: List<LongRange>) = runCatching {
-        enRefFile(id).apply { parentFile?.mkdirs() }
-            .writeText(name.replace('\n', ' ') + "\n" + times.joinToString("\n") { "${it.first} ${it.last}" })
-    }
+    private fun saveEnRef(id: String, name: String, times: List<LongRange>) =
+        app.store.write("enref", id, name.replace('\n', ' ') + "\n" + times.joinToString("\n") { "${it.first} ${it.last}" })
 
     private fun loadEnRef(id: String): Pair<String, List<LongRange>>? = runCatching {
-        val lines = enRefFile(id).takeIf { it.exists() }?.readLines() ?: return null
+        val lines = app.store.read("enref", id)?.lines() ?: return null
         lines.first() to lines.drop(1).mapNotNull { l -> l.split(' ').takeIf { it.size == 2 }?.let { it[0].toLong()..it[1].toLong() } }
     }.getOrNull()?.takeIf { it.second.size >= 20 }
+
+    // ---- Manual delay per item: the fine tuning on top of sync, kept for the same subtitle file ----
+
+    /** The subtitle file in use, without the query (no token on disk); null: none. */
+    private fun subIdent(): String? = (shiftedFrom ?: currentSubUrl())?.substringBefore('?')
+
+    private var delaySaveJob: kotlinx.coroutines.Job? = null
+
+    private fun saveManualDelay() {
+        val m = item ?: return; val id = subIdent() ?: return
+        val d = ui.subDelayMs.value
+        delaySaveJob?.cancel()
+        delaySaveJob = lifecycleScope.launch {
+            delay(1500) // one write after the key presses stop
+            withContext(Dispatchers.IO) { if (d == 0L) app.store.delete("subdelay", m.id) else app.store.write("subdelay", m.id, "$id\n$d") }
+        }
+    }
+
+    /** The saved manual delay for the subtitle on screen, or 0. */
+    private fun savedManualDelay(): Long {
+        val m = item ?: return 0; val id = subIdent() ?: return 0
+        val l = app.store.read("subdelay", m.id)?.lines() ?: return 0
+        return if (l.size >= 2 && l[0] == id) l[1].toLongOrNull() ?: 0 else 0
+    }
+
+    /** Puts the saved manual delay back (start of play, after an automatic sync). */
+    private fun restoreManualDelay() {
+        val eng = engine ?: return
+        val d = savedManualDelay()
+        if (d != 0L && ui.subDelayMs.value != d) { ui.subDelayMs.value = d; eng.setSubtitleDelay(d) }
+    }
 
     /** "Sync to English": automatic first, then every English result to pick by hand. */
     private fun openEnSync() {
@@ -859,7 +889,7 @@ class PlayerActivity : ComponentActivity() {
             attempt { server.item(m.id) }?.let { fresh -> if (item?.id == m.id) { item = fresh; part = fresh.version } }
             if (item?.id != m.id || engine !== eng) return@launch
             val o = offs
-            if (o != null && !((check || auto) && RefSync.inSync(o))) applySections(eng, cues, o, text, url)
+            if (o != null && !((check || auto) && RefSync.inSync(o))) applySections(eng, cues, o, text, url, keepManual = check || auto)
             if (check && o == null) { clearSyncRing(); return@launch } // nothing cached that fits: quiet
             syncNotice(when {
                 lost -> getString(R.string.sync_en_lost)
@@ -927,7 +957,8 @@ class PlayerActivity : ComponentActivity() {
      * Offsets per line -> breakpoints for the engine. When the engine cannot draw sections for this track,
      * it gets a copy of the subtitle with the times moved (a plain delay can only hold one offset).
      */
-    private fun applySections(eng: PlaybackEngine, cues: List<LongRange>, offs: LongArray, text: String, url: String) {
+    private fun applySections(eng: PlaybackEngine, cues: List<LongRange>, offs: LongArray, text: String, url: String,
+                              keepManual: Boolean = false) {
         val breaks = mutableListOf<Pair<Long, Long>>()
         cues.forEachIndexed { i, c -> if (breaks.lastOrNull()?.second != offs[i]) breaks += c.first to offs[i] }
         if (BuildConfig.DEBUG) android.util.Log.d("BingePilot", "sync sections " + breaks.filterIndexed { i, b -> i == 0 ||
@@ -947,6 +978,9 @@ class PlayerActivity : ComponentActivity() {
             ui.syncBreaks.value = breaks
             if (ui.subDelayMs.value != 0L) { ui.subDelayMs.value = 0; eng.setSubtitleDelay(0) }
         }
+        // Automatic sync gives the same result as last time: the user's fine tuning on top stays.
+        // A sync the user asked for starts clean.
+        if (keepManual) restoreManualDelay() else saveManualDelay()
         if (ui.panel.value == "subdelay") ui.panelItems.value = delayItems()
     }
 

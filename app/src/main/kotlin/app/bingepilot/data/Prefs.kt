@@ -129,6 +129,11 @@ class Prefs(context: Context) {
      * to the text subtitle inside the video, else to the recommended English one. Replaces "check after a
      * download" and "sync to English automatically" (2026-12-10); the old "off" of the first is kept.
      */
+    /** Cap of the data kept on the device ([LocalStore]), in MB. */
+    var storeLimitMb: Int
+        get() = sp.getInt("storeLimitMb", 20)
+        set(v) = sp.edit().putInt("storeLimitMb", v).apply()
+
     var smartSync: Boolean
         get() = sp.getBoolean("smartSync", sp.getBoolean("syncAfterDownload", true))
         set(v) = sp.edit().putBoolean("smartSync", v).apply()
