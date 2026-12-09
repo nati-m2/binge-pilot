@@ -1073,7 +1073,8 @@ class PlayerActivity : ComponentActivity() {
     }
 
     private fun closePanel() {
-        val was = ui.panel.value
+        // No panel open (a sync started by itself): leave focus and the controls alone
+        val was = ui.panel.value ?: return
         ui.panel.value = null
         ui.focus.value = Focus.Button(when (was) {
             "episodes" -> Btn.Episodes; "chapters" -> Btn.Chapters
@@ -1127,7 +1128,11 @@ class PlayerActivity : ComponentActivity() {
             ui.skip.value = null; ui.skipLeft.value = null
             return
         }
-        ui.skip.value = if (intro != null) R.string.skip_intro else if (nextEp != null) R.string.next_episode else R.string.skip_credits
+        val label = if (intro != null) R.string.skip_intro else if (nextEp != null) R.string.next_episode else R.string.skip_credits
+        // A button that appears takes the remote's focus (user's call, 2026-12-10): OK presses it, also with
+        // the controls on screen, where focus sat on Play or the bar and OK paused instead
+        if (ui.skip.value != label) ui.focus.value = Focus.Skip
+        ui.skip.value = label
         if (mode != "auto" || cancelledFor == mk.startMs) { ui.skipLeft.value = null; return }
         if (countdownFor != mk.startMs) { countdownFor = mk.startMs; countdownFrom = t }
         val total = app.prefs.skipCountdown * 1000L
@@ -1239,7 +1244,8 @@ class PlayerActivity : ComponentActivity() {
 
     /** Controls up; the hide timer restarts on every key and never runs while paused. */
     private fun showOverlay(sticky: Boolean = false, keepFocus: Boolean = false) {
-        if (!ui.overlay.value && !keepFocus) ui.focus.value = Focus.Button(Btn.Play)
+        // Controls appearing: focus on Play, or on a skip/next button that is up
+        if (!ui.overlay.value && !keepFocus) ui.focus.value = if (ui.skip.value != null) Focus.Skip else Focus.Button(Btn.Play)
         ui.overlay.value = true
         hideJob?.cancel()
         if (!sticky) hideJob = lifecycleScope.launch {
