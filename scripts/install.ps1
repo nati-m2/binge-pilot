@@ -111,6 +111,9 @@ if (-not $Apk) {
     }
 }
 
+# Builds from before the rename (playlon-*.apk) install the old app.playlon as a second app
+if ((Split-Path -Leaf $Apk) -like "playlon-*") { throw "$(Split-Path -Leaf $Apk) is the old app.playlon build. Use a bingepilot-*.apk." }
+
 Connect-Device
 Write-Host "Installing $(Split-Path -Leaf $Apk) on $Target ..." -ForegroundColor Cyan
 # -r replace, -d allow older versionCode (rolling back)
@@ -120,7 +123,11 @@ if ($LASTEXITCODE -ne 0) {
     exit 1
 }
 & $adb -s $Target shell am force-stop $Package | Out-Null
-& $adb -s $Target shell am start -n "$Package/.MainActivity" | Out-Null
+$started = & $adb -s $Target shell am start -n "$Package/.MainActivity" | Out-String
+if ($started -match "Error") {
+    Write-Host "Installed, but the app did not start:`n$started" -ForegroundColor Red
+    exit 1
+}
 Write-Host "Binge Pilot started on the TV." -ForegroundColor Green
 
 if ($Logcat) {
