@@ -509,8 +509,8 @@ class PlayerActivity : ComponentActivity() {
     }
 
     /**
-     * [check]: started by itself after a download; a file already in time (every section within
-     * [IN_SYNC_MS]) is left as it is. [fileUrl]: the file just added, before the engine reports it.
+     * [check]: started by itself after a download; a file already in time ([SpeechSync.inSync])
+     * is left as it is. [fileUrl]: the file just added, before the engine reports it.
      */
     private fun autoSync(check: Boolean = false, fileUrl: String? = null) {
         if (syncJob?.isActive == true) return
@@ -530,13 +530,12 @@ class PlayerActivity : ComponentActivity() {
             val started = System.currentTimeMillis()
             var applied = false
             try {
-                val io = kotlinx.coroutines.Dispatchers.IO
-                // The server deletes a subtitle when another one in its language is downloaded:
-                // then take the one it has selected now
-                val text = withContext(io) { runCatching { java.net.URL(url).readText() }.getOrNull() }
+                                // The server keeps one downloaded subtitle per item: if this one was replaced
+                // meanwhile, take the one it has selected now
+                val text = withContext(Dispatchers.IO) { runCatching { java.net.URL(url).readText() }.getOrNull() }
                     ?: attempt { server.item(m.id) }?.version?.subtitles?.firstOrNull { it.external && it.selected }
                         ?.let { server.subtitleUrl(it) }
-                        ?.let { u -> withContext(io) { runCatching { java.net.URL(u).readText() }.getOrNull() } }
+                        ?.let { u -> withContext(Dispatchers.IO) { runCatching { java.net.URL(u).readText() }.getOrNull() } }
                     ?: error("subtitle file not found")
                 val cues = SpeechSync.cueTimes(text)
                 if (cues.size < 20) error("too few line times in the subtitle (${cues.size})")
@@ -544,8 +543,8 @@ class PlayerActivity : ComponentActivity() {
                 // Start a little before the viewer, so their part is fixed first
                 val from = (eng.timeMs - 2 * 60_000).coerceAtLeast(0)
                 SubSync.listen(this@PlayerActivity, server, m, dur, from) { map, heard, final ->
-                    val offs = withContext(kotlinx.coroutines.Dispatchers.Default) { sync.update(map, final) }
-                    withContext(kotlinx.coroutines.Dispatchers.Main) {
+                    val offs = withContext(Dispatchers.Default) { sync.update(map, final) }
+                    withContext(Dispatchers.Main) {
                         if (item?.id != m.id || engine !== eng) return@withContext
                         val pct = (heard * 100 / dur).toInt().coerceIn(0, 100)
                         if (offs != null) { applySections(eng, cues, offs); applied = true; last = offs }
@@ -560,7 +559,7 @@ class PlayerActivity : ComponentActivity() {
             }
             if (BuildConfig.DEBUG) android.util.Log.d("Playlon", "auto sync applied=$applied in ${System.currentTimeMillis() - started}ms")
             if (item?.id != m.id || engine !== eng) return@launch
-            val inSync = check && last?.all { kotlin.math.abs(it) <= IN_SYNC_MS } == true
+            val inSync = check && last?.let { SpeechSync.inSync(it) } == true
             if (inSync) { ui.syncBreaks.value = null; eng.setSubtitleSections(null) } // keep the file's own timing
             syncNotice(when {
                 inSync -> getString(R.string.sync_in_time)
@@ -1178,8 +1177,6 @@ class PlayerActivity : ComponentActivity() {
         const val LONG_REPEAT = 1
         /** Subtitle delay limit, each way. */
         const val MAX_SUB_DELAY_MS = 180_000L
-        /** A downloaded subtitle this close to the speech everywhere counts as in sync. */
-        const val IN_SYNC_MS = 300L
         /** Held ←/→ with chapters: one chapter per this many key repeats (~0.3s). */
         const val CHAPTER_REPEAT = 6
         private const val EXTRA_KEY = "key"

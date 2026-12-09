@@ -28,27 +28,15 @@ class SpeechSyncTest {
 
     @Test fun findsShiftBothWays() {
         val speech = talk(10)
-        val audio = frames(speech, 60_000)
+        val audio = frames(speech, 60_000).map { it * 2 - 1 }.toFloatArray()
         for (shift in longArrayOf(3700, -12_500, 0)) {
             // Subtitle lines [shift] ms off: the answer moves them back
             val subs = speech.map { (it.first + shift)..(it.last + shift) }
-            val r = SpeechSync.align(audio, subs)!!
-            assertEquals(1.0, r.ratio, 0.0)
-            assertTrue("shift $shift -> ${r.offsetMs}", abs(r.offsetMs + shift) <= 20)
-            assertTrue(r.sure)
+            val offs = SpeechSync.Sections(subs).update(audio)!!
+            val right = offs.count { abs(it + shift) <= 40 }
+            assertTrue("shift $shift: $right of ${offs.size} lines", right >= offs.size * 0.95)
+            assertEquals(shift == 0L, SpeechSync.inSync(offs))
         }
-    }
-
-    @Test fun findsFrameRateRatio() {
-        val speech = talk(12)
-        val audio = frames(speech, 72_000)
-        // Subtitle made for 25fps played at 23.976: its times run short by 23.976/25, plus 2s
-        val k = 23.976 / 25
-        val subs = speech.map { ((it.first * k) + 2000).toLong()..((it.last * k) + 2000).toLong() }
-        val r = SpeechSync.align(audio, subs)!!
-        assertEquals(25 / 23.976, r.ratio, 1e-9)
-        // start * ratio + offset = original: offset = -2000 * ratio
-        assertTrue("offset ${r.offsetMs}", abs(r.offsetMs + 2000 * 25 / 23.976) <= 30)
     }
 
     @Test fun sectionsFollowAnEditedCut() {
@@ -106,8 +94,6 @@ class SpeechSyncTest {
         val bytes = pcm.readBytes()
         val shorts = ShortArray(bytes.size / 2).also { ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer().get(it) }
         val d = SpeechSync.Detector(16_000); d.feed(shorts)
-        val r = SpeechSync.align(d.speech(), SpeechSync.cueTimes(srt))!!
-        println("real episode: $r")
         val map = d.speech().map { it * 2 - 1 }.toFloatArray()
         val cues = SpeechSync.cueTimes(srt)
         val t0 = System.nanoTime()

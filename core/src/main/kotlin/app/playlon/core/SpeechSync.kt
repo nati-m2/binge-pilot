@@ -10,21 +10,17 @@ import kotlin.math.sqrt
 
 /**
  * Automatic subtitle sync against the speech in the audio (the ffsubsync idea, no model):
- * mark every 10ms of audio as speech or not, mark every 10ms covered by a subtitle line,
- * and find the shift (and frame-rate ratio) where the two agree most, by FFT cross-correlation.
- * Tested on a real episode: inserted offsets and 25/23.976 ratios came back exactly.
+ * mark every 10ms of audio as speech or not ([Detector]), then give every subtitle line the shift
+ * where lines and speech agree most ([Sections]: FFT cross-correlation per minute, then one pass
+ * over the lines that allows slow drift and the jumps of a different edit).
+ * Not handled: a frame-rate mismatch (25 vs 23.976 drifts 2.4s a minute, faster than [Sections] follows).
  */
 object SpeechSync {
     const val FRAME_MS = 10
 
-    /** Common frame-rate mismatches; 1.0 first so it wins a tie. */
-    val RATIOS = doubleArrayOf(1.0, 25 / 23.976, 23.976 / 25, 24 / 23.976, 23.976 / 24, 25.0 / 24, 24.0 / 25)
-
-    /** A subtitle shown at `start * ratio + offsetMs` matches the speech. [confidence]: peak height in standard deviations. */
-    data class Result(val offsetMs: Long, val ratio: Double, val confidence: Double) {
-        /** Below this the peak is not clearly above the rest: tell the user rather than apply it silently. */
-        val sure get() = confidence >= 4.0
-    }
+    /** A subtitle already in time: nearly every line within [tolMs] (the per-line pass leaves a few strays). */
+    fun inSync(offsets: LongArray, tolMs: Long = 300): Boolean =
+        offsets.isNotEmpty() && offsets.count { kotlin.math.abs(it) <= tolMs } >= offsets.size * 0.9
 
     /**
      * Speech per 10ms frame from mono PCM, fed in any chunk sizes. Keeps one float per frame
@@ -59,52 +55,6 @@ object SpeechSync {
             val thr = e.sortedArray()[(e.size * 0.4).toInt().coerceAtMost(e.size - 1)]
             return FloatArray(e.size) { if (e[it] > thr) 1f else 0f }
         }
-    }
-
-    /**
-     * Best shift for [cues] (start to end, ms) against [speech] frames, within ±[maxOffsetMs].
-     * Cues are in the subtitle's own time; the result maps them onto the audio.
-     */
-    fun align(speech: FloatArray, cues: List<LongRange>, maxOffsetMs: Long = 60_000,
-              ratios: DoubleArray = RATIOS): Result? {
-        val n = speech.size
-        if (n < 6000 || cues.size < 20) return null // under a minute or too few lines to tell
-        val size = 1 shl ceil(ln(2.0 * n) / ln(2.0)).toInt()
-        val maxLag = (maxOffsetMs / FRAME_MS).toInt().coerceAtMost(n - 1)
-        val aRe = DoubleArray(size); val aIm = DoubleArray(size)
-        for (i in 0 until n) aRe[i] = 2.0 * speech[i] - 1
-        Fft.transform(aRe, aIm, false)
-        var best: Result? = null
-        for (r in ratios) {
-            val sRe = DoubleArray(size); val sIm = DoubleArray(size)
-            for (i in 0 until n) sRe[i] = -1.0
-            for (c in cues) {
-                val from = (c.first * r / FRAME_MS).toInt().coerceAtLeast(0)
-                val to = (c.last * r / FRAME_MS).toInt().coerceAtMost(n)
-                for (i in from until to) sRe[i] = 1.0
-            }
-            Fft.transform(sRe, sIm, false)
-            // a * conj(s): correlation[k] = sum a[t] s[t - k], so k > 0 moves the subtitles later
-            for (i in 0 until size) {
-                val re = aRe[i] * sRe[i] + aIm[i] * sIm[i]
-                val im = aIm[i] * sRe[i] - aRe[i] * sIm[i]
-                sRe[i] = re; sIm[i] = im
-            }
-            Fft.transform(sRe, sIm, true)
-            var sum = 0.0; var sq = 0.0; var bestK = 0; var bestV = Double.NEGATIVE_INFINITY
-            for (k in -maxLag..maxLag) {
-                val v = sRe[if (k >= 0) k else size + k]
-                sum += v; sq += v * v
-                if (v > bestV) { bestV = v; bestK = k }
-            }
-            val count = 2 * maxLag + 1
-            val mean = sum / count
-            val sd = sqrt((sq / count - mean * mean).coerceAtLeast(1e-12))
-            val z = (bestV - mean) / sd
-            if (best == null || z > best.confidence + 0.2) // another ratio has to win clearly
-                best = Result(bestK.toLong() * FRAME_MS, r, z)
-        }
-        return best
     }
 
     /**
