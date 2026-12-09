@@ -29,6 +29,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
@@ -203,7 +206,7 @@ private fun BoxScope.Overlay(ui: PlayerUi) {
             AnimatedVisibility(chaps.isNotEmpty() && dur > 0 && ui.scrubMs.value == null && (focus == Focus.Seek || focus == Focus.Chapters),
                 enter = fadeIn(tween(200)) + androidx.compose.animation.expandVertically(tween(200), expandFrom = Alignment.Bottom),
                 exit = fadeOut(tween(150)) + androidx.compose.animation.shrinkVertically(tween(150), shrinkTowards = Alignment.Bottom)) {
-                ChapterStrip(chaps, dur, ui.timeMs.value, if (focus == Focus.Chapters) ui.chapterSel.value else null)
+                ChapterStrip(chaps, ui.timeMs.value, if (focus == Focus.Chapters) ui.chapterSel.value else null)
             }
             SeekBar(shown, dur, focus == Focus.Seek, ui.scrubMs.value != null, ui.preview.value, ui.chapterMarks.value)
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -235,39 +238,64 @@ private fun BoxScope.Overlay(ui: PlayerUi) {
 }
 
 /**
- * Chapters as segments lined up with the seek bar (each starts above its cut). [sel]: the highlighted one
- * while the strip has focus, with a card above it (picture, name, start time).
+ * Chapters as a row of small pictures (all of them fit when they can, else the row slides). [sel]: the
+ * highlighted one while the row has focus: it grows and rises over its neighbours, with its name above.
  */
 @Composable
-private fun ChapterStrip(chaps: List<ChapterMark>, dur: Long, now: Long, sel: Int?) {
+private fun ChapterStrip(chaps: List<ChapterMark>, now: Long, sel: Int?) {
     val cur = chaps.indexOfLast { it.startMs <= now + 500 }
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val full = maxWidth
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (sel != null) chaps.getOrNull(sel)?.let { c ->
-                val cardW = 220.dp
-                val mid = full * (((c.startMs + minOf(c.endMs, dur)) / 2f) / dur).coerceIn(0f, 1f)
-                val x = (mid - cardW / 2).coerceIn(0.dp, (full - cardW).coerceAtLeast(0.dp))
-                Column(Modifier.offset(x = x).width(cardW).clip(RoundedCornerShape(8.dp))
-                    .background(Color.Black.copy(alpha = 0.75f)).border(1.5.dp, Pal.Text.copy(alpha = 0.9f), RoundedCornerShape(8.dp))) {
-                    if (c.thumb != null) ServerImage(c.thumb, 320, 180, Modifier.fillMaxWidth().aspectRatio(16f / 9f))
-                    Column(Modifier.padding(horizontal = 10.dp, vertical = 6.dp)) {
-                        Text(c.title, style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.Medium, color = Pal.Text,
-                            textDirection = TextDirection.Content), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(formatDuration(c.startMs), style = TextStyle(fontSize = 11.sp, color = Dim))
+        val gap = 6.dp
+        val n = chaps.size
+        val w = ((full - gap * (n - 1)) / n).coerceIn(72.dp, 150.dp)
+        val h = w * 9f / 16f
+        val total = w * n + gap * (n - 1)
+        val focusIdx = sel ?: cur.coerceAtLeast(0)
+        val target = (w * focusIdx + gap * focusIdx + w / 2 - full / 2).coerceIn(0.dp, (total - full).coerceAtLeast(0.dp))
+        val scroll by androidx.compose.animation.core.animateDpAsState(target, tween(220), label = "chapScroll")
+        val bigW = 250.dp
+        // Clip only the sides: the grown picture may rise above the row
+        val sides = androidx.compose.foundation.shape.GenericShape { size, _ ->
+            addRect(androidx.compose.ui.geometry.Rect(0f, -size.height * 20, size.width, size.height * 2))
+        }
+        Box(Modifier.fillMaxWidth().height(h).clip(sides)) {
+            chaps.forEachIndexed { i, c ->
+                val x = (w + gap) * i - scroll
+                if (x < -w * 3 || x > full + w * 2) return@forEachIndexed
+                val on = i == sel
+                val big by animateFloatAsState(if (on) (bigW / w).coerceAtMost(3.5f) else 1f, tween(200), label = "chapScale")
+                // Grow from the bottom, leaning inwards at the screen edges so it stays on screen
+                val ox = ((x + w / 2) / full).coerceIn(0f, 1f)
+                Box(Modifier.offset(x = x).size(w, h).zIndex(if (on) 2f else 0f)
+                    .graphicsLayer { scaleX = big; scaleY = big; transformOrigin = TransformOrigin(ox, 1f) }
+                    .clip(RoundedCornerShape(4.dp))
+                    .then(when {
+                        on -> Modifier.border(1.5.dp / big, Pal.Text, RoundedCornerShape(4.dp))
+                        i == cur -> Modifier.border(2.dp, Pal.Accent, RoundedCornerShape(4.dp))
+                        else -> Modifier
+                    })) {
+                    if (c.thumb != null) ServerImage(c.thumb, 320, 180, Modifier.fillMaxSize())
+                    else Box(Modifier.fillMaxSize().background(Pal.SurfaceHi), contentAlignment = Alignment.Center) {
+                        Text("${i + 1}", style = TextStyle(fontSize = 12.sp, color = Dim))
                     }
+                    if (sel != null && !on) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.35f)))
                 }
             }
-            Box(Modifier.fillMaxWidth().height(12.dp), contentAlignment = Alignment.BottomStart) {
-                chaps.forEachIndexed { i, c ->
-                    val a = (c.startMs.toFloat() / dur).coerceIn(0f, 1f)
-                    val b = (minOf(c.endMs, dur).toFloat() / dur).coerceIn(a, 1f)
-                    val on = i == sel
-                    val h by animateFloatAsState(if (on) 10f else 5f, tween(160), label = "chapSeg")
-                    Box(Modifier.offset(x = full * a + 1.5.dp).width((full * (b - a) - 3.dp).coerceAtLeast(2.dp)).height(h.dp)
-                        .clip(RoundedCornerShape(3.dp))
-                        .background(when { on -> Pal.Text; i == cur -> Pal.Accent; else -> Color(0x4DFFFFFF) }))
-                }
+        }
+        // Name and start of the highlighted chapter, above the grown picture
+        if (sel != null) chaps.getOrNull(sel)?.let { c ->
+            val x = (w + gap) * sel - scroll
+            val ox = ((x + w / 2) / full).coerceIn(0f, 1f)
+            val s = (bigW / w).coerceAtMost(3.5f)
+            val left = x + w * ox - w * s * ox
+            val labelW = 260.dp
+            val lx = (left + w * s / 2 - labelW / 2).coerceIn(0.dp, full - labelW)
+            Column(Modifier.offset(x = lx, y = -(h * s - h) - 52.dp).width(labelW).zIndex(3f),
+                horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(c.title, style = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.Medium, color = Pal.Text, shadow = BarShadow,
+                    textDirection = TextDirection.Content), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(formatDuration(c.startMs), style = TextStyle(fontSize = 11.sp, color = Dim, shadow = BarShadow))
             }
         }
     }
