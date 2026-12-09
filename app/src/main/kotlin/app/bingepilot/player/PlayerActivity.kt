@@ -181,10 +181,11 @@ class PlayerActivity : ComponentActivity() {
             else listOfNotNull(m.title, m.year?.toString()).joinToString(" · ")
         ui.isEpisode.value = m.type == ItemType.Episode
         ui.chapterMarks.value = m.chapters.drop(1).map { it.startMs }
+        ui.chapters.value = if (m.chapters.size > 1) m.chapters.map { ChapterMark(it.startMs, it.endMs, chapterTitle(it), it.thumb) } else emptyList()
         ui.buttons.value = buildList {
             // Balanced around Play: episodes list on the left, subtitles on the right
             if (m.type == ItemType.Episode) add(Btn.Episodes)
-            add(Btn.Tracks); if (m.chapters.size > 1) add(Btn.Chapters); if (m.type == ItemType.Episode) add(Btn.Prev)
+            add(Btn.Tracks); if (m.type == ItemType.Episode) add(Btn.Prev)
             add(Btn.Play); add(Btn.Stop)
             if (m.type == ItemType.Episode) add(Btn.Next)
             add(Btn.Subs)
@@ -1033,14 +1034,6 @@ class PlayerActivity : ComponentActivity() {
             return
         }
         val m = item ?: return
-        if (panel == "chapters") {
-            val cur = currentChapter()
-            ui.panelTitle.value = getString(R.string.chapters)
-            ui.panelItems.value = m.chapters.map { PanelItem.Chapter(it, chapterTitle(it), it == cur) }
-            ui.panelIndex.value = m.chapters.indexOf(cur).coerceAtLeast(0)
-            ui.panel.value = panel
-            return
-        }
         val season = m.parentId ?: return
         lifecycleScope.launch {
             val eps = attempt { server.children(season) }.orEmpty()
@@ -1053,7 +1046,7 @@ class PlayerActivity : ComponentActivity() {
     }
 
     private fun selectable(i: Int) = ui.panelItems.value.getOrNull(i).let {
-        it is PanelItem.Choice || it is PanelItem.Delay || it is PanelItem.Episode || it is PanelItem.Stepper || it is PanelItem.Chapter
+        it is PanelItem.Choice || it is PanelItem.Delay || it is PanelItem.Episode || it is PanelItem.Stepper
     }
     private fun firstSelectable() = ui.panelItems.value.indices.firstOrNull { selectable(it) } ?: 0
 
@@ -1067,7 +1060,6 @@ class PlayerActivity : ComponentActivity() {
         when (val it = ui.panelItems.value.getOrNull(ui.panelIndex.value)) {
             is PanelItem.Choice -> it.run()
             is PanelItem.Episode -> if (!it.current) { ui.panel.value = null; switchTo(it.m) }
-            is PanelItem.Chapter -> { closePanel(); seekTo(it.c.startMs) }
             else -> {}
         }
     }
@@ -1077,15 +1069,13 @@ class PlayerActivity : ComponentActivity() {
         val was = ui.panel.value ?: return
         ui.panel.value = null
         ui.focus.value = Focus.Button(when (was) {
-            "episodes" -> Btn.Episodes; "chapters" -> Btn.Chapters
+            "episodes" -> Btn.Episodes
             "submenu", "subsearch", "subdelay", "enref" -> Btn.Subs
             else -> Btn.Tracks
         })
         showOverlay(keepFocus = true)
     }
 
-
-    private fun currentChapter(t: Long = posMs) = item?.chapters?.lastOrNull { it.startMs <= t + 500 }
 
     private fun chapterTitle(c: app.bingepilot.core.Chapter) = c.title ?: getString(R.string.chapter_n, c.index)
 
@@ -1105,7 +1095,6 @@ class PlayerActivity : ComponentActivity() {
         Btn.Stop -> leave()
         Btn.Next -> next()
         Btn.Episodes -> openPanel("episodes")
-        Btn.Chapters -> openPanel("chapters")
         Btn.Subs -> openSubMenu()
     }
 
@@ -1366,16 +1355,25 @@ class PlayerActivity : ComponentActivity() {
         // Controls on screen
         showOverlay(keepFocus = true)
         val skipShown = ui.skip.value != null
-        val f = ui.focus.value.let { if (it == Focus.Skip && !skipShown) Focus.Seek else it }
+        val chaps = ui.chapters.value
+        val f = ui.focus.value.let { if ((it == Focus.Skip && !skipShown) || (it == Focus.Chapters && chaps.isEmpty())) Focus.Seek else it }
         val btns = ui.buttons.value
         when (code) {
             KeyEvent.KEYCODE_BACK -> { hideJob?.cancel(); ui.overlay.value = false }
+            // Up: buttons -> seek bar -> chapter strip (only shown from the bar) -> skip button
             KeyEvent.KEYCODE_DPAD_UP -> ui.focus.value = when (f) {
                 is Focus.Button -> Focus.Seek
-                else -> if (skipShown) Focus.Skip else Focus.Seek
+                Focus.Seek -> if (chaps.isNotEmpty() && ui.scrubMs.value == null) {
+                    val t = ui.timeMs.value
+                    ui.chapterSel.value = chaps.indexOfLast { it.startMs <= t + 500 }.coerceAtLeast(0)
+                    Focus.Chapters
+                } else if (skipShown) Focus.Skip else Focus.Seek
+                Focus.Chapters -> if (skipShown) Focus.Skip else Focus.Chapters
+                Focus.Skip -> Focus.Skip
             }
             KeyEvent.KEYCODE_DPAD_DOWN -> ui.focus.value = when (f) {
                 Focus.Skip -> Focus.Seek
+                Focus.Chapters -> Focus.Seek
                 Focus.Seek -> Focus.Button(Btn.Play)
                 is Focus.Button -> f
             }
@@ -1387,6 +1385,7 @@ class PlayerActivity : ComponentActivity() {
                         val i = (btns.indexOf(f.btn) + d).coerceIn(0, btns.lastIndex)
                         ui.focus.value = Focus.Button(btns[i])
                     }
+                    Focus.Chapters -> ui.chapterSel.value = (ui.chapterSel.value + d).coerceIn(0, chaps.lastIndex)
                     Focus.Skip -> {}
                 }
             }
@@ -1398,6 +1397,8 @@ class PlayerActivity : ComponentActivity() {
                     else -> togglePause()
                 }
                 Focus.Skip -> skip()
+                // OK jumps to the highlighted chapter and returns to the bar
+                Focus.Chapters -> { chaps.getOrNull(ui.chapterSel.value)?.let { seekTo(it.startMs) }; ui.focus.value = Focus.Seek }
                 is Focus.Button -> press(f.btn)
             }
         }
@@ -1569,6 +1570,9 @@ class PlayerUi {
     val buttons = mutableStateOf(listOf(Btn.Tracks, Btn.Play, Btn.Stop))
     /** Chapter starts after the first, drawn as cuts on the bar. */
     val chapterMarks = mutableStateOf<List<Long>>(emptyList())
+    /** Chapters for the strip above the bar (empty: one chapter or none) and the highlighted one. */
+    val chapters = mutableStateOf<List<ChapterMark>>(emptyList())
+    val chapterSel = mutableStateOf(0)
     /** Chapter just jumped to, shown briefly above the bar. */
     val panelTitle = mutableStateOf("")
     val panelItems = mutableStateOf<List<PanelItem>>(emptyList())

@@ -58,12 +58,17 @@ import java.text.DateFormat
 import java.util.Date
 
 /** Control-row buttons, left to right. */
-enum class Btn { Tracks, Chapters, Prev, Play, Stop, Next, Episodes, Subs }
+enum class Btn { Tracks, Prev, Play, Stop, Next, Episodes, Subs }
+
+/** One chapter on the strip above the seek bar. */
+data class ChapterMark(val startMs: Long, val endMs: Long, val title: String, val thumb: String?)
 
 /** What the remote currently points at while the controls are up. */
 sealed interface Focus {
     data object Seek : Focus
     data object Skip : Focus
+    /** The chapter strip above the bar: ←/→ highlight, OK jumps. */
+    data object Chapters : Focus
     data class Button(val btn: Btn) : Focus
 }
 
@@ -76,7 +81,6 @@ sealed interface PanelItem {
     class Stepper(val text: String, val step: (Int) -> Unit) : PanelItem
     data class Delay(val ms: Long) : PanelItem
     data class Episode(val m: Item, val current: Boolean) : PanelItem
-    data class Chapter(val c: app.bingepilot.core.Chapter, val title: String, val current: Boolean) : PanelItem
 }
 
 private val Big = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.Medium, color = Pal.Text)
@@ -194,6 +198,13 @@ private fun BoxScope.Overlay(ui: PlayerUi) {
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
         Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(start = 40.dp, end = 40.dp, bottom = 30.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            // Chapter strip: only while on the bar or on the strip itself
+            val chaps = ui.chapters.value
+            AnimatedVisibility(chaps.isNotEmpty() && dur > 0 && ui.scrubMs.value == null && (focus == Focus.Seek || focus == Focus.Chapters),
+                enter = fadeIn(tween(200)) + androidx.compose.animation.expandVertically(tween(200), expandFrom = Alignment.Bottom),
+                exit = fadeOut(tween(150)) + androidx.compose.animation.shrinkVertically(tween(150), shrinkTowards = Alignment.Bottom)) {
+                ChapterStrip(chaps, dur, ui.timeMs.value, if (focus == Focus.Chapters) ui.chapterSel.value else null)
+            }
             SeekBar(shown, dur, focus == Focus.Seek, ui.scrubMs.value != null, ui.preview.value, ui.chapterMarks.value)
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(formatDuration(shown), style = Big, modifier = Modifier.width(180.dp))
@@ -208,7 +219,6 @@ private fun BoxScope.Overlay(ui: PlayerUi) {
                             Btn.Stop -> CtlButton(Ic.Stop, f)
                             Btn.Next -> CtlButton(Ic.Next, f)
                             Btn.Episodes -> CtlButton(Ic.List, f)
-                            Btn.Chapters -> CtlButton(Ic.Chapters, f)
                             Btn.Subs -> CtlButton(Ic.Subtitles, f)
                         }
                     }
@@ -218,6 +228,45 @@ private fun BoxScope.Overlay(ui: PlayerUi) {
                     Text("-" + formatDuration((dur - shown).coerceAtLeast(0)), style = Big)
                     val end = DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(System.currentTimeMillis() + (dur - shown)))
                     Text(stringResource(R.string.player_ends_at, end), style = TextStyle(fontSize = 11.sp, color = Dim))
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Chapters as segments lined up with the seek bar (each starts above its cut). [sel]: the highlighted one
+ * while the strip has focus, with a card above it (picture, name, start time).
+ */
+@Composable
+private fun ChapterStrip(chaps: List<ChapterMark>, dur: Long, now: Long, sel: Int?) {
+    val cur = chaps.indexOfLast { it.startMs <= now + 500 }
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val full = maxWidth
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (sel != null) chaps.getOrNull(sel)?.let { c ->
+                val cardW = 220.dp
+                val mid = full * (((c.startMs + minOf(c.endMs, dur)) / 2f) / dur).coerceIn(0f, 1f)
+                val x = (mid - cardW / 2).coerceIn(0.dp, (full - cardW).coerceAtLeast(0.dp))
+                Column(Modifier.offset(x = x).width(cardW).clip(RoundedCornerShape(8.dp))
+                    .background(Color.Black.copy(alpha = 0.75f)).border(1.5.dp, Pal.Text.copy(alpha = 0.9f), RoundedCornerShape(8.dp))) {
+                    if (c.thumb != null) ServerImage(c.thumb, 320, 180, Modifier.fillMaxWidth().aspectRatio(16f / 9f))
+                    Column(Modifier.padding(horizontal = 10.dp, vertical = 6.dp)) {
+                        Text(c.title, style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.Medium, color = Pal.Text,
+                            textDirection = TextDirection.Content), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(formatDuration(c.startMs), style = TextStyle(fontSize = 11.sp, color = Dim))
+                    }
+                }
+            }
+            Box(Modifier.fillMaxWidth().height(12.dp), contentAlignment = Alignment.BottomStart) {
+                chaps.forEachIndexed { i, c ->
+                    val a = (c.startMs.toFloat() / dur).coerceIn(0f, 1f)
+                    val b = (minOf(c.endMs, dur).toFloat() / dur).coerceIn(a, 1f)
+                    val on = i == sel
+                    val h by animateFloatAsState(if (on) 10f else 5f, tween(160), label = "chapSeg")
+                    Box(Modifier.offset(x = full * a + 1.5.dp).width((full * (b - a) - 3.dp).coerceAtLeast(2.dp)).height(h.dp)
+                        .clip(RoundedCornerShape(3.dp))
+                        .background(when { on -> Pal.Text; i == cur -> Pal.Accent; else -> Color(0x4DFFFFFF) }))
                 }
             }
         }
@@ -491,19 +540,6 @@ private fun PanelRow(item: PanelItem, focused: Boolean) {
             Text(item.text, style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.Medium, color = ink),
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.weight(1f))
             Text("›", style = TextStyle(fontSize = 16.sp, color = ink))
-        }
-        is PanelItem.Chapter -> Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp)).background(rowBg).padding(6.dp),
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Box(Modifier.width(80.dp).aspectRatio(16f / 9f).clip(RoundedCornerShape(4.dp))) {
-                ServerImage(item.c.thumb, 160, 90, Modifier.fillMaxSize())
-            }
-            Column(Modifier.weight(1f)) {
-                Text(item.title, style = TextStyle(fontSize = 12.5.sp, color = ink,
-                    fontWeight = if (item.current) FontWeight.Bold else FontWeight.Normal, textDirection = TextDirection.Content),
-                    maxLines = 2, overflow = TextOverflow.Ellipsis)
-                Text(formatDuration(item.c.startMs), style = TextStyle(fontSize = 10.5.sp,
-                    color = if (focused) Pal.Bg else if (item.current) Pal.Accent else Dim))
-            }
         }
         is PanelItem.Episode -> Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp)).background(rowBg).padding(6.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
