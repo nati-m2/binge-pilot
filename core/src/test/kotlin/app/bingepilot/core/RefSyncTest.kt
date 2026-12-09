@@ -137,3 +137,16 @@ class RefSyncTest {
         }
     }
 }
+
+class RefSyncComposeTest {
+    @Test fun composeAddsTheNearestViaLineCorrection() {
+        val via = (0 until 10).map { (it * 10_000L)..(it * 10_000L + 2000) }
+        val viaOffs = LongArray(10) { if (it < 5) -4000 else 28_000 }
+        val target = listOf(1000L..3000L, 61_000L..63_000L)
+        val toVia = longArrayOf(-900, -1200)
+        val out = RefSync.compose(target, toVia, via, viaOffs)
+        assertEquals(-4900L, out[0])
+        assertEquals(26_800L, out[1])
+        assertEquals(400L, RefSync.starts(listOf(5L..9000L))[0].let { it.last - it.first })
+    }
+}

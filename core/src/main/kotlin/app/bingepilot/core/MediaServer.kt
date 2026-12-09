@@ -61,6 +61,8 @@ interface MediaServer {
     suspend fun searchSubtitles(item: Item, language: String): List<SubtitleResult> = emptyList()
     /** Saves [result] next to the file and selects it; returns the new track once the server lists it. */
     suspend fun downloadSubtitle(item: Item, result: SubtitleResult): Track? = null
+    /** Deletes a downloaded subtitle from the server. */
+    suspend fun removeSubtitle(item: Item, track: Track): Boolean = false
     /** URL of an external subtitle track (one added after [stream] was made). */
     fun subtitleUrl(track: Track): String? = null
     /**
@@ -111,6 +113,10 @@ data class SubtitleResult(
     val provider: String? = null,
     val score: Int = 0,
     val hearingImpaired: Boolean = false,
+    /** The provider's own id, the same in every search (a downloaded [Track.sourceKey] points to it). */
+    val sourceKey: String? = null,
+    /** The provider has this subtitle timed to a file with this one's hash (OpenSubtitles moviehash). */
+    val perfectMatch: Boolean = false,
 )
 
 /** A search, by kind. [people] ids filter a library ([Filter.Person]). */

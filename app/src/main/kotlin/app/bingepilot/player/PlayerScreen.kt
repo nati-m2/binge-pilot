@@ -142,6 +142,7 @@ fun PlayerScreen(video: android.view.View, ui: PlayerUi) {
         when (panel) {
             "submenu" -> SubMenu(ui, Modifier.align(Alignment.BottomEnd).padding(end = 40.dp, bottom = 92.dp))
             "subsearch" -> SubSearchDialog(ui, Modifier.align(Alignment.Center))
+            "enref" -> SubSearchDialog(ui, Modifier.align(Alignment.Center), arrows = false)
             "subdelay" -> DelayBar(ui, Modifier.align(Alignment.TopCenter))
         }
         // Auto sync: a small, dim line in the top-left corner (progress, then the delay it found).
@@ -288,7 +289,7 @@ private fun CtlButton(icon: ImageVector, focused: Boolean, size: Dp = 34.dp, pri
     }
 }
 
-private val SUB_PANELS = setOf("submenu", "subsearch", "subdelay")
+private val SUB_PANELS = setOf("submenu", "subsearch", "subdelay", "enref")
 private val PanelBg = Color(0xF20C0F16)
 
 /** Subtitles menu above its button (PM4K): download, delay, previous, next, off. */
@@ -310,7 +311,7 @@ private fun SubMenu(ui: PlayerUi, modifier: Modifier) {
 
 /** Online subtitle results in a centered dialog; the language is in the title (‹ › change it). */
 @Composable
-private fun SubSearchDialog(ui: PlayerUi, modifier: Modifier) {
+private fun SubSearchDialog(ui: PlayerUi, modifier: Modifier, arrows: Boolean = true) {
     val items = ui.panelItems.value
     val sel = ui.panelIndex.value
     val list = rememberLazyListState()
@@ -318,10 +319,10 @@ private fun SubSearchDialog(ui: PlayerUi, modifier: Modifier) {
     Column(modifier.width(700.dp).heightIn(max = 440.dp).clip(RoundedCornerShape(10.dp)).background(PanelBg)
         .padding(vertical = 18.dp)) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("‹", style = TextStyle(fontSize = 20.sp, color = Dim))
+            if (arrows) Text("‹", style = TextStyle(fontSize = 20.sp, color = Dim))
             Text(ui.panelTitle.value.uppercase(), style = TextStyle(fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Pal.Text),
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.weight(1f))
-            Text("›", style = TextStyle(fontSize = 20.sp, color = Dim))
+            if (arrows) Text("›", style = TextStyle(fontSize = 20.sp, color = Dim))
         }
         Spacer(Modifier.height(12.dp))
         LazyColumn(state = list, verticalArrangement = Arrangement.spacedBy(2.dp)) {

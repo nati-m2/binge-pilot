@@ -29,6 +29,7 @@ import app.bingepilot.core.MarkerType
 import app.bingepilot.core.MediaServer
 import app.bingepilot.core.MediaVersion
 import app.bingepilot.core.PlayState
+import app.bingepilot.core.RefPick
 import app.bingepilot.core.RefSync
 import app.bingepilot.core.StreamRequest
 import app.bingepilot.core.StreamSource
@@ -547,6 +548,8 @@ class PlayerActivity : ComponentActivity() {
                 add(PanelItem.Choice(getString(R.string.sub_delay), false) { openDelay() })
                 // Only with a subtitle inside the file to sync against (user's call, 2026-12-09)
                 if (syncRefs().isNotEmpty()) add(PanelItem.Choice(getString(R.string.sync_auto), false) { autoSync() })
+                // None inside the file: time it by a downloaded English subtitle
+                else if (server.features.subtitleSearch) add(PanelItem.Choice(getString(R.string.sync_en), false) { openEnSync() })
             }
             add(PanelItem.Choice(getString(R.string.subs_prev), false) { cycleSub(-1) })
             add(PanelItem.Choice(getString(R.string.subs_next), false) { cycleSub(1) })
@@ -623,10 +626,7 @@ class PlayerActivity : ComponentActivity() {
         if (ui.panel.value == "submenu") closePanel()
         val refs = syncRefs()
         if (refs.isEmpty()) { if (!check) syncNotice(getString(R.string.sync_failed), failed = true); return }
-        // Needs the subtitle as a file from the server (downloaded or side file), not one inside the video
-        // The engine knows its side file; otherwise match server and engine tracks
-        val url = fileUrl ?: eng.selectedSubtitleUrl ?: pairs(serverSubs(p), eng.subtitleTracks)
-            .firstOrNull { it.second.id == ui.subId.value }?.first?.takeIf { it.external }?.let { server.subtitleUrl(it) }
+        val url = fileUrl ?: currentSubUrl()
         if (url == null) { syncNotice(getString(R.string.sync_need_external), failed = true); return }
         syncJob = lifecycleScope.launch {
             ui.syncStatus.value = getString(if (check) R.string.sync_ref_checking else R.string.sync_ref_running,
@@ -637,13 +637,7 @@ class PlayerActivity : ComponentActivity() {
             var cues: List<LongRange> = emptyList()
             var text = ""
             try {
-                // The server keeps one downloaded subtitle per item: if this one was replaced
-                // meanwhile, take the one it has selected now
-                text = withContext(Dispatchers.IO) { runCatching { java.net.URL(url).readText() }.getOrNull() }
-                    ?: attempt { server.item(m.id) }?.version?.subtitles?.firstOrNull { it.external && it.selected }
-                        ?.let { server.subtitleUrl(it) }
-                        ?.let { u -> withContext(Dispatchers.IO) { runCatching { java.net.URL(u).readText() }.getOrNull() } }
-                    ?: error("subtitle file not found")
+                text = readSub(m, url) ?: error("subtitle file not found")
                 cues = RefSync.cueTimes(text)
                 if (cues.size < 20) error("too few line times in the subtitle (${cues.size})")
                 // First reference that has enough lines and matches; at most three tries
@@ -673,6 +667,190 @@ class PlayerActivity : ComponentActivity() {
             }, failed = offs == null)
             if (ui.panel.value == "subdelay") ui.panelItems.value = delayItems()
         }
+    }
+
+    /** The selected subtitle's file on the server (downloaded or side file); null: one inside the video. */
+    private fun currentSubUrl(): String? {
+        val p = part ?: return null; val eng = engine ?: return null
+        // The engine knows its side file; otherwise match server and engine tracks
+        return eng.selectedSubtitleUrl ?: pairs(serverSubs(p), eng.subtitleTracks)
+            .firstOrNull { it.second.id == ui.subId.value }?.first?.takeIf { it.external }?.let { server.subtitleUrl(it) }
+    }
+
+    /** A subtitle file's text. The server keeps one downloaded subtitle per item: if this one was replaced
+     *  meanwhile, the one it has selected now. */
+    private suspend fun readSub(m: Item, url: String): String? =
+        withContext(Dispatchers.IO) { runCatching { java.net.URL(url).readText() }.getOrNull() }
+            ?: attempt { server.item(m.id) }?.version?.subtitles?.firstOrNull { it.external && it.selected }
+                ?.let { server.subtitleUrl(it) }
+                ?.let { u -> withContext(Dispatchers.IO) { runCatching { java.net.URL(u).readText() }.getOrNull() } }
+
+    // ---- Sync to a downloaded English subtitle (files with no text subtitle inside; RefPick) ----
+
+    /** English results for this item, in the order to try. */
+    private var enResults: List<SubtitleResult>? = null
+
+    private fun enRefFile(id: String) = java.io.File(cacheDir, "enref/" + id.replace(Regex("[^A-Za-z0-9_-]"), "_") + ".txt")
+
+    /** The English subtitle chosen for an item: its name, then one "start end" line per subtitle line. */
+    private fun saveEnRef(id: String, name: String, times: List<LongRange>) = runCatching {
+        enRefFile(id).apply { parentFile?.mkdirs() }
+            .writeText(name.replace('\n', ' ') + "\n" + times.joinToString("\n") { "${it.first} ${it.last}" })
+    }
+
+    private fun loadEnRef(id: String): Pair<String, List<LongRange>>? = runCatching {
+        val lines = enRefFile(id).takeIf { it.exists() }?.readLines() ?: return null
+        lines.first() to lines.drop(1).mapNotNull { l -> l.split(' ').takeIf { it.size == 2 }?.let { it[0].toLong()..it[1].toLong() } }
+    }.getOrNull()?.takeIf { it.second.size >= 20 }
+
+    /** "Sync to English": automatic first, then every English result to pick by hand. */
+    private fun openEnSync() {
+        val m = item ?: return
+        if (currentSubUrl() == null) { closePanel(); syncNotice(getString(R.string.sync_need_external), failed = true); return }
+        ui.panelTitle.value = getString(R.string.sync_en)
+        ui.panelItems.value = listOf(PanelItem.Note(getString(R.string.sub_searching)))
+        ui.panelIndex.value = 0
+        ui.panel.value = "enref"
+        lifecycleScope.launch {
+            val r = enResults ?: attempt { server.searchSubtitles(m, "en") }?.let {
+                RefPick.rank(it, part?.file, m.parentIndex, m.index) }.also { enResults = it }
+            if (item?.id != m.id || ui.panel.value != "enref") return@launch
+            val used = loadEnRef(m.id)?.first
+            ui.panelItems.value = buildList {
+                add(PanelItem.Choice(used?.let { getString(R.string.sync_en_now, it) } ?: "", false,
+                    getString(R.string.sync_en_auto)) { syncToEnglish(null) })
+                if (r.isNullOrEmpty()) add(PanelItem.Note(getString(R.string.sub_none_found)))
+                r.orEmpty().forEach { s ->
+                    val head = listOfNotNull(if (s.perfectMatch) getString(R.string.sync_en_hash) else null,
+                        getString(R.string.sub_score, s.provider ?: "", s.score), if (s.name == used) "✓" else null).joinToString(" · ")
+                    add(PanelItem.Choice(s.name, s.name == used, head) { syncToEnglish(s) })
+                }
+            }
+            ui.panelIndex.value = firstSelectable()
+        }
+    }
+
+    /**
+     * Times the selected subtitle by an English one downloaded for the purpose ([pick], or automatic:
+     * the cached choice, else up to [RefPick.MAX_TRIES] results). The server keeps one downloaded subtitle
+     * per item, so each English download replaces the user's; it is downloaded again at the end
+     * (same [SubtitleResult.sourceKey]). The engine keeps showing the text it already has.
+     */
+    private fun syncToEnglish(pick: SubtitleResult?, check: Boolean = false, fileUrl: String? = null) {
+        if (syncJob?.isActive == true || subBusy) return
+        val m = item ?: return; val eng = engine ?: return; val p = part ?: return
+        val url = fileUrl ?: currentSubUrl() ?: run { syncNotice(getString(R.string.sync_need_external), failed = true); return }
+        closePanel()
+        val orig = part?.subtitles.orEmpty().let { s -> s.firstOrNull { it.external && server.subtitleUrl(it) == url }
+            ?: s.firstOrNull { it.external && it.selected } }
+        subBusy = true
+        syncJob = lifecycleScope.launch {
+            ui.syncFailed.value = false
+            ui.syncStatus.value = getString(R.string.sync_en_searching)
+            val started = System.currentTimeMillis()
+            var chosen: Pair<String, List<LongRange>>? = null
+            var offs: LongArray? = null
+            var cues: List<LongRange> = emptyList()
+            var text = ""
+            var lost = false
+            try {
+                text = readSub(m, url) ?: error("subtitle file not found")
+                cues = RefSync.cueTimes(text)
+                if (cues.size < 20) error("too few line times in the subtitle (${cues.size})")
+                // An English image subtitle in the file (PGS/VobSub) is the referee: an English text one is
+                // aligned to its line starts, so even another release or cut can be used (17421: Blu-ray)
+                val events = imageRef(p)?.let { server.subtitleTimes(p, it) }?.takeIf { it.size >= 100 }
+                val match: suspend (List<LongRange>) -> LongArray? = { times -> withContext(Dispatchers.Default) {
+                    if (events == null) RefSync.align(cues, times)?.offsets
+                    else {
+                        val toFile = RefSync.align(RefSync.starts(times), RefSync.starts(events))
+                        val toEn = toFile?.let { RefSync.align(cues, times) }
+                        if (BuildConfig.DEBUG) android.util.Log.d("BingePilot", "en sync via image: to file " +
+                            (toFile?.let { "z %.1f score %.2f".format(it.z, it.score) } ?: "none") + ", to English " +
+                            (toEn?.let { "z %.1f score %.2f".format(it.z, it.score) } ?: "none"))
+                        if (toFile != null && toEn != null) RefSync.compose(cues, toEn.offsets, times, toFile.offsets) else null
+                    }
+                } }
+                if (pick == null) loadEnRef(m.id)?.let { c ->
+                    offs = match(c.second)
+                    if (offs != null) chosen = c
+                }
+                if (offs == null && check) error("cached English reference does not match")
+                if (offs == null) {
+                    val cands = if (pick != null) listOf(pick) else (enResults ?: attempt { server.searchSubtitles(m, "en") }
+                        ?.let { RefPick.rank(it, part?.file, m.parentIndex, m.index) }?.also { enResults = it })
+                        .orEmpty().take(RefPick.MAX_TRIES)
+                    if (cands.isEmpty()) error("no English results")
+                    val trials = mutableListOf<RefPick.Trial>()
+                    val got = mutableListOf<List<LongRange>?>()
+                    try {
+                        for ((i, c) in cands.withIndex()) {
+                            ui.syncStatus.value = getString(R.string.sync_en_running, i + 1, cands.size)
+                            val t = attempt { server.downloadSubtitle(m, c) }
+                            val times = t?.let { server.subtitleUrl(it) }
+                                ?.let { u -> withContext(Dispatchers.IO) { runCatching { java.net.URL(u).readText() }.getOrNull() } }
+                                ?.let { RefSync.cueTimes(it) }?.takeIf { it.size >= 20 }
+                            val o = times?.let { match(it) }
+                            if (BuildConfig.DEBUG) android.util.Log.d("BingePilot", "en sync try ${i + 1}: ${c.name} perfect=${c.perfectMatch} " +
+                                "lines=${times?.size} " + (o?.let { "median ${it.sorted()[it.size / 2]}ms" } ?: "no match"))
+                            trials += RefPick.Trial(c.perfectMatch, o, RefPick.release(c.name)); got += times
+                            // Checked against the file itself: the first that passes is right
+                            if (o != null && events != null || RefPick.done(trials)) break
+                        }
+                    } finally {
+                        // Put the user's subtitle back on the server, even when cancelled
+                        withContext(kotlinx.coroutines.NonCancellable) {
+                            ui.syncStatus.value = getString(R.string.sync_en_restoring)
+                            lost = !restoreSub(m, orig)
+                        }
+                    }
+                    RefPick.choose(trials)?.let { i ->
+                        chosen = cands[i].name to got[i]!!; offs = trials[i].offsets
+                        saveEnRef(m.id, cands[i].name, got[i]!!)
+                    }
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                android.util.Log.w("BingePilot", "English sync failed: $e")
+            } finally {
+                subBusy = false
+            }
+            if (BuildConfig.DEBUG) android.util.Log.d("BingePilot", "en sync ${chosen?.first} in ${System.currentTimeMillis() - started}ms")
+            attempt { server.item(m.id) }?.let { fresh -> if (item?.id == m.id) { item = fresh; part = fresh.version } }
+            if (item?.id != m.id || engine !== eng) return@launch
+            val o = offs
+            if (o != null && !(check && RefSync.inSync(o))) applySections(eng, cues, o, text, url)
+            if (check && o == null) { ui.syncStatus.value = null; return@launch } // nothing cached that fits: quiet
+            syncNotice(when {
+                lost -> getString(R.string.sync_en_lost)
+                o != null && RefSync.inSync(o) -> getString(R.string.sync_en_in_time, chosen?.first ?: "")
+                o != null -> getString(R.string.sync_en_done, delayText(ui.subTotalMs()), chosen?.first ?: "")
+                else -> getString(R.string.sync_en_none)
+            }, failed = o == null || lost)
+        }
+    }
+
+    /** An English image subtitle in the file (PGS/VobSub), not forced; Matroska only ([MediaServer.subtitleTimes]). */
+    private fun imageRef(p: MediaVersion): Track? = p.subtitles.firstOrNull {
+        !it.external && !it.forced && it.streamIndex != null && it.codec?.lowercase() in setOf("pgs", "vobsub") &&
+            TrackMatcher.language(it.languageCode ?: it.language) == "eng"
+    }
+
+    /** After English downloads: the user's downloaded subtitle again, or no leftover English. */
+    private suspend fun restoreSub(m: Item, orig: Track?): Boolean {
+        val key = orig?.sourceKey
+        if (orig != null && orig.temporary && key != null) {
+            val want = TrackMatcher.language(orig.languageCode ?: orig.language)
+            val lang = (SubLangs.codes + java.util.Locale.getISOLanguages()).firstOrNull { TrackMatcher.language(it) == want } ?: return false
+            val r = attempt { server.searchSubtitles(m, lang) }?.firstOrNull { it.sourceKey == key } ?: return false
+            return attempt { server.downloadSubtitle(m, r) } != null
+        }
+        // A file next to the video stays on its own: remove the last English download, select the file again
+        val fresh = attempt { server.item(m.id) }?.version ?: return false
+        fresh.subtitles.filter { it.external && it.temporary }.forEach { attempt { server.removeSubtitle(m, it) } }
+        val again = orig?.let { o -> fresh.subtitles.firstOrNull { it.id == o.id } }
+        return attempt { server.rememberSubtitle(fresh, again) } != null
     }
 
     private var syncNoticeJob: kotlinx.coroutines.Job? = null
@@ -789,7 +967,11 @@ class PlayerActivity : ComponentActivity() {
             if (!quiet && ui.panel.value == "subsearch") closePanel()
             refreshTracks()
             // Setting: check the new file against the built-in subtitle; it is synced only if it is off
-            if (url != null && app.prefs.syncAfterDownload && eng.canDelaySubtitles && syncRefs().isNotEmpty()) autoSync(check = true, fileUrl = url)
+            if (url != null && app.prefs.syncAfterDownload && eng.canDelaySubtitles) {
+                if (syncRefs().isNotEmpty()) autoSync(check = true, fileUrl = url)
+                // The English subtitle chosen before for this item (no download)
+                else if (loadEnRef(m.id) != null) syncToEnglish(null, check = true, fileUrl = url)
+            }
         }
     }
 
@@ -847,7 +1029,7 @@ class PlayerActivity : ComponentActivity() {
         ui.panel.value = null
         ui.focus.value = Focus.Button(when (was) {
             "episodes" -> Btn.Episodes; "chapters" -> Btn.Chapters
-            "submenu", "subsearch", "subdelay" -> Btn.Subs
+            "submenu", "subsearch", "subdelay", "enref" -> Btn.Subs
             else -> Btn.Tracks
         })
         showOverlay(keepFocus = true)
@@ -1106,7 +1288,7 @@ class PlayerActivity : ComponentActivity() {
                 ui.panel.value == "subsearch" && !subBusy && code == KeyEvent.KEYCODE_DPAD_RIGHT -> stepSubLang(1)
                 cur is PanelItem.Stepper && code == KeyEvent.KEYCODE_DPAD_LEFT -> cur.step(-1)
                 cur is PanelItem.Stepper && code == KeyEvent.KEYCODE_DPAD_RIGHT -> cur.step(1)
-                code == KeyEvent.KEYCODE_BACK -> if (ui.panel.value == "subsearch" && !subBusy) openSubMenu() else closePanel()
+                code == KeyEvent.KEYCODE_BACK -> if (ui.panel.value in setOf("subsearch", "enref") && !subBusy) openSubMenu() else closePanel()
             }
             return
         }

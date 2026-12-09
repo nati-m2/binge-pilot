@@ -158,6 +158,7 @@ Item V1 (17421), which has an embedded English PGS track as a timing reference.
    - On a file without an embedded text subtitle (Dark Matter 10834, or PGS only: 17416): the menu has no "Auto sync".
 6. **Look:** screenshot subtitles with the OSD up (lifted above the bar) and down. Change font, color and edge in settings, then screenshot.
 7. **Server conversion:** play with `--ez test_fail true` (debug): after 3 s it switches to server conversion; check one subtitle line only (none burned into the video).
+8. **Sync to English:** on 17421 (English PGS only inside) and 10834 (MP4, no subtitles inside), subtitles menu > "Sync to English subtitles" > Automatic. Logcat `en sync`: 17421 one try, "via image" z above 4, sections about -4 s then +23 s then +28 s. Afterwards the server must have the user's Hebrew selected again and no English left (check the item's streams). Pick a result by hand too.
 
 ## Phase 6: memory and leaks, release build (45 min)
 

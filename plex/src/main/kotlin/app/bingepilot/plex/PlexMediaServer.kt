@@ -60,7 +60,7 @@ class PlexMediaServer(
         api.searchSubtitles(item.id, language).mapNotNull { s ->
             val key = s.key ?: return@mapNotNull null
             SubtitleResult(key, s.title ?: s.displayTitle.orEmpty(), s.languageCode, s.providerTitle,
-                s.score?.toIntOrNull() ?: 0, s.hearingImpaired)
+                s.score?.toIntOrNull() ?: 0, s.hearingImpaired, s.sourceKey, s.perfectMatch == "1")
         }.sortedByDescending { it.score }
 
     override suspend fun downloadSubtitle(item: Item, result: SubtitleResult): Track? {
@@ -82,6 +82,9 @@ class PlexMediaServer(
         val number = (track.streamIndex ?: return null) + 1
         return api.fileTimes(part, number)
     }
+
+    override suspend fun removeSubtitle(item: Item, track: Track): Boolean =
+        runCatching { api.deleteStream(track.id) }.isSuccess
 
     override fun subtitleUrl(track: Track) =
         api.url("/library/streams/${track.id}", "X-Plex-Token" to api.token).toString()
@@ -194,7 +197,7 @@ private fun Stream.toTrack(): Track? {
         id = id.toString(), type = kind,
         codec = codec, language = language, languageCode = languageCode, title = title,
         label = extendedDisplayTitle ?: displayTitle, channels = channels, profile = profile,
-        selected = selected, default = default, forced = forced, external = isExternal, temporary = transient == "1",
+        selected = selected, default = default, forced = forced, external = isExternal, temporary = transient == "1", sourceKey = sourceKey,
         streamIndex = index,
         dolbyVision = doviPresent, dolbyVisionProfile = doviProfile, dolbyVisionCompat = doviCompat, colorTransfer = colorTrc, bitDepth = bitDepth, frameRate = frameRate,
     )

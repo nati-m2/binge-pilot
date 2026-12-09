@@ -121,6 +121,9 @@ class PlexServer(
     suspend fun downloadSubtitle(ratingKey: String, key: String) =
         send("PUT", url("/library/metadata/$ratingKey/subtitles", "key" to key))
 
+    /** Deletes a downloaded subtitle (tested 2026-12-09). */
+    suspend fun deleteStream(streamId: String) = send("DELETE", url("/library/streams/$streamId"))
+
     /** True when a stream's file can be fetched (a just-downloaded subtitle may still be replaced). */
     suspend fun streamExists(streamId: String): Boolean = runCatching {
         http.fetch(info.apply(Request.Builder(), token).url(url("/library/streams/$streamId")).head().build())

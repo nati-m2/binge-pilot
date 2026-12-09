@@ -267,6 +267,10 @@ data class Stream(
     val score: String? = null,
     val providerTitle: String? = null,
     val hearingImpaired: Boolean = false,
+    /** Search results and downloaded subtitles: the provider's id (the same in every search). */
+    val sourceKey: String? = null,
+    /** "1": timed to a file with this one's hash. */
+    val perfectMatch: String? = null,
 ) {
     /** External subtitle files have a key; embedded ones don't. */
     val isExternal get() = key != null

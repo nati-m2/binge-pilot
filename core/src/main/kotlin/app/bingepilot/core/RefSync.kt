@@ -205,6 +205,27 @@ object RefSync {
     }
 
     /** A subtitle already in time: nearly every line within [tolMs] (the per-line pass leaves a few strays). */
+    /**
+     * Line starts only, as short lines: an image subtitle in the file (PGS/VobSub: start events, no lengths)
+     * against a text one in the same language, whose lines start at the same moments. Tested on 17421
+     * (English text vs English PGS): z 7.7-22, the file's four sections found.
+     */
+    fun starts(times: List<LongRange>, lenMs: Long = 400): List<LongRange> = times.map { it.first..it.first + lenMs }
+
+    /**
+     * Offsets of [target] lines when it was aligned to [via] ([targetToVia]) and [via] to the file
+     * ([viaOffsets]): each target line also takes the correction of the [via] line nearest to it.
+     */
+    fun compose(target: List<LongRange>, targetToVia: LongArray, via: List<LongRange>, viaOffsets: LongArray): LongArray {
+        val starts = via.map { it.first }
+        return LongArray(target.size) { i ->
+            val t = target[i].first + targetToVia[i]
+            var j = java.util.Collections.binarySearch(starts, t).let { if (it < 0) -it - 2 else it }.coerceIn(0, via.size - 1)
+            if (j + 1 < via.size && kotlin.math.abs(starts[j + 1] - t) < kotlin.math.abs(starts[j] - t)) j++
+            targetToVia[i] + viaOffsets[j]
+        }
+    }
+
     fun inSync(offsets: LongArray, tolMs: Long = 300): Boolean =
         offsets.isNotEmpty() && offsets.count { kotlin.math.abs(it) <= tolMs } >= offsets.size * 0.9
 

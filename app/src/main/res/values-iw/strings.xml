@@ -197,6 +197,17 @@
     <string name="sync_done">סונכרן %1$s</string>
     <string name="sub_delay_reset">איפוס</string>
     <string name="sync_in_time">הכתובית מסונכרנת</string>
+    <string name="sync_en">סנכרון לפי כתוביות באנגלית</string>
+    <string name="sync_en_auto">אוטומטי</string>
+    <string name="sync_en_now">עכשיו: %1$s</string>
+    <string name="sync_en_hash">תואמת לקובץ הזה</string>
+    <string name="sync_en_searching">מחפש כתוביות באנגלית…</string>
+    <string name="sync_en_running">בודק כתוביות באנגלית (%1$d מתוך %2$d)…</string>
+    <string name="sync_en_restoring">מחזיר את הכתובית שלך לשרת…</string>
+    <string name="sync_en_done">סונכרן %1$s לפי %2$s</string>
+    <string name="sync_en_in_time">מסונכרנת עם %1$s</string>
+    <string name="sync_en_none">אף כתובית באנגלית לא התאימה; אפשר לבחור אחת ב"סנכרון לפי כתוביות באנגלית"</string>
+    <string name="sync_en_lost">סונכרן, אבל הכתובית שלך נמחקה בשרת: צריך להוריד אותה שוב לפעם הבאה</string>
     <string name="auto_download_sub">הורדת כתובית אוטומטית, רק בשפת החיפוש (אם אין, אין)</string>
     <string name="sync_after_download">בדיקת סנכרון אחרי הורדת כתובית (ותיקון אם צריך)</string>
     <string name="search_hint">חיפוש סרטים, סדרות, פרקים ושחקנים</string>
