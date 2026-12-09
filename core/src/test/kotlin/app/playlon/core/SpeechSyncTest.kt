@@ -61,6 +61,17 @@ class SpeechSyncTest {
         assertTrue("$right of ${subs.size} lines right", right >= subs.size * 0.95)
     }
 
+    @Test fun sectionsFollowDrift() {
+        // 30 minutes: right for 10 minutes, then drifting 0.3s a minute (6s by the end)
+        val speech = talk(30, seed = 7)
+        val audio = frames(speech, 180_000).map { it * 2 - 1 }.toFloatArray()
+        fun lag(t: Long) = if (t < 10 * 60_000) 0L else (t - 10 * 60_000) * 300 / 60_000
+        val subs = speech.map { c -> val d = -lag(c.first); (c.first + d)..(c.last + d) }
+        val offs = SpeechSync.Sections(subs).update(audio)!!
+        val right = subs.indices.count { i -> abs(offs[i] - lag(speech[i].first)) <= 200 }
+        assertTrue("$right of ${subs.size} lines within 0.2s", right >= subs.size * 0.9)
+    }
+
     @Test fun sectionsWaitForHeardAudio() {
         val speech = talk(10)
         val map = FloatArray(60_000) // nothing heard
@@ -98,7 +109,15 @@ class SpeechSyncTest {
         val r = SpeechSync.align(d.speech(), SpeechSync.cueTimes(srt))!!
         println("real episode: $r")
         val map = d.speech().map { it * 2 - 1 }.toFloatArray()
-        val offs = SpeechSync.Sections(SpeechSync.cueTimes(srt)).update(map)!!
-        println("real episode sections: " + offs.toList().distinct())
+        val cues = SpeechSync.cueTimes(srt)
+        val t0 = System.nanoTime()
+        val offs = SpeechSync.Sections(cues).update(map)!!
+        println("real episode sections (${(System.nanoTime() - t0) / 1_000_000}ms): " +
+            cues.indices.filter { it == 0 || abs(offs[it] - offs[it - 1]) > 300 }.joinToString { "${cues[it].first / 1000}s:${offs[it]}" })
+        // Per-line truth (ms, blank where unknown), from a well-timed subtitle of the same video
+        val truth = System.getenv("SYNC_TRUTH")?.let(::File)?.takeIf { it.exists() }?.readLines() ?: return
+        val err = cues.indices.mapNotNull { i -> truth.getOrNull(i)?.trim()?.toLongOrNull()?.let { abs(offs[i] - it) } }
+        fun pct(ms: Long) = err.count { it <= ms } * 100 / err.size
+        println("real episode: ${err.size} lines, within 0.3s ${pct(300)}%, 0.5s ${pct(500)}%, 1s ${pct(1000)}%")
     }
 }

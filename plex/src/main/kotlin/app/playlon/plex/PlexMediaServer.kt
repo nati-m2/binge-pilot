@@ -84,11 +84,11 @@ class PlexMediaServer(
 
     override suspend fun stopStream(session: String) = api.stopTranscode(session)
 
-    override suspend fun speechAudio(item: Item, session: String, offsetMs: Long): StreamSource {
+    override suspend fun speechAudio(item: Item, session: String, offsetMs: Long, surround: Boolean): StreamSource {
         // Whole seconds, as the server takes them: the stream then starts exactly there
         val off = offsetMs / 1000 * 1000
-        api.speechAudioDecision(item.id, session, off)
-        return StreamSource(api.speechAudioUrl(item.id, session, off), converted = true)
+        api.speechAudioDecision(item.id, session, off, surround)
+        return StreamSource(api.speechAudioUrl(item.id, session, off, surround), converted = true)
     }
 
     override suspend fun report(item: Item, state: PlayState, positionMs: Long, durationMs: Long) =

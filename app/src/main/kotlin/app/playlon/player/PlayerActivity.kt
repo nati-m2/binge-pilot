@@ -590,7 +590,8 @@ class PlayerActivity : ComponentActivity() {
     private fun applySections(eng: PlaybackEngine, cues: List<LongRange>, offs: LongArray) {
         val breaks = mutableListOf<Pair<Long, Long>>()
         cues.forEachIndexed { i, c -> if (breaks.lastOrNull()?.second != offs[i]) breaks += c.first to offs[i] }
-        if (BuildConfig.DEBUG) android.util.Log.d("Playlon", "sync sections " + breaks.joinToString { "${it.first / 1000}s:${it.second}" })
+        if (BuildConfig.DEBUG) android.util.Log.d("Playlon", "sync sections " + breaks.filterIndexed { i, b -> i == 0 ||
+            kotlin.math.abs(b.second - breaks[i - 1].second) > 300 }.joinToString { "${it.first / 1000}s:${it.second}" } + " (${breaks.size} changes)")
         // The sections carry the whole shift; the slider stays for fine tuning on top
         if (eng.setSubtitleSections(breaks)) {
             ui.syncBreaks.value = breaks
