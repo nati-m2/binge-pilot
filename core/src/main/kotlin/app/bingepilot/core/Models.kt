@@ -146,12 +146,18 @@ data class Track(
     /** Kept by the server only while it is the selected subtitle (Plex: a downloaded one, tested 2026-12-10). */
     val temporary: Boolean = false,
     val dolbyVision: Boolean = false,
+    /** Dolby Vision profile (5, 7, 8...) when known. */
+    val dolbyVisionProfile: Int? = null,
+    /** Dolby Vision base-layer compatibility: 0 = none (DV-only, profile 5), 1 = HDR10, 2 = SDR, 4 = HLG, 6 = Blu-ray HDR10. */
+    val dolbyVisionCompat: Int? = null,
     val colorTransfer: String? = null,
     val bitDepth: Int? = null,
     val frameRate: Double? = null,
 ) {
     val displayName get() = label ?: language ?: codec.orEmpty()
     val isHdr10 get() = colorTransfer == "smpte2084"
+    /** Dolby Vision with no HDR10/SDR layer to fall back to: only a Dolby Vision display shows its colours right. */
+    val isDolbyVisionOnly get() = dolbyVision && (dolbyVisionProfile == 5 || dolbyVisionCompat == 0)
 }
 
 data class Page<T>(val items: List<T>, val total: Int)

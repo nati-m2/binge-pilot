@@ -256,6 +256,8 @@ data class Stream(
     val default: Boolean = false,
     val forced: Boolean = false,
     @SerialName("DOVIPresent") val doviPresent: Boolean = false,
+    @SerialName("DOVIProfile") val doviProfile: Int? = null,
+    @SerialName("DOVIBLCompatID") val doviCompat: Int? = null,
     val colorTrc: String? = null,
     val bitDepth: Int? = null,
     val frameRate: Double? = null,

@@ -208,6 +208,7 @@
     <string name="search_episodes">פרקים</string>
     <string name="search_people">שחקנים</string>
     <string name="sleep_timer">טיימר שינה</string>
+    <string name="dv_only_warning">קובץ Dolby Vision בלבד: בטלוויזיה הזאת אין Dolby Vision, אז הצבעים יהיו שגויים. כדאי להוריד גרסת \"DV HDR\".</string>
     <string name="sleep_end_item">בסוף הפרק / הסרט</string>
     <string name="sleep_left">נשארו %1$d דק\'</string>
     <string name="sleep_set">הניגון ייעצר בעוד %1$d דק\'</string>

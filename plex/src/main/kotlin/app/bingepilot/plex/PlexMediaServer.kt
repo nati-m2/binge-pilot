@@ -195,6 +195,6 @@ private fun Stream.toTrack(): Track? {
         codec = codec, language = language, languageCode = languageCode, title = title,
         label = extendedDisplayTitle ?: displayTitle, channels = channels, profile = profile,
         selected = selected, default = default, forced = forced, external = isExternal, temporary = transient == "1",
-        dolbyVision = doviPresent, colorTransfer = colorTrc, bitDepth = bitDepth, frameRate = frameRate,
+        dolbyVision = doviPresent, dolbyVisionProfile = doviProfile, dolbyVisionCompat = doviCompat, colorTransfer = colorTrc, bitDepth = bitDepth, frameRate = frameRate,
     )
 }

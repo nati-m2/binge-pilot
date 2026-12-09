@@ -160,7 +160,7 @@ fun PlayerScreen(video: android.view.View, ui: PlayerUi) {
         // Short notice for track changes
         val osd = ui.osd.value
         val seq = ui.osdSeqState.value
-        LaunchedEffect(seq) { if (seq > 0) { delay(2500); ui.osd.value = null } }
+        LaunchedEffect(seq) { if (seq > 0) { delay(ui.osdMs); ui.osd.value = null } }
         if (osd != null) Text(osd, style = Type.Body,
             modifier = Modifier.align(Alignment.TopCenter).padding(top = 64.dp)
                 .clip(RoundedCornerShape(8.dp)).background(Color(0xCC000000)).padding(horizontal = 18.dp, vertical = 10.dp))

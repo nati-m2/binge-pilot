@@ -63,6 +63,11 @@ object Caps {
     }.ifEmpty { listOf("No HDMI output found") } +
         "Direct playback probe: ${reportedBitstreams(ctx).joinToString().ifEmpty { "none" }}"
 
+    /** The display (through HDMI) takes Dolby Vision. The LG UK6700 here: HDR10 only. */
+    fun displaysDolbyVision(ctx: Context): Boolean =
+        ctx.getSystemService(DisplayManager::class.java).getDisplay(Display.DEFAULT_DISPLAY)
+            ?.hdrCapabilities?.supportedHdrTypes?.contains(Display.HdrCapabilities.HDR_TYPE_DOLBY_VISION) == true
+
     fun hdrReport(ctx: Context): List<String> {
         val d = ctx.getSystemService(DisplayManager::class.java).getDisplay(Display.DEFAULT_DISPLAY)
         val names = mapOf(1 to "Dolby Vision", 2 to "HDR10", 3 to "HLG", 4 to "HDR10+")

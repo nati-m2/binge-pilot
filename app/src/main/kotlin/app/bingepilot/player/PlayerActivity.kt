@@ -135,6 +135,9 @@ class PlayerActivity : ComponentActivity() {
         // No AV1 hardware on the Shield: software decoding copes up to 1080p; above that the server converts
         videoConvert = canConvert && p.videoCodec == "av1" && app.prefs.av1Convert &&
             (p.height ?: 0) > 1080 && !Caps.hasHwDecoder("video/av01")
+        // Dolby Vision-only (profile 5) on a display without Dolby Vision plays green and purple: no layer to
+        // fall back to, and Plex refuses to convert it ("DoVi (Profile 5) color space is not supported", 2026-12-09)
+        if (p.video?.isDolbyVisionOnly == true && !Caps.displaysDolbyVision(this)) ui.toast(getString(R.string.dv_only_warning), 8000)
 
         // Server-made AC3 goes out as bitstream too; only DecodePcm decodes on device
         val config = EngineConfig(passthrough = route != AudioRoute.DecodePcm,
@@ -1284,6 +1287,7 @@ class PlayerUi {
     val osd = mutableStateOf<String?>(null)
     private var osdSeq = 0
     val osdSeqState = mutableStateOf(0)
+    var osdMs = 2500L
 
-    fun toast(text: String) { osd.value = text; osdSeqState.value = ++osdSeq }
+    fun toast(text: String, ms: Long = 2500) { osd.value = text; osdMs = ms; osdSeqState.value = ++osdSeq }
 }
