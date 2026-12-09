@@ -12,6 +12,28 @@ A runbook for an unattended test session on the TV, a few hours long. Claude run
 
 If time is short, run the phases in order and stop after phase 6.
 
+## Quick run (~2 hours): the default
+
+The user has watched for hours without trouble, so skip what daily use already covers, and test only what was never checked on the device or is a known risk.
+
+| Order | What | From | Time |
+|---|---|---|---|
+| 1 | Setup: prefs-save, debug install, pick V2/V3 (4K HDR, Dolby Vision) and V5 (TrueHD/DTS) | Phase 0, steps 1–4 | 10 min |
+| 2 | Memory: release build, `stress.sh player 10`, 4K HDR for 5 min with `mem` each minute. The 235MB reading is the known risk | Phase 6, steps 1, 3, 5 | 30 min |
+| 3 | Server streaming: play V5 with conversion, 3 seeks, resume from 20 min, Next, no leftover session | Phase 4, steps 1–3 | 20 min |
+| 4 | Subtitles: manual delay (log + position moving), re-download then delay, auto sync timing and sections vs the reference | Phase 5, steps 3–5 | 25 min |
+| 5 | HDR and refresh rate: V2 and V3, one stats screenshot and `display` each | Phase 2, V2/V3 only | 15 min |
+| 6 | Audio: V5 with `speakers=6` (AC3 from the server) and `speakers=2` (no conversion) | Phase 3, two rows | 10 min |
+| 7 | Wrap up: restore, report | Phase 9 | 10 min |
+
+**Skipped in the quick run:**
+
+- The smoke test and the interface screenshots: used daily.
+- Formats the user already plays: H.264, AV1, EAC3, AC3.
+- VLC repeats, the network test, and random keys.
+
+Fixing what breaks comes after, and the user decides.
+
 ## Ground rules
 
 - **Before starting:** the TV and the Sonos are on, and nobody uses the remote.
