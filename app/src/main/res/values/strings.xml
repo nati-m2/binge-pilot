@@ -200,5 +200,6 @@
     <string name="sub_delay_reset">Reset</string>
     <string name="sync_checking">Checking subtitle sync… %1$d%%</string>
     <string name="sync_in_time">Subtitle is in sync</string>
+    <string name="auto_download_sub">Download a subtitle automatically, only in the search language (none found, none)</string>
     <string name="sync_after_download">Check sync after a subtitle download (and fix it if off)</string>
 </resources>

@@ -346,6 +346,23 @@ class PlayerActivity : ComponentActivity() {
             chosen.external -> {} // added and selected by addSubtitle
             else -> pairs(subs, eng.subtitleTracks).firstOrNull { it.first === chosen }?.let { eng.selectSubtitle(it.second.id) }
         }
+        autoDownloadSub(p)
+    }
+
+    private var autoSubTried: String? = null
+
+    /** Setting: no subtitle in the chosen language -> download the best match in it; none found, nothing. */
+    private fun autoDownloadSub(p: MediaVersion) {
+        val m = item ?: return
+        if (!app.prefs.autoDownloadSub || !server.features.subtitleSearch || autoSubTried == m.id) return
+        autoSubTried = m.id
+        val lang = app.prefs.subLang
+        val want = TrackMatcher.language(lang)
+        if (p.subtitles.any { TrackMatcher.language(it.languageCode ?: it.language) == want }) return
+        lifecycleScope.launch {
+            val best = attempt { server.searchSubtitles(m, lang) }?.firstOrNull() ?: return@launch
+            if (item?.id == m.id) downloadSub(best, quiet = true)
+        }
     }
 
     /** Track lists for the side panel: server names when they line up with the engine's tracks. */
@@ -503,12 +520,12 @@ class PlayerActivity : ComponentActivity() {
         // The engine knows its side file; otherwise match server and engine tracks
         val url = fileUrl ?: eng.selectedSubtitleUrl ?: pairs(serverSubs(p), eng.subtitleTracks)
             .firstOrNull { it.second.id == ui.subId.value }?.first?.takeIf { it.external }?.let { server.subtitleUrl(it) }
-        if (url == null) { syncNotice(getString(R.string.sync_need_external)); return }
+        if (url == null) { syncNotice(getString(R.string.sync_need_external), failed = true); return }
         val dur = p.durationMs ?: 0L
-        if (dur < 4 * 60_000) { syncNotice(getString(R.string.sync_failed)); return }
+        if (dur < 4 * 60_000) { syncNotice(getString(R.string.sync_failed), failed = true); return }
         syncJob = lifecycleScope.launch {
             val running = if (check) R.string.sync_checking else R.string.sync_running
-            ui.syncStatus.value = getString(running, 0)
+            ui.syncStatus.value = getString(running, 0); ui.syncFailed.value = false
             var last: LongArray? = null
             val started = System.currentTimeMillis()
             var applied = false
@@ -549,7 +566,7 @@ class PlayerActivity : ComponentActivity() {
                 inSync -> getString(R.string.sync_in_time)
                 applied -> getString(R.string.sync_done, delayText(ui.subTotalMs()))
                 else -> getString(R.string.sync_failed)
-            })
+            }, failed = !applied && !inSync)
             if (ui.panel.value == "subdelay") ui.panelItems.value = delayItems()
         }
     }
@@ -557,10 +574,13 @@ class PlayerActivity : ComponentActivity() {
     private var syncNoticeJob: kotlinx.coroutines.Job? = null
 
     /** Last word of auto sync at the top of the screen, gone after a few seconds. */
-    private fun syncNotice(text: String) {
-        ui.syncStatus.value = text
+    private fun syncNotice(text: String, failed: Boolean = false) {
+        ui.syncStatus.value = text; ui.syncFailed.value = failed
         syncNoticeJob?.cancel()
-        syncNoticeJob = lifecycleScope.launch { delay(6000); if (ui.syncStatus.value == text) ui.syncStatus.value = null }
+        syncNoticeJob = lifecycleScope.launch {
+            delay(if (failed) 10_000 else 4_000)
+            if (ui.syncStatus.value == text) { ui.syncStatus.value = null; ui.syncFailed.value = false }
+        }
     }
 
     /** "-3.768s", kept left to right inside Hebrew text. */
@@ -629,18 +649,19 @@ class PlayerActivity : ComponentActivity() {
     }
 
     /** Saves the subtitle on the server, adds it to the engine and selects it. */
-    private fun downloadSub(r: SubtitleResult) {
+    /** [quiet]: the automatic download; no dialog to update. */
+    private fun downloadSub(r: SubtitleResult, quiet: Boolean = false) {
         val m = item ?: return
         if (subBusy) return
         subBusy = true
         stopSync(); ui.syncBreaks.value = null
-        subStatus = getString(R.string.sub_downloading); buildSubPanel()
+        if (!quiet) { subStatus = getString(R.string.sub_downloading); buildSubPanel() }
         lifecycleScope.launch {
             val t = attempt { server.downloadSubtitle(m, r) }
             subBusy = false
             val eng = engine
             if (t == null || eng == null || item?.id != m.id) {
-                if (ui.panel.value == "subsearch") { subStatus = getString(R.string.sub_failed); buildSubPanel() }
+                if (!quiet && ui.panel.value == "subsearch") { subStatus = getString(R.string.sub_failed); buildSubPanel() }
                 return@launch
             }
             // Fresh tracks, so the panel's names line up with the engine again
@@ -649,7 +670,8 @@ class PlayerActivity : ComponentActivity() {
             val keep = part?.subtitles.orEmpty().filter { it.external }.mapNotNull { server.subtitleUrl(it) }.toSet()
             val url = server.subtitleUrl(t)
             url?.let { eng.addSubtitle(it, select = true, codec = t.codec, keep = keep + it) }
-            if (ui.panel.value == "subsearch") closePanel()
+            if (!quiet && ui.panel.value == "subsearch") closePanel()
+            refreshTracks()
             // Setting: check the new file against the speech; it is synced only if it is off
             if (url != null && app.prefs.syncAfterDownload && eng.canDelaySubtitles) autoSync(check = true, fileUrl = url)
         }
@@ -1180,6 +1202,8 @@ class PlayerActivity : ComponentActivity() {
 class PlayerUi {
     /** Auto-sync progress or result, shown in the delay bar. */
     val syncStatus = mutableStateOf<String?>(null)
+    /** The status is a failure: the one sync message that should catch the eye. */
+    val syncFailed = mutableStateOf(false)
     val title = mutableStateOf("")
     val timeMs = mutableStateOf(0L)
     val durationMs = mutableStateOf(0L)

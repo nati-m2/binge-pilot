@@ -198,5 +198,6 @@
     <string name="sub_delay_reset">איפוס</string>
     <string name="sync_checking">בודק סנכרון כתוביות… %1$d%%</string>
     <string name="sync_in_time">הכתובית מסונכרנת</string>
+    <string name="auto_download_sub">הורדת כתובית אוטומטית, רק בשפת החיפוש (אם אין, אין)</string>
     <string name="sync_after_download">בדיקת סנכרון אחרי הורדת כתובית (ותיקון אם צריך)</string>
 </resources>

@@ -100,6 +100,11 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("autoNext", true)
         set(v) = sp.edit().putBoolean("autoNext", v).apply()
 
+    /** No subtitle in [subLang] when playback starts: download the best match in it (none, nothing). */
+    var autoDownloadSub: Boolean
+        get() = sp.getBoolean("autoDownloadSub", false)
+        set(v) = sp.edit().putBoolean("autoDownloadSub", v).apply()
+
     /** After a subtitle download, check its timing against the speech and sync it if it is off. */
     var syncAfterDownload: Boolean
         get() = sp.getBoolean("syncAfterDownload", true)

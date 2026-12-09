@@ -144,12 +144,17 @@ fun PlayerScreen(video: android.view.View, ui: PlayerUi) {
             "subsearch" -> SubSearchDialog(ui, Modifier.align(Alignment.Center))
             "subdelay" -> DelayBar(ui, Modifier.align(Alignment.TopCenter))
         }
-        // Auto sync: its own line at the top (progress, then the delay it found); the delay bar shows it instead
+        // Auto sync: a small, dim line in the top-left corner (progress, then the delay it found).
+        // Only a failure stands out. The delay bar shows the status itself.
         val sync = ui.syncStatus.value
         if (sync != null && panel != "subdelay") {
-            Text(sync, style = TextStyle(shadow = BarShadow, fontSize = 16.sp, fontWeight = FontWeight.Medium, color = Pal.Text),
-                modifier = Modifier.align(Alignment.TopCenter).padding(top = 96.dp)
-                    .clip(RoundedCornerShape(8.dp)).background(Color.Black.copy(alpha = 0.45f)).padding(horizontal = 18.dp, vertical = 8.dp))
+            val failed = ui.syncFailed.value
+            Text(sync, style = TextStyle(shadow = BarShadow, fontSize = if (failed) 15.sp else 12.sp,
+                fontWeight = if (failed) FontWeight.Medium else FontWeight.Normal,
+                color = if (failed) Pal.Accent else Pal.Text.copy(alpha = 0.6f)),
+                modifier = Modifier.align(androidx.compose.ui.AbsoluteAlignment.TopLeft).padding(start = 40.dp, top = 64.dp)
+                    .then(if (failed) Modifier.clip(RoundedCornerShape(6.dp)).background(Color.Black.copy(alpha = 0.5f))
+                        .padding(horizontal = 12.dp, vertical = 6.dp) else Modifier))
         }
 
         // Short notice for track changes

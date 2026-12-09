@@ -171,6 +171,10 @@ fun SettingsScreen() {
                 }
             }
             item {
+                var v by remember { mutableStateOf(app.prefs.autoDownloadSub) }
+                OnOffRow(stringResource(R.string.auto_download_sub), v) { v = it; app.prefs.autoDownloadSub = it }
+            }
+            item {
                 var v by remember { mutableStateOf(app.prefs.syncAfterDownload) }
                 OnOffRow(stringResource(R.string.sync_after_download), v) { v = it; app.prefs.syncAfterDownload = it }
             }
