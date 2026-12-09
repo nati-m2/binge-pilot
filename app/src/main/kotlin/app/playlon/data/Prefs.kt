@@ -162,7 +162,12 @@ class Prefs(context: Context) {
         if (serverId != null) sp.edit().putString("order_$serverId", keys.joinToString(",")).apply()
     }
 
-    fun clearServer() = sp.edit().remove("serverId").remove("serverName").remove("serverUri").apply()
+    fun clearServer() = sp.edit().remove("serverId").remove("serverName").remove("serverUri").remove("profileName").apply()
+
+    /** Plex Home profile in use, once the user switched (shown in the server dialog). */
+    var profileName: String?
+        get() = sp.getString("profileName", null)
+        set(v) = sp.edit().putString("profileName", v).apply()
 
     /** Debug test hook (docs/TESTPLAN.md): sets a stored value by its key, typed like the value already there. */
     fun debugSet(key: String, value: String) {

@@ -21,6 +21,24 @@ data class PlexUser(
     val thumb: String? = null,
 )
 
+/** A Plex Home member (profile). */
+@Serializable
+data class HomeUser(
+    val id: Long = 0,
+    val uuid: String = "",
+    val title: String = "",
+    val thumb: String? = null,
+    /** Has a PIN. */
+    val protected: Boolean = false,
+    val admin: Boolean = false,
+)
+
+@Serializable
+internal data class HomeUsers(val users: List<HomeUser> = emptyList())
+
+@Serializable
+internal data class SwitchedUser(val authToken: String? = null)
+
 @Serializable
 data class Resource(
     val name: String,

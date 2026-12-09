@@ -25,6 +25,9 @@ import androidx.compose.ui.window.Dialog
 import androidx.tv.material3.Text
 import app.playlon.R
 import app.playlon.app
+import app.playlon.AppContainer
+import app.playlon.Profile
+import app.playlon.ui.screens.homeOrWizard
 import coil3.SingletonImageLoader
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -41,19 +44,80 @@ fun signOut(ctx: Context, nav: Nav) {
     nav.replaceAll(Screen.Login)
 }
 
-/** Header server button: name, type and address, and sign out (with a confirm step). */
+/** Header server button: name, type and address, Plex Home profiles, and sign out (with a confirm step). */
 @Composable
 fun ServerDialog(onDismiss: () -> Unit) {
     val ctx = LocalContext.current
     val app = ctx.app
     val nav = LocalNav.current
+    val scope = rememberCoroutineScope()
     var confirm by remember { mutableStateOf(false) }
+    var profiles by remember { mutableStateOf<List<Profile>>(emptyList()) }
+    LaunchedEffect(Unit) { profiles = runCatching { app.profiles() }.getOrDefault(emptyList()) }
+    var pinFor by remember { mutableStateOf<Profile?>(null) }
+    var pin by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    var problem by remember { mutableStateOf<Int?>(null) }
+    fun switch(p: Profile, code: String?) {
+        if (busy) return
+        busy = true; problem = null
+        scope.launch {
+            val ok = try { app.switchProfile(p, code) }
+                catch (e: AppContainer.WrongPin) { problem = R.string.profile_wrong_pin; pin = ""; null }
+                catch (e: Exception) { if (e is kotlinx.coroutines.CancellationException) throw e; false }
+            busy = false
+            when (ok) {
+                true -> {
+                    onDismiss()
+                    app.theme.stop()
+                    SingletonImageLoader.get(ctx).memoryCache?.clear() // watched marks differ per profile
+                    WatchNext.refresh(app, ctx)
+                    nav.replaceAll(homeOrWizard(app))
+                }
+                false -> problem = R.string.profile_failed
+                null -> {}
+            }
+        }
+    }
     Dialog(onDismissRequest = onDismiss) {
         val first = remember { FocusRequester() }
         Column(Modifier.width(440.dp).background(Pal.Surface, RoundedCornerShape(10.dp)).padding(22.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(app.prefs.serverName ?: "-", style = Type.H2.copy(textDirection = TextDirection.Content))
             Text(listOfNotNull(app.server?.kind?.name, app.prefs.serverUri).joinToString(" · "), style = Type.Meta)
+            // Plex Home: one pill per profile, the current one marked
+            if (profiles.isNotEmpty()) {
+                Text(stringResource(R.string.profile), style = Type.Meta, modifier = Modifier.padding(top = 6.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    profiles.forEach { p ->
+                        PillButton((if (p.current) "✓ " else "") + p.name + (if (p.hasPin && !p.current) " 🔒" else ""), {
+                            when {
+                                p.current -> {}
+                                p.hasPin -> { pinFor = p; pin = ""; problem = null }
+                                else -> switch(p, null)
+                            }
+                        })
+                    }
+                }
+                val target = pinFor
+                if (target != null) {
+                    val pinFocus = remember { FocusRequester() }
+                    var focused by remember { mutableStateOf(false) }
+                    Text(stringResource(R.string.profile_pin, target.name), style = Type.Body.copy(textDirection = TextDirection.Content))
+                    BasicTextField(pin, { v -> pin = v.filter(Char::isDigit).take(4); if (pin.length == 4) switch(target, pin) },
+                        singleLine = true,
+                        textStyle = Type.H2.copy(color = Pal.Text, textDirection = TextDirection.Ltr),
+                        cursorBrush = SolidColor(Pal.Accent),
+                        visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword, imeAction = ImeAction.Done),
+                        modifier = Modifier.width(160.dp).focusRequester(pinFocus).onFocusChanged { focused = it.isFocused }
+                            .border(2.dp, if (focused) Pal.Accent else Pal.TextDim, RoundedCornerShape(6.dp))
+                            .padding(horizontal = 12.dp, vertical = 8.dp))
+                    LaunchedEffect(target) { delay(50); runCatching { pinFocus.requestFocus() } }
+                }
+                if (busy) Text(stringResource(R.string.profile_switching), style = Type.Meta)
+                problem?.let { Text(stringResource(it), style = Type.Meta.copy(color = Pal.Danger)) }
+            }
             if (confirm) Text(stringResource(R.string.sign_out_confirm), style = Type.Body, modifier = Modifier.padding(top = 8.dp))
             Spacer(Modifier.height(8.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {

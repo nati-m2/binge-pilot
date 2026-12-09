@@ -76,6 +76,35 @@ class AppContainer(context: Context) {
         return true
     }
 
+    /** Plex Home profiles; one entry (or none) means there is nothing to switch to. */
+    suspend fun profiles(): List<Profile> {
+        val token = tokens.accountToken ?: return emptyList()
+        val me = runCatching { account.user(token).id }.getOrNull()
+        return account.homeUsers(token).map { Profile(it.uuid, it.title, it.thumb, it.protected, it.id == me) }
+    }
+
+    /**
+     * Becomes [profile] on the same server: its own token, Continue watching, watched state and Watchlist.
+     * False when the PIN is wrong ([WrongPin]) or this profile has no access to the server.
+     */
+    suspend fun switchProfile(profile: Profile, pin: String?): Boolean {
+        val token = tokens.accountToken ?: return false
+        val next = try { account.switchUser(token, profile.id, pin) }
+            catch (e: app.playlon.plex.PlexException) { if (e.code == 401 || e.code == 403) throw WrongPin() else throw e }
+        val id = prefs.serverId ?: return false
+        val res = account.servers(next).firstOrNull { it.clientIdentifier == id } ?: return false
+        val uri = picker.pick(res) ?: return false
+        val serverToken = res.accessToken ?: next
+        tokens.accountToken = next
+        tokens.serverToken = serverToken
+        prefs.serverUri = uri
+        prefs.profileName = profile.name
+        connect(uri, serverToken)
+        return true
+    }
+
+    class WrongPin : Exception()
+
     /** Drop the connection (sign out); the next screen picks a server again. */
     fun disconnect() {
         server = null
@@ -84,6 +113,9 @@ class AppContainer(context: Context) {
 
     fun requireServer(): MediaServer = server ?: error("No server selected")
 }
+
+/** A Plex Home member; [id] is what [AppContainer.switchProfile] takes. */
+data class Profile(val id: String, val name: String, val thumb: String?, val hasPin: Boolean, val current: Boolean)
 
 /** The Watchlist counts as a library for order and visibility; this is its key in Prefs. */
 const val WATCHLIST_KEY = "watchlist"

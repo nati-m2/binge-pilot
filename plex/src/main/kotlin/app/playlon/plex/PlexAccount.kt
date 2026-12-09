@@ -43,6 +43,21 @@ class PlexAccount(
         return PlexJson.decodeFromString(PlexUser.serializer(), http.fetch(req))
     }
 
+    /** Plex Home members; a lone account lists just itself. */
+    suspend fun homeUsers(token: String): List<HomeUser> {
+        val req = info.apply(Request.Builder(), token).url("$baseUrl/api/v2/home/users").get().build()
+        return PlexJson.decodeFromString(HomeUsers.serializer(), http.fetch(req)).users
+    }
+
+    /** Switches to a Home member and returns that profile's account token; a wrong [pin] fails (HTTP 401/403). */
+    suspend fun switchUser(token: String, uuid: String, pin: String?): String {
+        val url = "$baseUrl/api/v2/home/users/$uuid/switch".toHttpUrl().newBuilder()
+            .apply { if (pin != null) addQueryParameter("pin", pin) }.build()
+        val req = info.apply(Request.Builder(), token).url(url).post(FormBody.Builder().build()).build()
+        return PlexJson.decodeFromString(SwitchedUser.serializer(), http.fetch(req)).authToken
+            ?: throw IllegalStateException("no token for this profile")
+    }
+
     suspend fun servers(token: String): List<Resource> {
         val url = "$baseUrl/api/v2/resources".toHttpUrl().newBuilder()
             .addQueryParameter("includeHttps", "1")
