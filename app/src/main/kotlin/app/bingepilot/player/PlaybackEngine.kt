@@ -100,6 +100,12 @@ data class EngineConfig(
     val subScale: Int,
     val subStyle: SubStyle = SubStyle(),
     val verbose: Boolean,
+    /**
+     * The video will be decoded in software (FFmpeg): Media3 draws it with OpenGL from YUV, so the
+     * colour conversion runs on the GPU. Through a Surface, FFmpeg converts every frame to RGBA on the
+     * CPU, which dropped a third of the frames of 10-bit 1080p on the Shield.
+     */
+    val softwareVideo: Boolean = false,
 )
 
 /** Look of text subtitles; styled (ASS) tracks may override it. */

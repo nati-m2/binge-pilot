@@ -150,18 +150,16 @@ class PlayerActivity : ComponentActivity() {
                 SubFont.entries.firstOrNull { it.name == app.prefs.subFont } ?: SubFont.Sans,
                 SubColor.entries.firstOrNull { it.name == app.prefs.subColor } ?: SubColor.White,
                 SubEdge.entries.firstOrNull { it.name == app.prefs.subEdge } ?: SubEdge.Outline),
-            verbose = BuildConfig.DEBUG)
+            verbose = BuildConfig.DEBUG,
+            // FFmpeg decodes it: AV1 with no AV1 hardware, or 10-bit the hardware can't do (AV1, H.264 Hi10P)
+            softwareVideo = !videoConvert && ((p.videoCodec == "av1" && !Caps.hasHwDecoder("video/av01")) ||
+                ((p.video?.bitDepth ?: 8) > 8 && !Caps.decodes10Bit(p.videoCodec))))
         lateinit var eng: PlaybackEngine
         // Media3 decodes with Android's decoders, then FFmpeg; only if neither can (unexpected) the item plays in VLC
         var kind = EngineKind.of(app.prefs.engine)
         vlcWhy = null
         if (kind == EngineKind.Media3 && route == AudioRoute.DecodePcm && !Media3Engine.canDecodeAudio(audio?.codec)) {
             kind = EngineKind.Vlc; vlcWhy = "${audio?.codec?.uppercase()} audio"
-        }
-        // 10-bit AV1/H.264 with no decoder for it (the Shield): VLC decodes on the CPU (dav1d/FFmpeg) and
-        // converts on the GPU, smooth at 1080p; Media3 with FFmpeg dropped a third of the frames
-        if (kind == EngineKind.Media3 && !videoConvert && (p.video?.bitDepth ?: 8) > 8 && !Caps.decodes10Bit(p.videoCodec)) {
-            kind = EngineKind.Vlc; vlcWhy = "10-bit ${p.videoCodec?.uppercase()}"
         }
         engineKind = kind
         eng = Engines.create(kind, this, videoHost, config) { e -> if (engine === eng) onEvent(e) }

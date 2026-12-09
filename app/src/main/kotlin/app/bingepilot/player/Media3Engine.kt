@@ -41,6 +41,7 @@ import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
 import io.github.anilbeesetti.nextlib.media3ext.ffdecoder.FfmpegAudioRenderer
 import io.github.anilbeesetti.nextlib.media3ext.ffdecoder.FfmpegVideoRenderer
 import androidx.media3.exoplayer.video.VideoRendererEventListener
+import androidx.media3.exoplayer.video.VideoDecoderGLSurfaceView
 import io.github.anilbeesetti.nextlib.media3ext.ffdecoder.FfmpegLibrary
 import androidx.media3.extractor.DefaultExtractorsFactory
 import androidx.media3.extractor.text.CuesWithTiming
@@ -70,7 +71,8 @@ class Media3Engine(
 ) : PlaybackEngine {
     private val main = Handler(Looper.getMainLooper())
     private val frame = AspectRatioFrameLayout(ctx)
-    private val surface = SurfaceView(ctx)
+    // GL view: ExoPlayer sends the software decoder's YUV frames to it (C.VIDEO_OUTPUT_MODE_YUV)
+    private val surface: SurfaceView = if (config.softwareVideo) VideoDecoderGLSurfaceView(ctx) else SurfaceView(ctx)
     private val subs = SubtitleView(ctx)
     private val http = DefaultHttpDataSource.Factory()
         .setUserAgent("BingePilot")
