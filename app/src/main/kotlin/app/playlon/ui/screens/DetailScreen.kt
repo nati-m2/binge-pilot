@@ -125,7 +125,7 @@ fun DetailScreen(id: String) {
                         if (isEpisode) IconAction(Ic.Shuffle, {
                             scope.launch {
                                 val all = runCatching { server.episodes(m.showId!!) }.getOrNull().orEmpty()
-                                all.randomOrNull()?.let { play(ctx, it, 0) }
+                                PlayerActivity.shuffle(ctx, all.shuffled().map { it.id })
                             }
                         })
                     }

@@ -174,7 +174,7 @@ fun LinesDialog(title: String, lines: kotlin.collections.List<String>, onDismiss
 
 /** Pill with a value and a down arrow ("Sort: Title ⌄"). */
 @Composable
-fun DropPill(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun DropPill(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, icon: ImageVector? = null) {
     Surface(
         onClick = onClick,
         modifier = modifier.height(26.dp),
@@ -187,8 +187,9 @@ fun DropPill(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
     ) {
         Row(Modifier.fillMaxHeight().padding(horizontal = 11.dp), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+            if (icon != null) Icon(icon, null, Modifier.size(12.dp))
             Text(text, style = Type.Meta.copy(color = Color.Unspecified), maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Icon(Ic.Down, null, Modifier.size(8.dp))
+            if (icon == null) Icon(Ic.Down, null, Modifier.size(8.dp))
         }
     }
 }
