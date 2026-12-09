@@ -90,8 +90,9 @@ if (-not $Apk) {
     if (-not $NoBuild) {
         Ensure-Java
         Ensure-LocalProperties
-        # Minutes since 2024-01-01: always rising, fits in an int
-        $code = [int](([DateTimeOffset]::UtcNow.ToUnixTimeSeconds() - 1704067200) / 60)
+        # Minutes since 1970: always rising, fits in an int. Higher than the old minutes-since-2024 codes,
+        # so devices with either kind of build take the update without uninstalling
+        $code = [int]([DateTimeOffset]::UtcNow.ToUnixTimeSeconds() / 60)
         $variant = if ($Release) { "Release" } else { "Debug" }
         Write-Host "Building $variant (versionCode $code) ..." -ForegroundColor Cyan
         Push-Location $Root
