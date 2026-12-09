@@ -70,6 +70,8 @@ dependencies {
     implementation(libs.libvlc)
     implementation(libs.zxing.core) // login QR code
     implementation(libs.media3.exoplayer)
+    // MediaExtractorCompat for subtitle sync: reads Matroska while it downloads (Android's waits for the end)
+    implementation(libs.media3.inspector)
     implementation(libs.media3.hls) // server-converted streams (start.m3u8)
     implementation(libs.nextlib.media3ext) // FFmpeg audio decoders for Media3 (DTS, TrueHD)
     implementation(libs.media3.ui) // SubtitleView and AspectRatioFrameLayout only

@@ -623,7 +623,14 @@ class PlayerActivity : ComponentActivity() {
                 val sync = SpeechSync.Sections(cues)
                 // Start a little before the viewer, so their part is fixed first
                 val from = (eng.timeMs - 2 * 60_000).coerceAtLeast(0)
-                SubSync.listen(this@PlayerActivity, server, m, dur, from) { map, heard, final ->
+                SubSync.listen(this@PlayerActivity, server, m, dur, from, onHeard = { heard ->
+                    withContext(Dispatchers.Main) {
+                        if (item?.id != m.id || engine !== eng) return@withContext
+                        val pct = (heard * 100 / dur).toInt().coerceIn(0, 100)
+                        ui.syncStatus.value = if (applied) getString(R.string.sync_progress, pct, delayText(ui.subTotalMs()))
+                            else getString(running, pct)
+                    }
+                }) { map, heard, final ->
                     val offs = withContext(Dispatchers.Default) { sync.update(map, final) }
                     withContext(Dispatchers.Main) {
                         if (item?.id != m.id || engine !== eng) return@withContext
@@ -638,7 +645,7 @@ class PlayerActivity : ComponentActivity() {
             } catch (e: Exception) {
                 android.util.Log.w("BingePilot", "auto sync failed: $e")
             }
-            if (BuildConfig.DEBUG) android.util.Log.d("BingePilot", "auto sync applied=$applied in ${System.currentTimeMillis() - started}ms")
+            if (BuildConfig.DEBUG) android.util.Log.d("BingePilot", "auto sync applied=$applied in ${System.currentTimeMillis() - started}ms, offsets ${last?.joinToString()}")
             if (item?.id != m.id || engine !== eng) return@launch
             val inSync = check && last?.let { SpeechSync.inSync(it) } == true
             if (inSync) { ui.syncBreaks.value = null; eng.setSubtitleSections(null) } // keep the file's own timing

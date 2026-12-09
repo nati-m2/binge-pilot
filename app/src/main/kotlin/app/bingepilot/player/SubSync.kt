@@ -3,7 +3,6 @@ package app.bingepilot.player
 import android.content.Context
 import android.media.MediaCodec
 import android.media.MediaDataSource
-import android.media.MediaExtractor
 import android.media.MediaFormat
 import android.util.Log
 import app.bingepilot.core.Item
@@ -35,15 +34,19 @@ object SubSync {
      * Listens to the whole item: first from [fromMs] to the end (where the viewer is), then from the
      * start up to [fromMs]. [onUpdate] gets the speech map (+1 / -1 / 0 not heard yet, 10ms frames)
      * every [UPDATE_EVERY_MIN] minutes of audio and at the end of each pass, plus how much was heard.
+     * [onHeard]: how much was heard so far, every few seconds of audio (for the progress shown).
      */
     suspend fun listen(context: Context, server: MediaServer, item: Item, durationMs: Long, fromMs: Long,
+                       onHeard: suspend (heardMs: Long) -> Unit = {},
                        onUpdate: suspend (map: FloatArray, heardMs: Long, final: Boolean) -> Unit) = withContext(Dispatchers.IO) {
+        // Audio left behind when the app was stopped mid-sync (100MB+ each); none is in use before a sync
+        context.cacheDir.listFiles { f -> f.name.startsWith("sync") && f.name.endsWith(".ts") }?.forEach { it.delete() }
         val map = FloatArray((durationMs / SpeechSync.FRAME_MS).toInt())
         val start = (fromMs / 1000 * 1000).coerceIn(0, durationMs)
         var heard = 0L
         for ((a, b) in listOf(start to durationMs, 0L to start)) {
             if (b - a < 10_000) continue
-            pass(context, server, item, a, b, map) { got -> onUpdate(map, heard + got, false) }
+            pass(context, server, item, a, b, map, { got -> onHeard(heard + got) }) { got -> onUpdate(map, heard + got, false) }
             heard += b - a
             onUpdate(map, heard, true) // this pass's speech labels are final now
         }
@@ -53,15 +56,15 @@ object SubSync {
     @Volatile private var monoOnly = false
 
     private suspend fun pass(context: Context, server: MediaServer, item: Item, fromMs: Long, toMs: Long,
-                             map: FloatArray, onChunk: suspend (Long) -> Unit) {
+                             map: FloatArray, onHeard: suspend (Long) -> Unit, onChunk: suspend (Long) -> Unit) {
         val surround = !monoOnly
         try {
-            pass(context, server, item, fromMs, toMs, map, surround, onChunk)
+            pass(context, server, item, fromMs, toMs, map, surround, onHeard, onChunk)
         } catch (e: NoAudio) {
             if (!surround) throw e
             Log.w(TAG, "surround audio not playable here (${e.message}), mono from now on")
             monoOnly = true
-            pass(context, server, item, fromMs, toMs, map, false, onChunk)
+            pass(context, server, item, fromMs, toMs, map, false, onHeard, onChunk)
         }
     }
 
@@ -69,13 +72,13 @@ object SubSync {
     private class NoAudio(msg: String) : Exception(msg)
 
     private suspend fun pass(context: Context, server: MediaServer, item: Item, fromMs: Long, toMs: Long,
-                             map: FloatArray, surround: Boolean, onChunk: suspend (Long) -> Unit) {
+                             map: FloatArray, surround: Boolean, onHeard: suspend (Long) -> Unit, onChunk: suspend (Long) -> Unit) {
         val session = "sync-" + java.util.UUID.randomUUID().toString().take(8)
         val src = server.speechAudio(item, session, fromMs, surround) ?: error("server offers no audio for sync")
         val file = File.createTempFile("sync", ".ts", context.cacheDir)
         val feed = GrowingFile(file, src.url, src.headers)
         try {
-            decode(feed, (toMs - fromMs) * 1000) { det ->
+            decode(context, feed, (toMs - fromMs) * 1000, onHeard) { det ->
                 // This pass's frames into the map, judged against its own loudness
                 val sp = det.speech()
                 val at = (fromMs / SpeechSync.FRAME_MS).toInt()
@@ -97,6 +100,9 @@ object SubSync {
      */
     private fun dialogue(fmt: MediaFormat, channels: Int, mime: String): Int {
         if (channels < 3) return -1
+        // Opus/Vorbis 5.1: the mask is no proof. Through Media3's extractor the decoder reports 0xfc (Android
+        // order) yet still puts out Vorbis order (the LFE test found the center at 1, 2026-12-09)
+        if (channels == 6 && (mime.contains("opus") || mime.contains("vorbis"))) return UNSURE
         val mask = if (fmt.containsKey(MediaFormat.KEY_CHANNEL_MASK)) fmt.getInteger(MediaFormat.KEY_CHANNEL_MASK) else 0
         val fc = android.media.AudioFormat.CHANNEL_OUT_FRONT_CENTER
         if (mask != 0) return if (mask and fc != 0) Integer.bitCount(mask and (fc - 1)) else -1
@@ -140,8 +146,11 @@ object SubSync {
         }
     }
 
-    private suspend fun decode(feed: GrowingFile, limitUs: Long, onChunk: suspend (SpeechSync.Detector) -> Unit) {
-        val ex = MediaExtractor()
+    private suspend fun decode(context: Context, feed: GrowingFile, limitUs: Long, onHeard: suspend (Long) -> Unit,
+                               onChunk: suspend (SpeechSync.Detector) -> Unit) {
+        // Android's MediaExtractor read none of the Matroska stream until it had all of it (the progress
+        // stayed at 0% for minutes, 2026-12-09); Media3's starts on the first cluster
+        val ex = androidx.media3.inspector.MediaExtractorCompat(context)
         var codec: MediaCodec? = null
         try {
             ex.setDataSource(feed)
@@ -169,6 +178,7 @@ object SubSync {
             val info = MediaCodec.BufferInfo()
             var shorts = ShortArray(0)
             var nextCheck = UPDATE_EVERY_MIN
+            var nextHeard = 0L // seconds of audio
             while (true) {
                 currentCoroutineContext().ensureActive()
                 // Fill every free input at once; only the output side may wait, and only briefly
@@ -222,7 +232,10 @@ object SubSync {
                                 else for (k in 0 until n) { var sum = 0; for (ch in 0 until channels) sum += shorts[k * channels + ch]; shorts[k] = (sum / channels).toShort() }
                             }
                             d.feed(shorts, n); fed += n
-                            val mins = (fed / rate / 60).toInt()
+                            val secs = fed / rate
+                            // The speech map is checked every few minutes; the progress shown moves sooner
+                            if (secs >= nextHeard) { nextHeard = secs + 10; onHeard(secs * 1000) }
+                            val mins = (secs / 60).toInt()
                             if (mins >= nextCheck) { nextCheck = mins + UPDATE_EVERY_MIN; onChunk(d) }
                         }
                         c.releaseOutputBuffer(o, false)
