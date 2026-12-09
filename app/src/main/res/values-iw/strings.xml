@@ -113,7 +113,6 @@
     <string name="mode_auto">דלג אוטומטית</string>
     <string name="mode_off">כבוי</string>
     <string name="auto_next">מעבר אוטומטי לפרק הבא</string>
-    <string name="player_engine">מנוע ניגון</string>
     <string name="seek_previews">תצוגה מקדימה בדילוג</string>
     <string name="previews_all">מהשרת, ואם אין מהנגן</string>
     <string name="previews_server">רק מהשרת</string>
@@ -226,4 +225,5 @@
     <string name="auto_profile_note">כבוי: כשיש בחשבון כמה פרופילים של Plex Home, האפליקציה שואלת מי צופה בכל פתיחה.</string>
     <string name="profile_who">מי צופה?</string>
     <string name="profile_switch">החלפת פרופיל</string>
+    <string name="fallback_server">המכשיר לא מצליח לנגן את הקובץ, אז השרת ממיר אותו…</string>
 </resources>

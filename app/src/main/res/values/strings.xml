@@ -115,7 +115,6 @@
     <string name="mode_auto">Skip automatically</string>
     <string name="mode_off">Off</string>
     <string name="auto_next">Play next episode automatically</string>
-    <string name="player_engine">Player engine</string>
     <string name="seek_previews">Seek previews</string>
     <string name="previews_all">Server, else player</string>
     <string name="previews_server">Server only</string>
@@ -228,4 +227,5 @@
     <string name="auto_profile_note">Off: when the account has several Plex Home profiles, the app asks who is watching each time it starts.</string>
     <string name="profile_who">Who is watching?</string>
     <string name="profile_switch">Switch profile</string>
+    <string name="fallback_server">This device cannot play the file, so the server is converting it…</string>
 </resources>

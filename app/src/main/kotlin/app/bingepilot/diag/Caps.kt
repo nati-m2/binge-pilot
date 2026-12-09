@@ -108,23 +108,6 @@ object Caps {
         }
     }
 
-    private val audioDecoders by lazy {
-        android.media.MediaCodecList(android.media.MediaCodecList.REGULAR_CODECS).codecInfos
-            .filter { !it.isEncoder }.flatMap { it.supportedTypes.toList() }.map { it.lowercase() }.toSet()
-    }
-
-    /** Whether Android itself (so Media3) can decode this server audio codec; null = unknown codec, assume yes. */
-    fun canDecodeAudio(codec: String?): Boolean {
-        val mimes = when (codec?.lowercase()) {
-            "dca", "dts", "dca-ma", "dts-hd" -> listOf("audio/vnd.dts", "audio/vnd.dts.hd")
-            "truehd" -> listOf("audio/true-hd")
-            "ac3" -> listOf("audio/ac3")
-            "eac3" -> listOf("audio/eac3")
-            else -> return true
-        }
-        return mimes.any { it in audioDecoders }
-    }
-
     fun videoReport(): List<String> = listOf("HW video decoders: " + hwVideo.map { it.removePrefix("video/") }.sorted().joinToString())
 }
 

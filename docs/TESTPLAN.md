@@ -104,7 +104,7 @@ For each item V1–V10:
 - Seeking resumes within 3s.
 - Nothing in `crashes`.
 
-**Expected limits** (record them, not failures): V9 may fail on Media3, and V10 will show plain text styling. Then repeat V9 and V10 on VLC with `tv.sh play <id> 600000 engine=vlc`, and switch back with `tv.sh prefs engine=media3`.
+**Expected limits** (record them, not failures): V9 may fail on Media3, and V10 will show plain text styling. A file that fails on the device should switch to server conversion with a toast (VLC was removed 2026-12-09).
 
 ## Phase 3: audio routes (30 min)
 
@@ -119,7 +119,7 @@ The Sonos gets HDMI ARC. This phase checks what leaves the Shield; the user chec
 | `speakers=2` | V5, V1 | no server conversion (`sessions` empty); PCM stereo |
 | `speakers=2` | V8 | PCM stereo |
 
-Pref keys are the stored names, not the Kotlin ones: `speakers` (2 / 6), `surroundVia` (`server` / `device`), `engine` (`media3` / `vlc`), `lang` (`en` / `iw`). Check `app/data/Prefs.kt` for others. Restore the user's values afterwards.
+Pref keys are the stored names, not the Kotlin ones: `speakers` (2 / 6), `surroundVia` (`server` / `device`), `lang` (`en` / `iw`). Check `app/data/Prefs.kt` for others. Restore the user's values afterwards.
 
 **Pass:** each row matches, and no conversion session is left on the server 30s after leaving the player.
 
@@ -157,7 +157,7 @@ Item V1 (17421), which has an embedded English PGS track as a timing reference.
    - **Pass:** done in under 3s; sections −43s, then −30s after about 10:12.
    - On a file without an embedded text subtitle (Dark Matter 10834, or PGS only: 17416): the menu has no "Auto sync".
 6. **Look:** screenshot subtitles with the OSD up (lifted above the bar) and down. Change font, color and edge in settings, then screenshot.
-7. **VLC:** repeat steps 3 and 5 on VLC (one offset at a time is expected there). Check the direction of the delay matches Media3.
+7. **Server conversion:** play with `--ez test_fail true` (debug): after 3 s it switches to server conversion; check one subtitle line only (none burned into the video).
 
 ## Phase 6: memory and leaks, release build (45 min)
 

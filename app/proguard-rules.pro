@@ -1,6 +1,3 @@
-# libVLC is called from native code
--keep class org.videolan.libvlc.** { *; }
--keep class org.videolan.medialibrary.** { *; }
 # kotlinx.serialization models
 -keepclassmembers class app.bingepilot.plex.** { *** Companion; }
 -keepclasseswithmembers class app.bingepilot.plex.** { kotlinx.serialization.KSerializer serializer(...); }

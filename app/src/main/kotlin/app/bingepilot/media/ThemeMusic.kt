@@ -5,7 +5,7 @@ import android.media.MediaPlayer
 import android.os.Handler
 import android.os.Looper
 
-/** Show theme song while browsing a show. Plain MediaPlayer: tiny next to libVLC. */
+/** Show theme song while browsing a show. Plain MediaPlayer: no second player instance. */
 class ThemeMusic {
     private var player: MediaPlayer? = null
     private val main = Handler(Looper.getMainLooper())

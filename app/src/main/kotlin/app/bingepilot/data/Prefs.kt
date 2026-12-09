@@ -75,11 +75,6 @@ class Prefs(context: Context) {
         get() = sp.getString("skipCredits", "button") ?: "button"
         set(v) = sp.edit().putString("skipCredits", v).apply()
 
-    /** Video engine: "media3" (main) | "vlc" (fallback) (player/PlaybackEngine.kt EngineKind). */
-    var engine: String
-        get() = sp.getString("engine", "media3") ?: "media3"
-        set(v) = sp.edit().putString("engine", v).apply()
-
     /** Seek previews: "all" (server images, else made on the device), "server", "off". */
     var seekPreviews: String
         get() = sp.getString("seekPreviews", "all") ?: "all"
@@ -133,7 +128,7 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("syncAfterDownload", true)
         set(v) = sp.edit().putBoolean("syncAfterDownload", v).apply()
 
-    /** Subtitle size as VLC text scale percent (60 small, 80 medium, 100 large). */
+    /** Subtitle size, percent of the default (60 small, 80 medium, 100 large). */
     var subScale: Int
         get() = sp.getInt("subScale", 80)
         set(v) = sp.edit().putInt("subScale", v).apply()

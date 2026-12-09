@@ -24,9 +24,7 @@ It shows **only your own content**: no Discover, no free movies or Live TV from 
 - **Context menu** (long OK or Menu): mark watched/unwatched, playback settings, refresh metadata, delete (with confirmation), go to show or library.
 - **Theme music** on show pages.
 - **Interface languages:** English (default) and Hebrew (RTL), chosen inside the app.
-- **Player**, with two engines picked in settings:
-  - **Media3** (main, default): ExoPlayer with FFmpeg audio through NextLib. New player features land here.
-  - **libVLC** (fallback): for files Media3 cannot play (styled ASS, Hi10P, ISO/VOB). It gets fixes, not new features.
+- **Player:** Media3 (ExoPlayer) only, with FFmpeg through NextLib for audio (DTS, TrueHD) and video Android can't decode (AV1, 10-bit). A file the device still can't play falls back to server conversion. libVLC was removed on 2026-12-09.
 - **Player features:** intro/credits markers, chapters, next/previous episode, refresh-rate matching, and a stats overlay (decoder, HDR, display, memory).
 - **Subtitles:**
   - Search and download through the server.
@@ -77,7 +75,7 @@ About one second on the Shield. "Auto sync" shows only when the file has an embe
 | `docs/` | `SPEC.md` (open work), `SPEC2.md` (future), `TRANSLATIONS.md`, mockups. |
 | `scripts/` | `install.ps1` (build, keep, install over ADB), `make_icons.py`. |
 
-**Stack:** Kotlin 2.2, AGP 8.13, minSdk 30, compile/target 36. Libraries: Compose for TV, Media3 1.11 + NextLib FFmpeg, libVLC 3.7, OkHttp, kotlinx.serialization, Coil 3. The build is 32-bit (`armeabi-v7a`), which most Android TV devices run (the Shield runs only 32-bit apps); a device that is 64-bit only would need an `arm64-v8a` build.
+**Stack:** Kotlin 2.2, AGP 8.13, minSdk 30, compile/target 36. Libraries: Compose for TV, Media3 1.11 + NextLib FFmpeg, OkHttp, kotlinx.serialization, Coil 3. The build is 32-bit (`armeabi-v7a`), which most Android TV devices run (the Shield runs only 32-bit apps); a device that is 64-bit only would need an `arm64-v8a` build.
 
 **Memory budget:** under 120MB PSS while browsing and 160MB while playing. To stay there:
 

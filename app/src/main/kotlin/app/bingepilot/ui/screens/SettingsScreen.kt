@@ -85,12 +85,6 @@ fun SettingsScreen() {
                 }
                 Cat.Playback -> {
             item {
-                var v by remember { mutableStateOf(app.prefs.engine) }
-                ChoiceRow(stringResource(R.string.player_engine), listOf("vlc" to "VLC", "media3" to "Media3"), v) {
-                    v = it; app.prefs.engine = it
-                }
-            }
-            item {
                 var v by remember { mutableStateOf(app.prefs.seekPreviews) }
                 ChoiceRow(stringResource(R.string.seek_previews), listOf("all" to stringResource(R.string.previews_all),
                     "server" to stringResource(R.string.previews_server), "off" to stringResource(R.string.off)), v) {

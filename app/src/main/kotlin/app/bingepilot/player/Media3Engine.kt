@@ -42,7 +42,6 @@ import io.github.anilbeesetti.nextlib.media3ext.ffdecoder.FfmpegAudioRenderer
 import io.github.anilbeesetti.nextlib.media3ext.ffdecoder.FfmpegVideoRenderer
 import androidx.media3.exoplayer.video.VideoRendererEventListener
 import androidx.media3.exoplayer.video.VideoDecoderGLSurfaceView
-import io.github.anilbeesetti.nextlib.media3ext.ffdecoder.FfmpegLibrary
 import androidx.media3.extractor.DefaultExtractorsFactory
 import androidx.media3.extractor.text.CuesWithTiming
 import androidx.media3.extractor.text.DefaultSubtitleParserFactory
@@ -57,10 +56,10 @@ import app.bingepilot.core.StreamSource
 import java.util.Locale
 
 /**
- * Media3 (ExoPlayer) behind [PlaybackEngine]. Created per item and released on exit, like VLC.
+ * Media3 (ExoPlayer) behind [PlaybackEngine]. Created per item and released on exit.
  * Video goes to a SurfaceView (HDR path), subtitles to a SubtitleView drawn above it.
  * Track ids are the index within the type, in stream order, so the player screen can map them to
- * the server's tracks the same way it does for VLC.
+ * the server's tracks.
  */
 @OptIn(UnstableApi::class)
 class Media3Engine(
@@ -174,7 +173,7 @@ class Media3Engine(
         host.addView(frame, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT, Gravity.CENTER))
         host.addView(subs, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         subs.setStyle(captionStyle(config.subStyle))
-        // Settings 60/80/100 percent of Media3's default (5.3% of the height), like VLC's scale
+        // Settings 60/80/100 percent of Media3's default (5.3% of the height)
         subs.setFractionalTextSize(SubtitleView.DEFAULT_TEXT_SIZE_FRACTION * config.subScale / 100f)
         p.setVideoSurfaceView(surface)
         p.addListener(listener)
@@ -546,19 +545,6 @@ class Media3Engine(
         /** Dropped frames in a row before the video renderer reports them (Media3's own default). */
         private const val MAX_DROPPED_FRAMES = 50
 
-        /** Whether Media3 can decode this server audio codec: Android's decoders, else FFmpeg. */
-        fun canDecodeAudio(codec: String?): Boolean {
-            if (app.bingepilot.diag.Caps.canDecodeAudio(codec)) return true
-            val mime = when (codec?.lowercase()) {
-                "dca", "dts" -> MimeTypes.AUDIO_DTS
-                "dca-ma", "dts-hd" -> MimeTypes.AUDIO_DTS_HD
-                "truehd" -> MimeTypes.AUDIO_TRUEHD
-                "ac3" -> MimeTypes.AUDIO_AC3
-                "eac3" -> MimeTypes.AUDIO_E_AC3
-                else -> return true
-            }
-            return runCatching { FfmpegLibrary.isAvailable() && FfmpegLibrary.supportsFormat(mime) }.getOrDefault(false)
-        }
         private const val TICK_MS = 250L
         private const val BUFFER_BYTES = 64 * 1024 * 1024
         private const val DELAY_APPLY_MS = 700L

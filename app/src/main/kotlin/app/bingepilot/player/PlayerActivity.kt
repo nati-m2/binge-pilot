@@ -46,13 +46,12 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
- * Player screen and logic, engine-neutral: the engine (VLC or Media3) lives only while an item
+ * Player screen and logic, engine-neutral: the engine (Media3) lives only while an item
  * plays and is released on exit, so browsing memory stays low. The server is reached only
  * through [MediaServer].
  */
 class PlayerActivity : ComponentActivity() {
     private var engine: PlaybackEngine? = null
-    private var engineKind = EngineKind.Vlc
     private lateinit var videoHost: FrameLayout
     private lateinit var server: MediaServer
     private var item: Item? = null
@@ -62,6 +61,10 @@ class PlayerActivity : ComponentActivity() {
     // Refresh rate already matched for this item (from the server or the stream)
     private var fpsMatched = false
     private var retried = false
+    /** The device failed on this item: the server converts it (video and audio) from now on. */
+    private var forceConvert = false
+    /** Debug: fail once after playback starts, to test the fallback. */
+    private var failOnce = false
     private var videoConvert = false
     private var prevEp: Item? = null
     private var nextEp: Item? = null
@@ -97,6 +100,7 @@ class PlayerActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (BuildConfig.DEBUG) { failOnce = testFail; testFail = false }
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         val s = app.server
         if (s == null) { finish(); return }
@@ -120,8 +124,6 @@ class PlayerActivity : ComponentActivity() {
         }
     }
 
-    /** Why this item plays in VLC though Media3 is chosen (stats). */
-    private var vlcWhy: String? = null
 
     private suspend fun start(m: Item, offsetMs: Long) {
         item = m
@@ -133,8 +135,8 @@ class PlayerActivity : ComponentActivity() {
             // The server copies only H.264 video; anything else it would re-encode (4K HDR -> 1080p SDR), so decode here
             allowServer = canConvert && app.prefs.speakers > 2 && app.prefs.surroundVia == "server" && p.videoCodec == "h264")
         // No AV1 hardware on the Shield: software decoding copes up to 1080p; above that the server converts
-        videoConvert = canConvert && p.videoCodec == "av1" && app.prefs.av1Convert &&
-            (p.height ?: 0) > 1080 && !Caps.hasHwDecoder("video/av01")
+        videoConvert = canConvert && (forceConvert || p.videoCodec == "av1" && app.prefs.av1Convert &&
+            (p.height ?: 0) > 1080 && !Caps.hasHwDecoder("video/av01"))
         // Dolby Vision-only (profile 5) on a display without Dolby Vision plays green and purple: no layer to
         // fall back to, and Plex refuses to convert it ("DoVi (Profile 5) color space is not supported", 2026-12-09)
         if (p.video?.isDolbyVisionOnly == true && !Caps.displaysDolbyVision(this)) ui.toast(getString(R.string.dv_only_warning), 8000)
@@ -155,14 +157,8 @@ class PlayerActivity : ComponentActivity() {
             softwareVideo = !videoConvert && ((p.videoCodec == "av1" && !Caps.hasHwDecoder("video/av01")) ||
                 ((p.video?.bitDepth ?: 8) > 8 && !Caps.decodes10Bit(p.videoCodec))))
         lateinit var eng: PlaybackEngine
-        // Media3 decodes with Android's decoders, then FFmpeg; only if neither can (unexpected) the item plays in VLC
-        var kind = EngineKind.of(app.prefs.engine)
-        vlcWhy = null
-        if (kind == EngineKind.Media3 && route == AudioRoute.DecodePcm && !Media3Engine.canDecodeAudio(audio?.codec)) {
-            kind = EngineKind.Vlc; vlcWhy = "${audio?.codec?.uppercase()} audio"
-        }
-        engineKind = kind
-        eng = Engines.create(kind, this, videoHost, config) { e -> if (engine === eng) onEvent(e) }
+        // Android's decoders, then FFmpeg; a file neither can play falls back to the server (fallbackToServer)
+        eng = Engines.create(this, videoHost, config) { e -> if (engine === eng) onEvent(e) }
         engine = eng
         eng.liftSubtitles(subLift())
         eng.setNightMode(nightOn())
@@ -203,8 +199,7 @@ class PlayerActivity : ComponentActivity() {
             is AudioRoute.Passthrough -> "Passthrough ${r.format}"
             AudioRoute.DecodePcm -> "PCM (decoded)"
             AudioRoute.TranscodeAc3 -> "Server → AC3 5.1"
-        } + (if (videoConvert) " · video converted by server" else "") +
-            (if (engineKind != EngineKind.of(app.prefs.engine)) " · VLC (${vlcWhy ?: "fallback"})" else "")
+        } + (if (videoConvert) " · video converted by server" else "")
         ui.videoLabel.value = listOfNotNull(p.videoResolution, p.videoCodec?.uppercase(),
             p.video?.let { if (it.dolbyVision) "DV" else if (it.isHdr10) "HDR10" else null }).joinToString(" ")
 
@@ -287,6 +282,25 @@ class PlayerActivity : ComponentActivity() {
         return src
     }
 
+    /**
+     * The device could not play the file (decoder or format error): the server converts video and audio,
+     * from where we were; once per item.
+     */
+    private fun fallbackToServer(): Boolean {
+        val m = item ?: return false
+        if (forceConvert || transcoding || !server.features.serverConversion) return false
+        forceConvert = true
+        val at = posMs.takeIf { it > 0 } ?: startOffsetMs
+        android.util.Log.w("BingePilot", "device playback failed at ${at}ms: server converts it")
+        dropPreviews(); releasePlayer()
+        tracksApplied = false; fpsMatched = false
+        ui.buffering.value = true
+        ui.toast(getString(R.string.fallback_server), 6000)
+        switchJob?.cancel()
+        switchJob = lifecycleScope.launch { start(m, at) }
+        return true
+    }
+
     /** A failed server stream gets one retry: stop the session, open again where we were. */
     private fun retryTranscode(): Boolean {
         val eng = engine; val m = item; val p = part
@@ -320,6 +334,7 @@ class PlayerActivity : ComponentActivity() {
             is EngineEvent.Buffering -> ui.buffering.value = e.on
             EngineEvent.Playing -> {
                 retried = false // playing again: a later failure (e.g. session expired in a long pause) may retry too
+                if (failOnce) { failOnce = false; window.decorView.postDelayed({ engine?.let { onEvent(EngineEvent.Error) } }, 3000) }
                 ui.buffering.value = false
                 ui.playing.value = true
                 if (!tracksApplied) applyServerTracks()
@@ -334,7 +349,7 @@ class PlayerActivity : ComponentActivity() {
                 val n = nextEp
                 if (n != null && app.prefs.autoNext && sleepMinutes != SLEEP_END) switchTo(n) else leave()
             }
-            EngineEvent.Error -> { ui.buffering.value = false; if (!retryTranscode()) ui.error.value = true }
+            EngineEvent.Error -> { ui.buffering.value = false; if (!retryTranscode() && !fallbackToServer()) ui.error.value = true }
         }
     }
 
@@ -679,9 +694,8 @@ class PlayerActivity : ComponentActivity() {
     private var shiftedFrom: String? = null
 
     /**
-     * Offsets per line -> breakpoints for the engine. An engine that cannot do sections (VLC) gets a copy
-     * of the subtitle with the times moved: a negative delay of 44s made VLC buffer that long first,
-     * a frozen picture for ~40s (Vikings, 2026-12-09).
+     * Offsets per line -> breakpoints for the engine. When the engine cannot draw sections for this track,
+     * it gets a copy of the subtitle with the times moved (a plain delay can only hold one offset).
      */
     private fun applySections(eng: PlaybackEngine, cues: List<LongRange>, offs: LongArray, text: String, url: String) {
         val breaks = mutableListOf<Pair<Long, Long>>()
@@ -695,7 +709,7 @@ class PlayerActivity : ComponentActivity() {
         } else {
             val ext = when { text.trimStart().startsWith("WEBVTT") -> "vtt"; "[Script Info]" in text || "\nDialogue:" in text -> "ass"; else -> "srt" }
             val dir = java.io.File(cacheDir, "synced").apply { mkdirs(); listFiles()?.forEach { it.delete() } }
-            // A new name each time: VLC adds every file as another track
+            // A new name each time: the engine adds every file as another track
             val f = java.io.File(dir, "sync-${System.currentTimeMillis()}.$ext")
             f.writeText(RefSync.shift(text, cues, offs))
             shiftedFrom = shiftedFrom ?: url
@@ -939,7 +953,7 @@ class PlayerActivity : ComponentActivity() {
         dropPreviews()
         ui.buffering.value = true
         releasePlayer()
-        tracksApplied = false; fpsMatched = false; retried = false; autoSkipped = -1
+        tracksApplied = false; fpsMatched = false; retried = false; forceConvert = false; autoSkipped = -1
         countdownFor = -1; cancelledFor = -1; skipMarker = null; ui.skipLeft.value = null
         prevEp = null; nextEp = null
         ui.skip.value = null; ui.panel.value = null; ui.error.value = false
@@ -1208,7 +1222,7 @@ class PlayerActivity : ComponentActivity() {
 
     /**
      * runCatching that lets cancellation through. A cancelled switch or restart that swallowed
-     * it went on to start a second LibVLC that was never released.
+     * it went on to start a second player that was never released.
      */
     private inline fun <T> attempt(block: () -> T): T? = try {
         block()
@@ -1253,6 +1267,8 @@ class PlayerActivity : ComponentActivity() {
     private fun subLift() = if (ui.overlay.value && (ui.panel.value == null || ui.panel.value == "submenu")) OSD_SUB_LIFT else 0f
 
     companion object {
+        /** Debug: the next player fails once after it starts (MainActivity's --ez test_fail true). */
+        var testFail = false
         /** Sleep timer value: stop when this item ends. */
         const val SLEEP_END = -1
         /** Bottom OSD (gradient ~170dp of 540dp) as a fraction of the height. */

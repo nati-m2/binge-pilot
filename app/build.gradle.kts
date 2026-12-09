@@ -19,7 +19,7 @@ android {
         targetSdk = 36
         versionCode = stamp
         versionName = "0.1.0"
-        // The Shield (Android 11) runs 32-bit apps only (abilist: armeabi-v7a): arm64 libs (VLC, FFmpeg) were dead weight
+        // The Shield (Android 11) runs 32-bit apps only (abilist: armeabi-v7a): arm64 libs (FFmpeg) were dead weight
         ndk { abiFilters += listOf("armeabi-v7a") }
         resourceConfigurations += listOf("en", "iw")
     }
@@ -67,7 +67,6 @@ dependencies {
     implementation(libs.coil.compose)
     implementation(libs.coil.okhttp)
     implementation(libs.coroutines.android)
-    implementation(libs.libvlc)
     implementation(libs.zxing.core) // login QR code
     implementation(libs.media3.exoplayer)
     implementation(libs.media3.hls) // server-converted streams (start.m3u8)

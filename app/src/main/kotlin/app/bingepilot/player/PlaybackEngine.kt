@@ -5,7 +5,7 @@ import android.widget.FrameLayout
 import app.bingepilot.core.StreamSource
 
 /**
- * A video engine (VLC, Media3). The player screen, remote keys, markers, episode switching
+ * A video engine (Media3; the interface keeps the player independent of it). The player screen, remote keys, markers, episode switching
  * and server reporting are written once above this; an engine only plays a [StreamSource].
  * One engine plays one item: switching items releases it and creates a new one.
  * All calls on the main thread.
@@ -112,21 +112,13 @@ data class EngineConfig(
 data class SubStyle(val font: SubFont = SubFont.Sans, val color: SubColor = SubColor.White,
                     val edge: SubEdge = SubEdge.Outline)
 
-/** System font families (fonts.xml names), so Hebrew falls back to Noto in both engines. */
+/** System font families (fonts.xml names), so Hebrew falls back to Noto. */
 enum class SubFont(val family: String) { Sans("sans-serif"), Condensed("sans-serif-condensed"), Serif("serif") }
 enum class SubColor(val rgb: Int) { White(0xFFFFFF), Yellow(0xFFE14D) }
 enum class SubEdge { Outline, Shadow, Box }
 
-enum class EngineKind {
-    Vlc, Media3;
-    companion object { fun of(name: String?) = entries.firstOrNull { it.name.equals(name, true) } ?: Vlc }
-}
-
 object Engines {
-    /** Creates an engine that draws into [host] and reports through [onEvent]. */
-    fun create(kind: EngineKind, ctx: Context, host: FrameLayout, config: EngineConfig,
-               onEvent: (EngineEvent) -> Unit): PlaybackEngine = when (kind) {
-        EngineKind.Vlc -> VlcEngine(ctx, host, config, onEvent)
-        EngineKind.Media3 -> Media3Engine(ctx, host, config, onEvent)
-    }
+    /** Creates an engine that draws into [host] and reports through [onEvent]. Media3 is the only one (VLC removed 2026-12-09). */
+    fun create(ctx: Context, host: FrameLayout, config: EngineConfig,
+               onEvent: (EngineEvent) -> Unit): PlaybackEngine = Media3Engine(ctx, host, config, onEvent)
 }

@@ -36,7 +36,10 @@ class PlexServer(
 
     private suspend fun send(method: String, url: HttpUrl) {
         val body = if (method == "GET" || method == "DELETE") null else ByteArray(0).toRequestBody()
-        http.fetch(info.apply(Request.Builder(), token).url(url).method(method, body).build())
+        val b = info.apply(Request.Builder(), token).url(url).method(method, body)
+        // A header wins over the URL: a conversion must carry the URL's profile (see transcode())
+        url.queryParameter("X-Plex-Platform")?.let { b.header("X-Plex-Platform", it) }
+        http.fetch(b.build())
     }
 
     // Browsing
@@ -203,11 +206,20 @@ class PlexServer(
             "directPlay" to 0, "directStream" to (if (copyVideo) 1 else 0), "directStreamAudio" to (if (copyAudio) 1 else 0),
             "videoQuality" to 100, "maxVideoBitrate" to (if (copyVideo) 200000 else 40000), "videoResolution" to (if (copyVideo) null else "3840x2160"),
             "location" to "lan", "session" to session,
+            // The player draws subtitles itself. The server's Android profile burns the selected subtitle into the
+            // video whatever we ask (twice on screen, and H.264 re-encoded instead of copied, 2026-12-09); the tvOS
+            // profile honours "none" and keeps AC3 5.1. Only these conversion requests use it.
+            "subtitles" to "none",
             "X-Plex-Session-Identifier" to session,
             "X-Plex-Client-Identifier" to info.clientId,
             "X-Plex-Product" to info.product,
-            "X-Plex-Platform" to info.platform,
+            "X-Plex-Platform" to CONVERT_PLATFORM,
             "X-Plex-Client-Profile-Extra" to profile,
             "X-Plex-Token" to token)
+    }
+
+    private companion object {
+        /** Client profile for server conversions: see transcode(). */
+        const val CONVERT_PLATFORM = "tvOS"
     }
 }
