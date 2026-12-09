@@ -188,44 +188,6 @@ class PlexServer(
         // Not parsed: the planned Part has no "key", which our model requires (failed on the Shield 2026-12-10)
         send("GET", transcode("decision", ratingKey, session, offsetMs, copyVideo, copyAudio))
 
-    /**
-     * Audio for subtitle sync over plain HTTP, with the smallest video the server accepts
-     * (it will not send audio alone for a video item).
-     * [surround]: Opus with every channel (5.1 stays 5.1) in Matroska (Android reads no Opus in MPEG-TS),
-     * about 21x real time, ~1MB a minute. The dialogue
-     * is in the center channel; heard alone, 72% of lines land within 0.3s instead of 60% (2026-12-10).
-     * AAC and AC3 were tried: AAC stops at stereo, and the Shield has no AC3 decoder of its own.
-     * The server keeps the audio mono below some video bitrate (80 gave mono, 2000 does not).
-     * Otherwise mono AAC at 16kHz in MPEG-TS, about 30x real time.
-     */
-    fun speechAudioUrl(ratingKey: String, session: String, offsetMs: Long = 0, surround: Boolean = false,
-                       endpoint: String = if (surround) "start.mkv" else "start.ts"): String =
-        url("/video/:/transcode/universal/$endpoint",
-            "path" to "/library/metadata/$ratingKey",
-            // From an offset, timestamps start again near 0 (+1.4s, MPEG-TS)
-            "mediaIndex" to 0, "partIndex" to 0, "protocol" to "http", "offset" to offsetMs / 1000,
-            "directPlay" to 0, "directStream" to 0,
-            "videoResolution" to "128x72", "maxVideoBitrate" to if (surround) 2000 else 80, "videoQuality" to 10,
-            "location" to "lan", "session" to session,
-            "X-Plex-Session-Identifier" to session,
-            "X-Plex-Client-Identifier" to info.clientId,
-            "X-Plex-Product" to info.product,
-            "X-Plex-Platform" to info.platform,
-            "X-Plex-Client-Profile-Extra" to if (surround)
-                "add-transcode-target(type=videoProfile&context=streaming&protocol=http&container=mkv&videoCodec=h264&audioCodec=opus)" +
-                    "+add-limitation(scope=videoAudioCodec&scopeName=opus&type=upperBound&name=audio.channels&value=6)"
-            else "add-transcode-target(type=videoProfile&context=streaming&protocol=http" +
-                "&container=mpegts&videoCodec=h264&audioCodec=aac)" +
-                "+add-limitation(scope=videoAudioCodec&scopeName=aac&type=upperBound&name=audio.channels&value=1)" +
-                // Speech needs no more; a third of the decoding work on the device
-                "+add-limitation(scope=videoAudioCodec&scopeName=aac&type=upperBound&name=audio.samplingRate&value=16000)",
-            "X-Plex-Token" to token).toString()
-
-    /** Only has to come before start.ts; its answer (parts without a key) is not read. */
-    suspend fun speechAudioDecision(ratingKey: String, session: String, offsetMs: Long = 0, surround: Boolean = false) {
-        send("GET", speechAudioUrl(ratingKey, session, offsetMs, surround, "decision").toHttpUrl())
-    }
-
     private fun transcode(endpoint: String, ratingKey: String, session: String, offsetMs: Long,
                           copyVideo: Boolean, copyAudio: Boolean): HttpUrl {
         val audio = if (copyAudio) "ac3,eac3" else "ac3"

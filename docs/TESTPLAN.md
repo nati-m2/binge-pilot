@@ -152,10 +152,10 @@ Item V1 (17421), which has an embedded English PGS track as a timing reference.
 4. **Re-download:** download another Hebrew result, so the server deletes the first file. Press the delay again.
    - The log shows `SubtitleGone` being handled and the new file loaded, and the delay still works.
 5. **Auto sync:**
-   - Run it from minute 25.
-   - Log the time to the first sections and to the end (`auto sync applied=true in …ms`, `sync sections …`).
-   - Compare the sections with the reference for this file: −3.9s to 8:27, −6.0s to 18:25, −5.6s to 23:02, +23.75s to 26:56, +22.0s to 33:40, +28.2s after.
-   - **Pass:** the first sections arrive in under 30s, everything is done in under 2.5 min, and the sections are within 0.5s of the reference where the speech is clear.
+   - On a file with an embedded text subtitle (Vikings S5E4, 16853), download Hebrew and run Auto sync.
+   - Log: `ref sync: track …`, `auto sync true in …ms`, `sync sections …`.
+   - **Pass:** done in under 3s; sections −43s, then −30s after about 10:12.
+   - On a file without an embedded text subtitle (Dark Matter 10834, or PGS only: 17416): the menu has no "Auto sync".
 6. **Look:** screenshot subtitles with the OSD up (lifted above the bar) and down. Change font, color and edge in settings, then screenshot.
 7. **VLC:** repeat steps 3 and 5 on VLC (one offset at a time is expected there). Check the direction of the delay matches Media3.
 

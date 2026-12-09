@@ -193,15 +193,12 @@
     <string name="sub_score">%1$s, score %2$d</string>
     <string name="sub_delay_hint">‹ › 0.1s (hold to go faster) · later: right · OK or Back to close</string>
     <string name="sync_auto">Auto sync</string>
-    <string name="sync_running">Syncing… %1$d%%</string>
     <string name="sync_ref_running">Syncing to the built-in subtitle (%1$s)…</string>
     <string name="sync_ref_checking">Checking against the built-in subtitle (%1$s)…</string>
     <string name="sync_failed">Auto sync failed</string>
     <string name="sync_need_external">Auto sync works on a downloaded subtitle (a file from the server)</string>
-    <string name="sync_progress">Syncing… %1$d%% · %2$s</string>
     <string name="sync_done">Synced %1$s</string>
     <string name="sub_delay_reset">Reset</string>
-    <string name="sync_checking">Checking subtitle sync… %1$d%%</string>
     <string name="sync_in_time">Subtitle is in sync</string>
     <string name="auto_download_sub">Download a subtitle automatically, only in the search language (none found, none)</string>
     <string name="sync_after_download">Check sync after a subtitle download (and fix it if off)</string>

@@ -43,6 +43,20 @@ class RefSyncTest {
     private fun within(target: List<LongRange>, truth: List<Long>, res: RefSync.Result, tol: Long = 300): Double =
         target.indices.count { abs(target[it].first + res.offsets[it] - truth[it]) <= tol }.toDouble() / target.size
 
+    @Test fun cueTimesFromSrtAndAss() {
+        val srt = "1\n00:00:04,856 --> 00:00:08,295\nhi\n\n2\n01:02:03,5 --> 01:02:04,000\nyo\n"
+        assertEquals(listOf(4856L..8295L, 3_723_500L..3_724_000L), RefSync.cueTimes(srt))
+        val ass = "[Events]\nDialogue: 0,0:00:04.85,0:00:08.29,Default,,0,0,0,,hi\n"
+        assertEquals(listOf(4850L..8290L), RefSync.cueTimes(ass))
+        val vtt = "WEBVTT\n\n00:04.856 --> 00:08.295\nhi\n"
+        assertEquals(listOf(4856L..8295L), RefSync.cueTimes(vtt))
+    }
+
+    @Test fun inSyncNeedsNearlyEveryLine() {
+        assertTrue(RefSync.inSync(LongArray(100) { if (it < 95) 100L else 5000L }))
+        assertTrue(!RefSync.inSync(LongArray(100) { if (it < 80) 0L else 2000L }))
+    }
+
     @Test fun constantShift() {
         val ref = reference(45)
         val tr = translation(ref)
@@ -94,7 +108,7 @@ class RefSyncTest {
         val dir = System.getenv("SUBS_DIR")?.let(::File) ?: return
         dir.listFiles { f -> f.name.endsWith("-heb.srt") }?.forEach { heb ->
             val key = heb.name.substringBefore("-")
-            val target = SpeechSync.cueTimes(heb.readText())
+            val target = RefSync.cueTimes(heb.readText())
             dir.listFiles { f -> f.name.startsWith("$key-ref") }?.forEach { refFile ->
                 val ref = refFile.readLines().filter { it.isNotBlank() }.map { l -> l.split(",").let { it[0].toLong()..it[1].toLong() } }
                 val t0 = System.currentTimeMillis()

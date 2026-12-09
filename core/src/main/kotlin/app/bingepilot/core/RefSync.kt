@@ -203,4 +203,33 @@ object RefSync {
 
         fun between(a: Long, b: Long) = upTo(b) - upTo(a)
     }
+
+    /** A subtitle already in time: nearly every line within [tolMs] (the per-line pass leaves a few strays). */
+    fun inSync(offsets: LongArray, tolMs: Long = 300): Boolean =
+        offsets.isNotEmpty() && offsets.count { kotlin.math.abs(it) <= tolMs } >= offsets.size * 0.9
+
+    /** Line times (ms) from SRT, WebVTT or ASS/SSA text; other formats give none. */
+    fun cueTimes(text: String): List<LongRange> {
+        val out = mutableListOf<LongRange>()
+        // Hours are optional in WebVTT ("00:04.856")
+        val arrow = Regex("""(?:(\d+):)?(\d{2}):(\d{2})[,.](\d{1,3})\s*-->\s*(?:(\d+):)?(\d{2}):(\d{2})[,.](\d{1,3})""")
+        arrow.findAll(text).forEach { m ->
+            val g = m.groupValues
+            out += ms(g[1], g[2], g[3], g[4])..ms(g[5], g[6], g[7], g[8])
+        }
+        if (out.isEmpty()) {
+            // ASS: "Dialogue: 0,0:00:04.85,0:00:08.29,..." (centiseconds)
+            val ass = Regex("""^Dialogue:\s*[^,]*,(\d+):(\d{2}):(\d{2})\.(\d{1,3}),(\d+):(\d{2}):(\d{2})\.(\d{1,3}),""", RegexOption.MULTILINE)
+            ass.findAll(text).forEach { m ->
+                val g = m.groupValues
+                out += ms(g[1], g[2], g[3], g[4])..ms(g[5], g[6], g[7], g[8])
+            }
+        }
+        return out.filter { it.last > it.first }.sortedBy { it.first }
+    }
+
+    private fun ms(h: String, m: String, s: String, frac: String): Long {
+        val f = frac.padEnd(3, '0').take(3).toLong()
+        return (((h.toLongOrNull() ?: 0) * 60 + m.toLong()) * 60 + s.toLong()) * 1000 + f
+    }
 }

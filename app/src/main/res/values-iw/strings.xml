@@ -191,15 +191,12 @@
     <string name="sub_score">%1$s, ציון %2$d</string>
     <string name="sub_delay_hint">‹ › ‏0.1 שניות (החזקה: מהר יותר) · מאוחר יותר: ימינה · OK או חזרה לסגירה</string>
     <string name="sync_auto">סנכרון אוטומטי</string>
-    <string name="sync_running">מסנכרן… %1$d%%</string>
     <string name="sync_ref_running">מסנכרן לפי הכתובית שבקובץ (%1$s)…</string>
     <string name="sync_ref_checking">בודק מול הכתובית שבקובץ (%1$s)…</string>
     <string name="sync_failed">הסנכרון האוטומטי נכשל</string>
     <string name="sync_need_external">סנכרון אוטומטי עובד על כתובית שהורדה (קובץ מהשרת)</string>
-    <string name="sync_progress">מסנכרן… %1$d%% · %2$s</string>
     <string name="sync_done">סונכרן %1$s</string>
     <string name="sub_delay_reset">איפוס</string>
-    <string name="sync_checking">בודק סנכרון כתוביות… %1$d%%</string>
     <string name="sync_in_time">הכתובית מסונכרנת</string>
     <string name="auto_download_sub">הורדת כתובית אוטומטית, רק בשפת החיפוש (אם אין, אין)</string>
     <string name="sync_after_download">בדיקת סנכרון אחרי הורדת כתובית (ותיקון אם צריך)</string>

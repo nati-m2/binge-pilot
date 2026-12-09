@@ -80,12 +80,6 @@ interface MediaServer {
 
     /** Where the engine should read [StreamRequest.version] from. */
     suspend fun stream(item: Item, request: StreamRequest): StreamSource
-    /**
-     * The item's audio, cheap to fetch and decode, for subtitle sync ([SpeechSync]): MPEG-TS with
-     * the audio (mono, or every channel with [surround]) and a tiny video, converted faster than real time. End it with [stopStream]. Null: not offered.
-     */
-    /** [surround]: all channels (5.1 when the item has them), so the dialogue channel can be heard alone. */
-    suspend fun speechAudio(item: Item, session: String, offsetMs: Long = 0, surround: Boolean = true): StreamSource? = null
     /** Ends a server-side conversion started by [stream] (no-op when none runs). */
     suspend fun stopStream(session: String)
     /** Progress for resume points and "now playing" on the server. */

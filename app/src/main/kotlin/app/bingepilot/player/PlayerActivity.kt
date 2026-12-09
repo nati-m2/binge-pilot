@@ -30,7 +30,6 @@ import app.bingepilot.core.MediaServer
 import app.bingepilot.core.MediaVersion
 import app.bingepilot.core.PlayState
 import app.bingepilot.core.RefSync
-import app.bingepilot.core.SpeechSync
 import app.bingepilot.core.StreamRequest
 import app.bingepilot.core.StreamSource
 import app.bingepilot.core.PreviewIndex
@@ -571,7 +570,7 @@ class PlayerActivity : ComponentActivity() {
     private fun delayItems() = listOf(PanelItem.Delay(ui.subTotalMs()),
         PanelItem.Choice(getString(R.string.sub_delay_reset), false) { resetSubDelay() })
 
-    // ---- Auto sync: subtitle lines aligned to the speech in the audio (core/SpeechSync) ----
+    // ---- Auto sync: subtitle lines aligned to a subtitle inside the file (core/RefSync) ----
 
     private var syncJob: kotlinx.coroutines.Job? = null
 
@@ -606,7 +605,7 @@ class PlayerActivity : ComponentActivity() {
     /**
      * Sync the selected (downloaded) subtitle against a subtitle inside the file ([RefSync]); only line
      * times are compared, read from the file's index ([MediaServer.subtitleTimes]): no server work, ~1s.
-     * [check]: started by itself after a download; a file already in time ([SpeechSync.inSync])
+     * [check]: started by itself after a download; a file already in time ([RefSync.inSync])
      * is left as it is. [fileUrl]: the file just added, before the engine reports it.
      */
     private fun autoSync(check: Boolean = false, fileUrl: String? = null) {
@@ -635,7 +634,7 @@ class PlayerActivity : ComponentActivity() {
                         ?.let { server.subtitleUrl(it) }
                         ?.let { u -> withContext(Dispatchers.IO) { runCatching { java.net.URL(u).readText() }.getOrNull() } }
                     ?: error("subtitle file not found")
-                cues = SpeechSync.cueTimes(text)
+                cues = RefSync.cueTimes(text)
                 if (cues.size < 20) error("too few line times in the subtitle (${cues.size})")
                 // First reference that has enough lines and matches; at most three tries
                 for (ref in refs.take(3)) {
@@ -654,7 +653,7 @@ class PlayerActivity : ComponentActivity() {
             if (BuildConfig.DEBUG) android.util.Log.d("BingePilot", "auto sync ${res != null} in ${System.currentTimeMillis() - started}ms")
             if (item?.id != m.id || engine !== eng) return@launch
             val offs = res?.offsets
-            val inSync = offs != null && SpeechSync.inSync(offs)
+            val inSync = offs != null && RefSync.inSync(offs)
             if (offs != null && !(check && inSync)) applySections(eng, cues, offs)
             if (check && inSync) { ui.syncBreaks.value = null; eng.setSubtitleSections(null) } // keep the file's own timing
             syncNotice(when {
@@ -768,7 +767,7 @@ class PlayerActivity : ComponentActivity() {
             url?.let { eng.addSubtitle(it, select = true, codec = t.codec, keep = keep + it) }
             if (!quiet && ui.panel.value == "subsearch") closePanel()
             refreshTracks()
-            // Setting: check the new file against the speech; it is synced only if it is off
+            // Setting: check the new file against the built-in subtitle; it is synced only if it is off
             if (url != null && app.prefs.syncAfterDownload && eng.canDelaySubtitles && syncRefs().isNotEmpty()) autoSync(check = true, fileUrl = url)
         }
     }

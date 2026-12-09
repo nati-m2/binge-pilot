@@ -33,7 +33,7 @@ It shows **only your own content**: no Discover, no free movies or Live TV from 
   - A PM4K-style subtitles button: download, delay, previous/next, off.
   - Look settings: font, color, edge.
   - Delay applies instantly, without pausing.
-  - **Automatic sync** by the speech in the audio, section by section (see below).
+  - **Automatic sync** against a text subtitle inside the file (see below).
 
 ## Audio
 
@@ -46,14 +46,14 @@ Tuned for a soundbar or amp on HDMI ARC.
 
 ## Subtitle auto sync
 
-Downloaded subtitles are often made for another release, so their timing is off: a few seconds off, or different in each part of the file when the edit differs.
+Downloaded subtitles are often made for another release, so their timing is off: a few seconds off, a different frame rate, or a different offset in each part when the edit differs.
 
-1. **Audio from the server.** It converts the audio to mono AAC at 16kHz, with a tiny video, at about 28× real time. The device decodes it while it downloads, and keeps one speech/no-speech value per 10ms. There is no model: it measures energy in the voice band.
-2. **Order.** Listening starts two minutes before the current position, so that part is fixed first (about 15–20 seconds). Then the rest of the item is covered (about 90 seconds for 45 minutes).
-3. **Sections.** Every 3-minute window is aligned by FFT cross-correlation (±60s). Clear windows are merged into sections. Between two sections, the single switch point that best fits the speech is chosen.
+1. **Reference from the file.** A Matroska file made by mkvmerge lists every subtitle line in its index (Cues), with start and length. The app reads only the header and the index with HTTP range requests (about 100KB). The server does no work.
+2. **Alignment.** Only line times are compared. FFT cross-correlation over the whole file finds the frame-rate ratio and overall shift; a per-line path then follows drift and cuts; each section is tuned to 10ms.
+3. **Confidence.** The peak must stand out (z ≥ 4) and the lines must overlap well, or nothing changes.
 4. **Drawing.** Each line is drawn with its own section's offset. The manual delay still adds on top.
 
-Tested against an embedded reference subtitle: 83% of lines land within 0.3s. Code: `core/SpeechSync.kt`, `app/player/SubSync.kt`.
+About one second on the Shield. "Auto sync" shows only when the file has an embedded text subtitle (not forced); image subtitles (PGS/VobSub) and non-MKV files are not covered. Code: `core/MkvCues.kt`, `core/RefSync.kt`.
 
 ## Remote in the player
 
@@ -71,7 +71,7 @@ Tested against an embedded reference subtitle: 83% of lines land within 0.3s. Co
 
 | Module | What it holds |
 |---|---|
-| `core/` | Pure Kotlin: the neutral model (`Item`, `MediaVersion`, `Track`…), the `MediaServer` interface, `AudioPolicy`, `TrackMatcher`, `SpeechSync`. Screens and player talk only to `MediaServer`. |
+| `core/` | Pure Kotlin: the neutral model (`Item`, `MediaVersion`, `Track`…), the `MediaServer` interface, `AudioPolicy`, `TrackMatcher`, `RefSync`, `MkvCues`. Screens and player talk only to `MediaServer`. |
 | `plex/` | Pure Kotlin: the Plex implementation. Covers plex.tv sign-in, GDM discovery, local connection picking, the server API and HLS conversion. |
 | `app/` | Android TV app: Compose for TV screens, players (`player/`), diagnostics (`diag/`). Manual DI in `AppContainer`. |
 | `docs/` | `SPEC.md` (open work), `SPEC2.md` (future), `TRANSLATIONS.md`, mockups. |

@@ -128,7 +128,7 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("autoDownloadSub", false)
         set(v) = sp.edit().putBoolean("autoDownloadSub", v).apply()
 
-    /** After a subtitle download, check its timing against the speech and sync it if it is off. */
+    /** After a subtitle download, check its timing against the file's own subtitle and sync it if it is off. */
     var syncAfterDownload: Boolean
         get() = sp.getBoolean("syncAfterDownload", true)
         set(v) = sp.edit().putBoolean("syncAfterDownload", v).apply()
