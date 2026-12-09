@@ -207,4 +207,12 @@
     <string name="search_shows">סדרות</string>
     <string name="search_episodes">פרקים</string>
     <string name="search_people">שחקנים</string>
+    <string name="sleep_timer">טיימר שינה</string>
+    <string name="sleep_end_item">בסוף הפרק / הסרט</string>
+    <string name="sleep_left">נשארו %1$d דק\'</string>
+    <string name="sleep_set">הניגון ייעצר בעוד %1$d דק\'</string>
+    <string name="night_mode">מצב לילה</string>
+    <string name="night_mode_passthrough">מצב לילה עובד רק כשהשמע מפוענח במכשיר (לא ב-passthrough למגבר).</string>
+    <string name="night_mode_note">מצב לילה: סצנות רועשות שקטות יותר ודיבור ברור יותר. רק כשהשמע מפוענח במכשיר.</string>
+    <string name="minutes_n">%1$d דק\'</string>
 </resources>

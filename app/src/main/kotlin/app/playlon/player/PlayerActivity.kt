@@ -152,6 +152,7 @@ class PlayerActivity : ComponentActivity() {
         eng = Engines.create(kind, this, videoHost, config) { e -> if (engine === eng) onEvent(e) }
         engine = eng
         eng.liftSubtitles(subLift())
+        eng.setNightMode(app.prefs.nightMode && route == AudioRoute.DecodePcm)
 
         startOffsetMs = offsetMs
         // Clear a transcode left running by a killed/crashed earlier run (same session id)
@@ -318,7 +319,7 @@ class PlayerActivity : ComponentActivity() {
             EngineEvent.Ended -> {
                 report(PlayState.Stopped, ui.durationMs.value)
                 val n = nextEp
-                if (n != null && app.prefs.autoNext) switchTo(n) else finish()
+                if (n != null && app.prefs.autoNext && sleepMinutes != SLEEP_END) switchTo(n) else finish()
             }
             EngineEvent.Error -> { ui.buffering.value = false; if (!retryTranscode()) ui.error.value = true }
         }
@@ -360,9 +361,21 @@ class PlayerActivity : ComponentActivity() {
         val want = TrackMatcher.language(lang)
         if (p.subtitles.any { TrackMatcher.language(it.languageCode ?: it.language) == want }) return
         lifecycleScope.launch {
-            val best = attempt { server.searchSubtitles(m, lang) }?.firstOrNull() ?: return@launch
+            // Nobody checks an automatic pick: the provider's best score can be another title's release
+            // (seen: "tell.me.you.love.me.s01e04" for an anime episode), so its name must share a title word
+            val best = attempt { server.searchSubtitles(m, lang) }?.firstOrNull { sameTitle(m, it.name) } ?: return@launch
             if (item?.id == m.id) downloadSub(best, quiet = true)
         }
+    }
+
+    /** Whether a release name mentions the movie or show (a word of 3+ letters, or digits, from its title). */
+    private fun sameTitle(m: Item, release: String): Boolean {
+        val title = (if (m.type == ItemType.Episode) m.showTitle else m.title) ?: return true
+        fun words(t: String) = t.lowercase().split(Regex("[^\\p{L}\\p{N}]+")).filter { it.length >= 3 || it.any(Char::isDigit) }
+        val want = words(title).filter { it !in setOf("the", "and", "you", "are", "me") }.ifEmpty { words(title) }
+        if (want.isEmpty()) return true
+        val have = words(release).toSet()
+        return want.any { it in have }
     }
 
     /** Track lists for the side panel: server names when they line up with the engine's tracks. */
@@ -374,7 +387,12 @@ class PlayerActivity : ComponentActivity() {
         ui.audioTracks.value = engAudio.map { t -> t.id to (audioNames[t.id] ?: t.name) }
         ui.audioId.value = eng.audioTrack
         val real = eng.subtitleTracks
-        val subNames = p?.let { pairs(serverSubs(it), real) }.orEmpty().associate { (s, e) -> e.id to streamLabel(s) }
+        val matched = p?.let { pairs(serverSubs(it), real) }.orEmpty()
+        val subNames = matched.associate { (s, e) -> e.id to streamLabel(s) }.toMutableMap()
+        // Side-loaded files reach Media3 as "x-media3-cues" with no language: the rest pair up in order
+        // (both lists are embedded first, then the server's files)
+        val freeServer = p?.let { serverSubs(it) }.orEmpty().filter { s -> matched.none { it.first.id == s.id } }
+        real.filter { it.id !in subNames }.zip(freeServer).forEach { (e, s) -> subNames[e.id] = streamLabel(s) }
         ui.subTracks.value = listOf(PlaybackEngine.NONE to getString(R.string.player_subs_off)) + real.map { t ->
             t.id to (subNames[t.id] ?: t.name)
         }
@@ -439,6 +457,45 @@ class PlayerActivity : ComponentActivity() {
             ui.subTracks.value.forEach { (id, name) ->
                 add(PanelItem.Choice(name, ui.subId.value == id) { selectSub(id); buildTracksPanel() })
             }
+            add(PanelItem.Header(getString(R.string.sleep_timer)))
+            listOf(0, 15, 30, 60, 90, SLEEP_END).forEach { min ->
+                val label = when (min) {
+                    0 -> getString(R.string.off)
+                    SLEEP_END -> getString(R.string.sleep_end_item)
+                    else -> getString(R.string.minutes_n, min)
+                }
+                val left = if (min == sleepMinutes && min > 0) getString(R.string.sleep_left, ((sleepAt - System.currentTimeMillis()) / 60_000 + 1).toInt()) else null
+                add(PanelItem.Choice(label, min == sleepMinutes, left) { setSleep(min); buildTracksPanel() })
+            }
+            add(PanelItem.Header(getString(R.string.night_mode)))
+            val canNight = route == AudioRoute.DecodePcm && engine?.setNightMode(app.prefs.nightMode && route == AudioRoute.DecodePcm) == true
+            listOf(true to R.string.on, false to R.string.off).forEach { (on, label) ->
+                add(PanelItem.Choice(getString(label), app.prefs.nightMode == on) {
+                    app.prefs.nightMode = on
+                    engine?.setNightMode(on && route == AudioRoute.DecodePcm)
+                    buildTracksPanel()
+                })
+            }
+            if (!canNight) add(PanelItem.Note(getString(R.string.night_mode_passthrough)))
+        }
+    }
+
+    // ---- Sleep timer: kept across episodes while the player is open ----
+
+    private var sleepMinutes = 0
+    private var sleepAt = 0L
+    private var sleepJob: Job? = null
+
+    private fun setSleep(min: Int) {
+        sleepJob?.cancel(); sleepJob = null
+        sleepMinutes = min
+        if (min <= 0) { if (min == SLEEP_END) ui.toast(getString(R.string.sleep_end_item)); return }
+        sleepAt = System.currentTimeMillis() + min * 60_000L
+        ui.toast(getString(R.string.sleep_set, min))
+        sleepJob = lifecycleScope.launch {
+            delay(min * 60_000L)
+            engine?.pause()
+            finish()
         }
     }
 
@@ -1178,6 +1235,8 @@ class PlayerActivity : ComponentActivity() {
     private fun subLift() = if (ui.overlay.value && (ui.panel.value == null || ui.panel.value == "submenu")) OSD_SUB_LIFT else 0f
 
     companion object {
+        /** Sleep timer value: stop when this item ends. */
+        const val SLEEP_END = -1
         /** Bottom OSD (gradient ~170dp of 540dp) as a fraction of the height. */
         const val OSD_SUB_LIFT = 0.24f
         /** First key repeat (after ~0.5s): a held ⏪/⏩ is a long press. */

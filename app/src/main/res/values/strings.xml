@@ -209,4 +209,12 @@
     <string name="search_shows">Shows</string>
     <string name="search_episodes">Episodes</string>
     <string name="search_people">Actors</string>
+    <string name="sleep_timer">Sleep timer</string>
+    <string name="sleep_end_item">At the end of this episode / movie</string>
+    <string name="sleep_left">%1$d min left</string>
+    <string name="sleep_set">Playback stops in %1$d min</string>
+    <string name="night_mode">Night mode</string>
+    <string name="night_mode_passthrough">Night mode works only when the audio is decoded on this device (not with passthrough to the receiver).</string>
+    <string name="night_mode_note">Night mode: quieter loud scenes and clearer dialogue. Only when the audio is decoded on this device.</string>
+    <string name="minutes_n">%1$d min</string>
 </resources>

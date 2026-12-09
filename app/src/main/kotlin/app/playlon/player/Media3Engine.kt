@@ -210,6 +210,7 @@ class Media3Engine(
         override fun onCues(cueGroup: CueGroup) { if (manualId == null) show(cueGroup.cues) }
         override fun onTracksChanged(tracks: Tracks) = followTextTrack(tracks)
         override fun onIsPlayingChanged(isPlaying: Boolean) { if (isPlaying) onEvent(EngineEvent.Playing) }
+        override fun onAudioSessionIdChanged(audioSessionId: Int) { applyNight() }
         override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
             if (!playWhenReady) onEvent(EngineEvent.Paused)
         }
@@ -455,7 +456,37 @@ class Media3Engine(
         return EngineStats(bitrate, c.renderedOutputBufferCount, c.droppedBufferCount, video)
     }
 
+    private var night = false
+    private var nightFx: android.media.audiofx.DynamicsProcessing? = null
+
+    override fun setNightMode(on: Boolean): Boolean { if (on != night || (on && nightFx == null)) { night = on; applyNight() }; return true }
+
+    /**
+     * A compressor on the player's audio session: above -28dB the level rises a quarter as fast,
+     * then +9dB back, so dialogue gets louder and explosions softer; a limiter stops peaks.
+     * Has no effect on passthrough (the receiver decodes).
+     */
+    private fun applyNight() {
+        nightFx?.release(); nightFx = null
+        val session = player?.audioSessionId ?: return
+        if (!night || session == androidx.media3.common.C.AUDIO_SESSION_ID_UNSET) return
+        nightFx = runCatching {
+            val cfg = android.media.audiofx.DynamicsProcessing.Config.Builder(
+                android.media.audiofx.DynamicsProcessing.VARIANT_FAVOR_FREQUENCY_RESOLUTION, 8,
+                false, 0, true, 1, false, 0, true).build()
+            // enabled, cutoff Hz, attack ms, release ms, ratio, threshold dB, knee dB, gate dB, expander, pre dB, post dB
+            cfg.setMbcBandAllChannelsTo(0, android.media.audiofx.DynamicsProcessing.MbcBand(
+                true, 20000f, 10f, 250f, 4f, -28f, 6f, -90f, 1f, 0f, 9f))
+            // in use, enabled, link group, attack ms, release ms, ratio, threshold dB, post dB
+            cfg.setLimiterAllChannelsTo(android.media.audiofx.DynamicsProcessing.Limiter(
+                true, true, 0, 1f, 60f, 10f, -2f, 0f))
+            android.media.audiofx.DynamicsProcessing(0, session, cfg).apply { enabled = true }
+        }.onFailure { android.util.Log.w(TAG, "night mode: $it") }.getOrNull()
+        android.util.Log.d(TAG, "night mode ${if (nightFx != null) "on" else "off"} (session $session)")
+    }
+
     override fun release() {
+        nightFx?.release(); nightFx = null
         main.removeCallbacks(tick)
         main.removeCallbacks(reload)
         main.removeCallbacks(manualTick)

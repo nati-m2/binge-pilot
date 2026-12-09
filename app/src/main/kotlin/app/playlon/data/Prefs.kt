@@ -95,6 +95,11 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("skipEarly", false)
         set(v) = sp.edit().putBoolean("skipEarly", v).apply()
 
+    /** Night mode: loud parts softer, dialogue up (only when the device decodes the audio). */
+    var nightMode: Boolean
+        get() = sp.getBoolean("nightMode", false)
+        set(v) = sp.edit().putBoolean("nightMode", v).apply()
+
     /** Start the next episode when one ends. */
     var autoNext: Boolean
         get() = sp.getBoolean("autoNext", true)

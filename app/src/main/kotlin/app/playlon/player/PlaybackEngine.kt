@@ -58,6 +58,9 @@ interface PlaybackEngine {
     /** Subtitle line at `start * ratio + delay`. Ignored when [canScaleSubtitles] is false. */
     fun setSubtitleScale(ratio: Double) {}
 
+    /** Night mode (dynamic range compression) on decoded audio; false: not offered by this engine. */
+    fun setNightMode(on: Boolean): Boolean = false
+
     /** Decoder numbers for the stats overlay, or null. */
     fun stats(): EngineStats?
 
