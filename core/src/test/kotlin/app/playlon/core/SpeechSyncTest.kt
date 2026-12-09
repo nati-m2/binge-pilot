@@ -105,5 +105,27 @@ class SpeechSyncTest {
         val err = cues.indices.mapNotNull { i -> truth.getOrNull(i)?.trim()?.toLongOrNull()?.let { abs(offs[i] - it) } }
         fun pct(ms: Long) = err.count { it <= ms } * 100 / err.size
         println("real episode: ${err.size} lines, within 0.3s ${pct(300)}%, 0.5s ${pct(500)}%, 1s ${pct(1000)}%")
+        // As on the device: listening from 2 minutes before the viewer at about 20x, 30s steps.
+        // Per step: lines the viewer sees in the next minute that are more than 1s off; last, the full result's.
+        val known = truth.map { it.trim().toLongOrNull() }
+        for (startMin in listOf(5, 10, 15, 20, 30, 38)) {
+            val live = SpeechSync.Sections(cues)
+            val heard = FloatArray(map.size)
+            val start = (startMin - 2) * 6000
+            var at = start
+            val line = StringBuilder()
+            var steps = 0
+            while (at < map.size && steps < 12) {
+                val to = minOf(at + 3000, map.size)
+                System.arraycopy(map, at, heard, at, to - at); at = to; steps++
+                val o = live.update(heard)
+                val viewer = startMin * 60_000L + (at - start) * 10L / 20
+                val near = cues.indices.filter { cues[it].first in viewer - 30_000..viewer + 30_000 && known.getOrNull(it) != null }
+                val bad = if (o == null) "-" else near.count { abs(o[it] - known[it]!!) > 1000 }.toString()
+                val fin = near.count { abs(offs[it] - known[it]!!) > 1000 }
+                line.append("$bad/$fin/${near.size} ")
+            }
+            println("live from $startMin min (step: off now/off in the full result/lines): $line")
+        }
     }
 }

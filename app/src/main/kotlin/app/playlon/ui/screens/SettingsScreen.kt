@@ -3,6 +3,8 @@ package app.playlon.ui.screens
 import app.playlon.data.Languages
 import android.app.Activity
 import androidx.compose.foundation.layout.*
+import androidx.tv.material3.Icon
+import androidx.compose.foundation.background
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -52,21 +54,13 @@ fun SettingsScreen() {
             }
         }
         LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(top = 64.dp, bottom = 48.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            verticalArrangement = Arrangement.spacedBy(6.dp)) {
             item(key = cat) { Section(stringResource(cat.title)) }
             when (cat) {
                 Cat.General -> {
-                    item { Text(stringResource(R.string.settings_language), style = Type.Body) }
             item {
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Languages.all.map { it.code to it.nativeName }.forEach { (code, label) ->
-                        PillButton((if (app.prefs.language == code) "✓ " else "") + label, {
-                            if (app.prefs.language != code) {
-                                app.prefs.language = code
-                                (ctx as? Activity)?.recreate()
-                            }
-                        })
-                    }
+                ChoiceRow(stringResource(R.string.settings_language), Languages.all.map { it.code to it.nativeName }, app.prefs.language) { code ->
+                    if (app.prefs.language != code) { app.prefs.language = code; (ctx as? Activity)?.recreate() }
                 }
             }
             item {
@@ -192,15 +186,9 @@ fun SettingsScreen() {
             }
             item { Text(stringResource(if (speakers > 2) R.string.speakers_note_surround else R.string.speakers_note_stereo), style = Type.Meta) }
             item {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf("auto" to R.string.audio_auto, "dolby" to R.string.audio_dolby,
-                        "dolby_dts" to R.string.audio_dolby_dts, "ac3" to R.string.audio_ac3, "pcm" to R.string.audio_pcm,
-                    ).forEach { (mode, label) ->
-                        PillButton((if (audioMode == mode) "✓ " else "") + stringResource(label), {
-                            audioMode = mode; app.prefs.audioMode = mode
-                        })
-                    }
-                }
+                ChoiceRow(stringResource(R.string.audio_passthrough), listOf("auto" to R.string.audio_auto, "dolby" to R.string.audio_dolby,
+                    "dolby_dts" to R.string.audio_dolby_dts, "ac3" to R.string.audio_ac3, "pcm" to R.string.audio_pcm,
+                ).map { it.first to stringResource(it.second) }, audioMode) { audioMode = it; app.prefs.audioMode = it }
             }
                 }
                 Cat.Server -> {
@@ -247,16 +235,79 @@ private fun CatRow(text: String, selected: Boolean, modifier: Modifier, onSelect
 
 private val SkipModes = listOf("button" to R.string.mode_button, "auto" to R.string.mode_auto, "off" to R.string.mode_off)
 
+/** One line: the setting and its value. OK opens its options in a panel at the side. */
 @Composable
 private fun <T> ChoiceRow(label: String, options: List<Pair<T, String>>, selected: T, onSelect: (T) -> Unit) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text(label, style = Type.Body, modifier = Modifier.width(240.dp))
-        // Options wrap instead of running off the pane
-        @OptIn(ExperimentalLayoutApi::class)
-        FlowRow(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            options.forEach { (value, text) -> PillButton((if (value == selected) "✓ " else "") + text, { onSelect(value) }) }
+    var open by remember { mutableStateOf(false) }
+    val row = remember { FocusRequester() }
+    androidx.tv.material3.Surface(
+        onClick = { open = true },
+        modifier = Modifier.fillMaxWidth().focusRequester(row),
+        shape = androidx.tv.material3.ClickableSurfaceDefaults.shape(androidx.compose.foundation.shape.RoundedCornerShape(6.dp)),
+        colors = androidx.tv.material3.ClickableSurfaceDefaults.colors(
+            containerColor = androidx.compose.ui.graphics.Color(0x0DFFFFFF), focusedContainerColor = Pal.Accent,
+            contentColor = Pal.Text, focusedContentColor = Pal.OnAccent,
+        ),
+        scale = androidx.tv.material3.ClickableSurfaceDefaults.scale(focusedScale = 1f),
+    ) {
+        Row(Modifier.padding(horizontal = 16.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(label, style = Type.Body.copy(color = androidx.compose.ui.graphics.Color.Unspecified), modifier = Modifier.weight(1f))
+            Text(options.firstOrNull { it.first == selected }?.second ?: "", style = Type.Meta.copy(color = androidx.compose.ui.graphics.Color.Unspecified),
+                maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 360.dp))
+            Text("›", style = Type.Body.copy(color = androidx.compose.ui.graphics.Color.Unspecified))
         }
     }
+    if (open) OptionsPanel(label, options, selected, onPick = onSelect) {
+        open = false
+        row.requestFocusSoon()
+    }
+}
+
+/** The options of one setting, in a panel on the end side over a dimmed screen; Back closes it. */
+@Composable
+private fun <T> OptionsPanel(title: String, options: List<Pair<T, String>>, selected: T, onPick: (T) -> Unit, onDismiss: () -> Unit) {
+    androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss,
+        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
+        val first = remember { FocusRequester() }
+        val uiAlign = if (androidx.compose.ui.platform.LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl)
+            androidx.compose.ui.text.style.TextAlign.Right else androidx.compose.ui.text.style.TextAlign.Left
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.CenterEnd) {
+            LazyColumn(Modifier.fillMaxHeight().width(400.dp).background(androidx.compose.ui.graphics.Color(0xF70C0F16)),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 40.dp, bottom = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                item { Text(title, style = Type.H2, modifier = Modifier.padding(start = 10.dp, bottom = 14.dp)) }
+                items(options.size) { i ->
+                    val (value, text) = options[i]
+                    val isSel = value == selected
+                    androidx.tv.material3.Surface(
+                        onClick = { onPick(value); onDismiss() },
+                        modifier = Modifier.fillMaxWidth().then(
+                            if (isSel || (options.none { it.first == selected } && i == 0)) Modifier.focusRequester(first) else Modifier),
+                        shape = androidx.tv.material3.ClickableSurfaceDefaults.shape(androidx.compose.foundation.shape.RoundedCornerShape(6.dp)),
+                        colors = androidx.tv.material3.ClickableSurfaceDefaults.colors(
+                            containerColor = androidx.compose.ui.graphics.Color.Transparent, focusedContainerColor = Pal.Accent,
+                            contentColor = Pal.Text, focusedContentColor = Pal.OnAccent,
+                        ),
+                        scale = androidx.tv.material3.ClickableSurfaceDefaults.scale(focusedScale = 1f),
+                    ) {
+                        Row(Modifier.padding(horizontal = 12.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
+                            // Lined up with the interface, also for a name in another script (עברית in an English UI)
+                            Text(text, style = Type.Body.copy(color = androidx.compose.ui.graphics.Color.Unspecified, textAlign = uiAlign),
+                                modifier = Modifier.weight(1f))
+                            if (isSel) Icon(Ic.Check, null, Modifier.padding(start = 10.dp).size(16.dp))
+                        }
+                    }
+                }
+            }
+        }
+        LaunchedEffect(Unit) { delay(50); runCatching { first.requestFocus() } }
+    }
+}
+
+private fun FocusRequester.requestFocusSoon() {
+    // After the dialog window is gone, so focus lands in this window
+    android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ runCatching { requestFocus() } }, 80)
 }
 
 @Composable

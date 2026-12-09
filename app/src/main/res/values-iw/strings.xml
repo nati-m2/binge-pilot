@@ -49,6 +49,7 @@
     <string name="audio_dolby">Dolby Digital + Dolby Digital Plus</string>
     <string name="audio_dolby_dts">Dolby + DTS</string>
     <string name="audio_ac3">Dolby Digital בלבד</string>
+    <string name="audio_passthrough">העברת שמע (passthrough)</string>
     <string name="audio_pcm">בלי passthrough (PCM)</string>
     <string name="settings_server">שרת</string>
     <string name="change_server">החלף שרת</string>

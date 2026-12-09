@@ -51,6 +51,7 @@
     <string name="audio_dolby">Dolby Digital + Dolby Digital Plus</string>
     <string name="audio_dolby_dts">Dolby + DTS</string>
     <string name="audio_ac3">Dolby Digital only</string>
+    <string name="audio_passthrough">Passthrough</string>
     <string name="audio_pcm">No passthrough (PCM)</string>
     <string name="settings_server">Server</string>
     <string name="change_server">Change server</string>
