@@ -732,7 +732,7 @@ class PlayerActivity : ComponentActivity() {
 
     /**
      * Times the selected subtitle by an English one downloaded for the purpose ([pick], or automatic:
-     * the cached choice, else up to [RefPick.MAX_TRIES] results). The server keeps one downloaded subtitle
+     * up to [RefPick.MAX_TRIES] results; [check]: only the choice saved for this item). The server keeps one downloaded subtitle
      * per item, so each English download replaces the user's; it is downloaded again at the end
      * (same [SubtitleResult.sourceKey]). The engine keeps showing the text it already has.
      */
@@ -771,7 +771,9 @@ class PlayerActivity : ComponentActivity() {
                         if (toFile != null && toEn != null) RefSync.compose(cues, toEn.offsets, times, toFile.offsets) else null
                     }
                 } }
-                if (pick == null) loadEnRef(m.id)?.let { c ->
+                // The saved choice only for the check after a download (no downloads there); "Automatic" in
+                // the menu chooses again: a hand pick saved earlier was wrong once (10834, 2026-12-10)
+                if (check) loadEnRef(m.id)?.let { c ->
                     offs = match(c.second)
                     if (offs != null) chosen = c
                 }
