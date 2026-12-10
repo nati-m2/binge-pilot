@@ -367,6 +367,8 @@ private fun CtlButton(icon: ImageVector, focused: Boolean, size: Dp = 34.dp, pri
 
 private val SyncGreen = Color(0xFF3DDC84)
 private val SyncRed = Color(0xFFFF5A5F)
+/** Machine translation: blue while it works and when done, so it never reads as a human subtitle. */
+private val SyncBlue = Color(0xFF4DA3FF)
 
 /** Progress ring: the arc follows the stages, a faint comet circles while it works; full -> green tick. */
 @Composable
@@ -377,7 +379,7 @@ private fun SyncRing(ui: PlayerUi) {
     val failed = ui.syncFailed.value && ui.syncDone.value
     val shown by animateFloatAsState(last, tween(700), label = "syncArc")
     val complete = ui.syncDone.value && !failed && shown > 0.995f
-    val tint by androidx.compose.animation.animateColorAsState(when { failed -> SyncRed; complete -> SyncGreen; else -> Pal.Accent },
+    val tint by androidx.compose.animation.animateColorAsState(when { failed -> SyncRed; ui.syncBlue.value -> SyncBlue; complete -> SyncGreen; else -> Pal.Accent },
         tween(350), label = "syncTint")
     val pop by animateFloatAsState(if (complete || failed) 1f else 0f, tween(420), label = "syncPop")
     val spin by rememberInfiniteTransition(label = "syncSpin")

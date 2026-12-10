@@ -153,7 +153,8 @@
     <string name="surround_device">Decode on this device</string>
     <string name="speakers_note_stereo">Dolby goes out as is; everything else is decoded here. The server never converts audio.</string>
     <string name="speakers_note_surround">Dolby goes out as is. "Decode on this device" spares the server and makes seeking instant; the TV box re-encodes to Dolby if it can.</string>
-    <string name="sub_search_lang">Subtitle search language</string>
+    <string name="sub_search_lang">Subtitle language</string>
+    <string name="sub_more_langs">More subtitle languages (‹ › in the download list)</string>
     <string name="search_subs">Search subtitles…</string>
     <string name="sub_searching">Searching…</string>
     <string name="sub_none_found">No subtitles found in this language</string>
@@ -219,7 +220,7 @@
     <string name="sync_en_in_time">In sync with %1$s</string>
     <string name="sync_en_none">No English subtitle matched; pick one from Sync to English</string>
     <string name="sync_en_lost">Synced, but the server lost your subtitle: download it again for next time</string>
-    <string name="auto_download_sub">Download a subtitle automatically, only in the search language (none found, none)</string>
+    <string name="auto_download_sub">Automatic subtitles: one checked against the film, else machine translation; the next episode is prepared ahead</string>
     <string name="search_hint">Search movies, shows, episodes, actors</string>
     <string name="search_none">Nothing found for “%1$s”</string>
     <string name="search_movies">Movies</string>
@@ -247,7 +248,7 @@
     <string name="profile_who">Who is watching?</string>
     <string name="profile_switch">Switch profile</string>
     <string name="fallback_server">This device cannot play the file, so the server is converting it…</string>
-    <string name="mt_model">Machine translation to Hebrew (model on the device, ~39 MB)</string>
+    <string name="mt_model">Machine translation to %s (model on the device, ~40 MB)</string>
     <string name="mt_installed">Installed</string>
     <string name="mt_not_installed">Not installed</string>
     <string name="mt_downloading"> · downloading…</string>
@@ -255,11 +256,17 @@
     <string name="mt_option">Machine translation from English</string>
     <string name="mt_option_detail">On the device · literal quality</string>
     <string name="mt_option_saved">Saved: shown at once</string>
-    <string name="mt_track">Hebrew (machine translation)</string>
+    <string name="mt_track">%s (machine translation)</string>
     <string name="mt_model_get">Downloading the translation model…</string>
     <string name="mt_source">Getting the English subtitle…</string>
     <string name="mt_running">Translating… %d%%</string>
     <string name="mt_done">Translated from English: %s</string>
-    <string name="mt_no_source">No English subtitle to translate</string>
+    <string name="mt_no_source">No English subtitle that fits the film, nothing to translate</string>
     <string name="mt_error">Translation failed</string>
+    <string name="sub_langs_none">None</string>
+    <string name="pilot_ref">Reading the subtitle times in the file…</string>
+    <string name="pilot_english">Finding English that fits the film (%1$d of %2$d)…</string>
+    <string name="pilot_human">Checking %1$s subtitle %2$d of %3$d…</string>
+    <string name="pilot_human_ok">Subtitle checked against the film: %s</string>
+    <string name="pilot_none">No subtitle that fits the film</string>
 </resources>

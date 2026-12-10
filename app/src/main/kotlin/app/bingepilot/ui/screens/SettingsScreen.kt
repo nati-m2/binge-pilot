@@ -175,9 +175,19 @@ fun SettingsScreen() {
                 }
             }
             item {
-                var v by remember { mutableStateOf(app.prefs.subLang) }
-                ChoiceRow(stringResource(R.string.sub_search_lang), SubLangs.codes.map { it to SubLangs.name(it) }, v) {
-                    v = it; app.prefs.subLang = it
+                var v by remember { mutableStateOf(app.prefs.subLangs) }
+                Column {
+                ChoiceRow(stringResource(R.string.sub_search_lang), SubLangs.codes.map { it to SubLangs.name(it) }, v.first()) {
+                    app.prefs.subLang = it; v = app.prefs.subLangs
+                }
+                Spacer(Modifier.height(6.dp))
+                // More languages for the download list (‹ ›), after the default, in this order
+                val extra = v.drop(1)
+                MultiRow(stringResource(R.string.sub_more_langs), SubLangs.codes.filter { it != v.first() }.map { it to SubLangs.name(it) },
+                    extra.toSet(), extra.joinToString(", ") { SubLangs.name(it) }.ifEmpty { stringResource(R.string.sub_langs_none) }) { code ->
+                    val now = if (code in extra) extra - code else (extra + code).sortedBy { SubLangs.codes.indexOf(it) }
+                    app.prefs.subLangs = listOf(v.first()) + now; v = app.prefs.subLangs
+                }
                 }
             }
             item {
@@ -185,25 +195,26 @@ fun SettingsScreen() {
                 ChoiceRow(stringResource(R.string.other_subs), listOf("dim" to stringResource(R.string.other_subs_dim),
                     "hide" to stringResource(R.string.other_subs_hide)), v) { v = it; app.prefs.otherSubs = it }
             }
-            item {
-                // ML Kit's Hebrew model: downloaded once (it cannot ship in the app), or deleted
+            // ML Kit's model per translation language: downloaded once (it cannot ship in the app), or deleted
+            items(app.translator.targets.size) { li ->
+                val lang = app.translator.targets[li]
                 val scope = rememberCoroutineScope()
                 var ready by remember { mutableStateOf<Boolean?>(null) }
                 var busy by remember { mutableStateOf(false) }
                 var failed by remember { mutableStateOf(false) }
-                LaunchedEffect(Unit) { ready = app.translator.ready() }
+                LaunchedEffect(Unit) { ready = app.translator.ready(lang) }
                 val status = when {
                     busy -> stringResource(R.string.mt_downloading)
                     failed -> stringResource(R.string.mt_failed)
                     else -> ""
                 }
-                ChoiceRow(stringResource(R.string.mt_model) + status, listOf(true to stringResource(R.string.mt_installed),
+                ChoiceRow(stringResource(R.string.mt_model, SubLangs.name(lang)) + status, listOf(true to stringResource(R.string.mt_installed),
                     false to stringResource(R.string.mt_not_installed)), ready ?: false) { want ->
                     if (busy || want == ready) return@ChoiceRow
                     busy = want; failed = false
                     scope.launch {
-                        if (want) failed = runCatching { app.translator.download() }.isFailure else app.translator.delete()
-                        ready = app.translator.ready(); busy = false
+                        if (want) failed = runCatching { app.translator.download(lang) }.isFailure else app.translator.delete(lang)
+                        ready = app.translator.ready(lang); busy = false
                     }
                 }
             }
@@ -312,9 +323,39 @@ private fun <T> ChoiceRow(label: String, options: List<Pair<T, String>>, selecte
     }
 }
 
+/** Several of a list: the chosen ones joined as the value; OK in the panel ticks or unticks, Back closes. */
+@Composable
+private fun <T> MultiRow(label: String, options: List<Pair<T, String>>, chosen: Set<T>, value: String, onToggle: (T) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    val row = remember { FocusRequester() }
+    androidx.tv.material3.Surface(
+        onClick = { open = true },
+        modifier = Modifier.fillMaxWidth().focusRequester(row),
+        shape = androidx.tv.material3.ClickableSurfaceDefaults.shape(androidx.compose.foundation.shape.RoundedCornerShape(6.dp)),
+        colors = androidx.tv.material3.ClickableSurfaceDefaults.colors(
+            containerColor = androidx.compose.ui.graphics.Color(0x0DFFFFFF), focusedContainerColor = Pal.Accent,
+            contentColor = Pal.Text, focusedContentColor = Pal.OnAccent,
+        ),
+        scale = androidx.tv.material3.ClickableSurfaceDefaults.scale(focusedScale = 1f),
+    ) {
+        Row(Modifier.padding(horizontal = 16.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(label, style = Type.Body.copy(color = androidx.compose.ui.graphics.Color.Unspecified), modifier = Modifier.weight(1f))
+            Text(value, style = Type.Meta.copy(color = androidx.compose.ui.graphics.Color.Unspecified),
+                maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 360.dp))
+            Text("›", style = Type.Body.copy(color = androidx.compose.ui.graphics.Color.Unspecified))
+        }
+    }
+    if (open) OptionsPanel(label, options, null, onPick = onToggle, isSelected = { it in chosen }, keepOpen = true) {
+        open = false
+        row.requestFocusSoon()
+    }
+}
+
 /** The options of one setting, in a panel on the end side over a dimmed screen; Back closes it. */
 @Composable
-private fun <T> OptionsPanel(title: String, options: List<Pair<T, String>>, selected: T, onPick: (T) -> Unit, onDismiss: () -> Unit) {
+private fun <T> OptionsPanel(title: String, options: List<Pair<T, String>>, selected: T?, onPick: (T) -> Unit,
+                             isSelected: (T) -> Boolean = { it == selected }, keepOpen: Boolean = false, onDismiss: () -> Unit) {
     androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss,
         properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
         val first = remember { FocusRequester() }
@@ -327,11 +368,11 @@ private fun <T> OptionsPanel(title: String, options: List<Pair<T, String>>, sele
                 item { Text(title, style = Type.H2, modifier = Modifier.padding(start = 10.dp, bottom = 14.dp)) }
                 items(options.size) { i ->
                     val (value, text) = options[i]
-                    val isSel = value == selected
+                    val isSel = isSelected(value)
                     androidx.tv.material3.Surface(
-                        onClick = { onPick(value); onDismiss() },
+                        onClick = { onPick(value); if (!keepOpen) onDismiss() },
                         modifier = Modifier.fillMaxWidth().then(
-                            if (isSel || (options.none { it.first == selected } && i == 0)) Modifier.focusRequester(first) else Modifier),
+                            if ((!keepOpen && isSel) || ((keepOpen || options.none { it.first == selected }) && i == 0)) Modifier.focusRequester(first) else Modifier),
                         shape = androidx.tv.material3.ClickableSurfaceDefaults.shape(androidx.compose.foundation.shape.RoundedCornerShape(6.dp)),
                         colors = androidx.tv.material3.ClickableSurfaceDefaults.colors(
                             containerColor = androidx.compose.ui.graphics.Color.Transparent, focusedContainerColor = Pal.Accent,

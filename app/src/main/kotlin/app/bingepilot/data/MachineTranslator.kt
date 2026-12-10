@@ -12,31 +12,47 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
 /**
- * English -> Hebrew on the device (ML Kit). The model cannot ship inside the app: it downloads once
- * (~39 MB, the app's no_backup folder). Measured on the Shield: ~40 s and +160 MB PSS for an episode.
+ * English -> another language on the device (ML Kit). Targets: the app's own languages other than English
+ * that ML Kit has (today Hebrew; a language added to [Languages] gets it too). A model cannot ship inside
+ * the app: each downloads once (~30-40 MB, the app's no_backup folder). Measured on the Shield, Hebrew:
+ * ~37 s for an episode.
  */
 class MachineTranslator {
     private val models = RemoteModelManager.getInstance()
-    private val hebrew = TranslateRemoteModel.Builder(TranslateLanguage.HEBREW).build()
+    /** One translation at a time (the player and the next episode's preparation). */
+    private val busy = Mutex()
 
     private suspend fun <T> Task<T>.await(): T = suspendCancellableCoroutine { c ->
         addOnSuccessListener { c.resume(it) }; addOnFailureListener { c.resumeWithException(it) }
     }
 
-    suspend fun ready(): Boolean = runCatching { models.isModelDownloaded(hebrew).await() }.getOrDefault(false)
+    private fun mlkit(lang: String) = TranslateLanguage.fromLanguageTag(if (lang == "iw") "he" else lang)
+    private fun model(lang: String) = TranslateRemoteModel.Builder(mlkit(lang)!!).build()
 
-    suspend fun download() { models.download(hebrew, DownloadConditions.Builder().build()).await() }
+    /** Subtitle languages (ISO 639-1) it can translate into. */
+    val targets: List<String> = Languages.all.map { it.tag }.filter { it != "en" && mlkit(it) != null }
 
-    suspend fun delete() { runCatching { models.deleteDownloadedModel(hebrew).await() } }
+    fun supports(lang: String) = lang in targets
 
-    /** Each cue's text translated, times kept; [progress] 0..1. Downloads the model if needed. */
-    suspend fun translate(cues: List<SubText.Cue>, progress: (Float) -> Unit = {}): List<SubText.Cue> {
+    suspend fun ready(lang: String): Boolean =
+        supports(lang) && runCatching { models.isModelDownloaded(model(lang)).await() }.getOrDefault(false)
+
+    suspend fun download(lang: String) { models.download(model(lang), DownloadConditions.Builder().build()).await() }
+
+    suspend fun delete(lang: String) { runCatching { models.deleteDownloadedModel(model(lang)).await() } }
+
+    /** Each cue's text in [lang], times kept; [progress] 0..1. Downloads the model if needed. */
+    suspend fun translate(cues: List<SubText.Cue>, lang: String, progress: (Float) -> Unit = {}): List<SubText.Cue> = busy.withLock {
         val tr = Translation.getClient(TranslatorOptions.Builder()
-            .setSourceLanguage(TranslateLanguage.ENGLISH).setTargetLanguage(TranslateLanguage.HEBREW).build())
+            .setSourceLanguage(TranslateLanguage.ENGLISH).setTargetLanguage(mlkit(lang)!!).build())
+        // Hebrew (and other right-to-left) lines go in the order their subtitle files use
+        val rtl = lang in setOf("he", "iw", "ar", "fa", "ur")
         try {
             tr.downloadModelIfNeeded(DownloadConditions.Builder().build()).await()
             val out = arrayOfNulls<String>(cues.size)
@@ -44,15 +60,15 @@ class MachineTranslator {
             // A few at once: ML Kit runs them on several threads
             for (chunk in cues.indices.chunked(4)) coroutineScope {
                 chunk.map { i -> async {
-                    out[i] = SubText.wrap(SubText.tidy(tr.translate(SubText.flat(cues[i].text)).await()))
-                        .lines().joinToString("\n") { SubText.ltrOrder(it) }
+                    val t = SubText.wrap(SubText.tidy(tr.translate(SubText.flat(cues[i].text)).await()))
+                    out[i] = if (rtl) t.lines().joinToString("\n") { SubText.ltrOrder(it) } else t
                 } }.awaitAll()
                 done += chunk.size
                 progress(done.toFloat() / cues.size)
             }
-            return cues.mapIndexed { i, c -> c.copy(text = out[i] ?: "") }
+            cues.mapIndexed { i, c -> c.copy(text = out[i] ?: "") }
         } finally {
-            tr.close() // frees the model's memory at once
+            tr.close() // frees what it can at once
         }
     }
 }

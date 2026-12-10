@@ -1,0 +1,241 @@
+package app.bingepilot.player
+
+import app.bingepilot.core.Item
+import app.bingepilot.core.MediaServer
+import app.bingepilot.core.MediaVersion
+import app.bingepilot.core.RefPick
+import app.bingepilot.core.RefSync
+import app.bingepilot.core.SubMatch
+import app.bingepilot.core.SubText
+import app.bingepilot.core.SubtitleResult
+import app.bingepilot.core.Track
+import app.bingepilot.core.TrackMatcher
+import app.bingepilot.data.LocalStore
+import app.bingepilot.data.MachineTranslator
+import app.bingepilot.data.SubLangs
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
+
+/**
+ * Automatic subtitles in a language ("subtitle autopilot", SPEC 1): a human subtitle that lines up with the
+ * film, else a machine translation of English that does. Works on any item, with or without a player (the
+ * next episode is prepared while this one plays).
+ *
+ * Checking needs a reference for the film's times: a text subtitle in the file, an English image one, or an
+ * English subtitle that was itself checked (hash match, or two releases with the same times). The server
+ * keeps one downloaded subtitle per item, so tries replace each other; the user's is put back unless a
+ * human subtitle was chosen (it stays, selected).
+ */
+class SubPilot(private val server: MediaServer, private val store: LocalStore, private val tr: MachineTranslator) {
+
+    /** The film's line times: [image] for an image subtitle (starts only). */
+    class Ref(val times: List<LongRange>, val image: Boolean)
+
+    /** English checked against the film; [srt] already on the film's times. */
+    class English(val name: String, val srt: String)
+
+    enum class Stage { Reference, English, Human, Model, Translate, Restore }
+
+    sealed interface Outcome {
+        /** Downloaded and selected on the server; [offsets] to apply (null or in sync: as it is). */
+        class Human(val track: Track, val name: String, val text: String, val cues: List<LongRange>, val offsets: LongArray?) : Outcome
+        class Machine(val srt: String, val from: String) : Outcome
+        /** No human one, and no translation into this language. */
+        data object NoHuman : Outcome
+        /** No English that fits the film: nothing to translate. */
+        data object NoEnglish : Outcome
+    }
+
+    fun interface Step { fun on(stage: Stage, f: Float, i: Int, n: Int) }
+
+    // ---- Stored per item and per show ----
+
+    private fun mtKey(m: Item, lang: String) = "${m.id}-$lang"
+
+    /** A translation kept for [m]: text, the English it came from, and when it was made. */
+    fun savedMachine(m: Item, lang: String): Triple<String, String, Long>? = store.read("mt", mtKey(m, lang))?.let { s ->
+        val head = s.substringBefore('\n').split('\t')
+        Triple(s.substringAfter('\n'), head[0], head.getOrNull(1)?.toLongOrNull() ?: 0L)
+    }
+
+    private fun saveMachine(m: Item, lang: String, from: String, srt: String) =
+        store.write("mt", mtKey(m, lang), from.replace(Regex("[\t\n]"), " ") + "\t" + System.currentTimeMillis() + "\n" + srt)
+
+    fun dropMachine(m: Item, lang: String) = store.delete("mt", mtKey(m, lang))
+
+    private fun showKey(m: Item, lang: String) = m.showId?.let { "$it-$lang" }
+
+    /** Episodes in a row of this show with no human subtitle that fit. */
+    private fun misses(m: Item, lang: String) = showKey(m, lang)?.let { store.read("showsubs", it)?.trim()?.toIntOrNull() } ?: 0
+
+    /** After 2 misses in a row the search is skipped, but every 4th episode looks again. */
+    fun skipHuman(m: Item, lang: String): Boolean = misses(m, lang).let { it >= 2 && it % 4 != 3 }
+
+    private fun noteHuman(m: Item, lang: String, found: Boolean) {
+        val k = showKey(m, lang) ?: return
+        if (found) store.delete("showsubs", k) else store.write("showsubs", k, (misses(m, lang) + 1).toString())
+    }
+
+    // ---- Pieces ----
+
+    private suspend fun fetch(t: Track): String? = server.subtitleUrl(t)?.let { u ->
+        withContext(Dispatchers.IO) { runCatching { java.net.URL(u).readText() }.getOrNull() }
+    }
+
+    /** An English image subtitle in the file (PGS/VobSub), not forced. */
+    private fun imageRef(p: MediaVersion): Track? = p.subtitles.firstOrNull {
+        !it.external && !it.forced && it.streamIndex != null && it.codec?.lowercase() in setOf("pgs", "vobsub") &&
+            TrackMatcher.language(it.languageCode ?: it.language) == "eng"
+    }
+
+    /** The film's line times from a subtitle inside the file, or null. */
+    suspend fun reference(p: MediaVersion): Ref? {
+        val audioLang = p.audio.firstOrNull { it.selected }?.languageCode ?: p.audio.firstOrNull()?.languageCode
+        for (t in RefSync.references(p, audioLang).take(3)) {
+            val times = runCatching { server.subtitleTimes(p, t) }.getOrNull() ?: continue
+            if (times.size >= 100) return Ref(times, false)
+        }
+        return imageRef(p)?.let { t -> runCatching { server.subtitleTimes(p, t) }.getOrNull()?.takeIf { it.size >= 100 }?.let { Ref(it, true) } }
+    }
+
+    /** Offsets that put [cues] on the film, or null when they do not fit it. */
+    fun match(cues: List<LongRange>, ref: Ref): LongArray? =
+        if (ref.image) RefSync.align(RefSync.starts(cues), RefSync.starts(ref.times))?.offsets
+        else RefSync.align(cues, ref.times)?.offsets
+
+    /**
+     * English that fits the film (kept per item): a file next to the video, else downloaded results (the
+     * one English sync chose first). With [ref] each is checked against the film; without, a hash match,
+     * English sync's choice, or two releases with the same times.
+     */
+    suspend fun english(m: Item, p: MediaVersion, ref: Ref?, step: Step): English? {
+        store.read("entext", m.id)?.let { s -> return English(s.substringBefore('\n'), s.substringAfter('\n')) }
+        fun keep(name: String, text: String, offs: LongArray?): English {
+            val srt = if (offs != null && !RefSync.inSync(offs)) RefSync.shift(text, RefSync.cueTimes(text), offs) else text
+            store.write("entext", m.id, name.replace('\n', ' ') + "\n" + srt)
+            return English(name, srt)
+        }
+        p.subtitles.firstOrNull { it.external && !it.temporary && TrackMatcher.language(it.languageCode ?: it.language) == "eng" }?.let { t ->
+            val text = fetch(t)
+            val cues = text?.let { RefSync.cueTimes(it) }.orEmpty()
+            if (text != null && cues.size >= 20) {
+                val name = t.title ?: t.label ?: "English"
+                if (ref == null) return keep(name, text, null)
+                match(cues, ref)?.let { return keep(name, text, it) }
+            }
+        }
+        val ranked = runCatching { server.searchSubtitles(m, "en") }.getOrNull()
+            ?.filter { SubMatch.fit(m, it) != SubMatch.Fit.Other }
+            ?.let { RefPick.rank(it, p.file, m.parentIndex, m.index) }.orEmpty()
+        val saved = store.read("enref", m.id)?.substringBefore('\n')
+        val cands = (ranked.filter { it.name == saved } + ranked.filter { it.name != saved }).take(RefPick.MAX_TRIES)
+        val seen = mutableListOf<Pair<SubtitleResult, String>>()
+        for ((i, c) in cands.withIndex()) {
+            step.on(Stage.English, i.toFloat() / cands.size, i + 1, cands.size)
+            val t = runCatching { server.downloadSubtitle(m, c) }.getOrNull() ?: continue
+            val text = fetch(t) ?: continue
+            val cues = RefSync.cueTimes(text)
+            if (cues.size < 20) continue
+            if (ref != null) { match(cues, ref)?.let { return keep(c.name, text, it) }; continue }
+            if (c.perfectMatch || c.name == saved) return keep(c.name, text, null)
+            if (app.bingepilot.BuildConfig.DEBUG) seen.forEach { (o, ot) ->
+                val r = RefSync.align(cues, RefSync.cueTimes(ot))
+                android.util.Log.d("BingePilot", "english agree? ${c.name} vs ${o.name}: " + (r?.let { x ->
+                    val s = x.offsets.sorted(); "z %.1f median %d inSync %b".format(x.z, s[s.size / 2], RefSync.inSync(x.offsets, 500)) } ?: "no match"))
+            }
+            // Two releases with the same times both fit the film (English sync's agreement)
+            seen.firstOrNull { (o, ot) -> RefPick.release(o.name) != RefPick.release(c.name) &&
+                RefSync.align(cues, RefSync.cueTimes(ot))?.offsets?.let { RefSync.inSync(it, 500) } == true
+            }?.let { (o, ot) -> return keep(o.name, ot, null) }
+            seen += c to text
+        }
+        return null
+    }
+
+    /** Up to [RefPick.MAX_TRIES] human results in [lang]; the first that fits [ref] (none: the first that names the title). */
+    private suspend fun human(m: Item, lang: String, ref: Ref?, step: Step): Outcome.Human? {
+        val rs = runCatching { server.searchSubtitles(m, lang) }.getOrNull().orEmpty()
+            .filter { SubMatch.fit(m, it).let { f -> if (ref == null) f == SubMatch.Fit.Yes else f != SubMatch.Fit.Other } }
+            .take(if (ref == null) 1 else RefPick.MAX_TRIES)
+        for ((i, c) in rs.withIndex()) {
+            step.on(Stage.Human, i.toFloat() / rs.size, i + 1, rs.size)
+            val t = runCatching { server.downloadSubtitle(m, c) }.getOrNull() ?: continue
+            val text = fetch(t) ?: continue
+            val cues = RefSync.cueTimes(text)
+            if (cues.size < 20) continue
+            if (ref == null) return Outcome.Human(t, c.name, text, cues, null) // nothing to check against
+            val offs = match(cues, ref) ?: continue
+            return Outcome.Human(t, c.name, text, cues, offs)
+        }
+        return null
+    }
+
+    /** English [en] in [lang], kept per item. */
+    private suspend fun translate(m: Item, lang: String, en: English, step: Step): Outcome.Machine {
+        if (!tr.ready(lang)) { step.on(Stage.Model, 0f, 0, 0); tr.download(lang) }
+        val cues = SubText.parse(en.srt)
+        val out = tr.translate(cues, lang) { f -> step.on(Stage.Translate, f, 0, 0) }
+        val srt = SubText.toSrt(out)
+        saveMachine(m, lang, en.name, srt)
+        return Outcome.Machine(srt, en.name)
+    }
+
+    // ---- The chain ----
+
+    /**
+     * [human]: try human subtitles first (off: translation only, the menu's choice). [useSaved]: a kept
+     * translation answers at once. The server is put back as it was unless a human subtitle was chosen.
+     */
+    suspend fun run(m: Item, p: MediaVersion, lang: String, step: Step, human: Boolean = true, useSaved: Boolean = true): Outcome {
+        val orig = p.subtitles.firstOrNull { it.external && it.selected }
+        var keepServer = false
+        var touched = false
+        val touching = Step { s, f, i, n -> if (s == Stage.English || s == Stage.Human) touched = true; step.on(s, f, i, n) }
+        try {
+            val canMt = tr.supports(lang)
+            val trySearch = human && !skipHuman(m, lang)
+            if (!trySearch && canMt && useSaved) savedMachine(m, lang)?.let { (srt, from) -> return Outcome.Machine(srt, from) }
+            step.on(Stage.Reference, 0f, 0, 0)
+            var ref = reference(p)
+            var en: English? = null
+            // Without one in the file, checked English is the reference (and the source for translation)
+            if (ref == null && (trySearch || canMt)) {
+                en = english(m, p, null, touching)
+                en?.let { ref = Ref(RefSync.cueTimes(it.srt), false) }
+            }
+            if (trySearch) {
+                human(m, lang, ref, touching)?.let { h ->
+                    keepServer = true; noteHuman(m, lang, true); dropMachine(m, lang)
+                    return h
+                }
+            }
+            if (human) noteHuman(m, lang, false)
+            if (!canMt) return Outcome.NoHuman
+            if (useSaved) savedMachine(m, lang)?.let { (srt, from) -> return Outcome.Machine(srt, from) }
+            val source = en ?: english(m, p, ref, touching) ?: return Outcome.NoEnglish
+            return translate(m, lang, source, step)
+        } finally {
+            if (!keepServer && touched) withContext(NonCancellable) {
+                step.on(Stage.Restore, 1f, 0, 0)
+                restore(m, orig)
+            }
+        }
+    }
+
+    /** After tries: the user's downloaded subtitle again, or no leftover download. False: it could not be put back. */
+    suspend fun restore(m: Item, orig: Track?): Boolean {
+        val key = orig?.sourceKey
+        if (orig != null && orig.temporary && key != null) {
+            val want = TrackMatcher.language(orig.languageCode ?: orig.language)
+            val lang = (SubLangs.codes + java.util.Locale.getISOLanguages()).firstOrNull { TrackMatcher.language(it) == want } ?: return false
+            val r = runCatching { server.searchSubtitles(m, lang) }.getOrNull()?.firstOrNull { it.sourceKey == key } ?: return false
+            return runCatching { server.downloadSubtitle(m, r) }.getOrNull() != null
+        }
+        // A file next to the video stays on its own: remove the last download, select the file again
+        val fresh = runCatching { server.item(m.id) }.getOrNull()?.version ?: return false
+        fresh.subtitles.filter { it.external && it.temporary }.forEach { runCatching { server.removeSubtitle(m, it) } }
+        val again = orig?.let { o -> fresh.subtitles.firstOrNull { it.id == o.id } }
+        return runCatching { server.rememberSubtitle(fresh, again) }.isSuccess
+    }
+}

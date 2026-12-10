@@ -124,7 +124,7 @@ fun SubtitleSearchDialog(item: Item, onDismiss: () -> Unit, onDone: (Track?) -> 
             item { Text(stringResource(R.string.search_subs).trimEnd('…'), style = Type.H2, modifier = Modifier.padding(bottom = 6.dp)) }
             item {
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    items(SubLangs.ordered(app.prefs.subLang), key = { it }) { code ->
+                    items(app.prefs.subLangs, key = { it }) { code ->
                         Chip(SubLangs.name(code), code == lang, if (code == app.prefs.subLang) Modifier.focusRequester(first) else Modifier) {
                             if (!busy) { lang = code; failed = false }
                         }

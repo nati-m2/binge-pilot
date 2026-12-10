@@ -119,6 +119,7 @@ class Prefs(context: Context) {
         set(v) = sp.edit().putBoolean("autoNext", v).apply()
 
     /** No subtitle in [subLang] when playback starts: download the best match in it (none, nothing). */
+    /** Automatic subtitles: a human one that passes the sync check, else machine translation (SubPilot). */
     var autoDownloadSub: Boolean
         get() = sp.getBoolean("autoDownloadSub", false)
         set(v) = sp.edit().putBoolean("autoDownloadSub", v).apply()
@@ -159,10 +160,19 @@ class Prefs(context: Context) {
         get() = sp.getString("subEdge", null) ?: "Outline"
         set(v) = sp.edit().putString("subEdge", v).apply()
 
-    /** Subtitle search language (ISO 639-1); defaults to the UI language. */
+    /**
+     * Subtitle languages (ISO 639-1), the default first: search and download order, automatic subtitles,
+     * machine translation target. Defaults to the UI language, then English or Hebrew.
+     */
+    var subLangs: List<String>
+        get() = sp.getString("subLangs", null)?.split(',')?.filter { it.isNotBlank() }?.takeIf { it.isNotEmpty() }
+            ?: (sp.getString("subLang", null) ?: if (language == "iw") "he" else "en").let { d -> listOf(d) + listOf("en", "he").filter { it != d }.take(1) }
+        set(v) = sp.edit().putString("subLangs", v.distinct().joinToString(",")).apply()
+
+    /** The default subtitle language; setting it moves it to the top of [subLangs]. */
     var subLang: String
-        get() = sp.getString("subLang", null) ?: if (language == "iw") "he" else "en"
-        set(v) = sp.edit().putString("subLang", v).apply()
+        get() = subLangs.first()
+        set(v) { subLangs = listOf(v) + subLangs.filter { it != v } }
 
     var av1Convert: Boolean
         get() = sp.getBoolean("av1Convert", true)
