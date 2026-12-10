@@ -65,8 +65,12 @@ object RefSync {
         // Most lines run on to the next one (each stays until the next: Amazon WEB-DLs, Leverage S1E2, 747 of
         // 970): the gaps between sentences are gone, so the whole-file match has no sharp peak. Their starts
         // still tell (z 8.3 there, against 4.0 needed).
-        if (glued(reference) || glued(target)) alignRanges(starts(target), starts(reference))
-        else alignRanges(target, reference)
+        // Lines cut very differently (each Hebrew line spanning 2-3 English ones, The Ark S3E1): whole lines
+        // give a flat match (z 3.7, shift 0), starts a clear one (z 19, -0.2s). Starts when lines do not tell.
+        // Lines with no length (image subtitles) say nothing here; they go through RefPick's referee
+        if (reference.count { it.last <= it.first } > reference.size / 2) null
+        else if (glued(reference) || glued(target)) alignRanges(starts(target), starts(reference))
+        else alignRanges(target, reference) ?: alignRanges(starts(target), starts(reference))
 
     /** Most lines end where the next one starts. */
     fun glued(cues: List<LongRange>) = cues.size > 20 && cues.zipWithNext().count { (a, b) -> a.last >= b.first } > cues.size / 2
