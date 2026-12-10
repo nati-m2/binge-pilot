@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import app.bingepilot.data.Locales
+import app.bingepilot.data.MtProbe
 import app.bingepilot.player.PlayerActivity
 import app.bingepilot.ui.*
 import app.bingepilot.ui.screens.*
@@ -38,6 +39,11 @@ class MainActivity : ComponentActivity() {
                     start = if (BuildConfig.DEBUG && intent.getStringExtra("screen") == "login") Screen.Login else Boot.decide(app)
                     // Debug: --es test_detail <item id> opens that item's page
                     if (BuildConfig.DEBUG && start != Screen.Login) intent.getStringExtra("test_detail")?.let { start = Screen.Detail(it) }
+                    // Debug: --es test_translate <file under files/> runs the ML Kit experiment (MtProbe)
+                    if (BuildConfig.DEBUG) intent.getStringExtra("test_translate")?.let {
+                        intent.removeExtra("test_translate")
+                        MtProbe.run(this@MainActivity, it)
+                    }
                     // Debug test hook: --es test_play <item id> [--el test_offset <ms>] opens the player once signed in
                     if (BuildConfig.DEBUG && start != Screen.Login) intent.getStringExtra("test_play")?.let {
                         PlayerActivity.testFail = intent.getBooleanExtra("test_fail", false)

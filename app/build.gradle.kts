@@ -57,6 +57,8 @@ kotlin { compilerOptions { jvmTarget.set(JvmTarget.JVM_17) } }
 dependencies {
     implementation(project(":core"))
     implementation(project(":plex"))
+    // On-device English -> Hebrew subtitle translation (experiment, 2026-12-10)
+    implementation(libs.mlkit.translate)
     implementation(libs.core.ktx)
     implementation(libs.activity.compose)
     implementation(libs.lifecycle.runtime)
