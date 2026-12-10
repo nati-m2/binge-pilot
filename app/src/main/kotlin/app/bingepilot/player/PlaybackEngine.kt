@@ -75,7 +75,11 @@ data class EngineTrack(val id: Int, val name: String, val info: app.bingepilot.c
 
 data class EngineStats(val bitrateMbps: Float, val shownFrames: Int, val droppedFrames: Int,
                        /** What the engine decodes: decoder, dynamic range, fps (Media3). */
-                       val video: String? = null)
+                       val video: String? = null,
+                       /** Audio decoder (null: passthrough or not yet), format the engine reads, buffered ahead. */
+                       val audioDecoder: String? = null, val audio: String? = null, val bufferMs: Long = 0,
+                       /** Video format as the engine sees it: codec string and size. */
+                       val videoFormat: String? = null)
 
 sealed interface EngineEvent {
     data class Time(val ms: Long) : EngineEvent

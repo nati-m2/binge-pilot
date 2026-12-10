@@ -81,6 +81,7 @@ class Media3Engine(
     private var knownLength = 0L
     private val sideSubs = mutableListOf<MediaItem.SubtitleConfiguration>()
     private var videoDecoder: String? = null
+    private var audioDecoder: String? = null
     // Side-loaded file per SubtitleConfiguration id ("side:N"): url and MIME
     private val sideFiles = mutableMapOf<String, Pair<String, String>>()
     // The selected side-loaded file, parsed here and drawn by position - delay, so a delay change
@@ -180,6 +181,7 @@ class Media3Engine(
         p.addAnalyticsListener(object : AnalyticsListener {
             override fun onAudioDecoderInitialized(eventTime: AnalyticsListener.EventTime, decoderName: String,
                                                    initializedTimestampMs: Long, initializationDurationMs: Long) {
+                audioDecoder = decoderName
                 Log.i(TAG, "audio decoder $decoderName")
             }
             override fun onVideoDecoderInitialized(eventTime: AnalyticsListener.EventTime, decoderName: String,
@@ -481,7 +483,12 @@ class Media3Engine(
         }
         val video = listOfNotNull(videoDecoder, range,
             f?.frameRate?.takeIf { it > 0 }?.let { "%.3f fps".format(it) }).joinToString(" · ")
-        return EngineStats(bitrate, c.renderedOutputBufferCount, c.droppedBufferCount, video)
+        val a = p.audioFormat
+        val audio = a?.let { listOfNotNull(it.sampleMimeType?.substringAfter('/'), it.codecs,
+            it.channelCount.takeIf { n -> n > 0 }?.let { n -> "${n}ch" }, it.sampleRate.takeIf { r -> r > 0 }?.let { r -> "${r / 1000f}kHz" }).joinToString(" ") }
+        val vf = f?.let { listOfNotNull(it.codecs ?: it.sampleMimeType?.substringAfter('/'), "${it.width}x${it.height}".takeIf { _ -> it.width > 0 }).joinToString(" ") }
+        return EngineStats(bitrate, c.renderedOutputBufferCount, c.droppedBufferCount, video,
+            audioDecoder, audio, (p.bufferedPosition - p.currentPosition).coerceAtLeast(0), vf)
     }
 
     private var night = false

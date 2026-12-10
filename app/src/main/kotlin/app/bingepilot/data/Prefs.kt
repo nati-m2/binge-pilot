@@ -119,6 +119,11 @@ class Prefs(context: Context) {
         set(v) = sp.edit().putBoolean("autoNext", v).apply()
 
     /** No subtitle in [subLang] when playback starts: download the best match in it (none, nothing). */
+    /** Player options: the stats panel stays on screen (for odd files). */
+    var statsOverlay: Boolean
+        get() = sp.getBoolean("statsOverlay", false)
+        set(v) = sp.edit().putBoolean("statsOverlay", v).apply()
+
     /** Automatic subtitles: a human one that passes the sync check, else machine translation (SubPilot). */
     var autoDownloadSub: Boolean
         get() = sp.getBoolean("autoDownloadSub", false)

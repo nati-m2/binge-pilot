@@ -267,4 +267,5 @@
     <string name="pilot_human">בודק כתובית ב%1$s, %2$d מתוך %3$d…</string>
     <string name="pilot_human_ok">כתובית שנבדקה מול הסרט: %s</string>
     <string name="pilot_none">לא נמצאה כתובית שמתאימה לסרט</string>
+    <string name="stats_overlay">סטטיסטיקה על המסך</string>
 </resources>

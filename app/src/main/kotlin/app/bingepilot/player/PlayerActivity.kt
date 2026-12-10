@@ -208,6 +208,7 @@ class PlayerActivity : ComponentActivity() {
             p.video?.let { if (it.dolbyVision) "DV" else if (it.isHdr10) "HDR10" else null }).joinToString(" ")
 
         showOverlay()
+        if (app.prefs.statsOverlay) startStats()
         // The engine's surface is attached already, so it follows the HDMI mode switch
         DisplayMode.match(this, p.video?.frameRate)
         fpsMatched = p.video?.frameRate != null
@@ -455,7 +456,12 @@ class PlayerActivity : ComponentActivity() {
         if (mtUrl != null && eng.selectedSubtitleUrl == mtUrl) subNames[eng.subtitleTrack] = getString(R.string.mt_track, SubLangs.name(mtLang))
         // Side-loaded files reach Media3 as "x-media3-cues" with no language: the rest pair up in order
         // (both lists are embedded first, then the server's files)
-        val freeServer = p?.let { serverSubs(it) }.orEmpty().filter { s -> matched.none { it.first.id == s.id } }
+        // The selected side file is known by its URL: name it from that server file, not by order
+        // (Leverage S1E3: a downloaded Hebrew file was named "English (SRT)" after an embedded track Media3 does not list)
+        val selUrl = eng.selectedSubtitleUrl?.substringBefore('?')
+        val bySel = p?.subtitles?.firstOrNull { it.external && server.subtitleUrl(it)?.substringBefore('?') == selUrl && selUrl != null }
+        if (bySel != null && eng.subtitleTrack !in subNames) subNames[eng.subtitleTrack] = streamLabel(bySel)
+        val freeServer = p?.let { serverSubs(it) }.orEmpty().filter { s -> matched.none { it.first.id == s.id } && s.id != bySel?.id }
         real.filter { it.id !in subNames }.zip(freeServer).forEach { (e, s) -> subNames[e.id] = streamLabel(s) }
         ui.subTracks.value = listOf(PlaybackEngine.NONE to getString(R.string.player_subs_off)) + real.map { t ->
             t.id to (subNames[t.id] ?: t.name)
@@ -549,6 +555,13 @@ class PlayerActivity : ComponentActivity() {
                 if (route != AudioRoute.DecodePcm || engine?.setNightMode(nightOn()) != true)
                     add(PanelItem.Note(getString(R.string.night_mode_passthrough)))
             }
+            // Stats on screen all the time (file, decoders, CPU, memory): for files that play oddly
+            add(PanelItem.Header(getString(R.string.stats_overlay)))
+            for (on in listOf(true, false)) add(PanelItem.Choice(getString(if (on) R.string.on else R.string.off), app.prefs.statsOverlay == on) {
+                app.prefs.statsOverlay = on
+                if (on) startStats() else stopStats()
+                buildTracksPanel()
+            })
         }
     }
 
@@ -1404,30 +1417,64 @@ class PlayerActivity : ComponentActivity() {
         }
     }
 
-    private fun toggleStats() {
-        if (statsJob != null) { statsJob?.cancel(); statsJob = null; ui.stats.value = null; return }
+    /** Menu/Info: the stats panel on or off for now; the player options' toggle keeps it on (Prefs). */
+    private fun toggleStats() = if (statsJob != null) stopStats() else startStats()
+
+    private fun stopStats() { statsJob?.cancel(); statsJob = null; ui.stats.value = null }
+
+    private fun startStats() {
+        if (statsJob != null) return
         statsJob = lifecycleScope.launch {
+            var cpuAt = android.os.Process.getElapsedCpuTime(); var wallAt = android.os.SystemClock.elapsedRealtime()
+            val cores = Runtime.getRuntime().availableProcessors()
             while (true) {
+                delay(1000)
                 val st = engine?.stats()
-                ui.stats.value = buildList {
-                    add("Video: ${ui.videoLabel.value}")
-                    add("Audio: ${ui.routeLabel.value}")
+                val p = part
+                // This app's share of all cores over the last second
+                val cpu = android.os.Process.getElapsedCpuTime(); val wall = android.os.SystemClock.elapsedRealtime()
+                val cpuPct = if (wall > wallAt) 100f * (cpu - cpuAt) / ((wall - wallAt) * cores) else 0f
+                cpuAt = cpu; wallAt = wall
+                ui.stats.value = withContext(Dispatchers.IO) { buildList {
+                    p?.let { v ->
+                        add("File: " + listOfNotNull(v.file?.substringAfterLast('/')?.substringAfterLast('\\'), v.container?.uppercase(),
+                            v.sizeBytes?.let { "%.2f GB".format(it / 1e9) }).joinToString(" · "))
+                        v.video?.let { t -> add("Video track: " + listOfNotNull(t.codec?.uppercase(), t.profile, v.width?.let { "${it}x${v.height}" },
+                            t.bitDepth?.let { "$it-bit" }, t.frameRate?.let { "%.3f fps".format(it) },
+                            if (t.dolbyVision) "DV p${t.dolbyVisionProfile ?: "?"}" else null, t.colorTransfer).joinToString(" · ")) }
+                        v.audio.firstOrNull { it.selected }?.let { t -> add("Audio track: " + listOfNotNull(t.language, t.codec?.uppercase(),
+                            t.channels?.let { "${it}ch" }, t.profile).joinToString(" · ")) }
+                    }
+                    add("Playback: " + when { videoConvert -> "server converts video" ; transcoding -> "server converts audio"; else -> "direct play" } +
+                        " · ${ui.routeLabel.value}")
                     if (st != null) {
-                        st.video?.let { add("Decoder: $it") }
-                        // Media3 gets none from Matroska: then the file's own, from the server
-                        val fileMbps = part?.bitrate?.takeIf { it > 0 }?.let { it / 1000f }
+                        st.video?.let { add("Video decoder: $it") }
+                        st.videoFormat?.let { add("Video format: $it") }
+                        add("Audio decoder: " + (st.audioDecoder ?: "none (passthrough)") + (st.audio?.let { " · $it" } ?: ""))
+                        val fileMbps = p?.bitrate?.takeIf { it > 0 }?.let { it / 1000f }
                         when {
                             st.bitrateMbps > 0f -> add("Bitrate: %.1f Mb/s".format(st.bitrateMbps))
                             fileMbps != null -> add("Bitrate: %.1f Mb/s (file)".format(fileMbps))
                         }
-                        add("Frames: shown ${st.shownFrames} · dropped ${st.droppedFrames}")
+                        add("Frames: shown ${st.shownFrames} · dropped ${st.droppedFrames} · buffered %.1f s".format(st.bufferMs / 1000f))
                     }
+                    add("Subtitle: " + (ui.subTracks.value.firstOrNull { it.first == ui.subId.value }?.second ?: "-") +
+                        (if (ui.subTotalMs() != 0L) " · delay ${delayText(ui.subTotalMs())}" else "") +
+                        (if (ui.syncBreaks.value != null) " · synced in sections" else ""))
                     add("Display: ${displayLine()}")
-                    add("Memory (PSS): ${Mem.pssMb()} MB")
-                }
-                delay(1000)
+                    add("CPU: %.0f%% of %d cores (this app)".format(cpuPct, cores) + (cpuInfo()?.let { " · $it" } ?: ""))
+                    addAll(Mem.report(this@PlayerActivity).take(3).map { "Memory: $it" })
+                } }
             }
         }
+    }
+
+    /** Core clock and temperature when the system lets us read them. */
+    private fun cpuInfo(): String? {
+        val mhz = runCatching { java.io.File("/sys/devices/system/cpu/cpu0/cpufreq/scaling_cur_freq").readText().trim().toLong() / 1000 }.getOrNull()
+        val temp = runCatching { java.io.File("/sys/class/thermal/thermal_zone0/temp").readText().trim().toFloat()
+            .let { if (it > 1000) it / 1000 else it } }.getOrNull()
+        return listOfNotNull(mhz?.let { "$it MHz" }, temp?.let { "%.0f°C".format(it) }).joinToString(" · ").ifEmpty { null }
     }
 
     private fun startReporter() {
