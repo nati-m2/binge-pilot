@@ -12,7 +12,7 @@ object RefPick {
     private val SOURCES = setOf("AMZN", "NF", "DSNP", "HMAX", "MAX", "ATVP", "HULU", "PCOK", "PMTP", "STAN", "CRAV",
         "SHO", "HBO", "DSCP", "ROKU", "CR", "FUNI", "IP", "APTV", "PMNT", "SKST", "NOW", "BCORE")
 
-    private val EPISODE = Regex("""(?i)S(\d{1,2})\s*E(\d{1,3})|\b(\d{1,2})x(\d{2,3})\b""")
+    internal val EPISODE = Regex("""(?i)S(\d{1,2})\s*E(\d{1,3})|\b(\d{1,2})x(\d{2,3})\b""")
 
     /** Release kind; WEB-DL and WEBRip of one service share their timing more often than not. */
     internal fun kind(name: String): String? {

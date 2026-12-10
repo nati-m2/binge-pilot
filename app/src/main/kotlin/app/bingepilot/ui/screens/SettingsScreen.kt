@@ -180,6 +180,11 @@ fun SettingsScreen() {
                 }
             }
             item {
+                var v by remember { mutableStateOf(app.prefs.otherSubs) }
+                ChoiceRow(stringResource(R.string.other_subs), listOf("dim" to stringResource(R.string.other_subs_dim),
+                    "hide" to stringResource(R.string.other_subs_hide)), v) { v = it; app.prefs.otherSubs = it }
+            }
+            item {
                 var v by remember { mutableStateOf(app.prefs.autoDownloadSub) }
                 OnOffRow(stringResource(R.string.auto_download_sub), v) { v = it; app.prefs.autoDownloadSub = it }
             }

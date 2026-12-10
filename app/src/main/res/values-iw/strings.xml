@@ -201,6 +201,11 @@
     <string name="store_limit">מידע שנשמר במכשיר (בחירות סנכרון, תזמון כתוביות)</string>
     <string name="store_used"> · בשימוש %1$s MB</string>
     <string name="mb_n">%d MB</string>
+    <string name="other_subs">תוצאות של סדרה או פרק אחרים</string>
+    <string name="other_subs_dim">באפור, בסוף הרשימה</string>
+    <string name="other_subs_hide">להסתיר</string>
+    <string name="sub_other_title">סדרה או פרק אחרים</string>
+    <string name="sub_only_other">כל %d התוצאות הן של סדרה או פרק אחרים (מוסתרות לפי ההגדרות)</string>
     <string name="smart_sync">סנכרון חכם: הכתוביות מתיישרות לסרט מעצמן</string>
     <string name="sync_en_auto">אוטומטי</string>
     <string name="sync_en_now">עכשיו: %1$s</string>

@@ -31,6 +31,7 @@ import app.bingepilot.core.MediaVersion
 import app.bingepilot.core.PlayState
 import app.bingepilot.core.RefPick
 import app.bingepilot.core.RefSync
+import app.bingepilot.core.SubMatch
 import app.bingepilot.core.StreamRequest
 import app.bingepilot.core.StreamSource
 import app.bingepilot.core.PreviewIndex
@@ -421,7 +422,7 @@ class PlayerActivity : ComponentActivity() {
         lifecycleScope.launch {
             // Nobody checks an automatic pick: the provider's best score can be another title's release
             // (seen: "tell.me.you.love.me.s01e04" for an anime episode), so its name must share a title word
-            val best = attempt { server.searchSubtitles(m, lang) }?.firstOrNull { sameTitle(m, it.name) } ?: return@launch
+            val best = attempt { server.searchSubtitles(m, lang) }?.firstOrNull { SubMatch.fit(m, it) != SubMatch.Fit.Other && sameTitle(m, it.name) } ?: return@launch
             if (item?.id == m.id) downloadSub(best, quiet = true)
         }
     }
@@ -1003,7 +1004,12 @@ class PlayerActivity : ComponentActivity() {
             val r = attempt { server.searchSubtitles(m, lang) }.orEmpty()
             if (subLang != lang || ui.panel.value != "subsearch") return@launch
             subResults = r
-            subStatus = if (r.isEmpty()) getString(R.string.sub_none_found) else null
+            val shown = SubMatch.arrange(m, r, app.prefs.otherSubs)
+            subStatus = when {
+                r.isEmpty() -> getString(R.string.sub_none_found)
+                shown.isEmpty() -> getString(R.string.sub_only_other, r.size)
+                else -> null
+            }
             buildSubPanel()
             ui.panelIndex.value = firstSelectable()
         }
@@ -1014,11 +1020,13 @@ class PlayerActivity : ComponentActivity() {
         ui.panelTitle.value = getString(R.string.subs_download_title, SubLangs.name(subLang))
         ui.panelItems.value = buildList {
             subStatus?.let { add(PanelItem.Note(it)) }
-            subResults?.forEach { r ->
-                val head = listOfNotNull(getString(R.string.sub_score, r.provider ?: "", r.score),
-                    if (r.hearingImpaired) "SDH" else null).joinToString(" · ")
-                add(PanelItem.Choice(r.name, false, head) { downloadSub(r) })
-            }
+            val m = item
+            subResults?.let { rs -> if (m == null) rs.map { it to false } else SubMatch.arrange(m, rs, app.prefs.otherSubs) }
+                ?.forEach { (r, other) ->
+                    val head = listOfNotNull(getString(R.string.sub_score, r.provider ?: "", r.score),
+                        if (r.hearingImpaired) "SDH" else null, if (other) getString(R.string.sub_other_title) else null).joinToString(" · ")
+                    add(PanelItem.Choice(r.name, false, head, dim = other) { downloadSub(r) })
+                }
         }
     }
 

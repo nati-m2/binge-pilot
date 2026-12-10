@@ -79,7 +79,8 @@ sealed interface Focus {
 sealed interface PanelItem {
     data class Header(val text: String) : PanelItem
     data class Note(val text: String) : PanelItem
-    class Choice(val label: String, val selected: Boolean, val detail: String? = null, val run: () -> Unit) : PanelItem
+    class Choice(val label: String, val selected: Boolean, val detail: String? = null, val dim: Boolean = false,
+                 val run: () -> Unit) : PanelItem
     /** A value changed with left/right. */
     class Stepper(val text: String, val step: (Int) -> Unit) : PanelItem
     data class Delay(val ms: Long) : PanelItem
@@ -451,7 +452,9 @@ private fun SubSearchDialog(ui: PlayerUi, modifier: Modifier, arrows: Boolean = 
                     is PanelItem.Choice -> {
                         val f = i == sel
                         val ink = if (f) Pal.Bg else Pal.Text
+                        // Another show's or episode's result: grey until focused
                         Column(Modifier.fillMaxWidth().background(if (f) Pal.Accent else Color.Transparent)
+                            .graphicsLayer { alpha = if (it.dim && !f) 0.4f else 1f }
                             .padding(horizontal = 24.dp, vertical = 10.dp)) {
                             it.detail?.let { d -> Text(d, style = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.Medium, color = ink)) }
                             // Release names are Latin file names: always left to right

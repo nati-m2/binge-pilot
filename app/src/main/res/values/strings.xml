@@ -203,6 +203,11 @@
     <string name="store_limit">Data saved on this device (sync choices, subtitle timing)</string>
     <string name="store_used"> · %1$s MB used</string>
     <string name="mb_n">%d MB</string>
+    <string name="other_subs">Results of another show or episode</string>
+    <string name="other_subs_dim">Grey, at the end of the list</string>
+    <string name="other_subs_hide">Hide</string>
+    <string name="sub_other_title">another show or episode</string>
+    <string name="sub_only_other">All %d results are of another show or episode (hidden in Settings)</string>
     <string name="smart_sync">Smart sync: subtitles line up with the video on their own</string>
     <string name="sync_en_auto">Automatic</string>
     <string name="sync_en_now">Now: %1$s</string>

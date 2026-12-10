@@ -10,6 +10,9 @@ import app.bingepilot.core.SubtitleResult
 import app.bingepilot.data.SubLangs
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.*
+import app.bingepilot.core.SubMatch
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -134,9 +137,14 @@ fun SubtitleSearchDialog(item: Item, onDismiss: () -> Unit, onDone: (Track?) -> 
                 list == null -> item { Label(stringResource(R.string.sub_searching)) }
                 list.isEmpty() -> item { Label(stringResource(R.string.sub_none_found)) }
                 else -> {
-                    item { Label(stringResource(if (failed) R.string.sub_failed else R.string.sub_results_hint)) }
-                    items(list, key = { it.id }) { r ->
-                        ResultRow(r) {
+                    val shown = SubMatch.arrange(item, list, app.prefs.otherSubs)
+                    item { Label(when {
+                        failed -> stringResource(R.string.sub_failed)
+                        shown.isEmpty() -> stringResource(R.string.sub_only_other, list.size)
+                        else -> stringResource(R.string.sub_results_hint)
+                    }) }
+                    items(shown, key = { it.first.id }) { (r, other) ->
+                        ResultRow(r, other) {
                             if (busy) return@ResultRow
                             busy = true; failed = false
                             scope.launch {
@@ -170,9 +178,12 @@ private fun Chip(text: String, selected: Boolean, modifier: Modifier = Modifier,
 }
 
 @Composable
-private fun ResultRow(r: SubtitleResult, onClick: () -> Unit) {
+private fun ResultRow(r: SubtitleResult, other: Boolean = false, onClick: () -> Unit) {
+    var focused by remember { mutableStateOf(false) }
     Surface(
-        onClick = onClick, modifier = Modifier.fillMaxWidth(),
+        onClick = onClick, modifier = Modifier.fillMaxWidth().onFocusChanged { focused = it.isFocused }
+            // Another show's or episode's result: grey until focused
+            .graphicsLayer { alpha = if (other && !focused) 0.4f else 1f },
         shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(6.dp)),
         colors = ClickableSurfaceDefaults.colors(
             containerColor = Color.Transparent,
@@ -183,7 +194,8 @@ private fun ResultRow(r: SubtitleResult, onClick: () -> Unit) {
         Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
             // Release names are Latin: keep them left-to-right in RTL too
             Text(r.name, style = ContentText.merge(Type.Body.copy(color = Color.Unspecified, textDirection = TextDirection.Ltr)), maxLines = 2)
-            Text(listOfNotNull(r.provider, if (r.hearingImpaired) "SDH" else null, "★ ${r.score}").joinToString(" · "),
+            Text(listOfNotNull(r.provider, if (r.hearingImpaired) "SDH" else null, "★ ${r.score}",
+                if (other) stringResource(R.string.sub_other_title) else null).joinToString(" · "),
                 style = ContentText.merge(Type.Meta.copy(color = Color.Unspecified)))
         }
     }

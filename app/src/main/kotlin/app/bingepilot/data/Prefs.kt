@@ -129,6 +129,11 @@ class Prefs(context: Context) {
      * to the text subtitle inside the video, else to the recommended English one. Replaces "check after a
      * download" and "sync to English automatically" (2026-12-10); the old "off" of the first is kept.
      */
+    /** Subtitle results whose name says another show or episode: "dim" (grey, at the end) or "hide". */
+    var otherSubs: String
+        get() = sp.getString("otherSubs", "dim") ?: "dim"
+        set(v) = sp.edit().putString("otherSubs", v).apply()
+
     /** Cap of the data kept on the device ([LocalStore]), in MB. */
     var storeLimitMb: Int
         get() = sp.getInt("storeLimitMb", 20)
