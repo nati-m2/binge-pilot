@@ -33,14 +33,15 @@ class SubPilot(private val server: MediaServer, private val store: LocalStore, p
     class Ref(val times: List<LongRange>, val image: Boolean)
 
     /** English checked against the film; [srt] already on the film's times. */
-    class English(val name: String, val srt: String)
+    class English(val name: String, val srt: String, val checked: Boolean = true)
 
     enum class Stage { Reference, English, Human, Model, Translate, Restore }
 
     sealed interface Outcome {
         /** Downloaded and selected on the server; [offsets] to apply (null or in sync: as it is). */
         class Human(val track: Track, val name: String, val text: String, val cues: List<LongRange>, val offsets: LongArray?) : Outcome
-        class Machine(val srt: String, val from: String) : Outcome
+        /** [checked] false: from English nothing could confirm (yellow ring, a delay may be needed). */
+        class Machine(val srt: String, val from: String, val checked: Boolean = true) : Outcome
         /** No human one, and no translation into this language. */
         data object NoHuman : Outcome
         /** No English that fits the film: nothing to translate. */
@@ -54,13 +55,18 @@ class SubPilot(private val server: MediaServer, private val store: LocalStore, p
     private fun mtKey(m: Item, lang: String) = "${m.id}-$lang"
 
     /** A translation kept for [m]: text, the English it came from, and when it was made. */
-    fun savedMachine(m: Item, lang: String): Triple<String, String, Long>? = store.read("mt", mtKey(m, lang))?.let { s ->
-        val head = s.substringBefore('\n').split('\t')
-        Triple(s.substringAfter('\n'), head[0], head.getOrNull(1)?.toLongOrNull() ?: 0L)
+    class Saved(val srt: String, val from: String, val at: Long, val checked: Boolean) {
+        fun outcome() = Outcome.Machine(srt, from, checked)
     }
 
-    private fun saveMachine(m: Item, lang: String, from: String, srt: String) =
-        store.write("mt", mtKey(m, lang), from.replace(Regex("[\t\n]"), " ") + "\t" + System.currentTimeMillis() + "\n" + srt)
+    fun savedMachine(m: Item, lang: String): Saved? = store.read("mt", mtKey(m, lang))?.let { s ->
+        val head = s.substringBefore('\n').split('\t')
+        Saved(s.substringAfter('\n'), head[0], head.getOrNull(1)?.toLongOrNull() ?: 0L, head.getOrNull(2) != "unchecked")
+    }
+
+    private fun saveMachine(m: Item, lang: String, en: English, srt: String) =
+        store.write("mt", mtKey(m, lang), en.name.replace(Regex("[\t\n]"), " ") + "\t" + System.currentTimeMillis() +
+            (if (en.checked) "" else "\tunchecked") + "\n" + srt)
 
     fun dropMachine(m: Item, lang: String) = store.delete("mt", mtKey(m, lang))
 
@@ -107,9 +113,10 @@ class SubPilot(private val server: MediaServer, private val store: LocalStore, p
     /**
      * English that fits the film (kept per item): a file next to the video, else downloaded results (the
      * one English sync chose first). With [ref] each is checked against the film; without, a hash match,
-     * English sync's choice, or two releases with the same times.
+     * or two releases with the same times; else the best ranked, unchecked.
      */
     suspend fun english(m: Item, p: MediaVersion, ref: Ref?, step: Step): English? {
+        // Only checked English is kept: an unchecked one is looked for again next time
         store.read("entext", m.id)?.let { s -> return English(s.substringBefore('\n'), s.substringAfter('\n')) }
         fun keep(name: String, text: String, offs: LongArray?): English {
             val srt = if (offs != null && !RefSync.inSync(offs)) RefSync.shift(text, RefSync.cueTimes(text), offs) else text
@@ -138,7 +145,8 @@ class SubPilot(private val server: MediaServer, private val store: LocalStore, p
             val cues = RefSync.cueTimes(text)
             if (cues.size < 20) continue
             if (ref != null) { match(cues, ref)?.let { return keep(c.name, text, it) }; continue }
-            if (c.perfectMatch || c.name == saved) return keep(c.name, text, null)
+            // English sync's saved choice only goes first: it may have been a guess (RefPick.choose falls back)
+            if (c.perfectMatch) return keep(c.name, text, null)
             if (app.bingepilot.BuildConfig.DEBUG) seen.forEach { (o, ot) ->
                 val r = RefSync.align(cues, RefSync.cueTimes(ot))
                 android.util.Log.d("BingePilot", "english agree? ${c.name} vs ${o.name}: " + (r?.let { x ->
@@ -150,7 +158,8 @@ class SubPilot(private val server: MediaServer, private val store: LocalStore, p
             }?.let { (o, ot) -> return keep(o.name, ot, null) }
             seen += c to text
         }
-        return null
+        // Nothing confirms any: the best ranked, marked unchecked (the user decided, 2026-12-10)
+        return seen.firstOrNull()?.let { (c, text) -> English(c.name, text, checked = false) }
     }
 
     /** Up to [RefPick.MAX_TRIES] human results in [lang]; the first that fits [ref] (none: the first that names the title). */
@@ -177,8 +186,8 @@ class SubPilot(private val server: MediaServer, private val store: LocalStore, p
         val cues = SubText.parse(en.srt)
         val out = tr.translate(cues, lang) { f -> step.on(Stage.Translate, f, 0, 0) }
         val srt = SubText.toSrt(out)
-        saveMachine(m, lang, en.name, srt)
-        return Outcome.Machine(srt, en.name)
+        saveMachine(m, lang, en, srt)
+        return Outcome.Machine(srt, en.name, en.checked)
     }
 
     // ---- The chain ----
@@ -195,14 +204,15 @@ class SubPilot(private val server: MediaServer, private val store: LocalStore, p
         try {
             val canMt = tr.supports(lang)
             val trySearch = human && !skipHuman(m, lang)
-            if (!trySearch && canMt && useSaved) savedMachine(m, lang)?.let { (srt, from) -> return Outcome.Machine(srt, from) }
+            if (!trySearch && canMt && useSaved) savedMachine(m, lang)?.let { return it.outcome() }
             step.on(Stage.Reference, 0f, 0, 0)
             var ref = reference(p)
             var en: English? = null
             // Without one in the file, checked English is the reference (and the source for translation)
             if (ref == null && (trySearch || canMt)) {
                 en = english(m, p, null, touching)
-                en?.let { ref = Ref(RefSync.cueTimes(it.srt), false) }
+                // Unchecked English cannot check anything
+                en?.takeIf { it.checked }?.let { ref = Ref(RefSync.cueTimes(it.srt), false) }
             }
             if (trySearch) {
                 human(m, lang, ref, touching)?.let { h ->
@@ -212,7 +222,7 @@ class SubPilot(private val server: MediaServer, private val store: LocalStore, p
             }
             if (human) noteHuman(m, lang, false)
             if (!canMt) return Outcome.NoHuman
-            if (useSaved) savedMachine(m, lang)?.let { (srt, from) -> return Outcome.Machine(srt, from) }
+            if (useSaved) savedMachine(m, lang)?.let { return it.outcome() }
             val source = en ?: english(m, p, ref, touching) ?: return Outcome.NoEnglish
             return translate(m, lang, source, step)
         } finally {

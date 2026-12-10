@@ -397,6 +397,8 @@ class Media3Engine(
         kotlin.concurrent.thread(name = "subs-load") {
             var gone = false
             val parsed = runCatching {
+                // Our own files (machine translation, a shifted copy) are on the device
+                if (url.startsWith("file:")) return@runCatching parseSubtitle(java.io.File(Uri.parse(url).path!!).readBytes(), mime)
                 val c = (java.net.URL(url).openConnection() as java.net.HttpURLConnection).apply {
                     connectTimeout = 10_000; readTimeout = 15_000
                 }

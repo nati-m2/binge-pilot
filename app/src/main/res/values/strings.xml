@@ -270,4 +270,5 @@
     <string name="pilot_human_ok">Subtitle checked against the film: %s</string>
     <string name="pilot_none">No subtitle that fits the film</string>
     <string name="stats_overlay">Stats on screen</string>
+    <string name="mt_unchecked">Translated from English not checked against the film (%s): a delay may be needed</string>
 </resources>

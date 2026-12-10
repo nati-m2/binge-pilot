@@ -369,6 +369,8 @@ private val SyncGreen = Color(0xFF3DDC84)
 private val SyncRed = Color(0xFFFF5A5F)
 /** Machine translation: blue while it works and when done, so it never reads as a human subtitle. */
 private val SyncBlue = Color(0xFF4DA3FF)
+/** Done but unchecked against the film. */
+private val SyncYellow = Color(0xFFFFC83D)
 
 /** Progress ring: the arc follows the stages, a faint comet circles while it works; full -> green tick. */
 @Composable
@@ -379,7 +381,7 @@ private fun SyncRing(ui: PlayerUi) {
     val failed = ui.syncFailed.value && ui.syncDone.value
     val shown by animateFloatAsState(last, tween(700), label = "syncArc")
     val complete = ui.syncDone.value && !failed && shown > 0.995f
-    val tint by androidx.compose.animation.animateColorAsState(when { failed -> SyncRed; ui.syncBlue.value -> SyncBlue; complete -> SyncGreen; else -> Pal.Accent },
+    val tint by androidx.compose.animation.animateColorAsState(when { failed -> SyncRed; ui.syncWarn.value && ui.syncDone.value -> SyncYellow; ui.syncBlue.value -> SyncBlue; complete -> SyncGreen; else -> Pal.Accent },
         tween(350), label = "syncTint")
     val pop by animateFloatAsState(if (complete || failed) 1f else 0f, tween(420), label = "syncPop")
     val spin by rememberInfiniteTransition(label = "syncSpin")
@@ -396,13 +398,14 @@ private fun SyncRing(ui: PlayerUi) {
                 drawArc(tint, -90f, 360f * shown, false, style = st)
             }
             when {
-                failed -> Text("!", style = TextStyle(fontSize = 18.sp, fontWeight = FontWeight.Bold, color = tint))
+                failed || (ui.syncWarn.value && ui.syncDone.value) -> Text("!", style = TextStyle(fontSize = 18.sp, fontWeight = FontWeight.Bold, color = tint))
                 complete -> Text("✓", style = TextStyle(fontSize = 18.sp, fontWeight = FontWeight.Bold, color = tint))
                 else -> Text("${(shown * 100).toInt()}%", style = TextStyle(fontSize = 11.sp, fontWeight = FontWeight.Bold,
                     color = Pal.Text, textDirection = TextDirection.Ltr))
             }
         }
-        if (failed) ui.syncStatus.value?.let {
+        // A failure or a warning is said in words, to be read
+        if (failed || (ui.syncWarn.value && ui.syncDone.value)) ui.syncStatus.value?.let {
             Text(it, style = TextStyle(shadow = BarShadow, fontSize = 14.sp, fontWeight = FontWeight.Medium, color = Pal.Text),
                 modifier = Modifier.padding(start = 12.dp).clip(RoundedCornerShape(6.dp))
                     .background(Color.Black.copy(alpha = 0.5f)).padding(horizontal = 12.dp, vertical = 6.dp))

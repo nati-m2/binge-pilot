@@ -402,6 +402,8 @@ class PlayerActivity : ComponentActivity() {
             if (item?.id != m.id || subBusy || engine?.canDelaySubtitles != true) return@launch
             val url = currentSubUrl() ?: return@launch
             restoreManualDelay() // last time's fine tuning for this subtitle file
+            // A machine translation has its English's times: checked already, or nothing to check it by
+            if (url == mtUrl) return@launch
             if (app.prefs.smartSync) smartSync(url)
         }
     }
@@ -427,7 +429,7 @@ class PlayerActivity : ComponentActivity() {
         val want = TrackMatcher.language(lang)
         if (p.subtitles.any { TrackMatcher.language(it.languageCode ?: it.language) == want }) return
         val saved = pilot.savedMachine(m, lang)
-        if (saved != null && System.currentTimeMillis() - saved.third < 6 * 3_600_000L) { showMachine(saved.first, saved.second, lang); return }
+        if (saved != null && System.currentTimeMillis() - saved.at < 6 * 3_600_000L) { showMachine(saved.outcome(), lang); return }
         runPilot(lang, human = true, quiet = true)
     }
 
@@ -932,13 +934,13 @@ class PlayerActivity : ComponentActivity() {
     private var syncNoticeJob: kotlinx.coroutines.Job? = null
 
     /** Last word of auto sync at the top of the screen, gone after a few seconds. */
-    private fun syncNotice(text: String, failed: Boolean = false) {
-        ui.syncStatus.value = text; ui.syncFailed.value = failed
+    private fun syncNotice(text: String, failed: Boolean = false, warn: Boolean = false) {
+        ui.syncStatus.value = text; ui.syncFailed.value = failed; ui.syncWarn.value = warn
         ui.syncProgress.value = 1f; ui.syncDone.value = true
         syncNoticeJob?.cancel()
         syncNoticeJob = lifecycleScope.launch {
-            // Success: the ring fills, turns green and goes; a failure stays to be read
-            delay(if (failed) 8_000 else 2_000)
+            // Success: the ring fills, turns green and goes; a failure or a warning stays to be read
+            delay(if (failed || warn) 8_000 else 2_000)
             if (ui.syncStatus.value == text) clearSyncRing()
         }
     }
@@ -952,7 +954,7 @@ class PlayerActivity : ComponentActivity() {
 
     private fun clearSyncRing() {
         ui.syncStatus.value = null; ui.syncFailed.value = false; ui.syncProgress.value = null; ui.syncDone.value = false
-        ui.syncBlue.value = false
+        ui.syncBlue.value = false; ui.syncWarn.value = false
     }
 
     /** "-3.768s", kept left to right inside Hebrew text. */
@@ -1114,7 +1116,7 @@ class PlayerActivity : ComponentActivity() {
                 // Nothing to check it against here: smart sync tries English, after this job
                 if (offs == null && app.prefs.smartSync && eng.canDelaySubtitles) window.decorView.post { smartSync(url) }
             }
-            is SubPilot.Outcome.Machine -> showMachine(out.srt, out.from, lang)
+            is SubPilot.Outcome.Machine -> showMachine(out, lang)
             SubPilot.Outcome.NoHuman -> if (quiet) clearSyncRing() else syncNotice(getString(R.string.pilot_none), failed = true)
             SubPilot.Outcome.NoEnglish -> syncNotice(getString(R.string.mt_no_source), failed = true)
             null -> syncNotice(getString(R.string.mt_error), failed = true)
@@ -1122,7 +1124,8 @@ class PlayerActivity : ComponentActivity() {
     }
 
     /** A translated subtitle into the engine, selected; nothing on the server. */
-    private fun showMachine(srt: String, from: String, lang: String) {
+    private fun showMachine(out: SubPilot.Outcome.Machine, lang: String) {
+        val srt = out.srt
         val eng = engine ?: return
         val dir = java.io.File(cacheDir, "mt").apply { mkdirs(); listFiles()?.forEach { it.delete() } }
         val f = java.io.File(dir, "mt-${System.currentTimeMillis()}.srt").apply { writeText(srt) }
@@ -1133,7 +1136,8 @@ class PlayerActivity : ComponentActivity() {
         eng.addSubtitle(url, select = true, codec = "srt", keep = keep + url)
         refreshTracks()
         ui.syncBlue.value = true
-        syncNotice(getString(R.string.mt_done, from))
+        if (out.checked) syncNotice(getString(R.string.mt_done, out.from))
+        else syncNotice(getString(R.string.mt_unchecked, out.from), warn = true)
     }
 
     /** The menu's "Machine translation from English" in the open list's language. */
@@ -1748,6 +1752,8 @@ class PlayerUi {
     val syncDone = mutableStateOf(false)
     /** The ring shows machine translation (blue). */
     val syncBlue = mutableStateOf(false)
+    /** Done, but nothing could confirm it (yellow): machine translation of unchecked English. */
+    val syncWarn = mutableStateOf(false)
     val title = mutableStateOf("")
     val timeMs = mutableStateOf(0L)
     val durationMs = mutableStateOf(0L)
