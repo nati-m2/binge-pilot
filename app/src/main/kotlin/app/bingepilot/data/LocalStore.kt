@@ -34,6 +34,11 @@ class LocalStore(filesDir: File, cacheDir: File, private val limitMb: () -> Int)
 
     fun delete(kind: String, key: String) { runCatching { file(kind, key).delete() } }
 
+    fun has(kind: String, key: String) = file(kind, key).exists()
+
+    /** Every file of one kind. */
+    fun deleteKind(kind: String) { runCatching { File(root, kind).deleteRecursively() } }
+
     fun sizeBytes(): Long = root.walkBottomUp().filter { it.isFile }.sumOf { it.length() }
 
     fun clear() { root.deleteRecursively() }

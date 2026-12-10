@@ -118,7 +118,6 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("autoNext", true)
         set(v) = sp.edit().putBoolean("autoNext", v).apply()
 
-    /** No subtitle in [subLang] when playback starts: download the best match in it (none, nothing). */
     /** Player options: the stats panel stays on screen (for odd files). */
     var statsOverlay: Boolean
         get() = sp.getBoolean("statsOverlay", false)
@@ -129,12 +128,6 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("autoDownloadSub", false)
         set(v) = sp.edit().putBoolean("autoDownloadSub", v).apply()
 
-    /** After a subtitle download, check its timing against the file's own subtitle and sync it if it is off. */
-    /**
-     * Smart sync: at the start of playback and after each download, a subtitle file is synced by itself:
-     * to the text subtitle inside the video, else to the recommended English one. Replaces "check after a
-     * download" and "sync to English automatically" (2026-12-10); the old "off" of the first is kept.
-     */
     /** Subtitle results whose name says another show or episode: "hide" (default) or "dim" (grey, at the end). */
     var otherSubs: String
         get() = sp.getString("otherSubs", "hide") ?: "hide"
@@ -145,6 +138,11 @@ class Prefs(context: Context) {
         get() = sp.getInt("storeLimitMb", 20)
         set(v) = sp.edit().putInt("storeLimitMb", v).apply()
 
+    /**
+     * Smart sync: at the start of playback and after each download, a subtitle file is synced by itself:
+     * to the text subtitle inside the video, else to the recommended English one. Replaces "check after a
+     * download" and "sync to English automatically" (2026-12-10); the old "off" of the first is kept.
+     */
     var smartSync: Boolean
         get() = sp.getBoolean("smartSync", sp.getBoolean("syncAfterDownload", true))
         set(v) = sp.edit().putBoolean("smartSync", v).apply()
@@ -211,6 +209,15 @@ class Prefs(context: Context) {
     var profileName: String?
         get() = sp.getString("profileName", null)
         set(v) = sp.edit().putString("profileName", v).apply()
+
+    /** Shows and seasons played with subtitles off (per server; the server's own choice is left alone). */
+    fun subsOff(id: String?): Boolean = id != null && "$serverId:$id" in (sp.getStringSet("subsOff", null) ?: emptySet())
+
+    fun setSubsOff(id: String, off: Boolean) {
+        val all = (sp.getStringSet("subsOff", null) ?: emptySet()).toMutableSet()
+        if (off) all += "$serverId:$id" else all -= "$serverId:$id"
+        sp.edit().putStringSet("subsOff", all).apply()
+    }
 
     /** Debug test hook (docs/TESTPLAN.md): sets a stored value by its key, typed like the value already there. */
     fun debugSet(key: String, value: String) {

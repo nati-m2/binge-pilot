@@ -16,6 +16,10 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.window.Dialog
 import androidx.tv.material3.*
 import app.bingepilot.LocalContextApp
@@ -61,6 +65,13 @@ fun ContextMenu(item: Item, onDismiss: () -> Unit, onChanged: () -> Unit) {
             if (app.watchlist.contains(item)) add(MenuItem(R.string.watchlist_remove) { app.watchlist.toggle(item); onChanged() })
             else add(MenuItem(R.string.watchlist_add) { app.watchlist.toggle(item); onChanged() })
         }
+        // Subtitles off for a whole show or season (the player starts its episodes with none)
+        val season = when (item.type) { ItemType.Season -> item.id; ItemType.Episode -> item.parentId; else -> null }
+        val show = when (item.type) { ItemType.Show -> item.id; ItemType.Season -> item.parentId; ItemType.Episode -> item.showId; else -> null }
+        season?.let { id -> val off = app.prefs.subsOff(id)
+            add(MenuItem(if (off) R.string.subs_on_season else R.string.subs_off_season) { app.prefs.setSubsOff(id, !off) }) }
+        show?.let { id -> val off = app.prefs.subsOff(id)
+            add(MenuItem(if (off) R.string.subs_on_show else R.string.subs_off_show) { app.prefs.setSubsOff(id, !off) }) }
         val showKey = if (item.type == ItemType.Episode) item.showId else if (item.type == ItemType.Season) item.parentId else null
         showKey?.let { add(MenuItem(R.string.menu_go_show) { nav.push(Screen.Show(it)) }) }
         item.libraryId?.let { id ->
@@ -85,12 +96,15 @@ fun ContextMenu(item: Item, onDismiss: () -> Unit, onChanged: () -> Unit) {
                     e.type == KeyEventType.KeyDown && e.nativeKeyEvent.repeatCount == 0 -> { armed = true; false }
                     else -> true
                 }
-            }.width(420.dp).clip(RoundedCornerShape(10.dp)).background(Pal.Surface).padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            // Compact, and scrolls when long: it used to fill the screen (user, 2026-12-11)
+            }.width(320.dp).heightIn(max = 460.dp).clip(RoundedCornerShape(10.dp)).background(Pal.Surface)
+                .verticalScroll(rememberScrollState()).padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(0.dp),
         ) {
-            Text(cardTitle(item), style = Type.H2, maxLines = 1)
-            cardSubtitle(item)?.let { Text(it, style = Type.Meta, maxLines = 1) }
-            Spacer(Modifier.height(8.dp))
+            Text(cardTitle(item), style = Type.Body.copy(fontSize = 15.sp, fontWeight = FontWeight.Bold), maxLines = 1,
+                modifier = Modifier.padding(horizontal = 10.dp))
+            cardSubtitle(item)?.let { Text(it, style = Type.Meta.copy(fontSize = 12.sp), maxLines = 1, modifier = Modifier.padding(horizontal = 10.dp)) }
+            Spacer(Modifier.height(6.dp))
             if (!confirmDelete) items.forEachIndexed { i, mi ->
                 MenuRow(stringResource(mi.label), mi.danger, if (i == 0) Modifier.focusRequester(first) else Modifier) {
                     scope.launch {
@@ -129,6 +143,6 @@ private fun MenuRow(text: String, danger: Boolean, modifier: Modifier = Modifier
         ),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
     ) {
-        Text(text, Modifier.padding(horizontal = 14.dp, vertical = 10.dp), style = Type.Body.copy(color = Color.Unspecified))
+        Text(text, Modifier.padding(horizontal = 10.dp, vertical = 6.dp), style = Type.Body.copy(fontSize = 14.sp, lineHeight = 18.sp, color = Color.Unspecified))
     }
 }

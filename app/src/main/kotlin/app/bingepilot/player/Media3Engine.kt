@@ -88,6 +88,8 @@ class Media3Engine(
     // is instant both ways and playback never stops. Null: Media3 draws (embedded tracks).
     private class Timed(val startUs: Long, val endUs: Long, val cues: List<Cue>)
     private var manualId: String? = null
+    /** A side file just added with select: chosen by override once Media3 lists it (a default embedded track would win). */
+    private var wantSide: String? = null
     private var manual: List<Timed>? = null
     private var shown: List<Timed> = emptyList()
     private var scale = 1.0
@@ -235,6 +237,11 @@ class Media3Engine(
                 for (i in 0 until g.length) g.getTrackFormat(i).let { f -> Log.d(TAG, "audio track group=${g.mediaTrackGroup.id} id=${f.id} " +
                     "${f.sampleMimeType} lang=${f.language} ch=${f.channelCount} support=${g.getTrackSupport(i)} selected=${g.isTrackSelected(i)}") }
             }
+            if (BuildConfig.DEBUG) tracks.groups.filter { it.type == C.TRACK_TYPE_TEXT }.forEach { g ->
+                for (i in 0 until g.length) g.getTrackFormat(i).let { f -> Log.d(TAG, "text track id=${f.id} ${f.sampleMimeType} " +
+                    "lang=${f.language} flags=${f.selectionFlags} support=${g.getTrackSupport(i)} selected=${g.isTrackSelected(i)}") }
+            }
+            if (pickSide(tracks)) return
             followTextTrack(tracks)
         }
         override fun onIsPlayingChanged(isPlaying: Boolean) { if (isPlaying) onEvent(EngineEvent.Playing) }
@@ -260,7 +267,7 @@ class Media3Engine(
     override fun open(source: StreamSource, startMs: Long, durationMs: Long) {
         val p = player ?: return
         knownLength = durationMs
-        sideSubs.clear(); sideFiles.clear()
+        sideSubs.clear(); sideFiles.clear(); wantSide = null
         manualId = null; manual = null; main.removeCallbacks(manualTick)
         http.setDefaultRequestProperties(source.headers)
         val b = MediaItem.Builder().setUri(Uri.parse(source.url))
@@ -297,6 +304,8 @@ class Media3Engine(
 
     private fun select(type: Int, id: Int) {
         val p = player ?: return
+        // The user's choice beats a side file still loading
+        if (type == C.TRACK_TYPE_TEXT) wantSide = null
         val b = p.trackSelectionParameters.buildUpon()
         val pick = tracksOf(type).getOrNull(id)
         if (pick == null) b.setTrackTypeDisabled(type, true)
@@ -334,6 +343,7 @@ class Media3Engine(
         // An override or "off" from an earlier choice would beat the new track's default flag
         if (select) p.trackSelectionParameters = p.trackSelectionParameters.buildUpon()
             .clearOverridesOfType(C.TRACK_TYPE_TEXT).setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false).build()
+        wantSide = if (select) id else null
         val at = p.currentPosition
         p.setMediaItem(it, at)
         p.prepare()
@@ -370,10 +380,28 @@ class Media3Engine(
         }.sortedBy { it.startUs }
     }
     override val selectedSubtitleUrl get() = manualId?.let { sideFiles[it]?.first }
+    override fun subtitleUrl(id: Int): String? = tracksOf(C.TRACK_TYPE_TEXT).getOrNull(id)?.let { (g, t) ->
+        g.getTrackFormat(t).id?.let { Regex("side:[0-9]+").find(it)?.value }?.let { sideFiles[it]?.first }
+    }
 
     override fun setSubtitleScale(ratio: Double) {
         if (manualId == null) return
         scale = ratio; renderManual()
+    }
+
+    /** True when the wanted side file was just selected (tracks change again with it). */
+    private fun pickSide(tracks: Tracks): Boolean {
+        val want = wantSide ?: return false
+        val p = player ?: return false
+        val g = tracks.groups.filter { it.type == C.TRACK_TYPE_TEXT }.firstOrNull { g ->
+            (0 until g.length).any { g.getTrackFormat(it).id?.let { id -> Regex("side:[0-9]+").find(id)?.value } == want }
+        } ?: return false
+        wantSide = null
+        val i = (0 until g.length).first { g.getTrackFormat(it).id?.let { id -> Regex("side:[0-9]+").find(id)?.value } == want }
+        if (g.isTrackSelected(i)) return false
+        p.trackSelectionParameters = p.trackSelectionParameters.buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
+            .setOverrideForType(TrackSelectionOverride(g.mediaTrackGroup, i)).build()
+        return true
     }
 
     /** Selected text track changed: draw a side-loaded file ourselves, leave embedded ones to Media3. */

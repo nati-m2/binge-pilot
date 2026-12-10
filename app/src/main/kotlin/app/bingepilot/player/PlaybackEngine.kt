@@ -55,6 +55,8 @@ interface PlaybackEngine {
     fun setSubtitleSections(breaks: List<Pair<Long, Long>>?): Boolean = false
     /** URL of the side-loaded subtitle on screen, when the engine knows it. */
     val selectedSubtitleUrl: String? get() = null
+    /** The file behind subtitle track [id] (one added with [addSubtitle]); null: a track inside the video. */
+    fun subtitleUrl(id: Int): String? = null
     /** Subtitle line at `start * ratio + delay`. Ignored when [canScaleSubtitles] is false. */
     fun setSubtitleScale(ratio: Double) {}
 

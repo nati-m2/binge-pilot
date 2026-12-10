@@ -367,6 +367,23 @@ class PlayerActivity : ComponentActivity() {
     private fun pairs(server: List<Track>, engine: List<EngineTrack>): List<Pair<Track, EngineTrack>> =
         TrackMatcher.match(server, engine.map { it.info }).map { (s, e) -> server[s] to engine[e] }
 
+    /** The server's file behind a side-loaded subtitle, by its URL (a synced copy: the file it was made from). */
+    private fun serverFileFor(url: String?): Track? {
+        val u = (if (url != null && "/synced/" in url) shiftedFrom else url)?.substringBefore('?') ?: return null
+        return part?.subtitles?.firstOrNull { it.external && server.subtitleUrl(it)?.substringBefore('?') == u }
+    }
+
+    /**
+     * server subtitle -> engine track: files by their URL (Media3 knows no language for them, so pairing by
+     * order named them wrong, or "X-MEDIA3-CUES"), tracks inside the video by language and codec.
+     */
+    private fun subPairs(): List<Pair<Track, EngineTrack>> {
+        val eng = engine ?: return emptyList(); val p = part ?: return emptyList()
+        val all = eng.subtitleTracks
+        val files = all.mapNotNull { e -> eng.subtitleUrl(e.id)?.let { serverFileFor(it) }?.let { it to e } }
+        return files + pairs(p.subtitles.filter { !it.external }, all.filter { eng.subtitleUrl(it.id) == null })
+    }
+
     /** Select the server's chosen tracks in the engine. */
     private fun applyServerTracks() {
         val eng = engine ?: return
@@ -376,16 +393,21 @@ class PlayerActivity : ComponentActivity() {
         audio.firstOrNull { it.first.selected }?.let { eng.selectAudio(it.second.id) }
         val subs = serverSubs(p)
         val chosen = subs.firstOrNull { it.selected }
+        // Subtitles off for this show or season (its menu): none, and nothing automatic; the server is left alone
+        if (item?.let { subsMuted(it) } == true) { eng.selectSubtitle(PlaybackEngine.NONE); refreshTracks(); return }
         when {
             chosen == null -> eng.selectSubtitle(PlaybackEngine.NONE)
             chosen.external -> {} // added and selected by addSubtitle
-            else -> pairs(subs, eng.subtitleTracks).firstOrNull { it.first === chosen }?.let { eng.selectSubtitle(it.second.id) }
+            else -> subPairs().firstOrNull { it.first.id == chosen.id }?.let { eng.selectSubtitle(it.second.id) }
         }
         autoDownloadSub(p)
         smartSyncStart()
     }
 
     private var autoEnTried: String? = null
+
+    /** Turned off for [m]'s show or season in its menu. */
+    private fun subsMuted(m: Item) = m.type == ItemType.Episode && (app.prefs.subsOff(m.showId) || app.prefs.subsOff(m.parentId))
 
     /**
      * Smart sync ([app.bingepilot.data.Prefs.smartSync]) at the start: a subtitle file on screen is synced to
@@ -399,7 +421,7 @@ class PlayerActivity : ComponentActivity() {
         lifecycleScope.launch {
             delay(3000) // the engine loads its subtitle file first
             // A download running (automatic download) syncs when it ends
-            if (item?.id != m.id || subBusy || engine?.canDelaySubtitles != true) return@launch
+            if (item?.id != m.id || subBusy || pilotBusy || engine?.canDelaySubtitles != true) return@launch
             val url = currentSubUrl() ?: return@launch
             restoreManualDelay() // last time's fine tuning for this subtitle file
             // A machine translation has its English's times: checked already, or nothing to check it by
@@ -409,9 +431,9 @@ class PlayerActivity : ComponentActivity() {
     }
 
     /** The subtitle file [url]: to the one inside the video, else to English; one already in time stays. */
-    private fun smartSync(url: String) {
-        if (syncRefs().isNotEmpty()) autoSync(check = true, fileUrl = url)
-        else if (server.features.subtitleSearch) syncToEnglish(null, fileUrl = url, auto = true)
+    private fun smartSync(url: String, done: ((Boolean) -> Unit)? = null) {
+        if (syncRefs().isNotEmpty()) autoSync(check = true, fileUrl = url, done = done)
+        else if (server.features.subtitleSearch) syncToEnglish(null, fileUrl = url, auto = true, done = done)
     }
 
     private var autoSubTried: String? = null
@@ -427,20 +449,52 @@ class PlayerActivity : ComponentActivity() {
         autoSubTried = m.id
         val lang = app.prefs.subLang
         val want = TrackMatcher.language(lang)
-        if (p.subtitles.any { TrackMatcher.language(it.languageCode ?: it.language) == want }) return
+        // A subtitle inside the file in this language (aiSubPilot embeds its own) beats a kept translation,
+        // which is dropped; it is selected if nothing in the language is on (user's call, 2026-12-10)
+        insideSub(p, lang)?.let { t ->
+            pilot.dropMachine(m, lang)
+            if (pilotState() is PilotState.Missing) subPairs().firstOrNull { it.first.id == t.id }?.let { engine?.selectSubtitle(it.second.id); refreshTracks() }
+            return
+        }
+        // A translation kept for this item was chosen over a download on the server: it shows at once.
+        // An old one still looks for a human subtitle (upgrade), which replaces it only if one fits.
+        pilot.savedMachine(m, lang)?.let { saved ->
+            showMachine(saved.outcome(), lang)
+            if (System.currentTimeMillis() - saved.at >= 6 * 3_600_000L) runPilot(lang, human = true, quiet = true, upgrade = true)
+            return
+        }
+        // A download of another show or episode (its name says so) is no subtitle in this language
+        if (p.subtitles.any { TrackMatcher.language(it.languageCode ?: it.language) == want && !otherTitle(m, it) }) return
+        // This item's preparation (from the previous episode) may still run: two chains on one item undo each other
+        val pending = prefetchJob?.takeIf { it.isActive && prefetched == m.id }
+        if (pending == null) { autoDownloadNow(m, lang); return }
+        lifecycleScope.launch {
+            pending.join()
+            if (item?.id != m.id) return@launch
+            val fresh = attempt { server.item(m.id) }
+            if (item?.id != m.id) return@launch
+            // It found a human subtitle and left it selected on the server: show that one
+            if (fresh?.version?.subtitles.orEmpty().any { TrackMatcher.language(it.languageCode ?: it.language) == want }) {
+                reloadServerSubtitle(); return@launch
+            }
+            autoDownloadNow(m, lang)
+        }
+    }
+
+    /** A downloaded subtitle whose release name belongs to another show or episode ([SubMatch]). */
+    private fun otherTitle(m: Item, t: Track): Boolean {
+        if (!t.temporary) return false
+        val ep = m.type == ItemType.Episode
+        val title = if (ep) m.showTitle else m.title
+        return listOfNotNull(t.title, t.label).any { n ->
+            SubMatch.fit(n, title, if (ep) m.parentIndex else null, if (ep) m.index else null) == SubMatch.Fit.Other
+        }
+    }
+
+    private fun autoDownloadNow(m: Item, lang: String) {
         val saved = pilot.savedMachine(m, lang)
         if (saved != null && System.currentTimeMillis() - saved.at < 6 * 3_600_000L) { showMachine(saved.outcome(), lang); return }
         runPilot(lang, human = true, quiet = true)
-    }
-
-    /** Whether a release name mentions the movie or show (a word of 3+ letters, or digits, from its title). */
-    private fun sameTitle(m: Item, release: String): Boolean {
-        val title = (if (m.type == ItemType.Episode) m.showTitle else m.title) ?: return true
-        fun words(t: String) = t.lowercase().split(Regex("[^\\p{L}\\p{N}]+")).filter { it.length >= 3 || it.any(Char::isDigit) }
-        val want = words(title).filter { it !in setOf("the", "and", "you", "are", "me") }.ifEmpty { words(title) }
-        if (want.isEmpty()) return true
-        val have = words(release).toSet()
-        return want.any { it in have }
     }
 
     /** Track lists for the side panel: server names when they line up with the engine's tracks. */
@@ -452,19 +506,14 @@ class PlayerActivity : ComponentActivity() {
         ui.audioTracks.value = engAudio.map { t -> t.id to (audioNames[t.id] ?: t.name) }
         ui.audioId.value = eng.audioTrack
         val real = eng.subtitleTracks
-        val matched = p?.let { pairs(serverSubs(it), real) }.orEmpty()
-        val subNames = matched.associate { (s, e) -> e.id to streamLabel(s) }.toMutableMap()
-        // Our translated file has no server track: name it before the rest pair up
-        if (mtUrl != null && eng.selectedSubtitleUrl == mtUrl) subNames[eng.subtitleTrack] = getString(R.string.mt_track, SubLangs.name(mtLang))
-        // Side-loaded files reach Media3 as "x-media3-cues" with no language: the rest pair up in order
-        // (both lists are embedded first, then the server's files)
-        // The selected side file is known by its URL: name it from that server file, not by order
-        // (Leverage S1E3: a downloaded Hebrew file was named "English (SRT)" after an embedded track Media3 does not list)
-        val selUrl = eng.selectedSubtitleUrl?.substringBefore('?')
-        val bySel = p?.subtitles?.firstOrNull { it.external && server.subtitleUrl(it)?.substringBefore('?') == selUrl && selUrl != null }
-        if (bySel != null && eng.subtitleTrack !in subNames) subNames[eng.subtitleTrack] = streamLabel(bySel)
-        val freeServer = p?.let { serverSubs(it) }.orEmpty().filter { s -> matched.none { it.first.id == s.id } && s.id != bySel?.id }
-        real.filter { it.id !in subNames }.zip(freeServer).forEach { (e, s) -> subNames[e.id] = streamLabel(s) }
+        val subNames = subPairs().associate { (s, e) -> e.id to streamLabel(s) }.toMutableMap()
+        for (t in real) {
+            val u = eng.subtitleUrl(t.id) ?: continue
+            // The language name isolated: the line's direction follows the UI's words, not it
+            if (u == mtUrl) subNames[t.id] = getString(R.string.mt_track, "\u2068" + SubLangs.name(mtLang) + "\u2069")
+            // A file the server no longer lists (a replaced download): not its MIME type as a name
+            if (t.id !in subNames) subNames[t.id] = getString(R.string.sub_file)
+        }
         ui.subTracks.value = listOf(PlaybackEngine.NONE to getString(R.string.player_subs_off)) + real.map { t ->
             t.id to (subNames[t.id] ?: t.name)
         }
@@ -484,6 +533,7 @@ class PlayerActivity : ComponentActivity() {
 
     private fun selectSub(id: Int) {
         val eng = engine ?: return
+        if (pilotBusy) ui.toast(getString(R.string.pilot_stopped))
         stopSync() // its offsets belong to the subtitle on screen now
         ui.syncBreaks.value = null; shiftedFrom = null
         eng.selectSubtitle(id)
@@ -493,7 +543,7 @@ class PlayerActivity : ComponentActivity() {
         // Saving another choice would make the server delete a downloaded subtitle: it stays the remembered one
         if (p.subtitles.any { it.selected && it.temporary }) return
         val s = if (id == PlaybackEngine.NONE) null
-            else pairs(serverSubs(p), eng.subtitleTracks).firstOrNull { it.second.id == id }?.first ?: return
+            else subPairs().firstOrNull { it.second.id == id }?.first ?: return
         lifecycleScope.launch { attempt { server.rememberSubtitle(p, s) } }
     }
 
@@ -519,9 +569,13 @@ class PlayerActivity : ComponentActivity() {
 
     // ---- Side panels: rows built here, highlight index moved by the remote ----
 
+    /** "Reset all subtitle data" was pressed once: the next press does it. */
+    private var resetArmed = false
+
+    /** The options window (↑ or the Tracks button): audio, subtitles and their local data, then one row per option. */
     private fun buildTracksPanel() {
         refreshTracks()
-        ui.panelTitle.value = getString(R.string.audio_and_subs)
+        ui.panelTitle.value = getString(R.string.audio_and_options)
         ui.panelItems.value = buildList {
             add(PanelItem.Header(getString(R.string.audio)))
             ui.audioTracks.value.forEach { (id, name) ->
@@ -529,39 +583,58 @@ class PlayerActivity : ComponentActivity() {
             }
             if (ui.routeLabel.value.isNotEmpty()) add(PanelItem.Note(ui.routeLabel.value))
             add(PanelItem.Header(getString(R.string.subtitles)))
-            ui.subTracks.value.forEach { (id, name) ->
-                add(PanelItem.Choice(name, ui.subId.value == id) { selectSub(id); buildTracksPanel() })
+            if (engine?.canDelaySubtitles == true) add(PanelItem.Choice(getString(R.string.sub_delay), false,
+                delayText(ui.subTotalMs())) { openDelay() })
+            item?.let { m ->
+                val has = pilot.hasLocal(m)
+                add(PanelItem.Choice(getString(R.string.sub_forget), false,
+                    getString(if (has) R.string.sub_forget_has else R.string.sub_forget_none)) {
+                    if (has) { pilot.forget(m); ui.toast(getString(R.string.sub_forget_done)) }
+                    buildTracksPanel()
+                })
             }
+            // Everything, every episode: a second press within a few seconds confirms
+            add(PanelItem.Choice(getString(R.string.sub_reset), false,
+                getString(if (resetArmed) R.string.sub_reset_confirm else R.string.sub_reset_detail)) {
+                if (!resetArmed) {
+                    resetArmed = true
+                    lifecycleScope.launch { delay(5000); if (resetArmed) { resetArmed = false; if (ui.panel.value == "tracks") buildTracksPanel() } }
+                } else {
+                    resetArmed = false
+                    pilot.forgetAll(); checkedSubs.clear()
+                    // Files the engine still has stay: a missing side file turns all subtitles off at its next reload
+                    val inUse = engine?.let { e -> e.subtitleTracks.mapNotNull { e.subtitleUrl(it.id) } }.orEmpty()
+                        .plus(listOfNotNull(mtUrl)).mapNotNull { android.net.Uri.parse(it).path }.toSet()
+                    listOf("mt", "synced").forEach { java.io.File(cacheDir, it).listFiles()?.filter { f -> f.path !in inUse }?.forEach { f -> f.delete() } }
+                    ui.toast(getString(R.string.sub_reset_done))
+                }
+                buildTracksPanel()
+            })
+            add(PanelItem.Header(getString(R.string.player_options)))
             // Sleep timer and night mode only when turned on in Settings > Player
             if (app.prefs.sleepTimerOption) {
-                add(PanelItem.Header(getString(R.string.sleep_timer)))
-                listOf(0, 15, 30, 60, 90, SLEEP_END).forEach { min ->
-                    val label = when (min) {
-                        0 -> getString(R.string.off)
-                        SLEEP_END -> getString(R.string.sleep_end_item)
-                        else -> getString(R.string.minutes_n, min)
-                    }
-                    val left = if (min == sleepMinutes && min > 0) getString(R.string.sleep_left, ((sleepAt - System.currentTimeMillis()) / 60_000 + 1).toInt()) else null
-                    add(PanelItem.Choice(label, min == sleepMinutes, left) { setSleep(min); buildTracksPanel() })
+                val value = when (sleepMinutes) {
+                    0 -> getString(R.string.off)
+                    SLEEP_END -> getString(R.string.sleep_end_item)
+                    else -> getString(R.string.minutes_n, sleepMinutes) + " · " +
+                        getString(R.string.sleep_left, ((sleepAt - System.currentTimeMillis()) / 60_000 + 1).toInt())
                 }
+                add(PanelItem.Choice(getString(R.string.sleep_timer), false, value) {
+                    val steps = listOf(0, 15, 30, 60, 90, SLEEP_END)
+                    setSleep(steps[(steps.indexOf(sleepMinutes) + 1) % steps.size]); buildTracksPanel()
+                })
             }
             if (app.prefs.nightOption) {
-                add(PanelItem.Header(getString(R.string.night_mode)))
-                listOf(true to R.string.on, false to R.string.off).forEach { (on, label) ->
-                    add(PanelItem.Choice(getString(label), app.prefs.nightMode == on) {
-                        app.prefs.nightMode = on
-                        engine?.setNightMode(nightOn())
-                        buildTracksPanel()
-                    })
-                }
-                if (route != AudioRoute.DecodePcm || engine?.setNightMode(nightOn()) != true)
-                    add(PanelItem.Note(getString(R.string.night_mode_passthrough)))
+                val works = route == AudioRoute.DecodePcm
+                add(PanelItem.Choice(getString(R.string.night_mode), false,
+                    if (!works) getString(R.string.night_mode_short) else getString(if (app.prefs.nightMode) R.string.on else R.string.off)) {
+                    if (works) { app.prefs.nightMode = !app.prefs.nightMode; engine?.setNightMode(nightOn()); buildTracksPanel() }
+                })
             }
             // Stats on screen all the time (file, decoders, CPU, memory): for files that play oddly
-            add(PanelItem.Header(getString(R.string.stats_overlay)))
-            for (on in listOf(true, false)) add(PanelItem.Choice(getString(if (on) R.string.on else R.string.off), app.prefs.statsOverlay == on) {
-                app.prefs.statsOverlay = on
-                if (on) startStats() else stopStats()
+            add(PanelItem.Choice(getString(R.string.stats_overlay), false, getString(if (app.prefs.statsOverlay) R.string.on else R.string.off)) {
+                app.prefs.statsOverlay = !app.prefs.statsOverlay
+                if (app.prefs.statsOverlay) startStats() else stopStats()
                 buildTracksPanel()
             })
         }
@@ -588,38 +661,94 @@ class PlayerActivity : ComponentActivity() {
         }
     }
 
-    // ---- Subtitles button (PM4K style): a small menu above the button ----
+    // ---- Subtitles button: opens the subtitles window (SubPilot, off, tracks, downloads). Delay and local data are in the options (↑) ----
 
-    private fun openSubMenu() {
+    private fun openSubs() {
         hideJob?.cancel()
-        refreshTracks()
-        ui.panelTitle.value = ""
-        ui.panelItems.value = buildList {
-            if (server.features.subtitleSearch) add(PanelItem.Choice(getString(R.string.subs_download), false) { openSubSearch(app.prefs.subLang) })
-            if (engine?.canDelaySubtitles == true) {
-                add(PanelItem.Choice(getString(R.string.sub_delay), false) { openDelay() })
-                // Only with a subtitle inside the file to sync against (user's call, 2026-12-09)
-                if (syncRefs().isNotEmpty()) add(PanelItem.Choice(getString(R.string.sync_auto), false) { autoSync() })
-                // None inside the file: time it by a downloaded English subtitle
-                else if (server.features.subtitleSearch) add(PanelItem.Choice(getString(R.string.sync_en), false) { openEnSync() })
-            }
-            add(PanelItem.Choice(getString(R.string.subs_prev), false) { cycleSub(-1) })
-            add(PanelItem.Choice(getString(R.string.subs_next), false) { cycleSub(1) })
-            add(PanelItem.Choice(getString(R.string.subs_disable), false) { selectSub(PlaybackEngine.NONE); ui.toast(getString(R.string.subs_off_toast)) })
-        }
-        if (ui.panel.value != "submenu") ui.panelIndex.value = 0
-        ui.panel.value = "submenu"
+        pickBaseFor = null
+        openSubSearch(app.prefs.subLang)
     }
 
-    /** Previous / next subtitle track (wraps around), with its name as a notice; the menu stays open. */
-    private fun cycleSub(d: Int) {
-        refreshTracks()
-        val list = ui.subTracks.value.filter { it.first != PlaybackEngine.NONE }
-        if (list.isEmpty()) { ui.toast(getString(R.string.subs_none)); return }
-        val i = list.indexOfFirst { it.first == ui.subId.value }
-        val next = if (i < 0) (if (d > 0) list.first() else list.last()) else list[(i + d + list.size) % list.size]
-        selectSub(next.first)
-        ui.toast(next.second)
+    // ---- SubPilot: one button that does what is missing for a good subtitle in the subtitle language ----
+
+    private sealed interface PilotState {
+        data object Busy : PilotState
+        /** Nothing in the language on screen; [inside]: one in the file to switch to. */
+        data class Missing(val inside: Track?) : PilotState
+        data object Machine : PilotState
+        /** A file in the language, not yet checked against the film. */
+        data class Unchecked(val url: String) : PilotState
+        data class Good(val name: String) : PilotState
+    }
+
+    /** Files whose timing was checked against the film (auto sync, English sync, a checked human one). */
+    private val checkedSubs = mutableSetOf<String>()
+
+    /** A subtitle inside the file in [lang], not signs only (aiSubPilot embeds its own as one). */
+    private fun insideSub(p: MediaVersion, lang: String): Track? = TrackMatcher.language(lang).let { want ->
+        p.subtitles.firstOrNull { !it.external && !signsOnly(it) && TrackMatcher.language(it.languageCode ?: it.language) == want }
+    }
+
+    /** Forced, or named as signs/songs only: not a subtitle to watch by. */
+    private fun signsOnly(t: Track) = t.forced || listOfNotNull(t.title, t.label).any { SIGNS.containsMatchIn(it) }
+
+    private fun pilotState(): PilotState {
+        if (subBusy || pilotBusy || syncJob?.isActive == true) return PilotState.Busy
+        val m = item; val p = part; val eng = engine
+        if (m == null || p == null || eng == null) return PilotState.Missing(null)
+        val lang = app.prefs.subLang
+        val want = TrackMatcher.language(lang)
+        val id = eng.subtitleTrack
+        val url = if (id == PlaybackEngine.NONE) null else eng.subtitleUrl(id)
+        if (url != null && url == mtUrl) return PilotState.Machine
+        val t = if (id == PlaybackEngine.NONE) null else subPairs().firstOrNull { it.second.id == id }?.first
+        if (t == null || TrackMatcher.language(t.languageCode ?: t.language) != want || otherTitle(m, t)) return PilotState.Missing(insideSub(p, lang))
+        if (!t.external) return PilotState.Good(streamLabel(t))
+        val file = server.subtitleUrl(t) ?: return PilotState.Good(streamLabel(t))
+        return if (file.substringBefore('?') in checkedSubs || url?.let { "/synced/" in it } == true) PilotState.Good(streamLabel(t))
+            else PilotState.Unchecked(file)
+    }
+
+    /** What pressing SubPilot will do, under its name. */
+    private fun pilotStatus(): String {
+        val lang = SubLangs.name(app.prefs.subLang)
+        return when (val st = pilotState()) {
+            PilotState.Busy -> getString(R.string.pilot_st_busy)
+            is PilotState.Missing -> when {
+                st.inside != null -> getString(R.string.pilot_st_inside, streamLabel(st.inside))
+                item?.let { pilot.savedMachine(it, app.prefs.subLang) } != null -> getString(R.string.pilot_st_saved, lang)
+                else -> getString(R.string.pilot_st_missing, lang)
+            }
+            PilotState.Machine -> getString(R.string.pilot_st_machine)
+            is PilotState.Unchecked -> getString(R.string.pilot_st_check)
+            is PilotState.Good -> getString(R.string.pilot_st_good, st.name)
+        }
+    }
+
+    private fun pilotPress() {
+        val st = pilotState()
+        closePanel()
+        val m = item ?: return
+        val lang = app.prefs.subLang
+        when (st) {
+            // A second press stops the work; the server is put back as it ends
+            PilotState.Busy -> if (syncJob?.isActive == true) { stopSync(); ui.toast(getString(R.string.pilot_stopped)) }
+                else ui.toast(getString(R.string.pilot_st_busy))
+            is PilotState.Missing -> when {
+                st.inside != null -> subPairs().firstOrNull { it.first.id == st.inside.id }?.let {
+                    engine?.selectSubtitle(it.second.id); refreshTracks(); ui.toast(getString(R.string.pilot_st_good, streamLabel(st.inside)))
+                } ?: runPilot(lang, human = true, quiet = false, force = true)
+                else -> pilot.savedMachine(m, lang)?.let { showMachine(it.outcome(), lang) }
+                    ?: runPilot(lang, human = true, quiet = false, force = true)
+            }
+            // A translation on screen: look for a human subtitle that fits (an upgrade); none keeps it
+            PilotState.Machine -> runPilot(lang, human = true, quiet = false, force = true, upgrade = true)
+            // Checked against the film; one that does not fit the file's own subtitle is replaced
+            is PilotState.Unchecked -> smartSync(st.url) { ok ->
+                if (!ok && syncRefs().isNotEmpty()) window.decorView.post { runPilot(lang, human = true, quiet = false, force = true) }
+            }
+            is PilotState.Good -> ui.toast(getString(R.string.pilot_st_good, st.name))
+        }
     }
 
     /** Delay bar at the top; the video keeps playing under it. */
@@ -673,10 +802,9 @@ class PlayerActivity : ComponentActivity() {
      * [check]: started by itself after a download; a file already in time ([RefSync.inSync])
      * is left as it is. [fileUrl]: the file just added, before the engine reports it.
      */
-    private fun autoSync(check: Boolean = false, fileUrl: String? = null) {
+    private fun autoSync(check: Boolean = false, fileUrl: String? = null, done: ((Boolean) -> Unit)? = null) {
         if (syncJob?.isActive == true) return
         val m = item ?: return; val p = part ?: return; val eng = engine ?: return
-        if (ui.panel.value == "submenu") closePanel()
         val refs = syncRefs()
         if (refs.isEmpty()) { if (!check) syncNotice(getString(R.string.sync_failed), failed = true); return }
         val url = fileUrl ?: currentSubUrl()
@@ -721,24 +849,26 @@ class PlayerActivity : ComponentActivity() {
                 else -> getString(R.string.sync_failed)
             }, failed = offs == null)
             if (ui.panel.value == "subdelay") ui.panelItems.value = delayItems()
+            if (offs != null) checkedSubs += url.substringBefore('?')
+            done?.invoke(offs != null)
         }
     }
 
     /** The selected subtitle's file on the server (downloaded or side file); null: one inside the video. */
     private fun currentSubUrl(): String? {
-        val p = part ?: return null; val eng = engine ?: return null
+        val eng = engine ?: return null
         // The engine knows its side file; otherwise match server and engine tracks
-        return eng.selectedSubtitleUrl ?: pairs(serverSubs(p), eng.subtitleTracks)
+        return eng.selectedSubtitleUrl ?: subPairs()
             .firstOrNull { it.second.id == ui.subId.value }?.first?.takeIf { it.external }?.let { server.subtitleUrl(it) }
     }
 
     /** A subtitle file's text. The server keeps one downloaded subtitle per item: if this one was replaced
      *  meanwhile, the one it has selected now. */
     private suspend fun readSub(m: Item, url: String): String? =
-        withContext(Dispatchers.IO) { runCatching { java.net.URL(url).readText() }.getOrNull() }
+        withContext(Dispatchers.IO) { SubPilot.readUrl(url) }
             ?: attempt { server.item(m.id) }?.version?.subtitles?.firstOrNull { it.external && it.selected }
                 ?.let { server.subtitleUrl(it) }
-                ?.let { u -> withContext(Dispatchers.IO) { runCatching { java.net.URL(u).readText() }.getOrNull() } }
+                ?.let { u -> withContext(Dispatchers.IO) { SubPilot.readUrl(u) } }
 
     // ---- Sync to a downloaded English subtitle (files with no text subtitle inside; RefPick) ----
 
@@ -785,33 +915,6 @@ class PlayerActivity : ComponentActivity() {
         if (d != 0L && ui.subDelayMs.value != d) { ui.subDelayMs.value = d; eng.setSubtitleDelay(d) }
     }
 
-    /** "Sync to English": automatic first, then every English result to pick by hand. */
-    private fun openEnSync() {
-        val m = item ?: return
-        if (currentSubUrl() == null) { closePanel(); syncNotice(getString(R.string.sync_need_external), failed = true); return }
-        ui.panelTitle.value = getString(R.string.sync_en)
-        ui.panelItems.value = listOf(PanelItem.Note(getString(R.string.sub_searching)))
-        ui.panelIndex.value = 0
-        ui.panel.value = "enref"
-        lifecycleScope.launch {
-            val r = enResults ?: attempt { server.searchSubtitles(m, "en") }?.let {
-                RefPick.rank(it, part?.file, m.parentIndex, m.index) }.also { enResults = it }
-            if (item?.id != m.id || ui.panel.value != "enref") return@launch
-            val used = loadEnRef(m.id)?.first
-            ui.panelItems.value = buildList {
-                add(PanelItem.Choice(used?.let { getString(R.string.sync_en_now, it) } ?: "", false,
-                    getString(R.string.sync_en_auto)) { syncToEnglish(null) })
-                if (r.isNullOrEmpty()) add(PanelItem.Note(getString(R.string.sub_none_found)))
-                r.orEmpty().forEach { s ->
-                    val head = listOfNotNull(if (s.perfectMatch) getString(R.string.sync_en_hash) else null,
-                        getString(R.string.sub_score, s.provider ?: "", s.score), if (s.name == used) "✓" else null).joinToString(" · ")
-                    add(PanelItem.Choice(s.name, s.name == used, head) { syncToEnglish(s) })
-                }
-            }
-            ui.panelIndex.value = firstSelectable()
-        }
-    }
-
     /**
      * Times the selected subtitle by an English one downloaded for the purpose ([pick], or automatic:
      * up to [RefPick.MAX_TRIES] results; [check]: only the choice saved for this item; [auto]: that choice,
@@ -819,8 +922,9 @@ class PlayerActivity : ComponentActivity() {
      * per item, so each English download replaces the user's; it is downloaded again at the end
      * (same [SubtitleResult.sourceKey]). The engine keeps showing the text it already has.
      */
-    private fun syncToEnglish(pick: SubtitleResult?, check: Boolean = false, fileUrl: String? = null, auto: Boolean = false) {
-        if (syncJob?.isActive == true || subBusy) return
+    private fun syncToEnglish(pick: SubtitleResult?, check: Boolean = false, fileUrl: String? = null, auto: Boolean = false,
+                              done: ((Boolean) -> Unit)? = null) {
+        if (syncJob?.isActive == true || subBusy || pilotBusy) return
         val m = item ?: return; val eng = engine ?: return; val p = part ?: return
         val url = fileUrl ?: currentSubUrl() ?: run { syncNotice(getString(R.string.sync_need_external), failed = true); return }
         closePanel()
@@ -877,7 +981,7 @@ class PlayerActivity : ComponentActivity() {
                             syncStep(0.25f + 0.55f * i / cands.size)
                             val t = attempt { server.downloadSubtitle(m, c) }
                             val times = t?.let { server.subtitleUrl(it) }
-                                ?.let { u -> withContext(Dispatchers.IO) { runCatching { java.net.URL(u).readText() }.getOrNull() } }
+                                ?.let { u -> withContext(Dispatchers.IO) { SubPilot.readUrl(u) } }
                                 ?.let { RefSync.cueTimes(it) }?.takeIf { it.size >= 20 }
                             val o = times?.let { match(it) }
                             if (BuildConfig.DEBUG) android.util.Log.d("BingePilot", "en sync try ${i + 1}: ${c.name} perfect=${c.perfectMatch} " +
@@ -919,6 +1023,8 @@ class PlayerActivity : ComponentActivity() {
                 o != null -> getString(R.string.sync_en_done, delayText(ui.subTotalMs()), chosen?.first ?: "")
                 else -> getString(R.string.sync_en_none)
             }, failed = o == null || lost)
+            if (o != null) checkedSubs += url.substringBefore('?')
+            done?.invoke(o != null)
         }
     }
 
@@ -1001,6 +1107,10 @@ class PlayerActivity : ComponentActivity() {
     private var subStatus: String? = null
     private var subJob: Job? = null
     private var subBusy = false
+    /** SubPilot is running (its job is [syncJob]): the window stays usable, and a choice there stops it. */
+    private var pilotBusy = false
+    /** The English page was opened to choose what [pickBaseFor] is translated from: a download there translates at once. */
+    private var pickBaseFor: String? = null
 
     private fun openSubSearch(lang: String) {
         val m = item ?: return
@@ -1008,6 +1118,9 @@ class PlayerActivity : ComponentActivity() {
         subLang = lang; subResults = null; subStatus = getString(R.string.sub_searching)
         ui.panel.value = "subsearch"
         buildSubPanel()
+        // The subtitle on screen, else SubPilot
+        val on = engine?.subtitleTrack?.takeIf { it != PlaybackEngine.NONE } != null
+        ui.panelIndex.value = ui.panelItems.value.indexOfLast { on && it is PanelItem.Choice && it.selected }.takeIf { it >= 0 } ?: firstSelectable()
         subJob?.cancel()
         subJob = lifecycleScope.launch {
             val r = attempt { server.searchSubtitles(m, lang) }.orEmpty()
@@ -1019,29 +1132,107 @@ class PlayerActivity : ComponentActivity() {
                 shown.isEmpty() -> getString(R.string.sub_only_other, r.size)
                 else -> null
             }
+            // The rows already there (the player's own subtitles) keep their place; the highlight stays
+            val at = ui.panelIndex.value
             buildSubPanel()
-            ui.panelIndex.value = firstSelectable()
+            ui.panelIndex.value = if (selectable(at)) at else firstSelectable()
         }
     }
 
+    /** A subtitle the engine has: [src] says where it comes from (inside the file, a file on the server, this device). */
+    private class SubRow(val id: Int, val name: String, val lang: String?, val src: Int, val signs: Boolean = false)
+
+    private fun subRows(): List<SubRow> {
+        val eng = engine ?: return emptyList()
+        refreshTracks()
+        val names = ui.subTracks.value.toMap()
+        val server = subPairs().associate { (s, e) -> e.id to s }
+        // A synced copy on screen stands for the file it was made from
+        val syncedFrom = eng.subtitleUrl(eng.subtitleTrack)?.takeIf { "/synced/" in it }?.let { shiftedFrom?.substringBefore('?') }
+        return eng.subtitleTracks.mapNotNull { t ->
+            val u = eng.subtitleUrl(t.id)
+            val active = t.id == eng.subtitleTrack
+            // Older synced copies of a file: the original is listed
+            if (u != null && "/synced/" in u && !active) return@mapNotNull null
+            if (!active && syncedFrom != null && u?.substringBefore('?') == syncedFrom) return@mapNotNull null
+            val s = server[t.id]
+            val name = names[t.id] ?: t.name
+            when {
+                u != null && u == mtUrl -> SubRow(t.id, name, mtLang, R.string.src_device)
+                s != null -> SubRow(t.id, name, s.languageCode ?: s.language, if (s.external) R.string.src_server else R.string.src_inside, signsOnly(s))
+                u == null -> SubRow(t.id, name, t.info.language, R.string.src_inside, t.info.forced == true)
+                active -> SubRow(t.id, name, null, R.string.src_server)
+                else -> null // a file the server no longer has
+            }
+        }.sortedBy { it.signs }
+    }
+
+    /**
+     * The subtitles window, one page per language of [Prefs.subLangs] (‹ ›): SubPilot and Off, the subtitle on
+     * screen with ✓, the others the player has in that language (signs only last), machine translation and the
+     * English it is made from, then what can be downloaded. Where it comes from is said on each row.
+     */
     private fun buildSubPanel() {
         // Language in the title; ‹ › anywhere in the dialog changes it
         ui.panelTitle.value = getString(R.string.subs_download_title, SubLangs.name(subLang))
+        val want = TrackMatcher.language(subLang)
+        val langs = app.prefs.subLangs
+        val known = langs.map { TrackMatcher.language(it) }
+        val rows = subRows()
+        val activeId = engine?.subtitleTrack ?: PlaybackEngine.NONE
+        // The subtitle on screen: on its language's page; one in no listed language on the first page
+        val active = rows.firstOrNull { it.id == activeId }?.takeIf { r ->
+            val l = TrackMatcher.language(r.lang)
+            l == want || (subLang == langs.first() && l !in known)
+        }
         ui.panelItems.value = buildList {
             val m = item
-            // Hebrew: machine translation of an English subtitle, on the device
-            if (m != null && app.translator.supports(subLang)) add(PanelItem.Choice(getString(
-                if (pilot.savedMachine(m, subLang) != null) R.string.mt_option_saved else R.string.mt_option_detail), false,
-                getString(R.string.mt_option)) { machineTranslate() })
+            val forBase = pickBaseFor?.takeIf { want == "eng" }
+            if (m != null && subsMuted(m)) add(PanelItem.Note(getString(R.string.subs_muted_note)))
+            if (forBase != null) add(PanelItem.Note(getString(R.string.mt_base_for, SubLangs.name(forBase))))
+            // SubPilot works in the subtitle language: on its page only
+            if (server.features.subtitleSearch && forBase == null && subLang == app.prefs.subLang)
+                add(PanelItem.Choice(getString(R.string.subpilot), false, pilotStatus()) { pilotPress() })
+            add(PanelItem.Choice(getString(R.string.subs_disable), activeId == PlaybackEngine.NONE) { selectSub(PlaybackEngine.NONE); closePanel() })
+            // The ✓ row again: unchecked, subtitles off
+            active?.let { add(PanelItem.Choice(getString(it.src), true, signsName(it)) { selectSub(PlaybackEngine.NONE); closePanel() }) }
+            rows.filter { it.id != activeId && TrackMatcher.language(it.lang) == want }.forEach { r ->
+                add(PanelItem.Choice(getString(r.src), false, signsName(r)) {
+                    // Chosen by hand: a translation kept for this language no longer comes back on its own
+                    if (m != null && r.src != R.string.src_device && !r.signs) pilot.dropMachine(m, subLang)
+                    selectSub(r.id); closePanel()
+                })
+            }
+            // A language the device translates into: machine translation, and the English it is made from (› to choose)
+            if (m != null && app.translator.supports(subLang) && want != "eng") {
+                val from = pilot.englishName(m)
+                // The translation the player already has is a row above: no second one
+                if (rows.none { it.src == R.string.src_device && TrackMatcher.language(it.lang) == want }) {
+                    val note = if (pilot.savedMachine(m, subLang) != null) getString(R.string.mt_option_saved) else getString(R.string.mt_option_detail)
+                    add(PanelItem.Choice(getString(R.string.src_device) + " · " + note, false, getString(R.string.mt_option)) { machineTranslate(subLang) })
+                }
+                add(PanelItem.Choice(getString(R.string.mt_base_pick), false,
+                    from?.let { getString(R.string.mt_option_from, it) } ?: getString(R.string.mt_base_none)) {
+                    pickBaseFor = subLang
+                    openSubSearch("en")
+                })
+            }
+            val base = m?.let { pilot.englishName(it) }.takeIf { want == "eng" }
+            add(PanelItem.Header(getString(R.string.subs_online)))
+            // Plex keeps one download per item: a new one replaces it
+            part?.subtitles?.firstOrNull { it.external && it.temporary }?.let { add(PanelItem.Note(getString(R.string.sub_replaces, streamLabel(it)))) }
             subStatus?.let { add(PanelItem.Note(it)) }
             subResults?.let { rs -> if (m == null) rs.map { it to false } else SubMatch.arrange(m, rs, app.prefs.otherSubs) }
                 ?.forEach { (r, other) ->
-                    val head = listOfNotNull(getString(R.string.sub_score, r.provider ?: "", r.score),
-                        if (r.hearingImpaired) "SDH" else null, if (other) getString(R.string.sub_other_title) else null).joinToString(" · ")
+                    val head = listOfNotNull("↓ " + getString(R.string.sub_score, r.provider ?: "", r.score),
+                        if (r.hearingImpaired) "SDH" else null, if (other) getString(R.string.sub_other_title) else null,
+                        if (base != null && r.name == base) getString(R.string.en_base) else null).joinToString(" · ")
                     add(PanelItem.Choice(r.name, false, head, dim = other) { downloadSub(r) })
                 }
         }
     }
+
+    private fun signsName(r: SubRow) = if (r.signs) r.name + " · " + getString(R.string.signs_only) else r.name
 
     // ---- Subtitle autopilot and machine translation (SubPilot) ----
 
@@ -1074,27 +1265,46 @@ class PlayerActivity : ComponentActivity() {
         }
     }
 
-    /** The autopilot on the playing item in [lang]; [human] false: translation only (the menu's choice). */
-    private fun runPilot(lang: String, human: Boolean, quiet: Boolean) {
+    /**
+     * The autopilot on the playing item in [lang]; [human] false: translation only (the menu's choice).
+     * [force]: search even where the show's record says to skip. [upgrade]: a translation is on screen and
+     * only a human subtitle should replace it.
+     */
+    private fun runPilot(lang: String, human: Boolean, quiet: Boolean, force: Boolean = false, upgrade: Boolean = false) {
         val m = item ?: return; val p = part ?: return
-        if (subBusy || syncJob?.isActive == true) return
-        subBusy = true
+        if (subBusy) return
+        // Automatic runs never interrupt; the user's choice replaces what runs
+        if (quiet && (pilotBusy || syncJob?.isActive == true)) return
+        val prev = syncJob
         stopSync()
+        pilotBusy = true
         syncJob = lifecycleScope.launch {
+            // The one stopped puts the server back first: two chains on one item undo each other
+            prev?.join()
             clearSyncRing(); syncStep(0.02f)
             val started = System.currentTimeMillis()
+            // A translation is shown as soon as it is ready; putting the server back can take a while
+            var shown = false
+            val steps = pilotStep(lang)
+            val step = SubPilot.Step { s, f, i, n -> if (!shown) steps.on(s, f, i, n) }
             val out = try {
-                pilot.run(m, p, lang, pilotStep(lang), human = human)
+                pilot.run(m, p, lang, step, human = human, force = force) { o ->
+                    if (o is SubPilot.Outcome.Machine && !upgrade && item?.id == m.id && engine != null) { showMachine(o, lang); shown = true }
+                }
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
                 android.util.Log.w("BingePilot", "subtitle autopilot failed: $e"); null
             } finally {
-                subBusy = false
+                pilotBusy = false
             }
             if (BuildConfig.DEBUG) android.util.Log.d("BingePilot", "autopilot $lang: ${out?.javaClass?.simpleName} in ${System.currentTimeMillis() - started}ms")
             attempt { server.item(m.id) }?.let { fresh -> if (item?.id == m.id) { item = fresh; part = fresh.version } }
-            if (item?.id != m.id || engine == null) return@launch
+            if (item?.id != m.id || engine == null || shown) return@launch
+            // No human one: the translation on screen stays
+            if (upgrade && (out is SubPilot.Outcome.Machine || out == SubPilot.Outcome.NoHuman) && mtUrl != null && engine?.selectedSubtitleUrl == mtUrl) {
+                clearSyncRing(); if (!quiet) ui.toast(getString(R.string.pilot_keep_mt), 4000); return@launch
+            }
             applyOutcome(lang, out, quiet)
         }
     }
@@ -1111,6 +1321,7 @@ class PlayerActivity : ComponentActivity() {
                 eng.addSubtitle(url, select = true, codec = out.track.codec, keep = keep + url)
                 refreshTracks()
                 val offs = out.offsets
+                if (offs != null) checkedSubs += url.substringBefore('?')
                 if (offs != null && !RefSync.inSync(offs)) applySections(eng, out.cues, offs, out.text, url)
                 syncNotice(getString(R.string.pilot_human_ok, out.name))
                 // Nothing to check it against here: smart sync tries English, after this job
@@ -1140,13 +1351,15 @@ class PlayerActivity : ComponentActivity() {
         else syncNotice(getString(R.string.mt_unchecked, out.from), warn = true)
     }
 
-    /** The menu's "Machine translation from English" in the open list's language. */
-    private fun machineTranslate() {
+    /** Advanced > "Machine translation from English", into [lang]. */
+    private fun machineTranslate(lang: String) {
         closePanel()
-        runPilot(subLang, human = false, quiet = false)
+        runPilot(lang, human = false, quiet = false)
     }
 
     private var prefetched: String? = null
+    /** The next episode's preparation, waited for when that episode starts (autoDownloadSub). */
+    private var prefetchJob: Job? = null
 
     /** Autopilot: 4 minutes before the end, the next episode's subtitle is prepared (no player needed). */
     private fun prefetchNext(t: Long) {
@@ -1155,8 +1368,9 @@ class PlayerActivity : ComponentActivity() {
         if (!app.prefs.autoDownloadSub || !server.features.subtitleSearch || prefetched == n.id || len <= 0 ||
             t < len - 240_000 || t < 60_000) return
         prefetched = n.id
+        if (subsMuted(n)) return
         val lang = app.prefs.subLang
-        lifecycleScope.launch {
+        prefetchJob = lifecycleScope.launch {
             val fresh = attempt { server.item(n.id) } ?: return@launch
             val v = fresh.version ?: return@launch
             if (v.subtitles.any { TrackMatcher.language(it.languageCode ?: it.language) == TrackMatcher.language(lang) }) return@launch
@@ -1167,6 +1381,7 @@ class PlayerActivity : ComponentActivity() {
     }
 
     private fun stepSubLang(d: Int) {
+        pickBaseFor = null
         val all = app.prefs.subLangs
         val i = all.indexOf(subLang).coerceAtLeast(0)
         openSubSearch(all[(i + d + all.size) % all.size])
@@ -1177,10 +1392,14 @@ class PlayerActivity : ComponentActivity() {
     private fun downloadSub(r: SubtitleResult, quiet: Boolean = false) {
         val m = item ?: return
         if (subBusy) return
+        if (!quiet && pilotBusy) ui.toast(getString(R.string.pilot_stopped))
         subBusy = true
+        val prev = syncJob
         stopSync(); ui.syncBreaks.value = null; shiftedFrom = null
         if (!quiet) { subStatus = getString(R.string.sub_downloading); buildSubPanel() }
         lifecycleScope.launch {
+            // A stopped SubPilot puts the server back first; after that the download is ours
+            prev?.join()
             val t = attempt { server.downloadSubtitle(m, r) }
             subBusy = false
             val eng = engine
@@ -1196,6 +1415,19 @@ class PlayerActivity : ComponentActivity() {
             url?.let { eng.addSubtitle(it, select = true, codec = t.codec, keep = keep + it) }
             if (!quiet && ui.panel.value == "subsearch") closePanel()
             refreshTracks()
+            // Picked by hand: a translation kept for this language no longer comes back on its own
+            if (!quiet) pilot.dropMachine(m, subLang)
+            // English picked by hand: what translations are made from from now on (the user's fix for a wrong pick)
+            val target = pickBaseFor.also { pickBaseFor = null }
+            if (!quiet && TrackMatcher.language(subLang) == "eng" && url != null) {
+                val text = withContext(Dispatchers.IO) { SubPilot.readUrl(url) }
+                val v = part
+                if (text != null && v != null && RefSync.cueTimes(text).size >= 20) {
+                    if (!pilot.useEnglish(m, v, r.name, text)) ui.toast(getString(R.string.en_base_bad, r.name), 5000)
+                    else if (target != null && item?.id == m.id) { runPilot(target, human = false, quiet = false); return@launch }
+                    else ui.toast(getString(R.string.en_base_set, r.name), 4000)
+                }
+            }
             // Setting: check the new file against the built-in subtitle; it is synced only if it is off
             // Smart sync: the new file is checked and synced if it is off
             if (url != null && app.prefs.smartSync && eng.canDelaySubtitles) smartSync(url)
@@ -1248,7 +1480,7 @@ class PlayerActivity : ComponentActivity() {
         ui.panel.value = null
         ui.focus.value = Focus.Button(when (was) {
             "episodes" -> Btn.Episodes
-            "submenu", "subsearch", "subdelay", "enref" -> Btn.Subs
+            "subsearch" -> Btn.Subs
             else -> Btn.Tracks
         })
         showOverlay(keepFocus = true)
@@ -1273,7 +1505,7 @@ class PlayerActivity : ComponentActivity() {
         Btn.Stop -> leave()
         Btn.Next -> next()
         Btn.Episodes -> openPanel("episodes")
-        Btn.Subs -> openSubMenu()
+        Btn.Subs -> openSubs()
     }
 
     /**
@@ -1543,7 +1775,11 @@ class PlayerActivity : ComponentActivity() {
                 ui.panel.value == "subsearch" && !subBusy && code == KeyEvent.KEYCODE_DPAD_RIGHT -> stepSubLang(1)
                 cur is PanelItem.Stepper && code == KeyEvent.KEYCODE_DPAD_LEFT -> cur.step(-1)
                 cur is PanelItem.Stepper && code == KeyEvent.KEYCODE_DPAD_RIGHT -> cur.step(1)
-                code == KeyEvent.KEYCODE_BACK -> if (ui.panel.value in setOf("subsearch", "enref") && !subBusy) openSubMenu() else closePanel()
+                // Back from choosing the English to translate from: the page it was opened from
+                code == KeyEvent.KEYCODE_BACK -> when {
+                    ui.panel.value == "subsearch" && !subBusy && pickBaseFor != null -> pickBaseFor?.let { pickBaseFor = null; openSubSearch(it) }
+                    else -> closePanel()
+                }
             }
             return
         }
@@ -1713,9 +1949,11 @@ class PlayerActivity : ComponentActivity() {
     }
 
     // The bar is up with the controls, and under the subtitles menu
-    private fun subLift() = if (ui.overlay.value && (ui.panel.value == null || ui.panel.value == "submenu")) OSD_SUB_LIFT else 0f
+    private fun subLift() = if (ui.overlay.value && ui.panel.value == null) OSD_SUB_LIFT else 0f
 
     companion object {
+        /** Track names that mean signs/songs only, not the dialogue. */
+        private val SIGNS = Regex("\\b(signs?|songs?|forced)\\b|שלטים", RegexOption.IGNORE_CASE)
         /** Debug: the next player fails once after it starts (MainActivity's --ez test_fail true). */
         var testFail = false
         /** Sleep timer value: stop when this item ends. */

@@ -111,7 +111,7 @@ fun PlayerScreen(video: android.view.View, ui: PlayerUi) {
         }
 
         // The subtitles menu opens over the controls; other panels hide them
-        AnimatedVisibility(ui.overlay.value && (ui.panel.value == null || ui.panel.value == "submenu"), enter = fadeIn(), exit = fadeOut()) {
+        AnimatedVisibility(ui.overlay.value && ui.panel.value == null, enter = fadeIn(), exit = fadeOut()) {
             Box(Modifier.fillMaxSize()) { Overlay(ui) }
         }
 
@@ -150,9 +150,7 @@ fun PlayerScreen(video: android.view.View, ui: PlayerUi) {
             SidePanel(ui)
         }
         when (panel) {
-            "submenu" -> SubMenu(ui, Modifier.align(Alignment.BottomEnd).padding(end = 40.dp, bottom = 92.dp))
             "subsearch" -> SubSearchDialog(ui, Modifier.align(Alignment.Center))
-            "enref" -> SubSearchDialog(ui, Modifier.align(Alignment.Center), arrows = false)
             "subdelay" -> DelayBar(ui, Modifier.align(Alignment.TopCenter))
         }
         // Sync: a small ring in the top-left corner fills with the percentage, turns green and goes.
@@ -413,25 +411,8 @@ private fun SyncRing(ui: PlayerUi) {
     }
 }
 
-private val SUB_PANELS = setOf("submenu", "subsearch", "subdelay", "enref")
+private val SUB_PANELS = setOf("subsearch", "subdelay")
 private val PanelBg = Color(0xF20C0F16)
-
-/** Subtitles menu above its button (PM4K): download, delay, previous, next, off. */
-@Composable
-private fun SubMenu(ui: PlayerUi, modifier: Modifier) {
-    Column(modifier.width(260.dp).clip(RoundedCornerShape(8.dp)).background(PanelBg).padding(6.dp),
-        verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        ui.panelItems.value.forEachIndexed { i, it ->
-            if (it is PanelItem.Choice) {
-                val f = i == ui.panelIndex.value
-                Text(it.label, style = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.Medium, color = if (f) Pal.Bg else Pal.Text),
-                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp))
-                        .background(if (f) Pal.Accent else Color.Transparent).padding(vertical = 11.dp))
-            }
-        }
-    }
-}
 
 /** Online subtitle results in a centered dialog; the language is in the title (‹ › change it). */
 @Composable
@@ -461,12 +442,20 @@ private fun SubSearchDialog(ui: PlayerUi, modifier: Modifier, arrows: Boolean = 
                         Column(Modifier.fillMaxWidth().background(if (f) Pal.Accent else Color.Transparent)
                             .graphicsLayer { alpha = if (it.dim && !f) 0.4f else 1f }
                             .padding(horizontal = 24.dp, vertical = 10.dp)) {
-                            it.detail?.let { d -> Text(d, style = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.Medium, color = ink)) }
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                // No detail (Off): the label is the main line
+                                Text(it.detail ?: it.label, style = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.Medium, color = ink,
+                                    textDirection = TextDirection.Content), modifier = Modifier.weight(1f))
+                                // The subtitle on screen
+                                if (it.selected) Icon(Ic.Check, null, Modifier.size(16.dp), tint = if (f) Pal.Bg else Pal.Accent)
+                            }
                             // Release names are Latin file names: always left to right
-                            Text(it.label, style = TextStyle(fontSize = 13.sp, color = if (f) Pal.Bg else Dim, textDirection = TextDirection.Ltr),
+                            if (it.detail != null) Text(it.label, style = TextStyle(fontSize = 13.sp, color = if (f) Pal.Bg else Dim, textDirection = TextDirection.Ltr),
                                 maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }
+                    is PanelItem.Header -> Text(it.text, style = TextStyle(fontSize = 12.sp, fontWeight = FontWeight.Medium, color = Dim),
+                        modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 12.dp, bottom = 2.dp))
                     else -> {}
                 }
             }

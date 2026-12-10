@@ -218,7 +218,6 @@ object RefSync {
         fun between(a: Long, b: Long) = upTo(b) - upTo(a)
     }
 
-    /** A subtitle already in time: nearly every line within [tolMs] (the per-line pass leaves a few strays). */
     /**
      * Line starts only, as short lines: an image subtitle in the file (PGS/VobSub: start events, no lengths)
      * against a text one in the same language, whose lines start at the same moments. Tested on 17421
@@ -240,6 +239,7 @@ object RefSync {
         }
     }
 
+    /** A subtitle already in time: nearly every line within [tolMs] (the per-line pass leaves a few strays). */
     fun inSync(offsets: LongArray, tolMs: Long = 300): Boolean =
         offsets.isNotEmpty() && offsets.count { kotlin.math.abs(it) <= tolMs } >= offsets.size * 0.9
 
