@@ -1,5 +1,9 @@
 package app.bingepilot.core
 
+import org.junit.Assert.assertNotNull
+
+import org.junit.Assert.assertFalse
+
 import java.io.File
 import kotlin.math.abs
 import kotlin.math.roundToLong
@@ -148,5 +152,29 @@ class RefSyncComposeTest {
         assertEquals(-4900L, out[0])
         assertEquals(26_800L, out[1])
         assertEquals(400L, RefSync.starts(listOf(5L..9000L))[0].let { it.last - it.first })
+    }
+}
+
+class RefSyncGluedTest {
+    /** Speech-like lines: random lengths and gaps. */
+    private fun lines(n: Int, seed: Long): List<LongRange> {
+        val r = java.util.Random(seed); var t = 2_000L
+        return List(n) { val len = 800L + r.nextInt(3200); val a = t; t += len + 150 + r.nextInt(2500); a..a + len }
+    }
+
+    @Test fun gluedReferenceStillAligns() {
+        val ref = lines(600, 7)
+        // The reference shown "until the next line": every gap closed
+        val glued: List<LongRange> = ref.zipWithNext { a, b -> a.first..b.first } + listOf(ref.last())
+        assertTrue(RefSync.glued(glued))
+        val target = ref.map { (it.first - 3_000)..(it.last - 3_000) }
+        val res = RefSync.align(target, glued)
+        assertNotNull(res)
+        val mid = res!!.offsets[target.size / 2]
+        assertTrue("offset $mid", kotlin.math.abs(mid - 3_000) <= 100)
+    }
+
+    @Test fun normalLinesAreNotGlued() {
+        assertFalse(RefSync.glued(lines(600, 3)))
     }
 }

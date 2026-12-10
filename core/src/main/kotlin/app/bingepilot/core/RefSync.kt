@@ -61,7 +61,17 @@ object RefSync {
      * Shifts for [target] (sorted line times, ms) to match [reference], or null when they do not agree
      * well enough.
      */
-    fun align(target: List<LongRange>, reference: List<LongRange>): Result? {
+    fun align(target: List<LongRange>, reference: List<LongRange>): Result? =
+        // Most lines run on to the next one (each stays until the next: Amazon WEB-DLs, Leverage S1E2, 747 of
+        // 970): the gaps between sentences are gone, so the whole-file match has no sharp peak. Their starts
+        // still tell (z 8.3 there, against 4.0 needed).
+        if (glued(reference) || glued(target)) alignRanges(starts(target), starts(reference))
+        else alignRanges(target, reference)
+
+    /** Most lines end where the next one starts. */
+    fun glued(cues: List<LongRange>) = cues.size > 20 && cues.zipWithNext().count { (a, b) -> a.last >= b.first } > cues.size / 2
+
+    private fun alignRanges(target: List<LongRange>, reference: List<LongRange>): Result? {
         if (target.size < 20 || reference.size < 20) return null
         // Lines with no length (image subtitles) say nothing here
         if (reference.count { it.last <= it.first } > reference.size / 2) return null
