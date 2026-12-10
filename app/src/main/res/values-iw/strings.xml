@@ -245,4 +245,19 @@
     <string name="profile_who">מי צופה?</string>
     <string name="profile_switch">החלפת פרופיל</string>
     <string name="fallback_server">המכשיר לא מצליח לנגן את הקובץ, אז השרת ממיר אותו…</string>
+    <string name="mt_model">תרגום מכונה לעברית (מודל במכשיר, כ-39MB)</string>
+    <string name="mt_installed">מותקן</string>
+    <string name="mt_not_installed">לא מותקן</string>
+    <string name="mt_downloading"> · מוריד…</string>
+    <string name="mt_failed"> · ההורדה נכשלה</string>
+    <string name="mt_option">תרגום מכונה מאנגלית</string>
+    <string name="mt_option_detail">על המכשיר · איכות מילולית</string>
+    <string name="mt_option_saved">שמור: מוצג מיד</string>
+    <string name="mt_track">עברית (תרגום מכונה)</string>
+    <string name="mt_model_get">מוריד את מודל התרגום…</string>
+    <string name="mt_source">מביא את הכתובית באנגלית…</string>
+    <string name="mt_running">מתרגם… %d%%</string>
+    <string name="mt_done">תורגם מאנגלית: %s</string>
+    <string name="mt_no_source">אין כתובית באנגלית לתרגום</string>
+    <string name="mt_error">התרגום נכשל</string>
 </resources>

@@ -319,6 +319,8 @@ class Media3Engine(
         // A file the server replaced answers 404, and that error turns all subtitles off
         if (keep != null) sideSubs.removeAll { it.uri.toString() !in keep }
         val id = "side:${sideFiles.size}"
+        // One default only: with two, Media3 takes the first (a kept server file beat a new local one)
+        if (select) sideSubs.replaceAll { it.buildUpon().setSelectionFlags(0).build() }
         sideFiles[id] = url to subtitleMime(codec)
         sideSubs += MediaItem.SubtitleConfiguration.Builder(Uri.parse(url))
             .setId(id)
@@ -400,7 +402,7 @@ class Media3Engine(
                     gone = c.responseCode == 404
                     parseSubtitle(c.inputStream.use { it.readBytes() }, mime)
                 } finally { c.disconnect() }
-            }.onFailure { Log.w(TAG, "side subtitle load failed: $it") }.getOrNull()
+            }.onFailure { Log.w(TAG, "side subtitle load failed: " + it.toString().replace(Regex("""(?i)(token=)[^&\s]+"""), "$1…")) }.getOrNull()
             main.post {
                 if (manualId != id) return@post
                 if (parsed == null) {

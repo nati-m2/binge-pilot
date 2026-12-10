@@ -247,4 +247,19 @@
     <string name="profile_who">Who is watching?</string>
     <string name="profile_switch">Switch profile</string>
     <string name="fallback_server">This device cannot play the file, so the server is converting it…</string>
+    <string name="mt_model">Machine translation to Hebrew (model on the device, ~39 MB)</string>
+    <string name="mt_installed">Installed</string>
+    <string name="mt_not_installed">Not installed</string>
+    <string name="mt_downloading"> · downloading…</string>
+    <string name="mt_failed"> · download failed</string>
+    <string name="mt_option">Machine translation from English</string>
+    <string name="mt_option_detail">On the device · literal quality</string>
+    <string name="mt_option_saved">Saved: shown at once</string>
+    <string name="mt_track">Hebrew (machine translation)</string>
+    <string name="mt_model_get">Downloading the translation model…</string>
+    <string name="mt_source">Getting the English subtitle…</string>
+    <string name="mt_running">Translating… %d%%</string>
+    <string name="mt_done">Translated from English: %s</string>
+    <string name="mt_no_source">No English subtitle to translate</string>
+    <string name="mt_error">Translation failed</string>
 </resources>

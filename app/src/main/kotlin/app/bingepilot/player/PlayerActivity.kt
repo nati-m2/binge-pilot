@@ -32,6 +32,7 @@ import app.bingepilot.core.PlayState
 import app.bingepilot.core.RefPick
 import app.bingepilot.core.RefSync
 import app.bingepilot.core.SubMatch
+import app.bingepilot.core.SubText
 import app.bingepilot.core.StreamRequest
 import app.bingepilot.core.StreamSource
 import app.bingepilot.core.PreviewIndex
@@ -448,6 +449,8 @@ class PlayerActivity : ComponentActivity() {
         val real = eng.subtitleTracks
         val matched = p?.let { pairs(serverSubs(it), real) }.orEmpty()
         val subNames = matched.associate { (s, e) -> e.id to streamLabel(s) }.toMutableMap()
+        // Our translated file has no server track: name it before the rest pair up
+        if (mtUrl != null && eng.selectedSubtitleUrl == mtUrl) subNames[eng.subtitleTrack] = getString(R.string.mt_track)
         // Side-loaded files reach Media3 as "x-media3-cues" with no language: the rest pair up in order
         // (both lists are embedded first, then the server's files)
         val freeServer = p?.let { serverSubs(it) }.orEmpty().filter { s -> matched.none { it.first.id == s.id } }
@@ -633,7 +636,8 @@ class PlayerActivity : ComponentActivity() {
             if (item?.id != m.id) return@launch
             item = fresh; part = fresh.version
             val subs = part?.subtitles.orEmpty().filter { it.external }
-            val keep = subs.mapNotNull { server.subtitleUrl(it) }.toSet()
+            val keep = subs.mapNotNull { server.subtitleUrl(it) }.toSet() + listOfNotNull(mtUrl)
+            if (mtUrl != null && eng.selectedSubtitleUrl == mtUrl) return@launch // the translation stays on
             val cur = subs.firstOrNull { it.selected } ?: subs.lastOrNull() ?: return@launch
             server.subtitleUrl(cur)?.let { eng.addSubtitle(it, select = true, codec = cur.codec, keep = keep) }
         }
@@ -1019,8 +1023,11 @@ class PlayerActivity : ComponentActivity() {
         // Language in the title; ‹ › anywhere in the dialog changes it
         ui.panelTitle.value = getString(R.string.subs_download_title, SubLangs.name(subLang))
         ui.panelItems.value = buildList {
-            subStatus?.let { add(PanelItem.Note(it)) }
             val m = item
+            // Hebrew: machine translation of an English subtitle, on the device
+            if (subLang == "he" && m != null) add(PanelItem.Choice(getString(R.string.mt_option), false,
+                getString(if (app.store.read("mt", m.id) != null) R.string.mt_option_saved else R.string.mt_option_detail)) { machineTranslate() })
+            subStatus?.let { add(PanelItem.Note(it)) }
             subResults?.let { rs -> if (m == null) rs.map { it to false } else SubMatch.arrange(m, rs, app.prefs.otherSubs) }
                 ?.forEach { (r, other) ->
                     val head = listOfNotNull(getString(R.string.sub_score, r.provider ?: "", r.score),
@@ -1028,6 +1035,108 @@ class PlayerActivity : ComponentActivity() {
                     add(PanelItem.Choice(r.name, false, head, dim = other) { downloadSub(r) })
                 }
         }
+    }
+
+    // ---- Machine translation: an English subtitle in Hebrew, on the device (ML Kit) ----
+
+    /** The translated file in the engine, to name its track. */
+    private var mtUrl: String? = null
+
+    /**
+     * English text -> Hebrew, English times kept. Source: an English file next to the video, else the best
+     * English result downloaded through the server (the user's own downloaded subtitle is put back after,
+     * as in English sync). Kept in the store per item; nothing is saved on the server.
+     */
+    private fun machineTranslate() {
+        val m = item ?: return
+        if (subBusy || syncJob?.isActive == true) return
+        closePanel()
+        subBusy = true
+        stopSync(); ui.syncBreaks.value = null; shiftedFrom = null
+        syncJob = lifecycleScope.launch {
+            ui.syncProgress.value = null; syncStep(0.03f)
+            var name = ""
+            var srt = app.store.read("mt", m.id)?.let { s -> name = s.substringBefore('\n'); s.substringAfter('\n') }
+            var lost = false
+            try {
+                if (srt == null) {
+                    if (!app.translator.ready()) {
+                        ui.syncStatus.value = getString(R.string.mt_model_get)
+                        app.translator.download()
+                    }
+                    ui.syncStatus.value = getString(R.string.mt_source); syncStep(0.08f)
+                    val (src, label, restore) = englishSource(m)
+                    lost = !restore
+                    val cues = src?.let { SubText.parse(it) }?.takeIf { it.size >= 20 } ?: error("no English subtitle")
+                    name = label
+                    syncStep(0.15f)
+                    val started = System.currentTimeMillis()
+                    val he = withContext(Dispatchers.Default) {
+                        app.translator.translate(cues) { f ->
+                            ui.syncStatus.value = getString(R.string.mt_running, (f * 100).toInt())
+                            syncStep(0.15f + 0.8f * f)
+                        }
+                    }
+                    if (BuildConfig.DEBUG) android.util.Log.d("BingePilot", "mt ${cues.size} lines from $label in ${System.currentTimeMillis() - started}ms")
+                    srt = SubText.toSrt(he)
+                    app.store.write("mt", m.id, label.replace('\n', ' ') + "\n" + srt)
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                android.util.Log.w("BingePilot", "machine translation failed: $e")
+            } finally {
+                subBusy = false
+            }
+            attempt { server.item(m.id) }?.let { fresh -> if (item?.id == m.id) { item = fresh; part = fresh.version } }
+            val eng = engine
+            if (item?.id != m.id || eng == null) return@launch
+            val text = srt ?: run {
+                syncNotice(getString(if (name.isEmpty() && !lost) R.string.mt_no_source else R.string.mt_error), failed = true); return@launch
+            }
+            val dir = java.io.File(cacheDir, "mt").apply { mkdirs(); listFiles()?.forEach { it.delete() } }
+            val f = java.io.File(dir, "mt-${System.currentTimeMillis()}.srt").apply { writeText(text) }
+            val url = android.net.Uri.fromFile(f).toString()
+            mtUrl = url
+            // Only files the server still has (an English download replaced the user's file meanwhile)
+            val keep = part?.subtitles.orEmpty().filter { it.external }.mapNotNull { server.subtitleUrl(it) }.toSet()
+            eng.addSubtitle(url, select = true, codec = "srt", keep = keep + url)
+            refreshTracks()
+            syncNotice(if (lost) getString(R.string.sync_en_lost) else getString(R.string.mt_done, name), failed = lost)
+            // Smart sync: the English times may belong to another release
+            if (app.prefs.smartSync && eng.canDelaySubtitles) { delay(2500); smartSync(url) }
+        }
+    }
+
+    /**
+     * English subtitle text for [m]: a file next to the video, else a downloaded result (the saved English
+     * sync choice first, then the ranked list). Returns text, its name, and false when the user's own
+     * subtitle could not be put back on the server.
+     */
+    private suspend fun englishSource(m: Item): Triple<String?, String, Boolean> {
+        val p = part
+        p?.subtitles?.firstOrNull { it.external && !it.temporary && TrackMatcher.language(it.languageCode ?: it.language) == "eng" }
+            ?.let { t -> server.subtitleUrl(t)?.let { u -> readSub(m, u)?.let { return Triple(it, t.title ?: t.language ?: "English", true) } } }
+        val ranked = enResults ?: attempt { server.searchSubtitles(m, "en") }
+            ?.let { RefPick.rank(it, p?.file, m.parentIndex, m.index) }?.also { enResults = it }
+        if (ranked.isNullOrEmpty()) return Triple(null, "", true)
+        val used = loadEnRef(m.id)?.first
+        val cands = (ranked.filter { it.name == used } + ranked.filter { it.name != used }).take(3)
+        val orig = p?.subtitles?.firstOrNull { it.external && it.selected }
+        var text: String? = null; var label = ""; var restored = true
+        try {
+            for (c in cands) {
+                val t = attempt { server.downloadSubtitle(m, c) } ?: continue
+                val s = server.subtitleUrl(t)?.let { u -> withContext(Dispatchers.IO) { runCatching { java.net.URL(u).readText() }.getOrNull() } }
+                if (s != null && SubText.parse(s).size >= 20) { text = s; label = c.name; break }
+            }
+        } finally {
+            withContext(kotlinx.coroutines.NonCancellable) {
+                ui.syncStatus.value = getString(R.string.sync_en_restoring)
+                restored = restoreSub(m, orig)
+            }
+        }
+        return Triple(text, label, restored)
     }
 
     private fun stepSubLang(d: Int) {

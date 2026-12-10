@@ -25,6 +25,7 @@ import app.bingepilot.diag.Mem
 import app.bingepilot.ui.*
 import app.bingepilot.ui.setUiSounds
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /** Settings groups, shown as a list on the side; the focused one fills the pane next to it. */
@@ -183,6 +184,28 @@ fun SettingsScreen() {
                 var v by remember { mutableStateOf(app.prefs.otherSubs) }
                 ChoiceRow(stringResource(R.string.other_subs), listOf("dim" to stringResource(R.string.other_subs_dim),
                     "hide" to stringResource(R.string.other_subs_hide)), v) { v = it; app.prefs.otherSubs = it }
+            }
+            item {
+                // ML Kit's Hebrew model: downloaded once (it cannot ship in the app), or deleted
+                val scope = rememberCoroutineScope()
+                var ready by remember { mutableStateOf<Boolean?>(null) }
+                var busy by remember { mutableStateOf(false) }
+                var failed by remember { mutableStateOf(false) }
+                LaunchedEffect(Unit) { ready = app.translator.ready() }
+                val status = when {
+                    busy -> stringResource(R.string.mt_downloading)
+                    failed -> stringResource(R.string.mt_failed)
+                    else -> ""
+                }
+                ChoiceRow(stringResource(R.string.mt_model) + status, listOf(true to stringResource(R.string.mt_installed),
+                    false to stringResource(R.string.mt_not_installed)), ready ?: false) { want ->
+                    if (busy || want == ready) return@ChoiceRow
+                    busy = want; failed = false
+                    scope.launch {
+                        if (want) failed = runCatching { app.translator.download() }.isFailure else app.translator.delete()
+                        ready = app.translator.ready(); busy = false
+                    }
+                }
             }
             item {
                 var v by remember { mutableStateOf(app.prefs.autoDownloadSub) }
