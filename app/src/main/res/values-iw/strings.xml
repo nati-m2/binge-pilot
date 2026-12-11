@@ -271,6 +271,7 @@
     <string name="pilot_st_machine">תרגום על המסך: יחפש כתובית אנושית</string>
     <string name="pilot_st_check">יבדוק את התזמון מול הסרט</string>
     <string name="pilot_st_good">✓ %s</string>
+    <string name="pilot_st_ok">✓ הכתובית שעל המסך תקינה</string>
     <string name="pilot_stopped">SubPilot נעצר</string>
     <string name="pilot_keep_mt">אין כתובית אנושית שמתאימה: התרגום נשאר</string>
     <string name="subs_disable">כיבוי כתוביות</string>
@@ -288,6 +289,11 @@
     <string name="src_inside">מוטמעת בקובץ</string>
     <string name="src_server">קובץ בשרת</string>
     <string name="src_device">במכשיר</string>
+    <string name="chip_off">כבוי</string>
+    <string name="chip_mt">תרגום מכונה</string>
+    <string name="chip_base">אנגלית ›</string>
+    <string name="mt_base_line">האנגלית שממנה מתרגמים: %s</string>
+    <string name="subs_in_player">בנגן</string>
     <string name="subs_online">להורדה</string>
     <string name="signs_only">שלטים בלבד</string>
     <string name="mt_base_pick">האנגלית שממנה מתרגמים ›</string>

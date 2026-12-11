@@ -25,6 +25,7 @@ import app.bingepilot.core.AudioRoute
 import app.bingepilot.core.Bitstream
 import app.bingepilot.core.Item
 import app.bingepilot.core.ItemType
+import app.bingepilot.ui.Ic
 import app.bingepilot.core.MarkerType
 import app.bingepilot.core.MediaServer
 import app.bingepilot.core.MediaVersion
@@ -721,7 +722,8 @@ class PlayerActivity : ComponentActivity() {
             }
             PilotState.Machine -> getString(R.string.pilot_st_machine)
             is PilotState.Unchecked -> getString(R.string.pilot_st_check)
-            is PilotState.Good -> getString(R.string.pilot_st_good, st.name)
+            // The file's name is in the list below: not again here
+            is PilotState.Good -> getString(R.string.pilot_st_ok)
         }
     }
 
@@ -1118,6 +1120,7 @@ class PlayerActivity : ComponentActivity() {
         subLang = lang; subResults = null; subStatus = getString(R.string.sub_searching)
         ui.panel.value = "subsearch"
         buildSubPanel()
+        lastChip = -1
         // The subtitle on screen, else SubPilot
         val on = engine?.subtitleTrack?.takeIf { it != PlaybackEngine.NONE } != null
         ui.panelIndex.value = ui.panelItems.value.indexOfLast { on && it is PanelItem.Choice && it.selected }.takeIf { it >= 0 } ?: firstSelectable()
@@ -1188,33 +1191,42 @@ class PlayerActivity : ComponentActivity() {
         ui.panelItems.value = buildList {
             val m = item
             val forBase = pickBaseFor?.takeIf { want == "eng" }
-            if (m != null && subsMuted(m)) add(PanelItem.Note(getString(R.string.subs_muted_note)))
-            if (forBase != null) add(PanelItem.Note(getString(R.string.mt_base_for, SubLangs.name(forBase))))
+            // ---- What the app does: one row of buttons on top; detail = the line under it ----
             // SubPilot works in the subtitle language: on its page only
             if (server.features.subtitleSearch && forBase == null && subLang == app.prefs.subLang)
-                add(PanelItem.Choice(getString(R.string.subpilot), false, pilotStatus()) { pilotPress() })
-            add(PanelItem.Choice(getString(R.string.subs_disable), activeId == PlaybackEngine.NONE) { selectSub(PlaybackEngine.NONE); closePanel() })
-            // The ✓ row again: unchecked, subtitles off
-            active?.let { add(PanelItem.Choice(getString(it.src), true, signsName(it)) { selectSub(PlaybackEngine.NONE); closePanel() }) }
-            rows.filter { it.id != activeId && TrackMatcher.language(it.lang) == want }.forEach { r ->
-                add(PanelItem.Choice(getString(r.src), false, signsName(r)) {
-                    // Chosen by hand: a translation kept for this language no longer comes back on its own
-                    if (m != null && r.src != R.string.src_device && !r.signs) pilot.dropMachine(m, subLang)
-                    selectSub(r.id); closePanel()
-                })
-            }
+                add(PanelItem.Choice(getString(R.string.subpilot), false, getString(R.string.subpilot) + " · " + pilotStatus(),
+                    icon = Ic.Pilot, action = true) { pilotPress() })
+            add(PanelItem.Choice(getString(R.string.chip_off), activeId == PlaybackEngine.NONE, getString(R.string.subs_disable),
+                icon = Ic.Off, action = true) {
+                selectSub(PlaybackEngine.NONE); closePanel() })
             // A language the device translates into: machine translation, and the English it is made from (› to choose)
             if (m != null && app.translator.supports(subLang) && want != "eng") {
                 val from = pilot.englishName(m)
-                // The translation the player already has is a row above: no second one
+                // The translation the player already has is a file below: no second one
                 if (rows.none { it.src == R.string.src_device && TrackMatcher.language(it.lang) == want }) {
                     val note = if (pilot.savedMachine(m, subLang) != null) getString(R.string.mt_option_saved) else getString(R.string.mt_option_detail)
-                    add(PanelItem.Choice(getString(R.string.src_device) + " · " + note, false, getString(R.string.mt_option)) { machineTranslate(subLang) })
+                    add(PanelItem.Choice(getString(R.string.chip_mt), false, getString(R.string.mt_option) + " · " + note,
+                        icon = Ic.Translate, action = true) { machineTranslate(subLang) })
                 }
-                add(PanelItem.Choice(getString(R.string.mt_base_pick), false,
-                    from?.let { getString(R.string.mt_option_from, it) } ?: getString(R.string.mt_base_none)) {
+                add(PanelItem.Choice(getString(R.string.chip_base), false, getString(R.string.mt_base_line, from ?: getString(R.string.mt_base_none)),
+                    icon = Ic.Swap, action = true) {
                     pickBaseFor = subLang
                     openSubSearch("en")
+                })
+            }
+            if (m != null && subsMuted(m)) add(PanelItem.Note(getString(R.string.subs_muted_note)))
+            if (forBase != null) add(PanelItem.Note(getString(R.string.mt_base_for, SubLangs.name(forBase))))
+            // ---- Files: the name first, where it comes from as a tag ----
+            val files = rows.filter { it.id != activeId && TrackMatcher.language(it.lang) == want }
+            if (active != null || files.isNotEmpty()) add(PanelItem.Header(getString(R.string.subs_in_player)))
+            // The ✓ row again: unchecked, subtitles off
+            active?.let { add(PanelItem.Choice(it.name, true, if (it.signs) getString(R.string.signs_only) else null, tag = getString(it.src)) {
+                selectSub(PlaybackEngine.NONE); closePanel() }) }
+            files.forEach { r ->
+                add(PanelItem.Choice(r.name, false, if (r.signs) getString(R.string.signs_only) else null, tag = getString(r.src)) {
+                    // Chosen by hand: a translation kept for this language no longer comes back on its own
+                    if (m != null && r.src != R.string.src_device && !r.signs) pilot.dropMachine(m, subLang)
+                    selectSub(r.id); closePanel()
                 })
             }
             val base = m?.let { pilot.englishName(it) }.takeIf { want == "eng" }
@@ -1224,17 +1236,15 @@ class PlayerActivity : ComponentActivity() {
             subStatus?.let { add(PanelItem.Note(it)) }
             subResults?.let { rs -> if (m == null) rs.map { it to false } else SubMatch.arrange(m, rs, app.prefs.otherSubs) }
                 ?.forEach { (r, other) ->
-                    val head = listOfNotNull("↓ " + getString(R.string.sub_score, r.provider ?: "", r.score),
+                    val head = listOfNotNull(getString(R.string.sub_score, r.provider ?: "", r.score),
                         if (r.hearingImpaired) "SDH" else null, if (other) getString(R.string.sub_other_title) else null,
                         if (base != null && r.name == base) getString(R.string.en_base) else null).joinToString(" · ")
-                    add(PanelItem.Choice(r.name, false, head, dim = other) { downloadSub(r) })
+                    add(PanelItem.Choice(r.name, false, head, dim = other, tag = "↓") { downloadSub(r) })
                 }
         }
     }
 
-    private fun signsName(r: SubRow) = if (r.signs) r.name + " · " + getString(R.string.signs_only) else r.name
-
-    // ---- Subtitle autopilot and machine translation (SubPilot) ----
+        // ---- Subtitle autopilot and machine translation (SubPilot) ----
 
     private val pilot by lazy { SubPilot(server, app.store, app.translator) }
 
@@ -1461,9 +1471,33 @@ class PlayerActivity : ComponentActivity() {
     private fun firstSelectable() = ui.panelItems.value.indices.firstOrNull { selectable(it) } ?: 0
 
     private fun movePanel(d: Int) {
+        val items = ui.panelItems.value
+        val from = items.getOrNull(ui.panelIndex.value)
+        // The row of action buttons is one line: down leaves it, up from below returns to the last button used
+        if (from.isAction()) {
+            if (d < 0) return
+            lastChip = ui.panelIndex.value
+            ui.panelIndex.value = items.indices.firstOrNull { it > ui.panelIndex.value && selectable(it) && !items[it].isAction() } ?: return
+            return
+        }
         var i = ui.panelIndex.value + d
-        while (i in ui.panelItems.value.indices && !selectable(i)) i += d
-        if (i in ui.panelItems.value.indices) ui.panelIndex.value = i
+        while (i in items.indices && !selectable(i)) i += d
+        if (i !in items.indices) return
+        ui.panelIndex.value = if (items[i].isAction()) lastChip.takeIf { items.getOrNull(it).isAction() } ?: items.indexOfFirst { it.isAction() } else i
+    }
+
+    private fun PanelItem?.isAction() = this is PanelItem.Choice && action
+    private var lastChip = -1
+
+    /** ←/→ along the action buttons, in screen order; false at the row's end. */
+    private fun moveChip(code: Int): Boolean {
+        val items = ui.panelItems.value
+        val rtl = resources.configuration.layoutDirection == android.view.View.LAYOUT_DIRECTION_RTL
+        val fwd = (code == KeyEvent.KEYCODE_DPAD_RIGHT) != rtl
+        val i = ui.panelIndex.value + if (fwd) 1 else -1
+        if (!items.getOrNull(i).isAction()) return false
+        ui.panelIndex.value = i; lastChip = i
+        return true
     }
 
     private fun activatePanel() {
@@ -1771,6 +1805,8 @@ class PlayerActivity : ComponentActivity() {
                     ui.panelItems.value = delayItems()
                 }
                 ui.panel.value == "subdelay" && code == KeyEvent.KEYCODE_BACK -> closePanel()
+                // On the action buttons ←/→ move along them; past the row's end, the next language as elsewhere
+                cur.isAction() && (code == KeyEvent.KEYCODE_DPAD_LEFT || code == KeyEvent.KEYCODE_DPAD_RIGHT) && moveChip(code) -> {}
                 ui.panel.value == "subsearch" && !subBusy && code == KeyEvent.KEYCODE_DPAD_LEFT -> stepSubLang(-1)
                 ui.panel.value == "subsearch" && !subBusy && code == KeyEvent.KEYCODE_DPAD_RIGHT -> stepSubLang(1)
                 cur is PanelItem.Stepper && code == KeyEvent.KEYCODE_DPAD_LEFT -> cur.step(-1)

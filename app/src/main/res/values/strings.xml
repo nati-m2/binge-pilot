@@ -273,6 +273,7 @@
     <string name="pilot_st_machine">Translation on screen: will look for a human one</string>
     <string name="pilot_st_check">Will check its timing against the film</string>
     <string name="pilot_st_good">✓ %s</string>
+    <string name="pilot_st_ok">✓ The subtitle on screen is fine</string>
     <string name="pilot_stopped">SubPilot stopped</string>
     <string name="pilot_keep_mt">No human subtitle fits: the translation stays</string>
     <string name="subs_disable">Turn subtitles off</string>
@@ -290,6 +291,11 @@
     <string name="src_inside">Inside the file</string>
     <string name="src_server">File on the server</string>
     <string name="src_device">On this device</string>
+    <string name="chip_off">Off</string>
+    <string name="chip_mt">Translate</string>
+    <string name="chip_base">English ›</string>
+    <string name="mt_base_line">English to translate from: %s</string>
+    <string name="subs_in_player">In the player</string>
     <string name="subs_online">To download</string>
     <string name="signs_only">signs only</string>
     <string name="mt_base_pick">English to translate from ›</string>

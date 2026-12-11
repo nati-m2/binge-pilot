@@ -79,8 +79,10 @@ sealed interface Focus {
 sealed interface PanelItem {
     data class Header(val text: String) : PanelItem
     data class Note(val text: String) : PanelItem
+    /** In the subtitles window: [action] an app action (compact, [icon]); otherwise a file, [tag] its source. */
     class Choice(val label: String, val selected: Boolean, val detail: String? = null, val dim: Boolean = false,
-                 val run: () -> Unit) : PanelItem
+                 val icon: androidx.compose.ui.graphics.vector.ImageVector? = null, val action: Boolean = false,
+                 val tag: String? = null, val run: () -> Unit) : PanelItem
     /** A value changed with left/right. */
     class Stepper(val text: String, val step: (Int) -> Unit) : PanelItem
     data class Delay(val ms: Long) : PanelItem
@@ -438,20 +440,51 @@ private fun SubSearchDialog(ui: PlayerUi, modifier: Modifier, arrows: Boolean = 
                     is PanelItem.Choice -> {
                         val f = i == sel
                         val ink = if (f) Pal.Bg else Pal.Text
-                        // Another show's or episode's result: grey until focused
-                        Column(Modifier.fillMaxWidth().background(if (f) Pal.Accent else Color.Transparent)
-                            .graphicsLayer { alpha = if (it.dim && !f) 0.4f else 1f }
-                            .padding(horizontal = 24.dp, vertical = 10.dp)) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                // No detail (Off): the label is the main line
-                                Text(it.detail ?: it.label, style = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.Medium, color = ink,
-                                    textDirection = TextDirection.Content), modifier = Modifier.weight(1f))
-                                // The subtitle on screen
-                                if (it.selected) Icon(Ic.Check, null, Modifier.size(16.dp), tint = if (f) Pal.Bg else Pal.Accent)
+                        if (it.action) {
+                            // App actions: one row of buttons, drawn at the first; the line under it tells about
+                            // the focused one (else the first: SubPilot's state)
+                            if (items.getOrNull(i - 1).let { p -> p is PanelItem.Choice && p.action }) return@itemsIndexed
+                            val chips = items.drop(i).takeWhile { c -> c is PanelItem.Choice && c.action }.map { c -> c as PanelItem.Choice }
+                            val about = chips.getOrNull(sel - i) ?: chips.first()
+                            Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp)) {
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    chips.forEachIndexed { k, c ->
+                                        val cf = i + k == sel
+                                        Row(Modifier.clip(RoundedCornerShape(50)).background(if (cf) Pal.Accent else Color(0x1AFFFFFF))
+                                            .padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                            c.icon?.let { ic -> Icon(ic, null, Modifier.size(17.dp), tint = if (cf) Pal.Bg else Pal.Accent) }
+                                            Text(c.label, style = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = if (cf) Pal.Bg else Pal.Text),
+                                                modifier = Modifier.padding(start = 8.dp), maxLines = 1)
+                                            if (c.selected) Icon(Ic.Check, null, Modifier.padding(start = 6.dp).size(14.dp), tint = if (cf) Pal.Bg else Pal.Accent)
+                                        }
+                                    }
+                                }
+                                about.detail?.let { d -> Text(d, style = TextStyle(fontSize = 13.sp, color = Pal.Accent, textDirection = TextDirection.Content),
+                                    maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 8.dp)) }
+                                Spacer(Modifier.padding(top = 10.dp).fillMaxWidth().height(1.dp).background(Color(0x22FFFFFF)))
                             }
-                            // Release names are Latin file names: always left to right
-                            if (it.detail != null) Text(it.label, style = TextStyle(fontSize = 13.sp, color = if (f) Pal.Bg else Dim, textDirection = TextDirection.Ltr),
-                                maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        } else {
+                            // A file: its name first; where it comes from as a small tag
+                            Row(Modifier.fillMaxWidth().background(if (f) Pal.Accent else Color.Transparent)
+                                .graphicsLayer { alpha = if (it.dim && !f) 0.4f else 1f }
+                                .padding(horizontal = 24.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f)) {
+                                    // Release names are Latin file names: always left to right
+                                    Text(it.label, style = TextStyle(fontSize = 14.sp, color = ink, textDirection = TextDirection.Content),
+                                        maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                    Row(Modifier.padding(top = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        it.tag?.let { t ->
+                                            Text(t, style = TextStyle(fontSize = 11.sp, fontWeight = FontWeight.Medium, color = if (f) Pal.Bg else Pal.Text),
+                                                modifier = Modifier.border(1.dp, if (f) Pal.Bg else Dim, androidx.compose.foundation.shape.RoundedCornerShape(4.dp))
+                                                    .padding(horizontal = 6.dp, vertical = 1.dp))
+                                        }
+                                        it.detail?.let { d -> Text(d, style = TextStyle(fontSize = 12.sp, color = if (f) Pal.Bg else Dim),
+                                            maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 8.dp)) }
+                                    }
+                                }
+                                // The subtitle on screen
+                                if (it.selected) Icon(Ic.Check, null, Modifier.padding(start = 12.dp).size(18.dp), tint = if (f) Pal.Bg else Pal.Accent)
+                            }
                         }
                     }
                     is PanelItem.Header -> Text(it.text, style = TextStyle(fontSize = 12.sp, fontWeight = FontWeight.Medium, color = Dim),
