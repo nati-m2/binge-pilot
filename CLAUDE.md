@@ -62,6 +62,11 @@ OK: מציג את הפקדים כשהם מוסתרים; OK נוסף (על Play) 
 - **נבדק בטלוויזיה:** ההזרמה דרך השרת (DTS ← AC3 5.1, הווידאו copy), HDR10 4K, ‏Dolby Vision p7, דילוגים והמשך צפייה, כתוביות מעל ה-OSD, מיפוי הפסקולים והכתוביות (`TrackMatcher`), השמע בסטריאו ובפענוח במכשיר, ומעבר בין פרופילים. Dolby Vision ב-American Pie לא נכנס למצב DV בטלוויזיה של המשתמש, וזו בעיה של הטלוויזיה (בטלוויזיה אחרת זה עובד).
 - **חסר:** הרשימה הפתוחה ב-`docs/SPEC.md`. מה שעתידי (Jellyfin, שפות נוספות, Live TV, Heebo, 64 ביט, צבעי מבטא, שיפורי סנכרון כתוביות) ב-`docs/SPEC2.md`.
 
+## חתימה, עדכונים ו-release
+- **מפתח חתימה קבוע** (נוצר 2026-12-11): `/srv/dev/keys/binge-pilot-release.jks` ב-VM, alias ‏`bingepilot`, הסיסמה ב-`binge-pilot-release-key.txt` שלידו ובשורות `bp.*` ב-`~/.gradle/gradle.properties`. בלי המפתח ה-build נחתם במפתח debug ולא יותקן מעל גרסה שפורסמה. אין להחליף מפתח: זה מחייב הסרה (התנתקות ואיפוס הגדרות) בכל טלוויזיה. במחשב Windows צריך להעתיק את המפתח ואת שורות `bp.*`.
+- **עדכון באפליקציה:** `data/Updater.kt` + `ui/UpdateDialog.kt`. בדיקה ב-`releases/latest` של הריפו הציבורי (בלי טוקן) פעם אחת בהפעלה (רק ב-release), וכפתור "בדיקת עדכונים" בהגדרות › אבחון. ה-versionCode נקרא מהשם `binge-pilot-<version>-<code>.apk`. ההתקנה דרך `PackageInstaller`; ב-Android 12+ בלי שאלה, ב-Shield (Android 11) עם אישור. "אחר כך" מדלג על אותה גרסה (`Prefs.updateSkipped`).
+- **release:** תגית `v<version>` ← GitHub Actions (`.github/workflows/release.yml`) בונה, חותם ומפרסם כ-Latest (לא Pre-release, כי `latest` מתעלם מהן). הערות הגרסה מ-`docs/release-notes/v<version>.md`. סודות ב-GitHub: `BP_KEYSTORE_B64`, ‏`BP_KEY_PASS`.
+
 ## שלבים הבאים
 1. כתוביות (SPEC סעיף 1): טבעת צהובה לסנכרון שנבחר בניחוש, והגדרת "עקשנות הסנכרון" (כמה כתוביות באנגלית לנסות; היום קבוע `RefPick.MAX_TRIES = 3`).
 2. ספסל הבדיקות לסנכרון (`docs/SYNC_BENCH.md`).

@@ -307,4 +307,15 @@
     <string name="subs_off_season">כיבוי כתוביות לעונה</string>
     <string name="subs_on_season">החזרת כתוביות לעונה</string>
     <string name="subs_muted_note">הכתוביות כבויות לסדרה או לעונה הזאת (מהתפריט שלהן). בחירה כאן היא לפרק הזה בלבד.</string>
+    <string name="update_check">בדיקת עדכונים</string>
+    <string name="update_checking">בודק…</string>
+    <string name="update_none">יש לך את הגרסה האחרונה</string>
+    <string name="update_error">אין חיבור ל-GitHub</string>
+    <string name="update_title">גרסה %1$s זמינה</string>
+    <string name="update_body">הגרסה שלך %1$s. האפליקציה תיפתח מחדש אחרי העדכון.</string>
+    <string name="update_now">עדכון</string>
+    <string name="update_later">אחר כך</string>
+    <string name="update_downloading">מוריד… %1$d%%</string>
+    <string name="update_installing">מתקין…</string>
+    <string name="update_failed">העדכון נכשל. אפשר לנסות שוב מאוחר יותר.</string>
 </resources>

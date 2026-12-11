@@ -24,6 +24,7 @@ import app.bingepilot.diag.Caps
 import app.bingepilot.diag.Mem
 import app.bingepilot.ui.*
 import app.bingepilot.ui.setUiSounds
+import app.bingepilot.data.Updater
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -273,9 +274,29 @@ fun SettingsScreen() {
                     Text(stringResource(R.string.version, "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})"), style = Type.Small)
                 }
             }
+            item { UpdateCheckRow() }
                 }
             }
         }
+    }
+}
+
+/** Manual check; an update opens the same dialog as on start. */
+@Composable
+private fun UpdateCheckRow() {
+    val app = LocalContextApp()
+    val scope = rememberCoroutineScope()
+    var status by remember { mutableStateOf<Int?>(null) }
+    Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+        PillButton(stringResource(R.string.update_check), {
+            status = R.string.update_checking
+            scope.launch {
+                Updater.check(app.http).fold(
+                    { rel -> status = if (rel == null) R.string.update_none else null; Updates.offer = rel },
+                    { status = R.string.update_error })
+            }
+        })
+        status?.let { Text(stringResource(it), style = Type.Meta) }
     }
 }
 

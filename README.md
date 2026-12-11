@@ -2,7 +2,7 @@
 
 A light Plex client for **Android TV / Google TV** (Android 11 or newer). It runs on any Android TV device: tested on an NVIDIA Shield 2019 (2GB RAM) and a CHiQ TV, and tuned to stay light on low-memory boxes.
 
-**Install:** download the APK from [Releases](https://github.com/nati-m2/binge-pilot/releases) and sideload it (for example `adb install binge-pilot-0.1.0.apk`, or with a file manager on the TV).
+**Install:** download the APK from [Releases](https://github.com/nati-m2/binge-pilot/releases) and sideload it (for example `adb install binge-pilot-<version>.apk`, or with a file manager on the TV). After that the app **updates itself**: on start it offers a newer release, and Settings › Diagnostics has "Check for updates". Allow "Install unknown apps" for Binge Pilot once (or `adb shell appops set app.bingepilot REQUEST_INSTALL_PACKAGES allow`). On Android 12+ updates install without a question; on Android 11 the system asks to confirm.
 
 It shows **only your own content**: no Discover, no free movies or Live TV from Plex, and no streaming-service suggestions. The Watchlist is the only exception, and items not on your server show "Not in library". Playback is **home network only**: local connections only, with no relay.
 
@@ -115,6 +115,10 @@ install.bat -Device 192.168.0.20
 ```
 
 Each build is kept in `dist\` with a timestamp. The version code is the build time in minutes, so every new build installs over the last one. Installs use `-r -d`, so going back to an older debug build works. The first time, accept the ADB prompt on the TV.
+
+**Signing:** debug and release builds are signed with the project's release key when `~/.gradle/gradle.properties` has `bp.keystore`, `bp.keyAlias` and `bp.keyPass`; otherwise with the machine's debug key, which can't install over a released version.
+
+**Releases:** push a tag `v<version>` and GitHub Actions (`.github/workflows/release.yml`) builds, signs and publishes `binge-pilot-<version>-<versionCode>.apk` as the latest release; the app's updater reads the versionCode from that name. Notes come from `docs/release-notes/v<version>.md` when it exists. Secrets: `BP_KEYSTORE_B64` (the keystore, base64) and `BP_KEY_PASS`.
 
 Tests (no Android needed):
 

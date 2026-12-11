@@ -309,4 +309,15 @@
     <string name="subs_off_season">Subtitles off for this season</string>
     <string name="subs_on_season">Subtitles back on for this season</string>
     <string name="subs_muted_note">Subtitles are off for this show or season (its menu). A choice here is for this episode only.</string>
+    <string name="update_check">Check for updates</string>
+    <string name="update_checking">Checking…</string>
+    <string name="update_none">You have the latest version</string>
+    <string name="update_error">Can\'t reach GitHub</string>
+    <string name="update_title">Version %1$s is available</string>
+    <string name="update_body">You have %1$s. The app restarts after the update.</string>
+    <string name="update_now">Update</string>
+    <string name="update_later">Later</string>
+    <string name="update_downloading">Downloading… %1$d%%</string>
+    <string name="update_installing">Installing…</string>
+    <string name="update_failed">The update failed. Try again later.</string>
 </resources>

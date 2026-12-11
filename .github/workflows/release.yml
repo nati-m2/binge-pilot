@@ -1,0 +1,47 @@
+# A tag v<version> builds a signed release APK and publishes it as the latest GitHub release.
+# The app's updater (data/Updater.kt) reads the versionCode from the APK's name.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Signing key
+        env:
+          KEYSTORE_B64: ${{ secrets.BP_KEYSTORE_B64 }}
+        run: echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.jks"
+
+      - name: Build
+        env:
+          BP_KEY_PASS: ${{ secrets.BP_KEY_PASS }}
+        run: |
+          V="${GITHUB_REF_NAME#v}"
+          CODE=$(( $(date +%s) / 60 ))
+          bash gradlew --no-daemon :app:assembleRelease -PversionCode=$CODE -PversionName="$V" \
+            -Pbp.keystore="$RUNNER_TEMP/release.jks" -Pbp.keyAlias=bingepilot -Pbp.keyPass="$BP_KEY_PASS"
+          cp app/build/outputs/apk/release/app-release.apk "binge-pilot-$V-$CODE.apk"
+          echo "V=$V" >> "$GITHUB_ENV"
+
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          NOTES="docs/release-notes/v$V.md"
+          if [ -f "$NOTES" ]; then ARGS=(--notes-file "$NOTES"); else ARGS=(--generate-notes); fi
+          gh release create "$GITHUB_REF_NAME" binge-pilot-*.apk --title "Binge Pilot $V" --latest "${ARGS[@]}"

@@ -122,6 +122,7 @@ private fun AppNav(start: Screen) {
             is Screen.Libraries -> LibrariesScreen(s.firstRun)
             is Screen.Person -> PersonScreen(s)
         }
+        if (start != Screen.Login) UpdateHost()
     }
 }
 

@@ -56,6 +56,11 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("wrapRows", true)
         set(v) = sp.edit().putBoolean("wrapRows", v).apply()
 
+    /** An update the user put off with "Later": not offered again on start, only newer ones. */
+    var updateSkipped: Long
+        get() = sp.getLong("updateSkipped", 0)
+        set(v) = sp.edit().putLong("updateSkipped", v).apply()
+
     var uiSounds: Boolean
         get() = sp.getBoolean("uiSounds", true)
         set(v) = sp.edit().putBoolean("uiSounds", v).apply()

@@ -8,6 +8,10 @@ plugins {
 
 // install.ps1 passes a time-based code so every build installs over the last one
 val stamp = providers.gradleProperty("versionCode").orNull?.toIntOrNull() ?: 1
+// CI passes the tag's version; locally the one below
+val verName = providers.gradleProperty("versionName").orNull ?: "0.2.0"
+// The release key (bp.* in ~/.gradle/gradle.properties or -P); without it, the debug key
+val keyFile = providers.gradleProperty("bp.keystore").orNull?.let { file(it) }?.takeIf { it.exists() }
 
 android {
     namespace = "app.bingepilot"
@@ -18,22 +22,34 @@ android {
         minSdk = 30
         targetSdk = 36
         versionCode = stamp
-        versionName = "0.2.0"
+        versionName = verName
         // The Shield (Android 11) runs 32-bit apps only (abilist: armeabi-v7a): arm64 libs (FFmpeg) were dead weight
         ndk { abiFilters += listOf("armeabi-v7a") }
         resourceConfigurations += listOf("en", "iw")
     }
 
+    signingConfigs {
+        if (keyFile != null) create("bp") {
+            storeFile = keyFile
+            storePassword = providers.gradleProperty("bp.keyPass").get()
+            keyAlias = providers.gradleProperty("bp.keyAlias").orNull ?: "bingepilot"
+            keyPassword = providers.gradleProperty("bp.keyPass").get()
+        }
+    }
+    // Debug and release share the key, so either installs over the other (and over updates)
+    val signing = signingConfigs.findByName("bp") ?: signingConfigs.getByName("debug")
+
     buildTypes {
         debug {
             isMinifyEnabled = false
+            signingConfig = signing
         }
         release {
-            // Closest to real memory use; signed with the debug key for sideloading
+            // Closest to real memory use
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signing
         }
     }
 
