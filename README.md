@@ -9,11 +9,13 @@ It shows **only your own content**: no Discover, no free movies or Live TV from 
 ![Home screen](docs/screenshots/home.jpg)
 
 <table>
-<tr><td width="50%"><img src="docs/screenshots/show.jpg" alt="Show page: seasons, cast, theme music"><br><sub>Show page: seasons, cast, theme music</sub></td><td width="50%"><img src="docs/screenshots/episode.jpg" alt="Episode page: tech details, audio and subtitles, season row"><br><sub>Episode page: tech details, audio and subtitles, season row</sub></td></tr>
-<tr><td width="50%"><img src="docs/screenshots/player.jpg" alt="Player: chapters, intro/credits skip, next episode"><br><sub>Player: chapters, intro/credits skip, next episode</sub></td><td width="50%"><img src="docs/screenshots/context-menu.jpg" alt="Context menu (long OK or Menu)"><br><sub>Context menu (long OK or Menu)</sub></td></tr>
-<tr><td width="50%"><img src="docs/screenshots/tv-series.jpg" alt="Library grid with filter, sort and A–Z jump"><br><sub>Library grid with filter, sort and A–Z jump</sub></td><td width="50%"><img src="docs/screenshots/search.jpg" alt="Search across movies, shows, episodes and actors"><br><sub>Search across movies, shows, episodes and actors</sub></td></tr>
+<tr><td width="50%"><img src="docs/screenshots/movie.jpg" alt="Movie page: tech details, audio and subtitles, cast"><br><sub>Movie page: tech details, audio and subtitles, cast</sub></td><td width="50%"><img src="docs/screenshots/subtitles.jpg" alt="Subtitles window: SubPilot, what the player has, downloads"><br><sub>Subtitles window: SubPilot, what the player has, downloads</sub></td></tr>
+<tr><td width="50%"><img src="docs/screenshots/player.jpg" alt="Player: chapters on the timeline, intro/credits skip, next episode"><br><sub>Player: chapters on the timeline, intro/credits skip, next episode</sub></td><td width="50%"><img src="docs/screenshots/context-menu.jpg" alt="Context menu (long OK or Menu)"><br><sub>Context menu (long OK or Menu)</sub></td></tr>
+<tr><td width="50%"><img src="docs/screenshots/library.jpg" alt="Library grid with filter, sort and A–Z jump"><br><sub>Library grid with filter, sort and A–Z jump</sub></td><td width="50%"><img src="docs/screenshots/search.jpg" alt="Search across movies, shows, episodes and actors"><br><sub>Search across movies, shows, episodes and actors</sub></td></tr>
 <tr><td width="50%"><img src="docs/screenshots/profiles.jpg" alt="Plex Home profiles ("Who is watching?")"><br><sub>Plex Home profiles ("Who is watching?")</sub></td><td width="50%"><img src="docs/screenshots/settings.jpg" alt="Settings"><br><sub>Settings</sub></td></tr>
 </table>
+
+<sub>The films in the screenshots are Blender Foundation open movies (CC BY).</sub>
 
 ## Features
 
