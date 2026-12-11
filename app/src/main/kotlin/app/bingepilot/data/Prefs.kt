@@ -51,6 +51,11 @@ class Prefs(context: Context) {
         set(v) = sp.edit().putString("surroundVia", v).apply()
 
     /** System click/focus sounds while browsing. */
+    /** Rows of cards wrap: past the last card to the first, and back. */
+    var wrapRows: Boolean
+        get() = sp.getBoolean("wrapRows", true)
+        set(v) = sp.edit().putBoolean("wrapRows", v).apply()
+
     var uiSounds: Boolean
         get() = sp.getBoolean("uiSounds", true)
         set(v) = sp.edit().putBoolean("uiSounds", v).apply()

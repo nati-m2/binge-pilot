@@ -1,5 +1,9 @@
 package app.bingepilot.ui.screens
 
+import app.bingepilot.ui.CardRowSpace
+import app.bingepilot.ui.wrapItem
+import app.bingepilot.ui.rowWrap
+import app.bingepilot.ui.rememberRowWrap
 import app.bingepilot.data.WatchNext
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
@@ -100,18 +104,24 @@ fun HomeScreen() {
                             item(key = title) {
                                 Column {
                                     Text(title, style = Type.H2, modifier = Modifier.padding(horizontal = 48.dp, vertical = 8.dp))
+                                    val rowState = androidx.compose.foundation.lazy.rememberLazyListState()
+                                    val wrap = rememberRowWrap(rowState, list.size)
+                                    CardRowSpace(48.dp) {
                                     LazyRow(
+                                        state = rowState,
                                         contentPadding = PaddingValues(horizontal = 48.dp),
                                         horizontalArrangement = Arrangement.spacedBy(18.dp),
+                                        modifier = Modifier.rowWrap(wrap),
                                     ) {
                                         itemsIndexed(list, key = { _, m -> m.id }) { i, m ->
-                                            var mod = Modifier.onFocusChanged { if (it.hasFocus) focused = m }
+                                            var mod = Modifier.onFocusChanged { if (it.hasFocus) focused = m }.wrapItem(wrap, i)
                                             if (rowIndex == 0 && i == 0) mod = mod.focusRequester(firstCard)
                                             Box(mod) {
                                                 if (title == continueLabel) ThumbCard(m, { openItem(nav, m) }, { menuFor = m }, width = 280.dp)
                                                 else PosterCard(m, { openItem(nav, m) }, { menuFor = m })
                                             }
                                         }
+                                    }
                                     }
                                 }
                             }

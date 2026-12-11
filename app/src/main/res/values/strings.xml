@@ -106,6 +106,7 @@
     <string name="next_episode">Next episode</string>
     <string name="settings_general">Interface</string>
     <string name="settings_player">Player</string>
+    <string name="wrap_rows">Round robin in rows (from the last card back to the first)</string>
     <string name="ui_sounds">Navigation sounds</string>
     <string name="theme_music">Theme music on show pages</string>
     <string name="skip_intro_setting">Intro</string>

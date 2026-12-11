@@ -18,7 +18,7 @@ android {
         minSdk = 30
         targetSdk = 36
         versionCode = stamp
-        versionName = "0.1.0"
+        versionName = "0.2.0"
         // The Shield (Android 11) runs 32-bit apps only (abilist: armeabi-v7a): arm64 libs (FFmpeg) were dead weight
         ndk { abiFilters += listOf("armeabi-v7a") }
         resourceConfigurations += listOf("en", "iw")

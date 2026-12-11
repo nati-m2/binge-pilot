@@ -1,5 +1,12 @@
 package app.bingepilot.ui.screens
 
+import app.bingepilot.ui.CardRowSpace
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.lazy.itemsIndexed
+import app.bingepilot.ui.bleed
+import app.bingepilot.ui.wrapItem
+import app.bingepilot.ui.rowWrap
+import app.bingepilot.ui.rememberRowWrap
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -155,8 +162,13 @@ internal fun KeyRows(pairs: List<Pair<String, String>>) {
 @Composable
 internal fun SeasonsRow(seasons: List<Item>, onMenu: (Item) -> Unit, onOpen: (Item) -> Unit) {
     if (seasons.isEmpty()) return
-    LazyRow(horizontalArrangement = Arrangement.spacedBy(22.dp), contentPadding = PaddingValues(horizontal = 6.dp, vertical = 10.dp)) {
-        items(seasons, key = { it.id }) { s -> PosterCard(s, { onOpen(s) }, { onMenu(s) }, width = 100.dp) }
+    val list = androidx.compose.foundation.lazy.rememberLazyListState()
+    val wrap = rememberRowWrap(list, seasons.size)
+    CardRowSpace(22.dp) {
+    LazyRow(state = list, horizontalArrangement = Arrangement.spacedBy(22.dp), contentPadding = PaddingValues(horizontal = 22.dp, vertical = 10.dp),
+        modifier = Modifier.bleed(16.dp).rowWrap(wrap)) {
+        itemsIndexed(seasons, key = { _, s -> s.id }) { i, s -> Box(Modifier.wrapItem(wrap, i)) { PosterCard(s, { onOpen(s) }, { onMenu(s) }, width = 100.dp) } }
+    }
     }
 }
 

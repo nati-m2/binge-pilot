@@ -3,7 +3,6 @@
 A light Plex client for **Android TV / Google TV** (Android 11 or newer). It runs on any Android TV device: tested on an NVIDIA Shield 2019 (2GB RAM) and a CHiQ TV, and tuned to stay light on low-memory boxes.
 
 **Install:** download the APK from [Releases](https://github.com/nati-m2/binge-pilot/releases) and sideload it (for example `adb install binge-pilot-0.1.0.apk`, or with a file manager on the TV).
-Package: `app.bingepilot` (renamed from `app.playlon` on 2026-12-09; folder `binge-pilot`).
 
 It shows **only your own content**: no Discover, no free movies or Live TV from Plex, and no streaming-service suggestions. The Watchlist is the only exception, and items not on your server show "Not in library". Playback is **home network only**: local connections only, with no relay.
 
@@ -18,40 +17,53 @@ It shows **only your own content**: no Discover, no free movies or Live TV from 
 
 ## Features
 
-- **Sign in** with a plex.tv PIN, then pick a server: found on the network (GDM), from your account, or added by address.
-- **Library setup wizard:** choose and order the libraries shown on the home screen.
-- **Screens:** home (libraries, continue watching, recently added), library grid (sort and filter), show, episode, cast member, watchlist, settings.
-- **Context menu** (long OK or Menu): mark watched/unwatched, playback settings, refresh metadata, delete (with confirmation), go to show or library.
-- **Theme music** on show pages.
-- **Interface languages:** English (default) and Hebrew (RTL), chosen inside the app.
-- **Player:** Media3 (ExoPlayer) only, with FFmpeg through NextLib for audio (DTS, TrueHD) and video Android can't decode (AV1, 10-bit). A file the device still can't play falls back to server conversion. libVLC was removed on 2026-12-09.
-- **Player features:** intro/credits markers, chapters, next/previous episode, refresh-rate matching, and a stats overlay (decoder, HDR, display, memory).
-- **Subtitles:**
-  - Search and download through the server.
-  - A PM4K-style subtitles button: download, delay, previous/next, off.
-  - Look settings: font, color, edge.
-  - Delay applies instantly, without pausing.
-  - **Automatic sync** against a text subtitle inside the file (see below).
+**Browsing**
+- **Sign in** with a plex.tv PIN, then pick a server: found on the network, from your account, or added by address.
+- **Plex Home profiles:** a "Who is watching?" screen with avatars and a PIN pad.
+- **Home:** your libraries as tiles, continue watching, recently added. Choose and order the libraries in a setup wizard.
+- **Library grid** with sort, filter and an A–Z jump bar.
+- **Show, episode, movie and cast pages:** tech details, audio and subtitle tracks, cast, "More like this", theme music on show pages.
+- **Search** across movies, shows, episodes and actors, with the TV's voice search.
+- **Watchlist** from plex.tv; items not on your server show "Not in library".
+- **Context menu** (long OK or Menu): mark watched/unwatched (episode or season), playback settings, subtitles off for a show or season, refresh metadata, delete (with confirmation), go to show or library.
+- **Card rows:** a focused card shows its full name, and rows can wrap from the last card back to the first (setting).
+- **Play Next** row on the Android TV home screen.
+- **Interface languages:** English and Hebrew (right to left), chosen inside the app.
+
+**Playback**
+- **One engine:** Media3 (ExoPlayer) with FFmpeg for what Android can't decode (AV1, 10-bit video, DTS, TrueHD). A file the device still can't play is converted by the server, from the same point.
+- **Intro and credits skip**, next/previous episode, and the next episode prepared before the end.
+- **Chapters** as a row of pictures above the seek bar, and **seek previews** while scrubbing.
+- **Refresh-rate matching**, HDR10 and Dolby Vision, and a stats overlay (decoder, display, HDR, bitrate, memory).
+- **Sleep timer** and **night mode** (quieter loud scenes, clearer dialogue), when turned on in Settings.
+
+**Subtitles**
+- **SubPilot, automatic subtitles:** for each episode, a human subtitle in your language that is checked against the film's timing; if none fits, a machine translation of an English subtitle that does. The next episode is ready before this one ends, and each show remembers what worked.
+- **Machine translation on the device** (ML Kit), into the app's languages. No cloud, about half a minute an episode.
+- **Automatic sync** of any subtitle file to the film (below), with a small progress ring while it works.
+- **One subtitles window** from the player's subtitles button: SubPilot, off, translate, which English to translate from, the subtitles the player has (each tagged with where it comes from) and search results to download. One page per subtitle language.
+- **Several subtitle languages**, results of another show or episode hidden or dimmed, and subtitles off per show or season.
+- **Look:** font, size, color and edge. **Delay** applies instantly, without pausing, and is kept per file.
 
 ## Audio
 
 Tuned for a soundbar or amp on HDMI ARC.
 
-- Dolby Digital and DD+ go out as **passthrough**.
+- Dolby Digital and DD+ (including Atmos) go out as **passthrough**. DTS only when you choose "Dolby + DTS".
 - Stereo in other codecs is decoded on the device to PCM.
 - Surround in a codec the receiver does not take (TrueHD, DTS, AAC 5.1): the server converts **only the audio** to AC3 5.1, and the video streams as is.
 - With a 2.0 speaker setup, or "decode on device", the server never converts audio.
 
-## Subtitle auto sync
+## Subtitle sync
 
-Downloaded subtitles are often made for another release, so their timing is off: a few seconds off, a different frame rate, or a different offset in each part when the edit differs.
+Downloaded subtitles are often made for another release, so their timing is off: a few seconds, a different frame rate, or a different offset in each part when the edit differs. Only **line times** are compared, never the text, so a Hebrew subtitle can be synced against an English one.
 
-1. **Reference from the file.** A Matroska file made by mkvmerge lists every subtitle line in its index (Cues), with start and length. The app reads only the header and the index with HTTP range requests (about 100KB). The server does no work.
-2. **Alignment.** Only line times are compared. FFT cross-correlation over the whole file finds the frame-rate ratio and overall shift; a per-line path then follows drift and cuts; each section is tuned to 10ms.
-3. **Confidence.** The peak must stand out (z ≥ 4) and the lines must overlap well, or nothing changes.
-4. **Drawing.** Each line is drawn with its own section's offset. The manual delay still adds on top.
+1. **The film's timing.** A text subtitle inside the file: for a Matroska file the app reads only the file's index (about 100KB with HTTP range requests); the server does no work. Without one, an English subtitle is downloaded and checked, against an English image subtitle in the file, a file-hash match, or two releases that agree.
+2. **Alignment.** FFT cross-correlation over the whole file finds the frame-rate ratio and the overall shift; a per-line pass follows drift and cuts; each section is tuned to 10ms.
+3. **Confidence.** The match must stand out clearly, or nothing changes. A subtitle already in time is left as it is.
+4. **Drawing.** Each line is drawn with its own section's offset, and the manual delay adds on top. Nothing is saved on the server.
 
-About one second on the Shield. "Auto sync" shows only when the file has an embedded text subtitle (not forced); image subtitles (PGS/VobSub) and non-MKV files are not covered. Code: `core/MkvCues.kt`, `core/RefSync.kt`.
+How it works inside: [`docs/SUB_ENGINE.md`](docs/SUB_ENGINE.md). How a subtitle is chosen: [`docs/SUBTITLES.md`](docs/SUBTITLES.md).
 
 ## Remote in the player
 
@@ -60,8 +72,9 @@ About one second on the Shield. "Auto sync" shows only when the file has an embe
 | OK | Show the controls; OK again (on Play) pauses |
 | ← / → | −10 / +10 seconds |
 | ⏪ / ⏩ | −30 / +60 seconds |
-| ↑ | Audio and subtitle tracks |
-| ↓ | Show the controls (subtitles: the last button) |
+| ↑ | Audio and options (tracks, subtitle delay, sleep timer, night mode, stats) |
+| ↓ | Show the controls |
+| Subtitles button (last control) | The subtitles window |
 | Menu / Info | Stats overlay |
 | Back | Hide the controls, or exit |
 
@@ -69,10 +82,10 @@ About one second on the Shield. "Auto sync" shows only when the file has an embe
 
 | Module | What it holds |
 |---|---|
-| `core/` | Pure Kotlin: the neutral model (`Item`, `MediaVersion`, `Track`…), the `MediaServer` interface, `AudioPolicy`, `TrackMatcher`, `RefSync`, `MkvCues`. Screens and player talk only to `MediaServer`. |
+| `core/` | Pure Kotlin: the neutral model (`Item`, `MediaVersion`, `Track`…), the `MediaServer` interface, `AudioPolicy`, `TrackMatcher`, and the subtitle engine (`RefSync`, `RefPick`, `MkvCues`, `SubMatch`, `SubText`). Screens and player talk only to `MediaServer`. |
 | `plex/` | Pure Kotlin: the Plex implementation. Covers plex.tv sign-in, GDM discovery, local connection picking, the server API and HLS conversion. |
-| `app/` | Android TV app: Compose for TV screens, players (`player/`), diagnostics (`diag/`). Manual DI in `AppContainer`. |
-| `docs/` | `SPEC.md` (open work), `SPEC2.md` (future), `TRANSLATIONS.md`, mockups. |
+| `app/` | Android TV app: Compose for TV screens, the player and SubPilot (`player/`), diagnostics (`diag/`). Manual DI in `AppContainer`. |
+| `docs/` | `SUBTITLES.md` (subtitle behavior), `SUB_ENGINE.md` (sync and translation engine), `SPEC.md` (open work), `SPEC2.md` (future), `TRANSLATIONS.md`, mockups. |
 | `scripts/` | `install.ps1` (build, keep, install over ADB), `make_icons.py`. |
 
 **Stack:** Kotlin 2.2, AGP 8.13, minSdk 30, compile/target 36. Libraries: Compose for TV, Media3 1.11 + NextLib FFmpeg, OkHttp, kotlinx.serialization, Coil 3. The build is 32-bit (`armeabi-v7a`), which most Android TV devices run (the Shield runs only 32-bit apps); a device that is 64-bit only would need an `arm64-v8a` build.

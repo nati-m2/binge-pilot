@@ -1,5 +1,10 @@
 package app.bingepilot.ui
 
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
+import androidx.compose.foundation.basicMarquee
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -85,7 +90,8 @@ fun FocusCard(
 fun PosterCard(item: Item, onClick: () -> Unit, onMenu: (() -> Unit)? = null, width: Dp = 150.dp,
                subtitle: String? = cardSubtitle(item), dim: Boolean = false, focusRequester: FocusRequester? = null) {
     Column(Modifier.width(width)) {
-        val m = Modifier.width(width).aspectRatio(2f / 3f)
+        var focused by remember { mutableStateOf(false) }
+        val m = Modifier.width(width).aspectRatio(2f / 3f).onFocusChanged { focused = it.isFocused }
         FocusCard(onClick, if (focusRequester != null) m.focusRequester(focusRequester) else m, onMenu) {
             ServerImage(item.posterPath, POSTER_W, POSTER_H, Modifier.fillMaxSize())
             // Watchlist entries the server doesn't have
@@ -94,30 +100,35 @@ fun PosterCard(item: Item, onClick: () -> Unit, onMenu: (() -> Unit)? = null, wi
             item.progress?.let { ProgressLine(it, Modifier.align(Alignment.BottomCenter)) }
         }
         Spacer(Modifier.height(6.dp))
-        CardLabel(cardTitle(item), subtitle)
+        CardLabel(cardTitle(item), subtitle, focused = focused)
     }
 }
 
 @Composable
-fun CardLabel(title: String, sub: String?, highlight: Boolean = false) {
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+fun CardLabel(title: String, sub: String?, highlight: Boolean = false, focused: Boolean = false) {
     val center = androidx.compose.ui.text.style.TextAlign.Center
+    // Focused: a name too long for the card scrolls instead of ending in "…"
+    val m = if (focused) Modifier.fillMaxWidth().basicMarquee(iterations = Int.MAX_VALUE) else Modifier.fillMaxWidth()
+    val cut = if (focused) TextOverflow.Clip else TextOverflow.Ellipsis
     Text(title, style = Type.Small.copy(fontSize = 11.5.sp, color = if (highlight) Pal.Accent else Pal.Text, textAlign = center),
-        maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.fillMaxWidth())
+        maxLines = 1, overflow = cut, modifier = m)
     sub?.let { Text(it, style = Type.Small.copy(fontSize = 10.5.sp, color = if (highlight) Pal.Accent else Color(0xFFC9CFDB), textAlign = center),
-        maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.fillMaxWidth()) }
+        maxLines = 1, overflow = cut, modifier = m) }
 }
 
 @Composable
 fun ThumbCard(item: Item, onClick: () -> Unit, onMenu: (() -> Unit)? = null, width: Dp = 240.dp, focusRequester: FocusRequester? = null) {
     Column(Modifier.width(width)) {
-        val m = Modifier.width(width).aspectRatio(16f / 9f)
+        var focused by remember { mutableStateOf(false) }
+        val m = Modifier.width(width).aspectRatio(16f / 9f).onFocusChanged { focused = it.isFocused }
         FocusCard(onClick, if (focusRequester != null) m.focusRequester(focusRequester) else m, onMenu) {
             ServerImage(item.thumb ?: item.art, THUMB_W, THUMB_H, Modifier.fillMaxSize())
             WatchBadge(item, Modifier.align(Alignment.TopEnd))
             item.progress?.let { ProgressLine(it, Modifier.align(Alignment.BottomCenter)) }
         }
         Spacer(Modifier.height(6.dp))
-        CardLabel(cardTitle(item), cardSubtitle(item))
+        CardLabel(cardTitle(item), cardSubtitle(item), focused = focused)
     }
 }
 

@@ -66,6 +66,10 @@ fun SettingsScreen() {
                 }
             }
             item {
+                var v by remember { mutableStateOf(app.prefs.wrapRows) }
+                OnOffRow(stringResource(R.string.wrap_rows), v) { v = it; app.prefs.wrapRows = it }
+            }
+            item {
                 var v by remember { mutableStateOf(app.prefs.uiSounds) }
                 OnOffRow(stringResource(R.string.ui_sounds), v) {
                     v = it; app.prefs.uiSounds = it

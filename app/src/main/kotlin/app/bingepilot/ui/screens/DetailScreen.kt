@@ -2,6 +2,11 @@
 
 package app.bingepilot.ui.screens
 
+import app.bingepilot.ui.CardRowSpace
+import app.bingepilot.ui.bleed
+import app.bingepilot.ui.wrapItem
+import app.bingepilot.ui.rowWrap
+import app.bingepilot.ui.rememberRowWrap
 import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -240,11 +245,15 @@ private fun SeasonRow(current: Item, eps: List<Item>, onPlayCurrent: () -> Unit,
     // Entering the row returns to the last focused card (initially the current episode)
     var last by remember(current.id) { mutableIntStateOf(idx) }
     val lastFocus = remember { FocusRequester() }
+    var focusedEp by remember { mutableIntStateOf(-1) }
     Column {
         SectionHeader("${current.showTitle.orEmpty()} • ${stringResource(R.string.season_n, current.parentIndex ?: 0)}")
+        val wrap = rememberRowWrap(list, eps.size)
+        // bleed: room for the focused card's frame at both ends; the scroll keeps it there
+        CardRowSpace(22.dp) {
         LazyRow(state = list, horizontalArrangement = Arrangement.spacedBy(20.dp),
-            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 10.dp),
-            modifier = Modifier.focusProperties {
+            contentPadding = PaddingValues(horizontal = 22.dp, vertical = 10.dp),
+            modifier = Modifier.bleed(16.dp).rowWrap(wrap).focusProperties {
                 enter = { if (list.layoutInfo.visibleItemsInfo.any { it.index == last }) lastFocus else FocusRequester.Default }
             }) {
             itemsIndexed(eps, key = { _, e -> e.id }) { i, e ->
@@ -252,16 +261,17 @@ private fun SeasonRow(current: Item, eps: List<Item>, onPlayCurrent: () -> Unit,
                 val isCur = e.id == current.id
                 Column(Modifier.width(164.dp)) {
                     FocusCard({ if (isCur) onPlayCurrent() else onOpen(e) }, Modifier.width(164.dp).aspectRatio(16f / 9f)
-                        .then(if (i == last) Modifier.focusRequester(lastFocus) else Modifier)
-                        .onFocusChanged { if (it.isFocused) last = i }, onMenu = { onMenu(e) }) {
+                        .then(if (i == last) Modifier.focusRequester(lastFocus) else Modifier).wrapItem(wrap, i)
+                        .onFocusChanged { if (it.isFocused) { last = i; focusedEp = i } else if (focusedEp == i) focusedEp = -1 }, onMenu = { onMenu(e) }) {
                         ServerImage(e.thumb, THUMB_W, THUMB_H, Modifier.fillMaxSize())
                         if (e.isWatched) WatchedCorner(Modifier.align(Alignment.TopEnd), size = 20.dp)
                         e.progress?.let { ProgressLine(it, Modifier.align(Alignment.BottomCenter)) }
                     }
                     Spacer(Modifier.height(6.dp))
-                    CardLabel(e.title, "S${e.parentIndex ?: current.parentIndex ?: 0} • E${e.index ?: 0}", highlight = isCur)
+                    CardLabel(e.title, "S${e.parentIndex ?: current.parentIndex ?: 0} • E${e.index ?: 0}", highlight = isCur, focused = focusedEp == i)
                 }
             }
+        }
         }
     }
 }
