@@ -1,0 +1,40 @@
+# Keeps our own copy of the libmpv build the Windows app uses, because its publisher deletes a build after about two
+# months. Makes the release libmpv-<build> once, checked by SHA-256. A new build: change the values here and push to
+# desktop; when the release is there, change scripts/get-mpv.ps1 too.
+name: libmpv copy
+
+on:
+  push:
+    branches: [desktop]
+    paths: ['.github/workflows/libmpv.yml']
+
+permissions:
+  contents: write
+
+jobs:
+  copy:
+    runs-on: ubuntu-latest
+    env:
+      BUILD: '20261210'
+      FILE: mpv-dev-x86_64-20261210-git-afd386480c.7z
+      SHA: 9f7cb0c52e4e1297aa5ab2e33fe59273b81646a8d93b9361042d8d4c875d3af5
+      MPV: afd386480c27e8556e9fdef503a9ca82ab754d4f
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - run: |
+          TAG="libmpv-$BUILD"
+          if gh release view "$TAG" >/dev/null 2>&1; then echo "$TAG is there already"; exit 0; fi
+          curl -fsSL -o "$FILE" "https://github.com/shinchiro/mpv-winbuild-cmake/releases/download/$BUILD/$FILE"
+          echo "$SHA  $FILE" | sha256sum -c -
+          cat > notes.md <<EOF
+          ## libmpv for Binge Pilot on Windows
+
+          The player engine that the Windows app's build downloads (\`scripts/get-mpv.ps1\`). Not an app version.
+
+          An unchanged copy of \`$FILE\` from [shinchiro/mpv-winbuild-cmake $BUILD](https://github.com/shinchiro/mpv-winbuild-cmake/releases/tag/$BUILD), SHA-256 \`$SHA\`.
+
+          mpv and the libraries in it are free software of their authors, under the GPL and compatible licenses. Source: [mpv at this commit](https://github.com/mpv-player/mpv/tree/$MPV), and the [build scripts](https://github.com/shinchiro/mpv-winbuild-cmake) with the libraries they fetch.
+          EOF
+          # Never "latest": the TV app's updater looks there for an APK
+          gh release create "$TAG" "$FILE" --target "$GITHUB_SHA" --title "libmpv $BUILD" --notes-file notes.md --latest=false
