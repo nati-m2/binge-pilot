@@ -47,6 +47,17 @@ jobs:
         shell: pwsh
         run: ./gradlew.bat --no-daemon -Pdesktop :core:test :plex:test :desktop:test --tests '*BrowseTest*' --tests '*SmallTest*' --tests '*MpvEngineTest*' --console=plain
 
+      # On the run's page, so a failure can be read without the log
+      - name: What failed
+        if: failure()
+        shell: pwsh
+        run: |
+          Get-ChildItem */build/test-results/test/*.xml | ForEach-Object {
+              foreach ($t in ([xml](Get-Content $_ -Raw)).testsuite.testcase) {
+                  if ($t.failure) { $m = ($t.failure.InnerText -split "`n" | Select-Object -First 12) -join '%0A'; Write-Output "::error title=$($t.classname).$($t.name)::$m" }
+              }
+          }
+
       - name: Test results
         if: failure()
         uses: actions/upload-artifact@v4
@@ -58,6 +69,7 @@ jobs:
 
       # Pinned by SHA-256, from the project's own release
       - name: Inno Setup
+        if: ${{ !cancelled() }} # a failed test still leaves a wizard to try; the release needs everything to pass
         shell: pwsh
         run: |
           $f = "$env:RUNNER_TEMP\innosetup.exe"
@@ -67,11 +79,13 @@ jobs:
           if ($p.ExitCode) { throw "Inno Setup: exit $($p.ExitCode)" }
 
       - name: Setup wizard
+        if: ${{ !cancelled() }}
         shell: pwsh
         run: scripts/make-installer.ps1 -Version '${{ steps.v.outputs.version }}' -Iscc "$env:RUNNER_TEMP\inno\ISCC.exe"
 
       # Install, update over it, uninstall
       - name: Try the wizard
+        if: ${{ !cancelled() }}
         shell: pwsh
         run: |
           $setup = (Get-Item dist\BingePilot-Setup-*.exe).FullName
@@ -86,6 +100,7 @@ jobs:
           if (Test-Path "$dir\Binge Pilot.exe") { throw 'The uninstall left the app' }
 
       - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
         with:
           name: BingePilot-Setup
           path: dist/BingePilot-Setup-*.exe
