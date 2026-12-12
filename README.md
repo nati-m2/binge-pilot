@@ -41,7 +41,7 @@ It shows **only your own content**: no Discover, no free movies or Live TV from 
 
 **Subtitles**
 - **SubPilot, automatic subtitles:** for each episode, a human subtitle in your language that is checked against the film's timing; if none fits, an AI translation of an English subtitle that does. The next episode is ready before this one ends, and each show remembers what worked.
-- **AI translation on the device** with opus-mt (Helsinki-NLP), into the app's languages: it phrases like a subtitle. ~95 MB a language, downloaded once. No cloud, a minute or two an episode. Every machine translation carries a short credit line. The opus-mt files are built by `models/` (see `models/README.md`) and served from the `opus-mt-1` release.
+- **AI translation on the device** with opus-mt (Helsinki-NLP), into the app's languages: it phrases like a subtitle. ~95 MB a language, downloaded once. No cloud, a few minutes an episode; while it runs it uses up to about 200 MB more memory. Every machine translation carries a short credit line. The opus-mt files are built by `models/` (see `models/README.md`) and served from the `opus-mt-1` release.
 - **Automatic sync** of any subtitle file to the film (below), with a small progress ring while it works.
 - **One subtitles window** from the player's subtitles button: SubPilot, off, translate, which English to translate from, the subtitles the player has (each tagged with where it comes from) and search results to download. One page per subtitle language.
 - **Several subtitle languages**, results of another show or episode hidden or dimmed, and subtitles off per show or season.
