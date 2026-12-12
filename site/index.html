@@ -144,6 +144,15 @@
   .history .d { color: var(--dim); font-size: 14px; }
   .history .n { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .history .go { color: var(--accent); font-size: 14px; }
+  .req { margin-top: 36px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+  .req > div { background: var(--surface); border-radius: var(--radius); padding: 24px 26px; }
+  .req .rec { box-shadow: 0 0 0 2px var(--accent); }
+  .req h3 { margin: 0 0 4px; font-size: 19px; }
+  .req .note { color: var(--dim); font-size: 14px; margin: 0 0 14px; }
+  .req dl { display: grid; grid-template-columns: 110px 1fr; gap: 8px 14px; margin: 0; font-size: 15px; }
+  .req dt { color: var(--dim); }
+  .req dd { margin: 0; }
+  @media (max-width: 900px) { .req { grid-template-columns: 1fr; } }
   .install { margin-top: 28px; color: var(--dim); font-size: 15px; }
   code { background: var(--surface-hi); padding: 2px 7px; border-radius: 6px; font-size: 14px; color: var(--text); }
 
@@ -387,6 +396,32 @@
         <a href="https://github.com/nati-m2/binge-pilot/releases"><span class="v">All releases</span><span class="d"></span><span class="n">Release notes and older versions on GitHub</span><span class="go">Open ›</span></a>
       </div>
 
+      <div class="req">
+        <div>
+          <h3>Minimum</h3>
+          <p class="note">Tested on a budget 32-bit Android TV.</p>
+          <dl>
+            <dt>System</dt><dd>Android TV or Google TV 11 or later, able to run 32-bit apps (almost all can)</dd>
+            <dt>Memory</dt><dd>2 GB RAM (tested with 1.8 GB usable)</dd>
+            <dt>Processor</dt><dd>4 ARM cores (Cortex-A55 class)</dd>
+            <dt>Storage</dt><dd>200 MB free, plus about 95 MB for each AI translation language</dd>
+            <dt>Network</dt><dd>5 GHz Wi-Fi to your Plex server, on the same home network</dd>
+            <dt>Translation</dt><dd>1 to 2 minutes an episode</dd>
+          </dl>
+        </div>
+        <div class="rec">
+          <h3>Recommended</h3>
+          <p class="note">What Binge Pilot is built and tuned on: NVIDIA Shield TV (2019).</p>
+          <dl>
+            <dt>System</dt><dd>Android TV 11 or later</dd>
+            <dt>Memory</dt><dd>2 GB RAM or more</dd>
+            <dt>Processor</dt><dd>Shield-class (Tegra X1+) or faster</dd>
+            <dt>Storage</dt><dd>500 MB free</dd>
+            <dt>Network</dt><dd>Ethernet, for 4K HDR and remux files at full bitrate</dd>
+            <dt>Audio</dt><dd>A receiver or soundbar over HDMI ARC/eARC for Dolby and DTS</dd>
+          </dl>
+        </div>
+      </div>
       <p class="install">Installing for the first time: download the APK and install it with a file manager on the TV, or from a computer with <code>adb install binge-pilot.apk</code>. Allow "Install unknown apps" for Binge Pilot so it can install its own updates.</p>
     </div>
   </section>
