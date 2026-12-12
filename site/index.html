@@ -1,0 +1,478 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Binge Pilot · A light Plex client for Android TV</title>
+<meta name="description" content="Binge Pilot is a light Plex client for Android TV: only your library, plays almost anything, and finds, syncs and translates subtitles by itself.">
+<meta name="theme-color" content="#0F1115">
+<meta property="og:title" content="Binge Pilot">
+<meta property="og:description" content="A light Plex client for Android TV. Only your library, plays almost anything, subtitles that sort themselves out.">
+<meta property="og:image" content="img/home.jpg">
+<link rel="icon" href="img/icon-fg.png">
+<style>
+  :root {
+    --bg: #0F1115; --surface: #1A1D23; --surface-hi: #262A32; --icon-bg: #22242A;
+    --text: #EDEDED; --dim: #9AA0A8; --accent: #2EC4B6; --on-accent: #0B1A19;
+    --radius: 14px; --ring: 0 0 0 3px var(--accent);
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font: 16px/1.55 Roboto, "Segoe UI", system-ui, -apple-system, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  a { color: inherit; text-decoration: none; }
+  img { display: block; max-width: 100%; height: auto; }
+  .wrap { width: min(1200px, 100% - 48px); margin-inline: auto; }
+
+  /* Top bar, like the app's: logo left, actions right */
+  header {
+    position: sticky; top: 0; z-index: 10;
+    background: rgba(15, 17, 21, .82); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+  }
+  .bar { display: flex; align-items: center; gap: 18px; height: 76px; }
+  .brand { display: flex; align-items: center; gap: 12px; font-weight: 700; font-size: 22px; }
+  .logo { width: 42px; height: 42px; border-radius: 10px; background: var(--icon-bg) url(img/icon-fg.png) center/150% no-repeat; }
+  nav { margin-inline-start: auto; display: flex; gap: 6px; }
+  nav a { padding: 8px 16px; border-radius: 999px; color: var(--dim); transition: .15s; }
+  nav a:hover, nav a:focus-visible { background: var(--accent); color: var(--on-accent); outline: none; }
+
+  /* Hero: blurred backdrop like the home screen */
+  .hero { position: relative; overflow: hidden; padding: 56px 0 40px; }
+  .hero::before {
+    content: ""; position: absolute; inset: -40px;
+    background: url(img/detail.jpg) center/cover; filter: blur(38px) brightness(.38) saturate(1.2);
+    transform: scale(1.1); z-index: -1;
+  }
+  .hero::after {
+    content: ""; position: absolute; inset: 0; z-index: -1;
+    background: linear-gradient(180deg, transparent 55%, var(--bg));
+  }
+  .hero-grid { display: grid; grid-template-columns: 1fr 1.25fr; gap: 48px; align-items: center; }
+  .eyebrow { color: var(--accent); font-weight: 600; letter-spacing: .08em; text-transform: uppercase; font-size: 13px; }
+  h1 { font-size: clamp(36px, 5vw, 58px); line-height: 1.05; margin: 12px 0 18px; letter-spacing: -.02em; }
+  h1 em { font-style: normal; color: var(--accent); }
+  .lead { color: #cfd3d9; font-size: 18px; max-width: 34em; margin: 0 0 28px; }
+  .actions { display: flex; flex-wrap: wrap; gap: 12px; }
+  .pill {
+    display: inline-flex; align-items: center; gap: 10px; padding: 13px 24px; border-radius: 999px;
+    background: var(--surface-hi); color: var(--text); font-weight: 500; transition: transform .15s, background .15s, color .15s;
+    border: 0; font: inherit; cursor: pointer;
+  }
+  .pill:hover, .pill:focus-visible { background: var(--accent); color: var(--on-accent); transform: scale(1.04); outline: none; }
+  .pill.primary { background: var(--accent); color: var(--on-accent); }
+  .pill svg { width: 20px; height: 20px; }
+  .meta { color: var(--dim); font-size: 14px; margin-top: 14px; }
+
+  /* A TV, the focused-card ring around the screen */
+  .tv { position: relative; }
+  .tv .screen { border-radius: 16px; overflow: hidden; box-shadow: var(--ring), 0 30px 80px rgba(0,0,0,.6); }
+  .tv .stand { width: 28%; height: 10px; margin: 14px auto 0; border-radius: 0 0 10px 10px; background: var(--surface-hi); }
+
+  section { padding: 64px 0; scroll-margin-top: 60px; }
+  h2 { font-size: clamp(28px, 3.4vw, 40px); margin: 0 0 8px; letter-spacing: -.01em; }
+  .sub { color: var(--dim); margin: 0 0 32px; max-width: 46em; }
+
+  /* Feature tiles, like the home screen's library tiles */
+  .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 18px; }
+  .tile {
+    background: var(--surface); border-radius: var(--radius); padding: 24px; transition: transform .15s, background .15s, box-shadow .15s;
+  }
+  .tile:hover { transform: scale(1.03); box-shadow: var(--ring); }
+  .tile svg { width: 34px; height: 34px; color: var(--accent); margin-bottom: 14px; }
+  .tile h3 { margin: 0 0 6px; font-size: 18px; }
+  .tile p { margin: 0; color: var(--dim); font-size: 15px; }
+
+  /* Subtitles block */
+  .split { display: grid; grid-template-columns: 1.1fr 1fr; gap: 48px; align-items: center; }
+  .shot { border-radius: var(--radius); overflow: hidden; box-shadow: 0 20px 60px rgba(0,0,0,.5); }
+  .rings { margin-top: 56px; }
+  .rings h3 { margin: 0 0 6px; font-size: 22px; }
+  .rings .sub { margin-bottom: 22px; }
+  .ring-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 14px; }
+  .ring-item { background: var(--surface); border-radius: var(--radius); padding: 18px; display: grid; grid-template-columns: 46px 1fr; gap: 14px; align-items: start; }
+  .ring { width: 46px; height: 46px; }
+  .ring-item b { display: block; font-size: 16px; margin-bottom: 4px; }
+  .ring-item span { color: var(--dim); font-size: 14px; }
+  .steps { list-style: none; padding: 0; margin: 0; display: grid; gap: 14px; }
+  .steps li { display: grid; grid-template-columns: 44px 1fr; gap: 14px; align-items: start; }
+  .steps b { display: block; font-size: 17px; margin-bottom: 2px; }
+  .steps span { color: var(--dim); font-size: 15px; }
+  .num {
+    width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center;
+    background: var(--surface-hi); color: var(--accent); font-weight: 700;
+  }
+
+  /* Screens: a card row, like the episode row */
+  .row-title { font-size: 13px; letter-spacing: .08em; text-transform: uppercase; color: #e3e7ee; font-weight: 600; margin: 0 0 12px 4px; }
+  .row { display: flex; gap: 22px; overflow-x: auto; padding: 10px 6px 18px; scroll-snap-type: x mandatory; scrollbar-width: thin; scrollbar-color: var(--surface-hi) transparent; }
+  .card { flex: 0 0 min(520px, 80vw); scroll-snap-align: start; text-align: center; }
+  .card .img { border-radius: 10px; overflow: hidden; transition: transform .15s, box-shadow .15s; }
+  .card:hover .img, .card:focus-visible .img { transform: scale(1.03); box-shadow: var(--ring); }
+  .card:focus-visible { outline: none; }
+  .card .t { margin-top: 10px; font-weight: 500; }
+  .card:hover .t { color: var(--accent); }
+  .card .s { color: var(--dim); font-size: 14px; }
+
+  /* Releases */
+  .platforms { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+  .plat {
+    background: var(--surface); border-radius: var(--radius); padding: 28px; display: flex; flex-direction: column; gap: 10px;
+    transition: transform .15s, box-shadow .15s;
+  }
+  .plat.live:hover { transform: scale(1.02); box-shadow: var(--ring); }
+  .plat .head { display: flex; align-items: center; gap: 14px; }
+  .plat .ico { width: 54px; height: 54px; border-radius: 14px; display: grid; place-items: center; background: var(--surface-hi); }
+  .plat .ico svg { width: 30px; height: 30px; }
+  .plat.live .ico { background: var(--accent); color: var(--on-accent); }
+  .plat h3 { margin: 0; font-size: 20px; }
+  .plat .ver { color: var(--dim); font-size: 14px; }
+  .plat p { color: var(--dim); margin: 4px 0 8px; font-size: 15px; flex: 1; }
+  .badge { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; letter-spacing: .04em; }
+  .badge.soon { background: var(--surface-hi); color: var(--dim); }
+  .badge.new { background: var(--accent); color: var(--on-accent); }
+  .plat .pill { justify-content: center; }
+  .plat .pill[aria-disabled="true"] { opacity: .45; pointer-events: none; }
+
+  .history { margin-top: 36px; background: var(--surface); border-radius: var(--radius); overflow: hidden; }
+  .history a { display: grid; grid-template-columns: 110px 140px 1fr auto; gap: 16px; align-items: center; padding: 16px 22px; border-top: 1px solid #ffffff0d; transition: background .15s; }
+  .history a:first-child { border-top: 0; }
+  .history a:hover { background: var(--surface-hi); }
+  .history .v { font-weight: 700; }
+  .history .d { color: var(--dim); font-size: 14px; }
+  .history .n { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .history .go { color: var(--accent); font-size: 14px; }
+  .install { margin-top: 28px; color: var(--dim); font-size: 15px; }
+  code { background: var(--surface-hi); padding: 2px 7px; border-radius: 6px; font-size: 14px; color: var(--text); }
+
+  footer { padding: 40px 0 56px; color: var(--dim); font-size: 14px; border-top: 1px solid #ffffff0d; }
+  footer .wrap { display: flex; flex-wrap: wrap; gap: 12px 28px; align-items: center; }
+  footer .note { margin-inline-start: auto; }
+
+
+  /* Translation: two engines, an animated player corner */
+  #translate { position: relative; overflow: hidden; }
+  #translate::before {
+    content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+    background: radial-gradient(60% 50% at 20% 30%, #b388ff1f, transparent 70%), radial-gradient(50% 40% at 85% 70%, #2ec4b614, transparent 70%);
+  }
+  .violet { color: #B388FF; }
+  .tr-grid { display: grid; grid-template-columns: 1.15fr 1fr; gap: 40px; align-items: center; }
+  .demo { position: relative; aspect-ratio: 16 / 9; border-radius: 16px; overflow: hidden; background: #000; box-shadow: 0 0 0 1px #b388ff33, 0 30px 80px rgba(0,0,0,.6); }
+  .demo .bg { position: absolute; inset: 0; background: url(img/player.jpg) center/cover; filter: brightness(.6) saturate(1.1); transform: scale(1.65); transform-origin: 50% 44%; }
+  .demo .bg::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, transparent 45%, rgba(0,0,0,.75)); }
+  .demo .corner { position: absolute; top: 4%; right: 3%; display: flex; align-items: center; gap: 10px; }
+  .demo .corner .ring { width: 62px; height: 62px; }
+  .demo .note { background: rgba(0,0,0,.55); padding: 6px 12px; border-radius: 999px; font-size: 13px; color: #e6e0f5; white-space: nowrap; transition: opacity .3s; }
+  .demo .spin { transform-origin: 23px 23px; animation: spin 1.1s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .demo .subs { position: absolute; left: 6%; right: 6%; bottom: 7%; text-align: center; }
+  .demo .en { color: #cfd3d9; font-size: clamp(12px, 1.5vw, 16px); opacity: .75; margin-bottom: 8px; }
+  .demo .line { display: inline-block; font-size: clamp(16px, 2.4vw, 28px); font-weight: 600; color: #fff; text-shadow: 0 2px 6px #000, 0 0 2px #000; min-height: 1.3em; transition: opacity .35s, transform .35s; }
+  .demo .line.out { opacity: 0; transform: translateY(8px); }
+  .demo .chips { position: absolute; left: 3%; top: 5%; display: flex; gap: 6px; flex-wrap: wrap; max-width: 46%; }
+  .demo .chip { font-size: 12px; padding: 4px 10px; border-radius: 999px; background: rgba(0,0,0,.5); color: #9AA0A8; transition: .3s; }
+  .demo .chip.on { background: #B388FF; color: #1a1030; font-weight: 600; }
+  .engines { display: grid; gap: 16px; }
+  .engine { background: var(--surface); border-radius: var(--radius); padding: 22px 24px; position: relative; transition: transform .15s, box-shadow .15s; }
+  .engine:hover { transform: scale(1.02); }
+  .engine.opus { box-shadow: 0 0 0 2px #B388FF; background: linear-gradient(135deg, #b388ff1a, var(--surface) 55%); }
+  .engine .top { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+  .engine h3 { margin: 0; font-size: 22px; }
+  .engine .by { color: var(--dim); font-size: 14px; }
+  .engine .tag { margin-inline-start: auto; font-size: 12px; font-weight: 700; letter-spacing: .05em; padding: 4px 10px; border-radius: 999px; background: #B388FF; color: #1a1030; }
+  .engine .tag.plain { background: var(--surface-hi); color: var(--dim); }
+  .engine p { color: var(--dim); margin: 8px 0 0; font-size: 15px; }
+  .facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+  .facts div { background: var(--surface); border-radius: var(--radius); padding: 16px; }
+  .facts b { display: block; font-size: 28px; color: #B388FF; line-height: 1.1; margin-bottom: 6px; }
+  .facts span { color: var(--dim); font-size: 13px; }
+  @media (max-width: 900px) {
+    .tr-grid { grid-template-columns: 1fr; }
+    .facts { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 640px) {
+    .demo .chips, .demo .note { display: none; }
+    .demo .corner .ring { width: 44px; height: 44px; }
+  }
+  @media (prefers-reduced-motion: reduce) { .demo .spin { animation: none; } }
+  @media (max-width: 900px) {
+    .hero-grid, .split { grid-template-columns: 1fr; }
+    .platforms { grid-template-columns: 1fr; }
+    nav a:not(.keep) { display: none; }
+    .history a { grid-template-columns: 80px 1fr auto; }
+    .history .d { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-tv" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="6.5" width="19" height="13" rx="2.5"/><path d="M8 2.5l4 4 4-4"/></symbol>
+    <symbol id="i-film" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2.5"/><path d="M7 3v18M17 3v18M3 8h4M3 12h4M3 16h4M17 8h4M17 12h4M17 16h4"/></symbol>
+    <symbol id="i-cc" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="5" width="19" height="14" rx="2.5"/><path d="M10.5 10.2a2.2 2.2 0 1 0 0 3.6M17 10.2a2.2 2.2 0 1 0 0 3.6"/></symbol>
+    <symbol id="i-home" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 10.5L12 3.5l8.5 7V20a1 1 0 0 1-1 1h-4.5v-6h-6v6H4.5a1 1 0 0 1-1-1z"/></symbol>
+    <symbol id="i-speaker" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4.5 4.5 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/></symbol>
+    <symbol id="i-feather" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 4c-7 0-13 5-13 12v4"/><path d="M7 16c5 0 10-3 11-9"/><path d="M4 20h7"/></symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 0 0-14.5-4.5L4 8M4 4v4h4M4 13a8 8 0 0 0 14.5 4.5L20 16M20 20v-4h-4"/></symbol>
+    <symbol id="i-globe" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.8 3 2.8 15 0 18M12 3c-2.8 3-2.8 15 0 18"/></symbol>
+    <symbol id="i-bookmark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5h12v17l-6-4.5-6 4.5z"/></symbol>
+    <symbol id="i-down" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v12M7 11l5 5 5-5M5 20h14"/></symbol>
+    <symbol id="i-gh" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 0 0-3.2 19.5c.5.1.7-.2.7-.5v-1.8c-2.8.6-3.4-1.2-3.4-1.2-.5-1.2-1.1-1.5-1.1-1.5-.9-.6.1-.6.1-.6 1 .1 1.5 1 1.5 1 .9 1.5 2.4 1.1 2.9.8.1-.7.4-1.1.6-1.3-2.2-.3-4.6-1.1-4.6-5 0-1.1.4-2 1-2.7-.1-.3-.4-1.3.1-2.7 0 0 .8-.3 2.8 1a9.6 9.6 0 0 1 5 0c1.9-1.3 2.8-1 2.8-1 .5 1.4.2 2.4.1 2.7.6.7 1 1.6 1 2.7 0 3.9-2.4 4.7-4.6 5 .4.3.7.9.7 1.9V21c0 .3.2.6.7.5A10 10 0 0 0 12 2z"/></symbol>
+    <symbol id="i-win" viewBox="0 0 24 24" fill="currentColor"><path d="M3 5.3l7.4-1v7.2H3zM11.3 4.2L21 3v8.5h-9.7zM3 12.5h7.4v7.2L3 18.7zM11.3 12.5H21V21l-9.7-1.3z"/></symbol>
+    <symbol id="i-linux" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3c-2.2 0-3.3 1.8-3.3 4.2 0 1.3-.4 2.4-1.3 3.6C6 12.6 5 14.6 5.6 16.8"/><path d="M12 3c2.2 0 3.3 1.8 3.3 4.2 0 1.3.4 2.4 1.3 3.6 1.4 1.8 2.4 3.8 1.8 6"/><path d="M5.5 17.5c-.9.4-1.4 1-1 1.7.5.9 2.3.8 3.8 1.6 1 .5 2 .2 2.2-.8M18.5 17.5c.9.4 1.4 1 1 1.7-.5.9-2.3.8-3.8 1.6-1 .5-2 .2-2.2-.8M10.5 20c.5-.4 2.5-.4 3 0"/><circle cx="10.6" cy="7.4" r=".6" fill="currentColor"/><circle cx="13.4" cy="7.4" r=".6" fill="currentColor"/><path d="M11 9.3l1 .7 1-.7"/></symbol>
+  </defs>
+</svg>
+
+<header>
+  <div class="wrap bar">
+    <a class="brand" href="#top"><span class="logo" role="img" aria-label="Binge Pilot logo"></span>Binge Pilot</a>
+    <nav>
+      <a href="#features">Features</a>
+      <a href="#subtitles">Subtitles</a>
+      <a href="#translate">Translation</a>
+      <a href="#screens">Screens</a>
+      <a class="keep" href="#download">Download</a>
+    </nav>
+  </div>
+</header>
+
+<main id="top">
+  <div class="hero">
+    <div class="wrap hero-grid">
+      <div>
+        <div class="eyebrow">A Plex client for Android TV</div>
+        <h1>Your library.<br><em>Nothing else.</em></h1>
+        <p class="lead">Binge Pilot is a light, fast Plex player for the TV. No ads, no free movies, no streaming offers: just your server, playing almost anything, with subtitles that find, sync and translate themselves.</p>
+        <div class="actions">
+          <a class="pill primary" href="#download"><svg><use href="#i-down"/></svg>Download for Android TV</a>
+          <a class="pill" href="https://github.com/nati-m2/binge-pilot"><svg><use href="#i-gh"/></svg>Source on GitHub</a>
+        </div>
+        <div class="meta" data-latest-line>Free and open source · Android TV 11 and later</div>
+      </div>
+      <div class="tv">
+        <div class="screen"><img src="img/home.jpg" alt="The Binge Pilot home screen: library tiles, continue watching and recently added" width="1600" height="900"></div>
+        <div class="stand"></div>
+      </div>
+    </div>
+  </div>
+
+  <section id="features">
+    <div class="wrap">
+      <h2>Made for the couch</h2>
+      <p class="sub">Built for an NVIDIA Shield with 2GB of memory, so it runs well on any Android TV. Everything is a few presses of the remote away.</p>
+      <div class="tiles">
+        <div class="tile"><svg><use href="#i-home"/></svg><h3>Only your content</h3><p>Your libraries, continue watching and recently added. No Discover, no free movies, no Live TV from Plex. Your Watchlist stays.</p></div>
+        <div class="tile"><svg><use href="#i-film"/></svg><h3>Plays almost anything</h3><p>Media3 with FFmpeg for AV1, 10-bit video, DTS and TrueHD. A file the TV still can't play is converted by the server, from the same point.</p></div>
+        <div class="tile"><svg><use href="#i-speaker"/></svg><h3>Audio done right</h3><p>Dolby passthrough to your receiver. Surround it can't take is converted to AC3 5.1, audio only, while the video streams as is.</p></div>
+        <div class="tile"><svg><use href="#i-tv"/></svg><h3>A real TV player</h3><p>Refresh-rate matching, HDR10 and Dolby Vision, intro and credits skip, chapters as pictures, the next episode ready before the end.</p></div>
+        <div class="tile"><svg><use href="#i-feather"/></svg><h3>Light on memory</h3><p>About 125MB on the home screen and around 200MB playing 1080p. Small images, a capped cache, nothing running in the background.</p></div>
+        <div class="tile"><svg><use href="#i-bookmark"/></svg><h3>Finds things fast</h3><p>Search with the TV's voice search, an A–Z jump bar, Plex Home profiles, a Play Next row on the TV's home screen.</p></div>
+        <div class="tile"><svg><use href="#i-globe"/></svg><h3>Eight languages</h3><p>English, Hebrew, Spanish, French, German, Portuguese, Russian and Arabic. Choose inside the app, independent of the TV. Hebrew and Arabic are fully right to left.</p></div>
+        <div class="tile"><svg><use href="#i-refresh"/></svg><h3>Updates itself</h3><p>A new version shows up on the TV with one Update button. On Android 12 and later it installs without another question.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="subtitles">
+    <div class="wrap split">
+      <div class="shot"><img src="img/subtitles.jpg" alt="The subtitles window: SubPilot, the subtitle in the file and subtitles to download" loading="lazy" width="1600" height="900"></div>
+      <div>
+        <div class="eyebrow">SubPilot</div>
+        <h2>Subtitles that sort themselves out</h2>
+        <p class="sub">Press play. Binge Pilot finds a subtitle in your language, checks it against the film and fixes its timing, without you opening a menu.</p>
+        <ol class="steps">
+          <li><div class="num">1</div><div><b>Find</b><span>Human subtitles in your language come first, from your server's subtitle search.</span></div></li>
+          <li><div class="num">2</div><div><b>Sync</b><span>Line times are matched to the film's own subtitle, or to a checked English one. Different frame rates and cut edits are fixed on the device.</span></div></li>
+          <li><div class="num">3</div><div><b>Translate</b><span>Nothing fits? A matching English subtitle is translated on the TV itself by opus-mt, an AI model that phrases like a subtitle. No cloud, a minute or two an episode.</span></div></li>
+          <li><div class="num">4</div><div><b>Remember</b><span>The next episode is ready before this one ends, and each show remembers what worked.</span></div></li>
+        </ol>
+      </div>
+    </div>
+    <div class="wrap rings">
+      <h3>The ring in the corner</h3>
+      <p class="sub">While SubPilot works, a small ring in the corner of the player shows what it is doing. It fades away by itself.</p>
+      <div class="ring-list">
+        <div class="ring-item"><svg class="ring" viewBox="0 0 46 46" aria-hidden="true"><circle cx="23" cy="23" r="23" fill="#000" fill-opacity=".5"/><circle cx="23" cy="23" r="17" fill="none" stroke="#fff" stroke-opacity=".14" stroke-width="3"/><circle cx="23" cy="23" r="17" fill="none" stroke="var(--accent)" stroke-opacity=".45" stroke-width="3" stroke-linecap="round" stroke-dasharray="20.8 106.8" transform="rotate(150 23 23)"/><circle cx="23" cy="23" r="17" fill="none" stroke="var(--accent)" stroke-width="3" stroke-linecap="round" stroke-dasharray="66.2 106.8" transform="rotate(-90 23 23)"/><text x="23" y="27" text-anchor="middle" font-size="10" font-weight="700" fill="#EDEDED">62%</text></svg><div><b>Working</b><span>SubPilot is looking for a subtitle or syncing one. The number is how far along it is.</span></div></div>
+        <div class="ring-item"><svg class="ring" viewBox="0 0 46 46" aria-hidden="true"><circle cx="23" cy="23" r="23" fill="#000" fill-opacity=".5"/><circle cx="23" cy="23" r="17" fill="none" stroke="#fff" stroke-opacity=".14" stroke-width="3"/><circle cx="23" cy="23" r="17" fill="none" stroke="#3DDC84" stroke-width="3" stroke-linecap="round" stroke-dasharray="106.8 106.8" transform="rotate(-90 23 23)"/><text x="23" y="29" text-anchor="middle" font-size="17" font-weight="700" fill="#3DDC84">✓</text></svg><div><b>Synced</b><span>A subtitle is on screen and its timing matches the film.</span></div></div>
+        <div class="ring-item"><svg class="ring" viewBox="0 0 46 46" aria-hidden="true"><circle cx="23" cy="23" r="23" fill="#000" fill-opacity=".5"/><circle cx="23" cy="23" r="17" fill="none" stroke="#fff" stroke-opacity=".14" stroke-width="3"/><circle cx="23" cy="23" r="17" fill="none" stroke="#B388FF" stroke-opacity=".45" stroke-width="3" stroke-linecap="round" stroke-dasharray="20.8 106.8" transform="rotate(150 23 23)"/><circle cx="23" cy="23" r="17" fill="none" stroke="#B388FF" stroke-width="3" stroke-linecap="round" stroke-dasharray="51.3 106.8" transform="rotate(-90 23 23)"/><text x="23" y="27" text-anchor="middle" font-size="10" font-weight="700" fill="#EDEDED">48%</text></svg><div><b>Translating</b><span>Violet means AI translation, done on the TV from an English subtitle.</span></div></div>
+        <div class="ring-item"><svg class="ring" viewBox="0 0 46 46" aria-hidden="true"><circle cx="23" cy="23" r="23" fill="#000" fill-opacity=".5"/><circle cx="23" cy="23" r="17" fill="none" stroke="#fff" stroke-opacity=".14" stroke-width="3"/><circle cx="23" cy="23" r="17" fill="none" stroke="#B388FF" stroke-width="3" stroke-linecap="round" stroke-dasharray="106.8 106.8" transform="rotate(-90 23 23)"/><text x="23" y="29" text-anchor="middle" font-size="17" font-weight="700" fill="#B388FF">✓</text></svg><div><b>Translated</b><span>The translation is on screen. It stays violet, so you always know it is not a human subtitle.</span></div></div>
+        <div class="ring-item"><svg class="ring" viewBox="0 0 46 46" aria-hidden="true"><circle cx="23" cy="23" r="23" fill="#000" fill-opacity=".5"/><circle cx="23" cy="23" r="17" fill="none" stroke="#fff" stroke-opacity=".14" stroke-width="3"/><circle cx="23" cy="23" r="17" fill="none" stroke="#FFC83D" stroke-width="3" stroke-linecap="round" stroke-dasharray="106.8 106.8" transform="rotate(-90 23 23)"/><text x="23" y="29" text-anchor="middle" font-size="17" font-weight="700" fill="#FFC83D">!</text></svg><div><b>Translated, unchecked</b><span>The English it came from could not be checked against the film, so the timing may be off. A short note says why.</span></div></div>
+        <div class="ring-item"><svg class="ring" viewBox="0 0 46 46" aria-hidden="true"><circle cx="23" cy="23" r="23" fill="#000" fill-opacity=".5"/><circle cx="23" cy="23" r="17" fill="none" stroke="#fff" stroke-opacity=".14" stroke-width="3"/><circle cx="23" cy="23" r="17" fill="none" stroke="#FF5A5F" stroke-width="3" stroke-linecap="round" stroke-dasharray="106.8 106.8" transform="rotate(-90 23 23)"/><text x="23" y="29" text-anchor="middle" font-size="17" font-weight="700" fill="#FF5A5F">!</text></svg><div><b>Nothing found</b><span>No subtitle fits. A short note next to the ring says what happened.</span></div></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="translate">
+    <div class="wrap">
+      <div class="eyebrow violet">AI translation, on the TV</div>
+      <h2>Translation that reads like a subtitle.</h2>
+      <p class="sub">When no human subtitle fits, a checked English one is translated on the TV itself by opus-mt, into any of the app's seven other languages. Nothing goes to the cloud. The model downloads once, about 95 MB a language.</p>
+      <div class="tr-grid">
+        <div class="demo" aria-label="Animation: the violet ring translates a line into seven languages">
+          <div class="bg"></div>
+          <div class="chips" data-chips></div>
+          <div class="corner">
+            <span class="note" data-note>Translating…</span>
+            <svg class="ring" viewBox="0 0 46 46" aria-hidden="true">
+              <circle cx="23" cy="23" r="23" fill="#000" fill-opacity=".5"/>
+              <circle cx="23" cy="23" r="17" fill="none" stroke="#fff" stroke-opacity=".14" stroke-width="3"/>
+              <circle class="spin" data-spin cx="23" cy="23" r="17" fill="none" stroke="#B388FF" stroke-opacity=".45" stroke-width="3" stroke-linecap="round" stroke-dasharray="20.8 106.8"/>
+              <circle data-arc cx="23" cy="23" r="17" fill="none" stroke="#B388FF" stroke-width="3" stroke-linecap="round" stroke-dasharray="0 106.8" transform="rotate(-90 23 23)"/>
+              <text data-pct x="23" y="27" text-anchor="middle" font-size="10" font-weight="700" fill="#EDEDED">0%</text>
+            </svg>
+          </div>
+          <div class="subs">
+            <div class="en" data-en>Where do you think you're going?</div>
+            <div class="line out" data-line></div>
+          </div>
+        </div>
+        <div class="engines">
+          <div class="engine opus">
+            <div class="top"><h3>opus-mt</h3><span class="by">Helsinki-NLP · open model</span><span class="tag">ON DEVICE</span></div>
+            <p>Phrases like a subtitle writer. An open neural model made smaller for the TV: its vocabulary cut in half, int8 weights, the same output as the original. Each download is checked before it is used.</p>
+          </div>
+          <div class="facts">
+            <div><b>7</b><span>languages: Hebrew, Spanish, French, German, Portuguese, Russian, Arabic</span></div>
+            <div><b>0</b><span>bytes to the cloud: it runs on the TV's own processor</span></div>
+            <div><b>1 min</b><span>or two for a whole episode, while you watch</span></div>
+          </div>
+        </div>
+      </div>
+      <p class="sub" style="margin-top:28px">Every AI translation shows "Translated by OpusSubPilot" for a moment, and its ring stays violet, so you always know it is not a human subtitle.</p>
+    </div>
+  </section>
+
+  <section id="screens">
+    <div class="wrap">
+      <h2>On the TV</h2>
+      <p class="sub">Dark, calm and easy to read from the couch. The focused card always stands out in teal.</p>
+      <div class="row-title">Binge Pilot · Screens</div>
+      <div class="row">
+        <a class="card" href="img/home.jpg"><div class="img"><img src="img/home.jpg" alt="Home screen" loading="lazy" width="1600" height="900"></div><div class="t">Home</div><div class="s">Libraries · Continue watching</div></a>
+        <a class="card" href="img/detail.jpg"><div class="img"><img src="img/detail.jpg" alt="Movie page" loading="lazy" width="1600" height="900"></div><div class="t">Movie page</div><div class="s">Tech details · Cast</div></a>
+        <a class="card" href="img/tracks.jpg"><div class="img"><img src="img/tracks.jpg" alt="Playback settings dialog" loading="lazy" width="1600" height="900"></div><div class="t">Playback settings</div><div class="s">Audio · Subtitles</div></a>
+        <a class="card" href="img/player.jpg"><div class="img"><img src="img/player.jpg" alt="Player controls" loading="lazy" width="1600" height="900"></div><div class="t">Player</div><div class="s">Chapters · Subtitles button</div></a>
+        <a class="card" href="img/library.jpg"><div class="img"><img src="img/library.jpg" alt="Library grid" loading="lazy" width="1600" height="900"></div><div class="t">Library</div><div class="s">Filter · Sort · A–Z jump</div></a>
+      </div>
+    </div>
+  </section>
+
+  <section id="download">
+    <div class="wrap">
+      <h2>Download</h2>
+      <p class="sub">Free and open source. Install once; after that Binge Pilot keeps itself up to date.</p>
+      <div class="platforms">
+        <div class="plat live">
+          <div class="head"><div class="ico"><svg><use href="#i-tv"/></svg></div><div><h3>Android TV</h3><div class="ver" data-ver>Latest release</div></div></div>
+          <p>NVIDIA Shield, Google TV and any Android TV 11 or later.</p>
+          <a class="pill primary" data-apk href="https://github.com/nati-m2/binge-pilot/releases/latest"><svg><use href="#i-down"/></svg>Download APK</a>
+        </div>
+        <div class="plat">
+          <div class="head"><div class="ico"><svg><use href="#i-win"/></svg></div><div><h3>Windows</h3><div class="ver"><span class="badge soon">COMING SOON</span></div></div></div>
+          <p>The same library and subtitle engine on your PC, with mpv for playback.</p>
+          <a class="pill" aria-disabled="true">In the works</a>
+        </div>
+        <div class="plat">
+          <div class="head"><div class="ico"><svg><use href="#i-linux"/></svg></div><div><h3>Linux</h3><div class="ver"><span class="badge soon">COMING SOON</span></div></div></div>
+          <p>DEB, RPM and AppImage, built from the same code as Windows.</p>
+          <a class="pill" aria-disabled="true">In the works</a>
+        </div>
+      </div>
+
+      <div class="history" data-history>
+        <a href="https://github.com/nati-m2/binge-pilot/releases"><span class="v">All releases</span><span class="d"></span><span class="n">Release notes and older versions on GitHub</span><span class="go">Open ›</span></a>
+      </div>
+
+      <p class="install">Installing for the first time: download the APK and install it with a file manager on the TV, or from a computer with <code>adb install binge-pilot.apk</code>. Allow "Install unknown apps" for Binge Pilot so it can install its own updates.</p>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>Binge Pilot</span>
+    <a href="https://github.com/nati-m2/binge-pilot">GitHub</a>
+    <a href="https://github.com/nati-m2/binge-pilot/releases">Releases</a>
+    <span class="note">An independent project, not affiliated with or endorsed by Plex, Inc.<br>
+      Films in the screenshots: <a href="https://studio.blender.org/films/">Blender Foundation</a> open movies, CC BY.</span>
+  </div>
+</footer>
+
+<script>
+// Latest release from GitHub (public API, no token); the page works without it
+(async () => {
+  try {
+    const r = await fetch('https://api.github.com/repos/nati-m2/binge-pilot/releases?per_page=12');
+    if (!r.ok) return;
+    // App versions only (v<version>); opus-mt-* hold translation models
+    const all = (await r.json()).filter(x => !x.draft && !x.prerelease && /^v\d/.test(x.tag_name));
+    if (!all.length) return;
+    const fmt = d => new Date(d).toLocaleDateString('en', { year: 'numeric', month: 'short', day: 'numeric' });
+    const latest = all[0];
+    const apk = latest.assets.find(a => a.name.endsWith('.apk'));
+    const v = latest.tag_name.replace(/^v/, '');
+    document.querySelector('[data-ver]').innerHTML = `Version ${v} · ${fmt(latest.published_at)} <span class="badge new">LATEST</span>`;
+    document.querySelector('[data-latest-line]').textContent = `Version ${v} · Free and open source · Android TV 11 and later`;
+    if (apk) {
+      const a = document.querySelector('[data-apk]');
+      a.href = apk.browser_download_url;
+      a.lastChild.textContent = `Download APK · ${(apk.size / 1048576).toFixed(0)} MB`;
+    }
+    const list = document.querySelector('[data-history]');
+    const esc = s => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    const headline = b => ((b || '').split('\n').find(l => /^##\s/.test(l)) || '').replace(/^##\s*/, '');
+    list.insertAdjacentHTML('afterbegin', all.slice(0, 5).map(x =>
+      `<a href="${esc(x.html_url)}"><span class="v">${esc(x.tag_name)}</span><span class="d">${fmt(x.published_at)}</span>` +
+      `<span class="n">${esc(headline(x.body) || x.name)}</span><span class="go">Notes ›</span></a>`).join(''));
+  } catch (e) { /* offline: keep the static links */ }
+})();
+</script>
+
+<script>
+// Translation demo: the violet ring fills, then the line appears in the next language (real opus-mt output)
+(() => {
+  const L = [
+    ['עברית', 'לאן אתה חושב שאתה הולך?', 'rtl'], ['Español', '¿Adónde crees que vas?'], ['Français', 'Où tu vas, à ton avis ?'],
+    ['Deutsch', 'Wo willst du hin?'], ['Português', 'Aonde pensa que vai?'], ['Русский', 'Куда ты собрался?'], ['العربية', 'أين تعتقد أنك ذاهب؟', 'rtl'],
+  ];
+  const $ = s => document.querySelector(s);
+  const arc = $('[data-arc]'), pct = $('[data-pct]'), spin = $('[data-spin]'), line = $('[data-line]'), note = $('[data-note]'), chips = $('[data-chips]');
+  if (!arc) return;
+  chips.innerHTML = L.map(l => `<span class="chip">${l[0]}</span>`).join('');
+  const C = 106.8, still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const ring = (p, done) => {
+    arc.setAttribute('stroke-dasharray', `${(p * C).toFixed(1)} ${C}`);
+    spin.style.display = done ? 'none' : '';
+    pct.textContent = done ? '✓' : Math.round(p * 100) + '%';
+    pct.setAttribute('font-size', done ? 17 : 10); pct.setAttribute('y', done ? 29 : 27);
+    pct.setAttribute('fill', done ? '#B388FF' : '#EDEDED');
+  };
+  const mark = i => [...chips.children].forEach((c, k) => c.classList.toggle('on', k === i));
+  const show = i => {
+    mark(i);
+    line.textContent = L[i][1]; line.dir = L[i][2] || 'ltr'; line.classList.remove('out');
+  };
+  if (still) { ring(1, true); show(0); note.textContent = 'Translated · opus-mt'; return; }
+  let i = 0, t0 = 0, phase = 0; const RUN = 2200, HOLD = 2600;
+  const tick = t => {
+    if (!t0) t0 = t;
+    const e = t - t0;
+    if (phase === 0) {
+      const p = Math.min(1, e / RUN), eased = 1 - Math.pow(1 - p, 2);
+      ring(eased, false); mark(i); note.textContent = `Translating · ${L[i][0]}`;
+      if (p >= 1) { phase = 1; t0 = t; ring(1, true); note.textContent = 'Translated · opus-mt'; show(i); }
+    } else if (e > HOLD) {
+      line.classList.add('out'); phase = 0; t0 = t; i = (i + 1) % L.length;
+    }
+    requestAnimationFrame(tick);
+  };
+  const go = new IntersectionObserver(es => es.forEach(x => { if (x.isIntersecting) { requestAnimationFrame(tick); go.disconnect(); } }));
+  go.observe($('.demo'));
+})();
+</script>
+</body>
+</html>
