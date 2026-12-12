@@ -46,6 +46,11 @@ class MpvEngineTest {
             waitFor("seek") { it is MpvEvent.Time && it.ms >= 18_000 }
             waitFor("end") { it is MpvEvent.Ended }
             events.clear()
+            // Seek previews: no sound track
+            SwingUtilities.invokeAndWait { mpv.open(StreamSource("av://lavfi:sine=duration=20"), 0, "silent", sound = false) }
+            waitFor("sound file") { it is MpvEvent.Tracks && it.list.any { t -> t.type == "audio" } }
+            assertTrue("aid ${mpv.stats["aid"]}", mpv.stats["aid"] == "no")
+            events.clear()
             SwingUtilities.invokeAndWait { mpv.open(StreamSource("no-such-file.mkv"), 0, "missing") }
             waitFor("failure") { it is MpvEvent.Failed }
         } finally {

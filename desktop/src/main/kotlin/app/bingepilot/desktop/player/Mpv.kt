@@ -25,6 +25,7 @@ internal interface LibMpv : Library {
     fun mpv_set_property_string(h: Pointer, name: String, value: String): Int
     fun mpv_command_async(h: Pointer, reply: Long, args: Array<String>): Int
     fun mpv_observe_property(h: Pointer, reply: Long, name: String, format: Int): Int
+    fun mpv_get_property_async(h: Pointer, reply: Long, name: String, format: Int): Int
     fun mpv_wait_event(h: Pointer, timeout: Double): Pointer
     fun mpv_error_string(code: Int): String
 
@@ -50,38 +51,45 @@ sealed interface MpvEvent {
     data class Time(val ms: Long) : MpvEvent
     data class Length(val ms: Long) : MpvEvent
     data class Paused(val on: Boolean) : MpvEvent
+    /** Loading or seeking. */
     data class Buffering(val on: Boolean) : MpvEvent
     data class Tracks(val list: List<MpvTrack>) : MpvEvent
     data object Loaded : MpvEvent
+    /** The first picture after a load or a seek. */
+    data object Restarted : MpvEvent
     data object Ended : MpvEvent
     data class Failed(val reason: String) : MpvEvent
 }
 
 /**
- * mpv drawing into a native window ([hwnd]). One instance plays several items, one after the other.
+ * mpv drawing into a native window ([hwnd]; null: sound only, or pictures for seek previews). One instance plays several items, one after the other.
  * Commands are async, so the UI thread never waits for the network; [onEvent] is called on the UI thread.
  */
-class MpvEngine(hwnd: Long, private val onEvent: (MpvEvent) -> Unit) {
+class MpvEngine(hwnd: Long?, extra: Map<String, String> = emptyMap(), private val onEvent: (MpvEvent) -> Unit) {
     private val lib = LibMpv.instance
     private val h = lib.mpv_create() ?: error("mpv could not start")
-    /** Files asked for, and files mpv started: events of an earlier file are dropped. */
-    @Volatile private var asked = 0
-    private var started = 0
+    /** Files asked for, and mpv's number for the one playing: events of an earlier file are dropped. */
+    @Volatile private var asked = 0L
+    private var started = 0L
+    @Volatile private var stopped = false
     @Volatile private var closed = false
     private var lastTime = -1L
+    private var cacheWait = false
+    private var seeking = false
+    /** Numbers for the stats panel, as mpv last reported them. */
+    val stats = java.util.concurrent.ConcurrentHashMap<String, String>()
     private val loop: Thread
 
     init {
-        val options = mapOf(
-            "wid" to hwnd.toString(),
+        val options = (if (hwnd != null) mapOf("wid" to hwnd.toString(), "vo" to "gpu-next,gpu", "hwdec" to "auto-safe")
+            else mapOf("vo" to "null", "vid" to "no")) + mapOf(
             "config" to "no", "terminal" to "no", "ytdl" to "no", "idle" to "yes",
             "osc" to "no", "osd-level" to "0",
             "input-default-bindings" to "no", "input-vo-keyboard" to "no", "input-cursor" to "no",
-            "vo" to "gpu-next,gpu", "hwdec" to "auto-safe",
             "sub-auto" to "no", "audio-file-auto" to "no", "sid" to "no",
             "hr-seek" to "yes", "demuxer-max-bytes" to "150MiB", "demuxer-max-back-bytes" to "50MiB",
             "audio-client-name" to "Binge Pilot", "title" to "Binge Pilot",
-        )
+        ) + extra
         options.forEach { (k, v) -> lib.mpv_set_option_string(h, k, v) }
         val rc = lib.mpv_initialize(h)
         if (rc < 0) { lib.mpv_terminate_destroy(h); error("mpv: ${lib.mpv_error_string(rc)}") }
@@ -89,16 +97,18 @@ class MpvEngine(hwnd: Long, private val onEvent: (MpvEvent) -> Unit) {
         lib.mpv_observe_property(h, 0, "duration", DOUBLE)
         lib.mpv_observe_property(h, 0, "pause", FLAG)
         lib.mpv_observe_property(h, 0, "paused-for-cache", FLAG)
+        lib.mpv_observe_property(h, 0, "seeking", FLAG)
         lib.mpv_observe_property(h, 0, "track-list", STRING)
+        STATS.forEach { lib.mpv_observe_property(h, 0, it, STRING) }
         loop = Thread(::events, "mpv-events").apply { isDaemon = true; start() }
     }
 
-    fun open(source: StreamSource, startMs: Long, title: String) {
-        asked++
+    fun open(source: StreamSource, startMs: Long, title: String, paused: Boolean = false, sound: Boolean = true) {
+        asked++; stopped = false
         set("start", seconds(startMs))
         set("force-media-title", title) // the URL holds the token: keep it out of what mpv shows
         set("http-header-fields", source.headers.entries.joinToString(",") { "${it.key}: ${it.value}" })
-        set("aid", "auto"); set("sid", "no"); set("sub-delay", "0"); set("pause", "no")
+        set("aid", if (sound) "auto" else "no"); set("sid", "no"); set("sub-delay", "0"); set("pause", if (paused) "yes" else "no")
         command("loadfile", source.url, "replace")
     }
 
@@ -107,24 +117,32 @@ class MpvEngine(hwnd: Long, private val onEvent: (MpvEvent) -> Unit) {
     fun audio(id: Int) = set("aid", id.toString())
     /** Null turns subtitles off. */
     fun subtitle(id: Int?) = set("sid", id?.toString() ?: "no")
-    fun addSubtitle(url: String) = command("sub-add", url, "select")
+    /** Only loads it: choosing it here would undo a choice made while it loads. [subtitle] turns it on. */
+    fun addSubtitle(url: String) = command("sub-add", url, "auto")
+    fun removeSubtitle(id: Int) = command("sub-remove", id.toString())
     fun subtitleDelay(ms: Long) = set("sub-delay", seconds(ms))
+    /** Percent of the height where text subtitles end; less than 100 lifts them above the controls. */
+    fun subtitlePosition(percent: Int) = set("sub-pos", percent.toString())
     fun volume(percent: Int) = set("volume", percent.toString())
-    fun toggleStats() = command("script-binding", "stats/display-stats-toggle")
+
+    /** Ends this file; [open] plays another one. */
+    fun stop() { stopped = true; command("stop") }
 
     /** Ends playback and waits shortly, so mpv lets go of its window before that closes. */
-    fun release() {
+    fun release(wait: Boolean = true) {
         if (closed) return
         command("quit")
         closed = true
-        loop.join(2000)
+        if (wait) loop.join(2000)
     }
 
-    private fun set(name: String, value: String) { if (!closed) lib.mpv_set_property_string(h, name, value) }
-    private fun command(vararg args: String) { if (!closed) lib.mpv_command_async(h, 0, arrayOf(*args)) }
+    fun set(name: String, value: String) { if (!closed) lib.mpv_set_property_string(h, name, value) }
+    fun command(vararg args: String) { if (!closed) lib.mpv_command_async(h, 0, arrayOf(*args)) }
+    /** Asks for [stats] again: mpv doesn't announce every change of these. */
+    fun refreshStats() { if (!closed) STATS.forEach { lib.mpv_get_property_async(h, 0, it, STRING) } }
     private fun emit(e: MpvEvent) {
         val file = started
-        if (file == asked) SwingUtilities.invokeLater { if (!closed && file == asked) onEvent(e) }
+        if (file == asked) SwingUtilities.invokeLater { if (!closed && !stopped && file == asked) onEvent(e) }
     }
 
     private fun events() {
@@ -133,8 +151,10 @@ class MpvEngine(hwnd: Long, private val onEvent: (MpvEvent) -> Unit) {
             val e = lib.mpv_wait_event(h, -1.0)
             when (e.getInt(0)) {
                 SHUTDOWN -> { closed = true; lib.mpv_terminate_destroy(h); return }
-                START_FILE -> { started++; lastTime = -1 }
+                // Each loadfile makes the next playlist entry: 1, 2, 3...
+                START_FILE -> { started = e.getPointer(16).getLong(0); lastTime = -1 }
                 FILE_LOADED -> emit(MpvEvent.Loaded)
+                PLAYBACK_RESTART -> emit(MpvEvent.Restarted)
                 // struct mpv_event_end_file { int reason; int error; ... }
                 END_FILE -> e.getPointer(16)?.let { d ->
                     when (d.getInt(0)) {
@@ -143,7 +163,7 @@ class MpvEngine(hwnd: Long, private val onEvent: (MpvEvent) -> Unit) {
                     }
                 }
                 // struct mpv_event_property { char *name; int format; void *data; }
-                PROPERTY_CHANGE -> e.getPointer(16)?.let { d ->
+                PROPERTY_CHANGE, PROPERTY_REPLY -> if (e.getInt(4) >= 0) e.getPointer(16)?.let { d ->
                     if (d.getInt(8) != NONE) property(d.getPointer(0).getString(0), d.getPointer(16))
                 }
             }
@@ -159,21 +179,28 @@ class MpvEngine(hwnd: Long, private val onEvent: (MpvEvent) -> Unit) {
             }
             "duration" -> emit(MpvEvent.Length((v.getDouble(0) * 1000).toLong()))
             "pause" -> emit(MpvEvent.Paused(v.getInt(0) != 0))
-            "paused-for-cache" -> emit(MpvEvent.Buffering(v.getInt(0) != 0))
+            "paused-for-cache" -> { cacheWait = v.getInt(0) != 0; emit(MpvEvent.Buffering(cacheWait || seeking)) }
+            "seeking" -> { seeking = v.getInt(0) != 0; emit(MpvEvent.Buffering(cacheWait || seeking)) }
             "track-list" -> emit(MpvEvent.Tracks(parseTracks(v.getPointer(0).getString(0, "UTF-8"))))
+            else -> v.getPointer(0)?.let { stats[name] = it.getString(0, "UTF-8") }
         }
     }
 
     companion object {
         private const val SHUTDOWN = 1
+        private const val PROPERTY_REPLY = 3
         private const val START_FILE = 6
         private const val END_FILE = 7
         private const val FILE_LOADED = 8
+        private const val PLAYBACK_RESTART = 21
         private const val PROPERTY_CHANGE = 22
         private const val NONE = 0
         private const val STRING = 1
         private const val FLAG = 3
         private const val DOUBLE = 5
+        private val STATS = listOf("hwdec-current", "video-codec", "video-params/w", "video-params/h", "video-params/pixelformat",
+            "video-params/gamma", "container-fps", "audio-codec-name", "audio-params/format", "audio-params/hr-channels",
+            "demuxer-cache-duration", "video-bitrate", "frame-drop-count", "aid", "sid", "sub-delay")
 
         internal fun seconds(ms: Long): String = String.format(java.util.Locale.ROOT, "%.3f", ms / 1000.0)
 
