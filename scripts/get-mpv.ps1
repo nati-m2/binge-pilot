@@ -1,4 +1,5 @@
 # Downloads libmpv-2.dll (the desktop player's engine) into desktop\mpv\windows-x64. Pinned by SHA-256.
+# From our own release: the publisher (shinchiro/mpv-winbuild-cmake) deletes old builds. A new one: .github/workflows/libmpv.yml first.
 $ErrorActionPreference = 'Stop'
 $tag  = '20261210'
 $file = 'mpv-dev-x86_64-20261210-git-afd386480c.7z'
@@ -9,7 +10,7 @@ New-Item -ItemType Directory -Force $out, $tmp | Out-Null
 try {
     $archive = Join-Path $tmp $file
     $ProgressPreference = 'SilentlyContinue'
-    Invoke-WebRequest "https://github.com/shinchiro/mpv-winbuild-cmake/releases/download/$tag/$file" -OutFile $archive -UseBasicParsing
+    Invoke-WebRequest "https://github.com/nati-m2/binge-pilot/releases/download/libmpv-$tag/$file" -OutFile $archive -UseBasicParsing
     if ((Get-FileHash $archive -Algorithm SHA256).Hash -ne $sha) { throw "Checksum mismatch: $file" }
     # 7-Zip if it is here; else Windows' own tar, which reads 7z on Windows 11 but not on Server 2022 (the CI)
     $7z = Get-Command 7z -ErrorAction SilentlyContinue
