@@ -3,7 +3,10 @@ package app.bingepilot.desktop
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 
 /** Same palette as the TV app: dark, teal accent (#2EC4B6). */
 object Pal {
@@ -21,5 +24,6 @@ fun BpTheme(content: @Composable () -> Unit) = MaterialTheme(
         primary = Pal.Accent, onPrimary = Pal.OnAccent, background = Pal.Bg, surface = Pal.Surface,
         onBackground = Pal.Text, onSurface = Pal.Text,
     ),
-    content = content,
+    // The interface is English: left to right also on a Hebrew or Arabic Windows
+    content = { CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr, content = content) },
 )

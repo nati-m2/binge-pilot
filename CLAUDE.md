@@ -88,7 +88,10 @@ OK: מציג את הפקדים כשהם מוסתרים; OK נוסף (על Play) 
 - **מבנה:** `desktop/` (Compose Desktop 1.9.3) משתמש ב-`core/` וב-`plex/` כמו שהם. נכלל ב-build רק עם `-Pdesktop`, כך שה-build של Android לא משתנה. `Container` הוא המקביל ל-`AppContainer`; ההגדרות והטוקנים ב-`%APPDATA%\BingePilot\settings.properties` (TODO: DPAPI).
 - **הרצה:** `gradlew -Pdesktop :desktop:run`; חבילה: `gradlew -Pdesktop :desktop:packageMsi`. ‏`-PbpArgs="-Dbp.configDir=<dir> -Dbp.shot=<png> -Dbp.shotAfter=<ms> [-Dbp.shotLoop=true]"` לבדיקות: תיקיית הגדרות נפרדת וצילום חלון.
 - **נעשה:** שלב 1: התחברות PIN (דפדפן או plex.tv/link), בחירת שרת מקומי, מסך בית (להמשך צפייה, נוסף לאחרונה), חצים מזיזים פוקוס.
-- **הבא:** 2. דף פריט ונגן mpv (libmpv, ‏`mpv-2.dll` ב-Windows): direct play, דיווח התקדמות, מקשים כמו בטלוויזיה, דילוג פתיח עם ספירה (מתחילה בתחילת הקטע). 3. כתוביות: SubPilot, סנכרון, תרגום opus (ONNX Runtime ל-JVM). 4. ג'ויסטיק (XInput), `.msi` ב-GitHub Actions.
+- **שלב 2 (2026-12-12; המשתמש אישר שהניגון מהשרת עובד):** דפי סדרה ופריט (`screens/ItemScreens.kt`), ונגן libmpv דרך JNA (`player/Mpv.kt`). ‏mpv מצייר ל-Canvas של Windows, והפקדים בחלון שקוף מעליו (`screens/PlayerScreen.kt`), כי Compose לא יכול לצייר מעל חלון native. `player/PlayerState.kt` הוא המקביל ל-`PlayerActivity`: דיווח כל 10 שניות, פרק הבא/קודם, פסקולים וכתוביות, נפילה להמרה בשרת. `player/SkipLogic.kt`: כללי הדילוג של הטלוויזיה, עם בדיקות (`:desktop:test`). אין עדיין מסך הגדרות; `skipIntro`, ‏`skipCredits`, ‏`skipCountdown`, ‏`skipEarly`, ‏`autoNext` נקראים מ-`settings.properties`.
+- **libmpv:** `scripts/get-mpv.ps1` מוריד את `libmpv-2.dll` (גרסה קבועה, SHA-256) ל-`desktop/mpv/windows-x64` (לא בגיט); משם הוא נכנס גם לחבילת ה-msi.
+- **מקשים בנגן, בנוסף לשלט:** Space עצירה, F/F11 מסך מלא, N/P פרק הבא/קודם, Shift+חצים ‎-30/+60, ‏+/- או גלגלת עוצמה, I סטטיסטיקה, Esc חזרה.
+- **הבא:** 3. כתוביות: SubPilot, סנכרון, תרגום opus (ONNX Runtime ל-JVM). 4. ג'ויסטיק (XInput), `.msi` ב-GitHub Actions.
 
 ## סביבה
 Windows, הפרויקט ב-`D:\AppsProject\binge-pilot`. ה-Shield ב-`192.168.0.16`, עם ADB ברשת.

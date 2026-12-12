@@ -20,24 +20,40 @@ import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.WindowPlacement
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
+import app.bingepilot.core.Item
+import app.bingepilot.desktop.player.PlayerState
+import app.bingepilot.desktop.screens.DetailScreen
 import app.bingepilot.desktop.screens.HomeScreen
 import app.bingepilot.desktop.screens.LoginScreen
+import app.bingepilot.desktop.screens.PlayerScreen
+import app.bingepilot.desktop.screens.ShowScreen
 import coil3.ImageLoader
 import coil3.compose.setSingletonImageLoaderFactory
 import coil3.memory.MemoryCache
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
-
-sealed interface Screen {
-    data object Login : Screen
-    data object Home : Screen
-}
 
 fun main() = application {
     val app = remember { Container() }
     val state = rememberWindowState(width = 1600.dp, height = 900.dp)
     // Screenshots and tests: -Dbp.fullscreen=false keeps a plain window
     if (System.getProperty("bp.fullscreen") == "true") state.placement = WindowPlacement.Fullscreen
-    Window(onCloseRequest = ::exitApplication, state = state, title = "Binge Pilot") {
+    val nav = remember { Nav(if (app.config.accountToken != null) Screen.Home else Screen.Login) }
+    var player by remember { mutableStateOf<PlayerState?>(null) }
+    fun fullscreen() {
+        state.placement = if (state.placement == WindowPlacement.Fullscreen) WindowPlacement.Floating else WindowPlacement.Fullscreen
+    }
+    Window(onCloseRequest = { player?.leaveAndWait(); exitApplication() }, state = state, title = "Binge Pilot",
+        onPreviewKeyEvent = { e ->
+            val p = player
+            when {
+                // The controls window has the keys; they come here when this one was clicked (its title bar)
+                p != null -> p.onKey(e)
+                e.type != KeyEventType.KeyDown -> false
+                e.key == Key.F11 -> { fullscreen(); true }
+                e.key == Key.Escape || e.key == Key.Backspace -> nav.back()
+                else -> false
+            }
+        }) {
         // Test hook: -Dbp.shot=<file.png> -Dbp.shotAfter=<ms> saves the window and quits
         System.getProperty("bp.shot")?.let { path ->
             androidx.compose.runtime.LaunchedEffect(Unit) {
@@ -58,7 +74,10 @@ fun main() = application {
                 .build()
         }
         BpTheme {
-            var screen by remember { mutableStateOf<Screen>(if (app.config.accountToken != null) Screen.Home else Screen.Login) }
+            val play = { item: Item, offset: Long ->
+                app.server?.let { player = PlayerState(app, it, item.id, offset, ::fullscreen) { player = null } }
+                Unit
+            }
             val focus = LocalFocusManager.current
             // Arrows move focus like a TV remote; gamepads map to the same keys
             Box(Modifier.fillMaxSize().background(Pal.Bg).onPreviewKeyEvent { e ->
@@ -72,9 +91,13 @@ fun main() = application {
                 }
                 dir != null && focus.moveFocus(dir)
             }) {
-                when (screen) {
-                    Screen.Login -> LoginScreen(app) { screen = Screen.Home }
-                    Screen.Home -> HomeScreen(app) { app.signOut(); screen = Screen.Login }
+                val p = player
+                if (p != null) PlayerScreen(app, window, p)
+                else when (val screen = nav.current) {
+                    Screen.Login -> LoginScreen(app) { nav.replaceAll(Screen.Home) }
+                    Screen.Home -> HomeScreen(app, nav::open) { app.signOut(); nav.replaceAll(Screen.Login) }
+                    is Screen.Show -> ShowScreen(app, screen.id, nav::open, play)
+                    is Screen.Detail -> DetailScreen(app, screen.id, nav::open, play)
                 }
             }
         }

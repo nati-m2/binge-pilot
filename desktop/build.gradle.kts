@@ -25,6 +25,9 @@ dependencies {
     implementation(libs.coil.compose)
     implementation(libs.coil.okhttp)
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-swing:${libs.versions.coroutines.get()}")
+    implementation(libs.serialization.json)
+    // Binds libmpv (player/Mpv.kt)
+    implementation("net.java.dev.jna:jna:5.19.1")
     testImplementation(libs.junit)
 }
 
@@ -39,6 +42,8 @@ compose.desktop {
             packageName = "Binge Pilot"
             packageVersion = verName
             vendor = "Binge Pilot"
+            // libmpv-2.dll goes in mpv/windows-x64 (scripts/get-mpv.ps1; not in git)
+            appResourcesRootDir.set(layout.projectDirectory.dir("mpv"))
             windows {
                 menuGroup = "Binge Pilot"
                 shortcut = true
