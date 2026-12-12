@@ -83,5 +83,12 @@ OK: מציג את הפקדים כשהם מוסתרים; OK נוסף (על Play) 
 - הדמיות המסכים: https://claude.ai/artifact/GUFZV7f9w4ZWYh7iQYh82m
   - בית, סדרה, פרק, ספרייה, נגן. ההדמיות בעברית RTL, ב-1920×1080, בצבע מבטא #F28C28.
 
+## דסקטופ ל-Windows (ברנץ `desktop`, התחיל 2026-12-12)
+- **מטרה:** Binge Pilot ל-Windows בלבד בשלב זה, עם מקלדת, עכבר, שלט או ג'ויסטיק (כמו בטלוויזיה). ההחלטה מ-SPEC2 סעיף 9 ("נדחה") בוטלה לבקשת המשתמש. **לא לפגוע בהתנהגות של אפליקציית הטלוויזיה**; העבודה בברנץ `desktop` בלבד, עד שהמשתמש יגיד למזג.
+- **מבנה:** `desktop/` (Compose Desktop 1.9.3) משתמש ב-`core/` וב-`plex/` כמו שהם. נכלל ב-build רק עם `-Pdesktop`, כך שה-build של Android לא משתנה. `Container` הוא המקביל ל-`AppContainer`; ההגדרות והטוקנים ב-`%APPDATA%\BingePilot\settings.properties` (TODO: DPAPI).
+- **הרצה:** `gradlew -Pdesktop :desktop:run`; חבילה: `gradlew -Pdesktop :desktop:packageMsi`. ‏`-PbpArgs="-Dbp.configDir=<dir> -Dbp.shot=<png> -Dbp.shotAfter=<ms> [-Dbp.shotLoop=true]"` לבדיקות: תיקיית הגדרות נפרדת וצילום חלון.
+- **נעשה:** שלב 1: התחברות PIN (דפדפן או plex.tv/link), בחירת שרת מקומי, מסך בית (להמשך צפייה, נוסף לאחרונה), חצים מזיזים פוקוס.
+- **הבא:** 2. דף פריט ונגן mpv (libmpv, ‏`mpv-2.dll` ב-Windows): direct play, דיווח התקדמות, מקשים כמו בטלוויזיה, דילוג פתיח עם ספירה (מתחילה בתחילת הקטע). 3. כתוביות: SubPilot, סנכרון, תרגום opus (ONNX Runtime ל-JVM). 4. ג'ויסטיק (XInput), `.msi` ב-GitHub Actions.
+
 ## סביבה
 Windows, הפרויקט ב-`D:\AppsProject\binge-pilot`. ה-Shield ב-`192.168.0.16`, עם ADB ברשת.
