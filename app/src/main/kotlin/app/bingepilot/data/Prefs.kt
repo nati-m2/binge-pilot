@@ -90,7 +90,7 @@ class Prefs(context: Context) {
         get() = sp.getString("seekPreviews", "all") ?: "all"
         set(v) = sp.edit().putString("seekPreviews", v).apply()
 
-    /** Auto skip waits this many seconds (5 or 10), counting down on the button. */
+    /** Auto skip waits this many seconds (0 at once, 5, 7, 10 or 15), counting down on the button. */
     var skipCountdown: Int
         get() = sp.getInt("skipCountdown", 5)
         set(v) = sp.edit().putInt("skipCountdown", v).apply()
@@ -157,7 +157,7 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("smartSync", sp.getBoolean("syncAfterDownload", true))
         set(v) = sp.edit().putBoolean("smartSync", v).apply()
 
-    /** Subtitle size, percent of the default (60 small, 80 medium, 100 large). */
+    /** Subtitle size, percent of the default (60 small, 80 medium, 100 large, 130 extra large). */
     var subScale: Int
         get() = sp.getInt("subScale", 80)
         set(v) = sp.edit().putInt("subScale", v).apply()

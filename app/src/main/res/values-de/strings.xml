@@ -122,6 +122,7 @@
     <string name="previews_server">Nur Server</string>
     <string name="skip_countdown">Countdown beim automatischen Überspringen</string>
     <string name="seconds_n">%d Sekunden</string>
+    <string name="skip_now">Sofort überspringen</string>
     <string name="skip_early">Überspringen-Taste 2 Sekunden früher zeigen</string>
     <string name="skipping_in">Überspringen in</string>
     <string name="settings_skip">Intro &amp; Abspann</string>
@@ -130,6 +131,7 @@
     <string name="size_small">Klein</string>
     <string name="size_medium">Mittel</string>
     <string name="size_large">Groß</string>
+    <string name="size_xlarge">Sehr groß</string>
     <string name="av1_convert">4K-AV1: vom Server umwandeln lassen (kein Hardware-Decoder)</string>
     <string name="on">An</string>
     <string name="off">Aus</string>

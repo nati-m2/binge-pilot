@@ -124,6 +124,7 @@
     <string name="previews_server">Server only</string>
     <string name="skip_countdown">Auto skip countdown</string>
     <string name="seconds_n">%d seconds</string>
+    <string name="skip_now">Skip at once</string>
     <string name="skip_early">Show the skip button 2 seconds early</string>
     <string name="skipping_in">Skipping in</string>
     <string name="settings_skip">Intro &amp; credits</string>
@@ -132,6 +133,7 @@
     <string name="size_small">Small</string>
     <string name="size_medium">Medium</string>
     <string name="size_large">Large</string>
+    <string name="size_xlarge">Extra large</string>
     <string name="av1_convert">4K AV1: let the server convert it (no hardware decoder)</string>
     <string name="on">On</string>
     <string name="off">Off</string>

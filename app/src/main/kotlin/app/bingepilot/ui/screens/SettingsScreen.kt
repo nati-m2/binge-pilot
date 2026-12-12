@@ -152,8 +152,8 @@ fun SettingsScreen() {
             }
             item {
                 var v by remember { mutableIntStateOf(app.prefs.skipCountdown) }
-                ChoiceRow(stringResource(R.string.skip_countdown), listOf(5 to stringResource(R.string.seconds_n, 5),
-                    10 to stringResource(R.string.seconds_n, 10)), v) { v = it; app.prefs.skipCountdown = it }
+                ChoiceRow(stringResource(R.string.skip_countdown), listOf(0 to stringResource(R.string.skip_now)) +
+                    listOf(5, 7, 10, 15).map { it to stringResource(R.string.seconds_n, it) }, v) { v = it; app.prefs.skipCountdown = it }
             }
             item {
                 var v by remember { mutableStateOf(app.prefs.skipEarly) }
@@ -165,7 +165,7 @@ fun SettingsScreen() {
             item {
                 var v by remember { mutableIntStateOf(app.prefs.subScale) }
                 ChoiceRow(stringResource(R.string.sub_size), listOf(60 to stringResource(R.string.size_small),
-                    80 to stringResource(R.string.size_medium), 100 to stringResource(R.string.size_large)), v) {
+                    80 to stringResource(R.string.size_medium), 100 to stringResource(R.string.size_large), 130 to stringResource(R.string.size_xlarge)), v) {
                     v = it; app.prefs.subScale = it
                 }
             }

@@ -122,6 +122,7 @@
     <string name="previews_server">Serveur uniquement</string>
     <string name="skip_countdown">Compte à rebours du saut auto</string>
     <string name="seconds_n">%d secondes</string>
+    <string name="skip_now">Passer tout de suite</string>
     <string name="skip_early">Afficher le bouton Passer 2 secondes plus tôt</string>
     <string name="skipping_in">Saut dans</string>
     <string name="settings_skip">Intro et générique</string>
@@ -130,6 +131,7 @@
     <string name="size_small">Petite</string>
     <string name="size_medium">Moyenne</string>
     <string name="size_large">Grande</string>
+    <string name="size_xlarge">Très grande</string>
     <string name="av1_convert">AV1 en 4K : laisser le serveur le convertir (pas de décodeur matériel)</string>
     <string name="on">Activé</string>
     <string name="off">Désactivé</string>

@@ -122,6 +122,7 @@
     <string name="previews_server">רק מהשרת</string>
     <string name="skip_countdown">ספירה לאחור בדילוג אוטומטי</string>
     <string name="seconds_n">%d שניות</string>
+    <string name="skip_now">דילוג מיידי</string>
     <string name="skip_early">להציג את כפתור הדילוג 2 שניות מוקדם</string>
     <string name="skipping_in">מדלג בעוד</string>
     <string name="settings_skip">פתיח וקרדיטים</string>
@@ -130,6 +131,7 @@
     <string name="size_small">קטן</string>
     <string name="size_medium">בינוני</string>
     <string name="size_large">גדול</string>
+    <string name="size_xlarge">גדול מאוד</string>
     <string name="av1_convert">AV1 ב-4K: השרת ממיר (אין פענוח חומרה)</string>
     <string name="on">פועל</string>
     <string name="off">כבוי</string>

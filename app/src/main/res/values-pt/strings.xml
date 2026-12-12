@@ -122,6 +122,7 @@
     <string name="previews_server">Somente servidor</string>
     <string name="skip_countdown">Contagem do pulo automático</string>
     <string name="seconds_n">%d segundos</string>
+    <string name="skip_now">Pular na hora</string>
     <string name="skip_early">Mostrar o botão de pular 2 segundos antes</string>
     <string name="skipping_in">Pulando em</string>
     <string name="settings_skip">Abertura e créditos</string>
@@ -130,6 +131,7 @@
     <string name="size_small">Pequeno</string>
     <string name="size_medium">Médio</string>
     <string name="size_large">Grande</string>
+    <string name="size_xlarge">Muito grande</string>
     <string name="av1_convert">AV1 em 4K: deixar o servidor converter (sem decodificador de hardware)</string>
     <string name="on">Ativado</string>
     <string name="off">Desativado</string>

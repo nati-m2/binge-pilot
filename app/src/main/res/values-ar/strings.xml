@@ -122,6 +122,7 @@
     <string name="previews_server">الخادم فقط</string>
     <string name="skip_countdown">العد التنازلي للتخطي التلقائي</string>
     <string name="seconds_n">%d ثانية</string>
+    <string name="skip_now">تخطٍّ فوري</string>
     <string name="skip_early">إظهار زر التخطي قبل ثانيتين</string>
     <string name="skipping_in">التخطي خلال</string>
     <string name="settings_skip">المقدمة والشارة</string>
@@ -130,6 +131,7 @@
     <string name="size_small">صغير</string>
     <string name="size_medium">متوسط</string>
     <string name="size_large">كبير</string>
+    <string name="size_xlarge">كبير جدًا</string>
     <string name="av1_convert">‏AV1 بدقة 4K: دع الخادم يحوّله (لا يوجد مفكك ترميز عتادي)</string>
     <string name="on">مفعّل</string>
     <string name="off">متوقف</string>

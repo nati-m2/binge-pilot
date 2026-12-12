@@ -1552,8 +1552,8 @@ class PlayerActivity : ComponentActivity() {
 
     /**
      * Intro/credits markers, per settings: a skip button, or ("auto") the same button counting down
-     * [Prefs.skipCountdown] seconds of playback before skipping; pressing it cancels the auto skip.
-     * [Prefs.skipEarly] brings the button up 2s before the marker.
+     * [Prefs.skipCountdown] seconds of playback before skipping (0: at once); pressing it cancels the auto skip.
+     * [Prefs.skipEarly] brings the button up 2s before the marker; the countdown still starts at the marker.
      */
     private fun checkMarkers(t: Long) {
         val m = item ?: return
@@ -1575,15 +1575,17 @@ class PlayerActivity : ComponentActivity() {
         if (ui.skip.value != label) ui.focus.value = Focus.Skip
         ui.skip.value = label
         if (mode != "auto" || cancelledFor == mk.startMs) { ui.skipLeft.value = null; return }
-        if (countdownFor != mk.startMs) { countdownFor = mk.startMs; countdownFrom = t }
+        // The countdown starts at the marker itself, so an early button doesn't eat into it
+        if (countdownFor != mk.startMs) { countdownFor = mk.startMs; countdownFrom = maxOf(t, mk.startMs) }
         val total = app.prefs.skipCountdown * 1000L
         val left = (total - (t - countdownFrom)).coerceAtMost(total)
-        if (left <= 0) {
+        if (left <= 0 && t >= countdownFrom) {
             autoSkipped = mk.startMs; countdownFor = -1
             ui.skip.value = null; ui.skipLeft.value = null
             skipPast(mk)
             return
         }
+        if (total == 0L) { ui.skipLeft.value = null; return } // "at once": a plain button until the marker
         ui.skipLeft.value = left.toFloat() / total
         ui.skipSecs.value = ((left + 999) / 1000).toInt()
     }

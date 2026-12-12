@@ -50,7 +50,7 @@ Deleting: `SubPilot.forget` (one item) and `forgetAll` (everything, section 11).
 - **`smartSync`** ("Smart sync"): on by default.
 - **`otherSubs`:** `hide` (default) or `dim`, for results of another show or episode.
 - **Settings › Subtitles**, in three groups:
-  - "Look": size, font, color, edge.
+  - "Look": size (small, medium, large, extra large: 60, 80, 100, 130% of Media3's default), font, color, edge.
   - "Languages": subtitle language, more languages, `otherSubs`.
   - "Automatic (SubPilot)": `autoDownloadSub`, no translation in libraries, `smartSync`, and one row "Machine translation models". That row opens a list of languages: tick = installed, OK downloads or deletes ("downloading…" meanwhile).
 

@@ -122,6 +122,7 @@
     <string name="previews_server">Только сервер</string>
     <string name="skip_countdown">Обратный отсчёт автопропуска</string>
     <string name="seconds_n">%d с</string>
+    <string name="skip_now">Пропускать сразу</string>
     <string name="skip_early">Показывать кнопку пропуска на 2 секунды раньше</string>
     <string name="skipping_in">Пропуск через</string>
     <string name="settings_skip">Заставка и титры</string>
@@ -130,6 +131,7 @@
     <string name="size_small">Маленький</string>
     <string name="size_medium">Средний</string>
     <string name="size_large">Крупный</string>
+    <string name="size_xlarge">Очень крупный</string>
     <string name="av1_convert">4K AV1: пусть конвертирует сервер (нет аппаратного декодера)</string>
     <string name="on">Вкл.</string>
     <string name="off">Выкл.</string>
