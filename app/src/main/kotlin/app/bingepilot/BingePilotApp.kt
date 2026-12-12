@@ -23,6 +23,10 @@ class BingePilotApp : Application(), SingletonImageLoader.Factory {
         super.onCreate()
         container = AppContainer(this)
         Accents.current = Accents.byId(container.prefs.accent)
+        // ML Kit's models (~40 MB a language) from before 0.3.0, when opus-mt replaced it
+        noBackupFilesDir.listFiles { f -> f.name.startsWith("com.google.mlkit") }?.takeIf { it.isNotEmpty() }?.let { old ->
+            Thread { old.forEach { it.deleteRecursively() } }.start()
+        }
     }
 
     // Fixed, small image cache: the whole point of the app is low memory

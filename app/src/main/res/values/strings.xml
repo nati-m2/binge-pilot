@@ -46,6 +46,10 @@
     <string name="done">Done</string>
 
     <string name="settings_language">Language</string>
+    <string name="settings_accent">Accent color</string>
+    <string name="accent_orange">Orange</string>
+    <string name="accent_blue">Blue</string>
+    <string name="accent_teal">Teal</string>
     <string name="settings_audio">Audio output</string>
     <string name="audio_auto">Automatic (Dolby, as the TV/receiver reports)</string>
     <string name="audio_dolby">Dolby Digital + Dolby Digital Plus</string>
@@ -210,7 +214,7 @@
     <string name="sync_en_in_time">In sync with %1$s</string>
     <string name="sync_en_none">No English subtitle matched; pick one from Sync to English</string>
     <string name="sync_en_lost">Synced, but the server lost your subtitle: download it again for next time</string>
-    <string name="auto_download_sub">SubPilot automatically: at the start of an episode, a subtitle checked against the film, else machine translation; the next episode is prepared ahead</string>
+    <string name="auto_download_sub">SubPilot automatically: at the start of an episode, a subtitle checked against the film, else AI translation; the next episode is prepared ahead</string>
     <string name="search_hint">Search movies, shows, episodes, actors</string>
     <string name="search_none">Nothing found for “%1$s”</string>
     <string name="search_movies">Movies</string>
@@ -238,15 +242,17 @@
     <string name="profile_who">Who is watching?</string>
     <string name="profile_switch">Switch profile</string>
     <string name="fallback_server">This device cannot play the file, so the server is converting it…</string>
-    <string name="mt_model">Machine translation to %s (model on the device, ~40 MB)</string>
-    <string name="mt_installed">Installed</string>
-    <string name="mt_not_installed">Not installed</string>
+    <string name="sub_group_look">Look</string>
+    <string name="sub_group_langs">Languages</string>
+    <string name="sub_group_auto">Automatic (SubPilot)</string>
+    <string name="mt_models">AI translation models (on the device)</string>
+    <string name="mt_opus_note">About 95 MB a language, downloaded once. The translation is made on the TV, with nothing sent anywhere. opus-mt © Helsinki-NLP (University of Helsinki), Apache-2.0 / CC-BY 4.0.</string>
     <string name="mt_downloading"> · downloading…</string>
     <string name="mt_failed"> · download failed</string>
-    <string name="mt_option">Machine translation from English</string>
+    <string name="mt_option">AI translation from English</string>
     <string name="mt_option_detail">On the device · literal quality</string>
     <string name="mt_option_saved">Saved: shown at once</string>
-    <string name="mt_track">%s (machine translation)</string>
+    <string name="mt_track">%s (AI translation)</string>
     <string name="mt_model_get">Downloading the translation model…</string>
     <string name="mt_source">Getting the English subtitle…</string>
     <string name="mt_running">Translating… %d%%</string>
@@ -320,4 +326,13 @@
     <string name="update_downloading">Downloading… %1$d%%</string>
     <string name="update_installing">Installing…</string>
     <string name="update_failed">The update failed. Try again later.</string>
+    <string name="mt_off_show">No automatic translation for this show</string>
+    <string name="mt_on_show">Automatic translation back on for this show</string>
+    <string name="mt_off_season">No automatic translation for this season</string>
+    <string name="mt_on_season">Automatic translation back on for this season</string>
+    <string name="mt_off_libs">No automatic translation in these libraries (a show or season: its menu)</string>
+    <string name="mt_off_libs_none">None</string>
+    <string name="mt_off_note">Automatic translation is off here (library, show or season). SubPilot only looks for a human subtitle; the Translate button above still works.</string>
+    <string name="pilot_none_mt_off">No human subtitle that fits the film, and automatic translation is off here</string>
+    <string name="pilot_st_missing_no_mt">No %s subtitle: will look for one (no translation here)</string>
 </resources>

@@ -1,6 +1,9 @@
 package app.bingepilot
 
 import app.bingepilot.data.WatchNext
+import app.bingepilot.core.SubText
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.launch
 import android.content.Context
 import android.media.AudioManager
 import android.os.Bundle
@@ -29,6 +32,41 @@ class MainActivity : ComponentActivity() {
         if (BuildConfig.DEBUG) intent.getStringExtra("test_prefs")?.split(',')?.forEach { kv ->
             val (k, v) = kv.split('=', limit = 2).takeIf { it.size == 2 } ?: return@forEach
             app.prefs.debugSet(k.trim(), v.trim())
+        }
+        // Debug: --es test_mt <file in Android/data/app.bingepilot/files, or "store" for every English kept in
+        // store/entext> [--es test_mt_lang he]: translates as SubPilot would, writes <name>.en.srt and
+        // <name>.mt-<lang>.srt in that folder (time per file in logcat, tag BP-MT)
+        // Debug: --es test_opus_dl <lang>: installs that opus model from Android/data/app.bingepilot/files/opus/<lang>-*
+        // (as the download would, checksums included); logcat BP-MT "opus <lang> ok" or the error
+        if (BuildConfig.DEBUG) intent.getStringExtra("test_opus_dl")?.let { l ->
+            lifecycleScope.launch {
+                val r = runCatching { app.translator.opus.download(l) }
+                android.util.Log.i("BP-MT", "opus $l " + (r.exceptionOrNull()?.message ?: "ok"))
+            }
+        }
+        if (BuildConfig.DEBUG) intent.getStringExtra("test_mt")?.let { name ->
+            val lang = intent.getStringExtra("test_mt_lang") ?: "he"
+            val dir = getExternalFilesDir(null)!!
+            val files = if (name == "store") java.io.File(filesDir, "store/entext").listFiles().orEmpty().sortedBy { it.name }
+                else listOf(java.io.File(dir, name))
+            lifecycleScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+                for (f in files) {
+                    // A kept English starts with its name on the first line
+                    val text = f.readText().let { if (name == "store") it.substringAfter('\n') else it }
+                    val cues = SubText.parse(text)
+                    val base = f.nameWithoutExtension
+                    if (name == "store") java.io.File(dir, "$base.en.srt").writeText(SubText.toSrt(cues))
+                    // What the translator gets: cue numbers, speaker dash, text
+                    java.io.File(dir, "$base.pieces.tsv").writeText(SubText.pieces(cues)
+                        .joinToString("") { "${it.cues.joinToString(",")}\t${it.dash}\t${it.text}\n" })
+                    val t0 = System.currentTimeMillis()
+                    val out = app.translator.translate(cues, lang)
+                    java.io.File(dir, "$base.mt-$lang.srt").writeText(SubText.toSrt(out))
+                    dir.listFiles()?.forEach { it.setReadable(true, false) } // adb pull on Android 14
+                    android.util.Log.i("BP-MT", "$base: ${cues.size} cues in ${System.currentTimeMillis() - t0} ms")
+                }
+                android.util.Log.i("BP-MT", "done")
+            }
         }
         setContent {
             BingePilotTheme {

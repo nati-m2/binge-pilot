@@ -2,6 +2,8 @@ package app.bingepilot.core
 
 import org.junit.Test
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 
 class SubTextTest {
     @Test fun srt() {
@@ -31,9 +33,78 @@ class SubTextTest {
         assertEquals("D-Rank שער", SubText.ltrOrder("D-Rank שער"))
     }
 
-    @Test fun tidyAndWrap() {
-        assertEquals("הו, כן!", SubText.tidy("ללא שם: הו, כן!"))
+    @Test fun flatAndWrap() {
         assertEquals("go back to that castle", SubText.flat("go back to\n that castle"))
         assertEquals("אבל לחזור לטירה\nהזאת כפי שאני עכשיו", SubText.wrap("אבל לחזור לטירה הזאת כפי שאני עכשיו", 30))
+    }
+
+    @Test fun speakers() {
+        assertEquals(listOf("Where's my wife?", "Your wife -- She's gone."), SubText.speakers("-Where's my wife? -Your wife -- She's gone."))
+        assertEquals(listOf("Do you have any snacks?", "Uh, yeah."), SubText.speakers("- Do you have any snacks?\n- Uh, yeah."))
+        assertEquals(listOf("Hi.", "Hello there, you."), SubText.speakers("Hi.\n-Hello there,\nyou."))
+        assertEquals(listOf("Okay."), SubText.speakers("-Okay."))
+        assertEquals(null, SubText.speakers("Your wife -- She's gone."))
+        assertEquals(null, SubText.speakers("-- and then"))
+        assertEquals(null, SubText.speakers("I'm not freaked out by-\nit's..."))
+    }
+
+    @Test fun sentenceCase() {
+        assertEquals("Understood. Be careful.", SubText.sentenceCase("UNDERSTOOD. BE CAREFUL."))
+        assertEquals("I know what I saw!", SubText.sentenceCase("I KNOW WHAT I SAW!"))
+        assertEquals("FBI", SubText.sentenceCase("FBI"))
+        assertEquals("Hello NASA", SubText.sentenceCase("Hello NASA"))
+    }
+
+    @Test fun pieces() {
+        fun c(s: Long, e: Long, t: String) = SubText.Cue(s, e, t)
+        val cues = listOf(
+            c(0, 1000, "Uh, I thought Santa"), c(1200, 2000, "was real."),
+            c(2100, 3000, "...you have your robotics, and I\njust want to be awesome..."), c(3100, 4000, "...in space."),
+            c(4100, 5000, "-Hi. -Hello."),
+            c(9000, 9500, "Wait"), c(20000, 21000, "here"), // too far apart
+            c(21500, 22000, "Done."), c(22100, 23000, "okay"),
+        )
+        val p = SubText.pieces(cues)
+        assertEquals(SubText.Piece("Uh, I thought Santa was real.", listOf(0, 1)), p[0])
+        assertEquals(SubText.Piece("...you have your robotics, and I just want to be awesome in space.", listOf(2, 3)), p[1])
+        assertEquals(listOf(SubText.Piece("Hi.", listOf(4), true), SubText.Piece("Hello.", listOf(4), true)), p.subList(2, 4))
+        assertEquals(listOf(listOf(5), listOf(6), listOf(7), listOf(8)), p.drop(4).map { it.cues })
+    }
+
+    @Test fun splitAndAssemble() {
+        assertEquals(listOf("אחת שתיים", "שלוש ארבע"), SubText.split("אחת שתיים שלוש ארבע", listOf(10, 10)))
+        assertEquals(listOf("אחת", "…"), SubText.split("אחת", listOf(5, 5)))
+        // "As a result," / "there's a high chance…": the cut goes after the comma, not inside "כתוצאה מכך"
+        assertEquals(listOf("כתוצאה מכך,", "יש סיכוי גבוה כי יותר עימות פוליטי יתרחש בתוך הארמון."),
+            SubText.split("כתוצאה מכך, יש סיכוי גבוה כי יותר עימות פוליטי יתרחש בתוך הארמון.", listOf(12, 72)))
+        // "Better. I went to the drugstore" / "and bought…": a full stop far from the share does not pull the cut
+        assertEquals(listOf("טוב יותר. הלכתי לבית המרקחת", "וקניתי שם תרופה נגד שיעול."),
+            SubText.split("טוב יותר. הלכתי לבית המרקחת וקניתי שם תרופה נגד שיעול.", listOf(31, 27)))
+        val cues = listOf(SubText.Cue(0, 1, "Uh, I thought Santa"), SubText.Cue(2, 3, "was real."), SubText.Cue(4, 5, "-Hi. -Hello."))
+        val p = SubText.pieces(cues)
+        val t = SubText.assemble(cues, p, listOf("אה, חשבתי שסנטה היה אמיתי.", "היי.", "שלום."))
+        assertEquals(listOf("אה, חשבתי שסנטה", "היה אמיתי.", "-היי.\n-שלום."), t)
+    }
+    @Test fun credits() {
+        listOf("www.1000fr.Com presents", "Leverage s01e07 capture:evelyn~zx@frm sync:x@frs", "Subtitles by DJJ",
+            "Synced and corrected by kinglouisxx", "Visit OpenSubtitles", "http://x.org", "Captioned by Media Access Group").forEach { assertTrue(it, SubText.isCredit(it)) }
+        listOf("Thanks. I'll see you.", "Sync your watches.", "I sent it to Nate.", "He translated it.", "You're at 35%.",
+            "The letter was translated by my aunt.", "Lip sync and dance!", "It was encoded by the Germans.", "Dr. T.V. said so.")
+            .forEach { assertFalse(it, SubText.isCredit(it)) }
+    }
+    @Test fun credit() {
+        val late = listOf(SubText.Cue(10_000, 12_000, "א"), SubText.Cue(13_000, 14_000, "ב"))
+        // Display order for a left-to-right line, as the player shows subtitles (reads "תורגם על ידי OpusSubPilot")
+        assertEquals(listOf(SubText.Cue(6_500, 9_500, "OpusSubPilot תורגם על ידי")) + late, SubText.withCredit(late, "he"))
+        assertEquals("ترجمة OpusSubPilot", SubText.creditLine("ar"))
+        // Dialogue at once: the first quiet of 4 s, not after the last line (it may be past the video's end)
+        val early = listOf(SubText.Cue(1_000, 2_000, "a"), SubText.Cue(3_000, 5_000, "b"), SubText.Cue(4_000, 6_000, "c"),
+            SubText.Cue(11_000, 12_000, "d"))
+        assertEquals(early.take(3) + SubText.Cue(6_500, 9_500, "Traducido por OpusSubPilot") + early[3], SubText.withCredit(early, "es"))
+        // No quiet at all: after the last line
+        val packed = listOf(SubText.Cue(500, 3_000, "a"), SubText.Cue(3_500, 6_000, "b"))
+        assertEquals(packed + SubText.Cue(6_500, 9_500, "Translated by OpusSubPilot"), SubText.withCredit(packed, "en"))
+        assertEquals("Translated by OpusSubPilot", SubText.creditLine("ja"))
+        assertEquals(emptyList<SubText.Cue>(), SubText.withCredit(emptyList(), "he"))
     }
 }

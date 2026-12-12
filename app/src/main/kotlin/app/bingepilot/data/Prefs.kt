@@ -17,9 +17,9 @@ class Prefs(context: Context) {
         get() = sp.getString("lang", "en") ?: "en"
         set(v) = sp.edit().putString("lang", v).apply()
 
-    /** Accent color id (ui/Theme.kt Accents); "orange" is the only one for now. */
+    /** Accent color id (ui/Theme.kt Accents): "teal" (default), "orange" or "blue". */
     var accent: String
-        get() = sp.getString("accent", "orange") ?: "orange"
+        get() = sp.getString("accent", "teal") ?: "teal"
         set(v) = sp.edit().putString("accent", v).apply()
 
     var serverId: String?
@@ -179,7 +179,7 @@ class Prefs(context: Context) {
      */
     var subLangs: List<String>
         get() = sp.getString("subLangs", null)?.split(',')?.filter { it.isNotBlank() }?.takeIf { it.isNotEmpty() }
-            ?: (sp.getString("subLang", null) ?: if (language == "iw") "he" else "en").let { d -> listOf(d) + listOf("en", "he").filter { it != d }.take(1) }
+            ?: (sp.getString("subLang", null) ?: Languages.byCode(language).tag).let { d -> listOf(d) + listOf("en", "he").filter { it != d }.take(1) }
         set(v) = sp.edit().putString("subLangs", v.distinct().joinToString(",")).apply()
 
     /** The default subtitle language; setting it moves it to the top of [subLangs]. */
@@ -227,6 +227,15 @@ class Prefs(context: Context) {
         val all = (sp.getStringSet("subsOff", null) ?: emptySet()).toMutableSet()
         if (off) all += "$serverId:$id" else all -= "$serverId:$id"
         sp.edit().putStringSet("subsOff", all).apply()
+    }
+
+    /** Libraries, shows and seasons where SubPilot never translates by itself (per server, on the device). */
+    fun mtOff(id: String?): Boolean = id != null && "$serverId:$id" in (sp.getStringSet("mtOff", null) ?: emptySet())
+
+    fun setMtOff(id: String, off: Boolean) {
+        val all = (sp.getStringSet("mtOff", null) ?: emptySet()).toMutableSet()
+        if (off) all += "$serverId:$id" else all -= "$serverId:$id"
+        sp.edit().putStringSet("mtOff", all).apply()
     }
 
     /** Debug test hook (docs/TESTPLAN.md): sets a stored value by its key, typed like the value already there. */

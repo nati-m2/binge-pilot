@@ -20,6 +20,8 @@ import app.bingepilot.BuildConfig
 import app.bingepilot.LocalContextApp
 import app.bingepilot.R
 import app.bingepilot.data.SubLangs
+import app.bingepilot.core.Library
+import app.bingepilot.core.LibraryType
 import app.bingepilot.diag.Caps
 import app.bingepilot.diag.Mem
 import app.bingepilot.ui.*
@@ -64,6 +66,14 @@ fun SettingsScreen() {
             item {
                 ChoiceRow(stringResource(R.string.settings_language), Languages.all.map { it.code to it.nativeName }, app.prefs.language) { code ->
                     if (app.prefs.language != code) { app.prefs.language = code; (ctx as? Activity)?.recreate() }
+                }
+            }
+            item {
+                // Read once per Activity, so a change recreates it, like language
+                ChoiceRow(stringResource(R.string.settings_accent), Accents.all.map { it.id to stringResource(it.name) }, app.prefs.accent) { id ->
+                    if (app.prefs.accent != id) {
+                        app.prefs.accent = id; Accents.current = Accents.byId(id); (ctx as? Activity)?.recreate()
+                    }
                 }
             }
             item {
@@ -151,6 +161,7 @@ fun SettingsScreen() {
             }
                 }
                 Cat.Subtitles -> {
+            item { SubSection(stringResource(R.string.sub_group_look)) }
             item {
                 var v by remember { mutableIntStateOf(app.prefs.subScale) }
                 ChoiceRow(stringResource(R.string.sub_size), listOf(60 to stringResource(R.string.size_small),
@@ -179,6 +190,7 @@ fun SettingsScreen() {
                     v = it; app.prefs.subEdge = it
                 }
             }
+            item { SubSection(stringResource(R.string.sub_group_langs)) }
             item {
                 var v by remember { mutableStateOf(app.prefs.subLangs) }
                 Column {
@@ -200,37 +212,62 @@ fun SettingsScreen() {
                 ChoiceRow(stringResource(R.string.other_subs), listOf("dim" to stringResource(R.string.other_subs_dim),
                     "hide" to stringResource(R.string.other_subs_hide)), v) { v = it; app.prefs.otherSubs = it }
             }
-            // ML Kit's model per translation language: downloaded once (it cannot ship in the app), or deleted
-            items(app.translator.targets.size) { li ->
-                val lang = app.translator.targets[li]
-                val scope = rememberCoroutineScope()
-                var ready by remember { mutableStateOf<Boolean?>(null) }
-                var busy by remember { mutableStateOf(false) }
-                var failed by remember { mutableStateOf(false) }
-                LaunchedEffect(Unit) { ready = app.translator.ready(lang) }
-                val status = when {
-                    busy -> stringResource(R.string.mt_downloading)
-                    failed -> stringResource(R.string.mt_failed)
-                    else -> ""
-                }
-                ChoiceRow(stringResource(R.string.mt_model, SubLangs.name(lang)) + status, listOf(true to stringResource(R.string.mt_installed),
-                    false to stringResource(R.string.mt_not_installed)), ready ?: false) { want ->
-                    if (busy || want == ready) return@ChoiceRow
-                    busy = want; failed = false
-                    scope.launch {
-                        if (want) failed = runCatching { app.translator.download(lang) }.isFailure else app.translator.delete(lang)
-                        ready = app.translator.ready(lang); busy = false
-                    }
-                }
-            }
+            item { SubSection(stringResource(R.string.sub_group_auto)) }
             item {
                 var v by remember { mutableStateOf(app.prefs.autoDownloadSub) }
                 OnOffRow(stringResource(R.string.auto_download_sub), v) { v = it; app.prefs.autoDownloadSub = it }
+            }
+            // Libraries where SubPilot never translates by itself (a show's or season's is in its menu)
+            item {
+                var libs by remember { mutableStateOf<List<Library>>(emptyList()) }
+                LaunchedEffect(Unit) {
+                    libs = runCatching { app.server?.libraries().orEmpty() }.getOrDefault(emptyList())
+                        .filter { it.type != LibraryType.PersonalList }
+                }
+                var off by remember { mutableStateOf(emptySet<String>()) }
+                LaunchedEffect(libs) { off = libs.filter { app.prefs.mtOff(it.id) }.map { it.id }.toSet() }
+                // Two libraries may share a name: the second gets (2)
+                val names = libs.mapIndexed { i, l -> l.id to (l.title + libs.take(i).count { it.title == l.title }.let { n -> if (n > 0) " (${n + 1})" else "" }) }
+                if (libs.isNotEmpty()) MultiRow(stringResource(R.string.mt_off_libs), names, off,
+                    names.filter { it.first in off }.joinToString(", ") { it.second }.ifEmpty { stringResource(R.string.mt_off_libs_none) }) { id ->
+                    val now = id !in off
+                    app.prefs.setMtOff(id, now); off = if (now) off + id else off - id
+                }
             }
             item {
                 var v by remember { mutableStateOf(app.prefs.smartSync) }
                 OnOffRow(stringResource(R.string.smart_sync), v) { v = it; app.prefs.smartSync = it }
             }
+            // Translation models (they cannot ship in the app): one row, a panel to get or delete each
+            item {
+                val tr = app.translator
+                val scope = rememberCoroutineScope()
+                var ready by remember { mutableStateOf(emptySet<String>()) }
+                // Downloads outlive this screen: their progress comes from OpusMt (lang -> percent)
+                val busy by tr.opus.downloading.collectAsState()
+                var failed by remember { mutableStateOf(emptySet<String>()) }
+                // Again when a download ends, even one started before this screen opened
+                LaunchedEffect(busy.keys) { ready = tr.targets.filter { tr.ready(it) }.toSet() }
+                val downloading = stringResource(R.string.mt_downloading)
+                val fail = stringResource(R.string.mt_failed)
+                val options = tr.targets.map { l -> l to SubLangs.name(l) + when {
+                    tr.opus.code(l) in busy -> downloading + (busy[tr.opus.code(l)]?.takeIf { it > 0 }?.let { " $it%" } ?: "")
+                    l in failed -> fail
+                    else -> ""
+                } }
+                MultiRow(stringResource(R.string.mt_models), options, ready,
+                    tr.targets.filter { it in ready }.joinToString(", ") { SubLangs.name(it) }.ifEmpty { stringResource(R.string.sub_langs_none) }) { l ->
+                    if (tr.opus.code(l) in busy) return@MultiRow
+                    val want = l !in ready
+                    failed = failed - l
+                    scope.launch {
+                        val ok = runCatching { if (want) tr.download(l) else tr.delete(l) }.isSuccess
+                        if (!ok) failed = failed + l
+                        ready = if (tr.ready(l)) ready + l else ready - l
+                    }
+                }
+            }
+            item { Text(stringResource(R.string.mt_opus_note), style = Type.Meta) }
                     item { Text(stringResource(R.string.sub_delay_note), style = Type.Meta) }
                 }
                 Cat.Audio -> {
@@ -430,3 +467,8 @@ private fun OnOffRow(label: String, on: Boolean, onChange: (Boolean) -> Unit) =
 
 @Composable
 private fun Section(title: String) = Text(title, style = Type.H2, modifier = Modifier.padding(top = 18.dp))
+
+/** A group's heading inside a category (Subtitles: look, languages, SubPilot). */
+@Composable
+private fun SubSection(title: String) = Text(title, style = Type.Meta.copy(color = Pal.Accent),
+    modifier = Modifier.padding(top = 14.dp, start = 4.dp))

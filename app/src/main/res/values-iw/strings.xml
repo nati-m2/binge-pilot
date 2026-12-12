@@ -44,6 +44,10 @@
     <string name="done">סיום</string>
 
     <string name="settings_language">שפה</string>
+    <string name="settings_accent">צבע מבטא</string>
+    <string name="accent_orange">כתום</string>
+    <string name="accent_blue">כחול</string>
+    <string name="accent_teal">טורקיז</string>
     <string name="settings_audio">פלט שמע</string>
     <string name="audio_auto">אוטומטי (Dolby, לפי מה שהמסך/המגבר מדווח)</string>
     <string name="audio_dolby">Dolby Digital + Dolby Digital Plus</string>
@@ -208,7 +212,7 @@
     <string name="sync_en_in_time">מסונכרנת עם %1$s</string>
     <string name="sync_en_none">אף כתובית באנגלית לא התאימה; אפשר לבחור אחת ב"סנכרון לפי כתוביות באנגלית"</string>
     <string name="sync_en_lost">סונכרן, אבל הכתובית שלך נמחקה בשרת: צריך להוריד אותה שוב לפעם הבאה</string>
-    <string name="auto_download_sub">SubPilot אוטומטי: בתחילת פרק, כתובית שנבדקה מול הסרט, ואם אין, תרגום מכונה; הפרק הבא מוכן מראש</string>
+    <string name="auto_download_sub">SubPilot אוטומטי: בתחילת פרק, כתובית שנבדקה מול הסרט, ואם אין, תרגום AI; הפרק הבא מוכן מראש</string>
     <string name="search_hint">חיפוש סרטים, סדרות, פרקים ושחקנים</string>
     <string name="search_none">לא נמצא כלום עבור “%1$s”</string>
     <string name="search_movies">סרטים</string>
@@ -236,15 +240,17 @@
     <string name="profile_who">מי צופה?</string>
     <string name="profile_switch">החלפת פרופיל</string>
     <string name="fallback_server">המכשיר לא מצליח לנגן את הקובץ, אז השרת ממיר אותו…</string>
-    <string name="mt_model">תרגום מכונה ל%s (מודל במכשיר, כ-40MB)</string>
-    <string name="mt_installed">מותקן</string>
-    <string name="mt_not_installed">לא מותקן</string>
+    <string name="sub_group_look">מראה</string>
+    <string name="sub_group_langs">שפות</string>
+    <string name="sub_group_auto">אוטומטי (SubPilot)</string>
+    <string name="mt_models">מודלים לתרגום AI (במכשיר)</string>
+    <string name="mt_opus_note">כ-95MB לכל שפה, הורדה חד-פעמית. התרגום נעשה בטלוויזיה, ושום דבר לא נשלח החוצה. opus-mt © Helsinki-NLP (אוניברסיטת הלסינקי), Apache-2.0 / CC-BY 4.0.</string>
     <string name="mt_downloading"> · מוריד…</string>
     <string name="mt_failed"> · ההורדה נכשלה</string>
-    <string name="mt_option">תרגום מכונה מאנגלית</string>
+    <string name="mt_option">תרגום AI מאנגלית</string>
     <string name="mt_option_detail">על המכשיר · איכות מילולית</string>
     <string name="mt_option_saved">שמור: מוצג מיד</string>
-    <string name="mt_track">%s (תרגום מכונה)</string>
+    <string name="mt_track">%s (תרגום AI)</string>
     <string name="mt_model_get">מוריד את מודל התרגום…</string>
     <string name="mt_source">מביא את הכתובית באנגלית…</string>
     <string name="mt_running">מתרגם… %d%%</string>
@@ -291,7 +297,7 @@
     <string name="src_server">קובץ בשרת</string>
     <string name="src_device">במכשיר</string>
     <string name="chip_off">כבוי</string>
-    <string name="chip_mt">תרגום מכונה</string>
+    <string name="chip_mt">תרגום AI</string>
     <string name="chip_base">אנגלית ›</string>
     <string name="mt_base_line">האנגלית שממנה מתרגמים: %s</string>
     <string name="subs_in_player">בנגן</string>
@@ -318,4 +324,13 @@
     <string name="update_downloading">מוריד… %1$d%%</string>
     <string name="update_installing">מתקין…</string>
     <string name="update_failed">העדכון נכשל. אפשר לנסות שוב מאוחר יותר.</string>
+    <string name="mt_off_show">בלי תרגום אוטומטי לסדרה</string>
+    <string name="mt_on_show">החזרת תרגום אוטומטי לסדרה</string>
+    <string name="mt_off_season">בלי תרגום אוטומטי לעונה</string>
+    <string name="mt_on_season">החזרת תרגום אוטומטי לעונה</string>
+    <string name="mt_off_libs">בלי תרגום אוטומטי בספריות האלה (לסדרה או לעונה: מהתפריט שלהן)</string>
+    <string name="mt_off_libs_none">אין</string>
+    <string name="mt_off_note">התרגום האוטומטי כבוי כאן (ספרייה, סדרה או עונה). SubPilot מחפש רק כתובית אנושית; הכפתור \"תרגום AI\" למעלה עדיין עובד.</string>
+    <string name="pilot_none_mt_off">לא נמצאה כתובית אנושית שמתאימה לסרט, והתרגום האוטומטי כבוי כאן</string>
+    <string name="pilot_st_missing_no_mt">אין כתובית ב%s: ימצא אם יש (בלי תרגום כאן)</string>
 </resources>

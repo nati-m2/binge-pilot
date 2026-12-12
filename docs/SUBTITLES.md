@@ -1,247 +1,429 @@
-# כתוביות: איך נבחרת כתובית (מפרט התנהגות)
+# Subtitles: behavior and engine
 
-האלגוריתמים, הקבועים והמספרים שנמדדו: [`SUB_ENGINE.md`](SUB_ENGINE.md).
+Updated: 2026-12-12 (merged with the former engine document, `SUB_ENGINE.md`).
+How a subtitle is chosen, what is shown, what is kept, and how the engine (reference, alignment, English, translation) works inside.
+- **Read before any subtitle change, and update it in the same commit.**
+- **[decided]**: set at the user's request. Do not change without asking.
+- Future work: `SPEC2.md` section 8. Planned sync test bench: [`SYNC_BENCH.md`](SYNC_BENCH.md).
 
-עודכן: 2026-12-11 (חלון כתוביות אחד לפי שפות).
-המסמך מתאר איך הנגן בוחר כתובית ומה הוא מציג, ומה קורה בשרת ובמכשיר בכל שלב.
-המטרה: שתיקון באג לא ישבור התנהגות שנקבעה בכוונה. התנהגות שמסומנת **[הוחלט]** נקבעה לבקשת המשתמש. אין לשנות אותה בלי לשאול.
-כל שינוי בהתנהגות של כתוביות מעדכן את המסמך הזה באותו commit.
+**Code:**
+- `player/`: `PlayerActivity` (flow and windows), `SubPilot` (the chain), `Media3Engine`.
+- `data/MachineTranslator` (pieces in, cues out), `data/OpusMt` (opus-mt with ONNX Runtime), `data/OpusModels` (sizes and checksums).
+- `core/`: `MkvCues`, `RefSync`, `RefPick`, `SubMatch`, `SubText`, `SentencePiece`, `TrackMatcher`, `Fft`.
 
-קוד: `player/PlayerActivity.kt` (התהליך), `player/SubPilot.kt` (שרשרת הטייס האוטומטי), `player/Media3Engine.kt` (המנוע), `core/TrackMatcher`, `core/SubMatch`, `core/RefSync`, `core/RefPick`.
+**The principle:** only **line times** are aligned, never text or language (the alass idea). That is how Hebrew is synced against English, or a subtitle against the file's index, without reading a word. **Nothing from syncing is saved on the server. [decided]**
 
 ---
 
-## 1. מושגים
+## 1. Concepts
 
-### סוגי כתוביות
-| סוג | בשרת (`Track`) | במנוע |
+### Kinds of subtitle
+| Kind | On the server (`Track`) | In the engine |
 |---|---|---|
-| **מובנית** (בתוך הקובץ) | `external = false` | רצועה של Media3, ש-Media3 מצייר |
-| **aiSubPilot** (בקונטיינר נפרד, מודל AI חזק; מוטמעת בקובץ בשם `aiSubPilot`, ברירת מחדל) | `external = false` | רצועה של Media3 |
-| **קובץ ליד הווידאו** (`.srt` בתיקייה) | `external = true`, `temporary = false` | קובץ צד (`side:N`) שהאפליקציה מציירת |
-| **הורדה** (OpenSubtitles דרך Plex) | `external = true`, `temporary = true` | קובץ צד |
-| **תרגום מכונה** | לא קיים בשרת | קובץ צד מקומי (`cache/mt/mt-<ms>.srt`, כתובת `file:`) |
-| **עותק מוזז** (סנכרון במנוע בלי קטעים) | לא קיים בשרת | קובץ צד מקומי (`cache/synced/`) |
+| **Embedded** (inside the file) | `external = false` | A Media3 track, drawn by Media3 |
+| **aiSubPilot** (separate container with an AI model; embedded as `aiSubPilot`, default) | `external = false` | A Media3 track |
+| **File next to the video** (`.srt`) | `external = true`, `temporary = false` | Side file (`side:N`), drawn by the app |
+| **Download** (OpenSubtitles via Plex) | `external = true`, `temporary = true` | Side file |
+| **Machine translation** | Not on the server | Local side file (`cache/mt/mt-<ms>.srt`) |
+| **Shifted copy** (engine without sections) | Not on the server | Local side file (`cache/synced/`) |
 
-### חוקים של Plex שהקוד נשען עליהם
-- לכל פריט נשמרת **הורדה אחת בלבד**. הורדה חדשה מחליפה את הקודמת, והקובץ הקודם נמחק (404).
-- הורדה נשמרת רק כל עוד היא **הנבחרת**. בחירה של כתובית אחרת, או כיבוי, מוחקים אותה.
-- לכן כל ניסיון של הטייס האוטומטי או של הסנכרון לפי אנגלית דורס את מה שהמשתמש הוריד, וצריך להחזיר אותו בסוף (סעיף 5).
+### Plex rules the code relies on
+- **One download per item.** A new download replaces the previous one, which is deleted (404).
+- A download is kept only while it is **the selected one**. Selecting another subtitle, or off, deletes it.
+- So every SubPilot or sync try overwrites the user's download, and it must be put back at the end (section 7).
 
-### מה נשמר במכשיר (`LocalStore`, תיקייה `files/store`)
-| מפתח | תוכן | נכתב ע"י |
+### What is kept on the device (`LocalStore`, `files/store`)
+Survives updates, removed with the app. One size cap for all of it (a setting); past it, the least recently used files go first.
+| Key | Content | Written by |
 |---|---|---|
-| `mt/<itemId>-<lang>` | תרגום מכונה: שורת כותרת (שם האנגלית, זמן, `unchecked`) ואז SRT | `SubPilot.translate` |
-| `entext/<itemId>` | אנגלית **מאומתת** (כבר מוזזת לזמני הסרט) | `SubPilot.english` |
-| `enref/<itemId>` | האנגלית שנבחרה בסנכרון לפי אנגלית: שם וזמני שורות | `syncToEnglish` |
-| `subdelay/<itemId>` | כוונון ידני: מזהה הקובץ (בלי טוקן) והשהיה | `saveManualDelay` |
-| `showsubs/<showId>-<lang>` | כמה פרקים ברצף לא נמצאה כתובית אנושית | `SubPilot.noteHuman` |
+| `mt/<item>-<lang>` | A translation: header line (English name, time, `unchecked`), then SRT | `SubPilot.translate` |
+| `entext/<item>` | **Checked** English, already on the film's times (name, then SRT) | `SubPilot.english`, `useEnglish` |
+| `enref/<item>` | The English sync's choice: name and times (may be a guess) | `syncToEnglish` |
+| `subdelay/<item>` | Manual tuning: file id (no token) and delay | `saveManualDelay` |
+| `showsubs/<show>-<lang>` | Episodes in a row with no human subtitle | `SubPilot.noteHuman` |
 
-### הגדרות (`Prefs`)
-- `subLangs`: רשימת שפות. הראשונה היא `subLang`, שפת הכתוביות. היא שפת היעד של ההורדה האוטומטית ושל התרגום, והשפה הראשונה בחלון ההורדה. ברירת המחדל לפי שפת הממשק, ואחריה en/he. **[הוחלט]**
-- `autoDownloadSub` ("SubPilot אוטומטי"): כבוי כברירת מחדל. מריץ בתחילת פרק את אותה לוגיקה כמו כפתור SubPilot.
-- `smartSync` ("סנכרון חכם"): פועל כברירת מחדל.
-- `otherSubs`: `hide` (ברירת מחדל) או `dim`, לתוצאות שנראות של סדרה או פרק אחרים.
+Deleting: `SubPilot.forget` (one item) and `forgetAll` (everything, section 11).
 
----
+### Settings (`Prefs`)
+- **`subLangs`:** list of languages. The first (`subLang`) is the target of automatic download and translation, and the window's first page. Default from the interface language (its tag in `Languages`, e.g. `iw` → `he`), then en/he. **[decided]**
+- **`autoDownloadSub`** ("Automatic SubPilot"): off by default. At an episode's start it runs the same logic as the SubPilot button.
+- **`smartSync`** ("Smart sync"): on by default.
+- **`otherSubs`:** `hide` (default) or `dim`, for results of another show or episode.
+- **Settings › Subtitles**, in three groups:
+  - "Look": size, font, color, edge.
+  - "Languages": subtitle language, more languages, `otherSubs`.
+  - "Automatic (SubPilot)": `autoDownloadSub`, no translation in libraries, `smartSync`, and one row "Machine translation models". That row opens a list of languages: tick = installed, OK downloads or deletes ("downloading…" meanwhile).
 
-## 2. תחילת ניגון
-
-סדר הפעולות (`start` ← אירוע `Playing` הראשון ← `applyServerTracks`):
-
-1. **`start`:** כתובית חיצונית שנבחרה בשרת נוספת מיד למנוע עם `select = true`.
-2. **`applyServerTracks`** (פעם אחת לפריט, כשהניגון מתחיל):
-   - אין כתובית נבחרת בשרת: הכתוביות כבויות במנוע.
-   - הנבחרת חיצונית: כלום, כי היא כבר נוספה ונבחרה בשלב 1.
-   - הנבחרת מובנית: מתאימים בין רצועות השרת לרצועות המנוע (`TrackMatcher`: שפה, קודק, ערוצים, forced. המיקום רק שובר שוויון) ובוחרים את המקבילה.
-3. **`autoDownloadSub`** (סעיף 3).
-4. **`smartSyncStart`** (סעיף 6).
-
-> **אסור:** להסתמך על הבחירה האוטומטית של Media3. בחירה של רצועה נעשית תמיד במפורש (סעיף 7).
-
----
-
-### כתוביות כבויות לסדרה או לעונה **[2026-12-11]**
-בתפריט של סדרה, עונה או פרק (⋯ או לחיצה ארוכה): "כיבוי כתוביות לסדרה" / "לעונה" (ושוב: "החזרת כתוביות").
-- נשמר במכשיר (`Prefs.subsOff`, לפי שרת ומזהה), לא בשרת.
-- בפרק של סדרה או עונה כבויה: בתחילת ניגון הכתוביות כבויות במנוע, ואין כתוביות אוטומטיות, סנכרון בהתחלה או הכנה מראש של הפרק הבא. הבחירה השמורה בשרת לא משתנה.
-- בחלון הכתוביות מופיעה הערה, ואפשר להדליק כתובית לפרק הזה בלבד.
-
-## 3. כתוביות אוטומטיות (`autoDownloadSub`)
-
-רץ רק כש-`autoDownloadSub` פועל, כשהשרת יודע לחפש כתוביות, ורק פעם אחת לפריט (`autoSubTried`).
-ההחלטה לפי הסדר, והראשונה שמתקיימת קובעת:
-
-0. **יש בתוך הקובץ כתובית בשפה** (לא שלטים בלבד: לא forced ושם בלי Signs/Songs/Forced/שלטים; כולל aiSubPilot): היא גוברת. תרגום שמור נמחק, ואם על המסך אין כתובית בשפה, היא נבחרת במנוע (בלי לשמור בשרת). **[הוחלט 2026-12-10]**
-1. **יש תרגום שמור לפריט ולשפה:** מציגים אותו **מיד**, גם אם בשרת יש הורדה אחרת בשפה. **[הוחלט]**
-   בחירה ידנית של כתובית בשפה (הורדה או שורה בחלון הכתוביות) מוחקת את התרגום השמור לשפה הזאת, כדי שלא יחזור בפעם הבאה. **[2026-12-11]**
-   אם התרגום בן 6 שעות או יותר, רצה גם השרשרת בשקט כשדרוג (`runPilot(quiet = true, upgrade = true)`): כתובית אנושית שעוברת בדיקה מחליפה את התרגום, והתרגום השמור נמחק. אחרת התרגום נשאר, בלי להציג אותו שוב.
-2. **יש בשרת כתובית בשפה** (מובנית, קובץ ליד הווידאו או הורדה): לא עושים כלום.
-   **חריג:** הורדה (`temporary`) ששמה מעיד על סדרה או פרק **אחרים** (`SubMatch.fit == Other`) לא נחשבת. מקרה מוכר: Georgie & Mandy S2E3 (13405) עם "Murder.in.the.First.S0…".
-3. **ההכנה מראש של הפרק הזה עוד רצה** (`prefetchJob` של הפרק הקודם): מחכים לה. אסור להריץ שתי שרשראות על אותו פריט, כי הן מבטלות זו את זו.
-   - אחרי שההכנה נגמרה, אם בשרת יש עכשיו כתובית בשפה (אנושית שנמצאה): `reloadServerSubtitle`.
-   - אחרת: ממשיכים לשלב 4.
-4. **`autoDownloadNow`:** תרגום שמור שצעיר מ-6 שעות מוצג מיד. אחרת רצה השרשרת (סעיף 4).
+### Off for a show, season or library (on the device, per server and id; not on the server)
+- **Subtitles off (`Prefs.subsOff`) [2026-12-11]:**
+  - In the menu: "Subtitles off for the show" only in the show's own menu; "for the season" in a season's or episode's menu.
+  - In such an episode: subtitles are off in the engine. No automatic subtitles, no sync at start, no preparation of the next episode. The server's selection is not changed.
+  - The subtitle window shows a note, and a subtitle can be turned on for this episode only.
+- **No automatic translation (`Prefs.mtOff`) [2026-12-12]:** SubPilot still looks for and syncs a human subtitle; it just does not translate by itself.
+  - In the menu: "for the show" only in the show's menu; "for the season" in a season or episode.
+  - Library: Settings › Subtitles, "No automatic translation in these libraries" (movies too).
+  - Checked by `libraryId`, and for an episode also `showId` and `parentId`. Result: `SubPilot.run(mt = false)` in automatic subtitles, the SubPilot button and the next-episode preparation.
+  - A kept translation is not shown. It is not deleted, and comes back if the block is lifted.
+  - The "Machine translation" button still translates: an explicit request.
+  - In the window: a note, and the status line "Will find one if there is (no translation here)". No human subtitle found: a message that translation is off here.
 
 ---
 
-## 4. שרשרת הטייס האוטומטי (`SubPilot.run`)
+## 2. The reference: the film's line times
 
-הקלט: פריט, גרסה, שפה, `human` (לנסות כתובית אנושית; `false` רק מתפריט "תרגום מכונה") ו-`useSaved`.
+In order (`SubPilot.reference`):
+1. **A text subtitle in the file** (`RefSync.references`):
+   - srt, ass, ssa, mov_text or webvtt only. No forced; SDH last.
+   - Order: the audio's language, English, the rest. Up to 3 tries.
+   - Skipped: fewer than 100 lines, or fewer than half the lines of the subtitle being checked.
+2. **An English image subtitle** (PGS/VobSub, not forced; `Ref.image`): start times only.
+   - As a normal reference it does not work: Hebrew line starts met it no better at the right shift than at a wrong one (Sherlock & Daughter).
+   - So it serves only as a referee for English (section 4).
+3. **Checked English** (section 7, step 7).
 
-1. אם לא מחפשים כתובית אנושית (`human = false`, או זיכרון הסדרה אומר לדלג; כפתור SubPilot מעביר `force` ומחפש בכל זאת), התרגום יכול לרוץ ויש תרגום שמור: מחזירים אותו.
-2. **ייחוס (`reference`):** זמני השורות של הסרט עצמו.
-   - כתובית טקסט מובנית (MKV בלבד; `RefSync.references`: שפת השמע, אחר כך אנגלית, אחר כך השאר; בלי forced; SDH אחרונה). עד 3 ניסיונות, ונדרשות לפחות 100 שורות.
-   - אחרת: כתובית תמונה מובנית באנגלית (PGS/VobSub, לא forced). מהתמונות יש רק זמני התחלה.
-3. **אין ייחוס בקובץ:** מחפשים אנגלית (`english`). אם היא **מאומתת**, היא הופכת לייחוס.
-4. **כתובית אנושית בשפה** (`human`): תוצאות שאינן `Other`.
-   - עם ייחוס: עד 3 תוצאות, והראשונה שמתאימה לייחוס (`RefSync.align`) נבחרת. אם היא לא מסונכרנת, מצורפים היסטים.
-   - בלי ייחוס: רק התוצאה הראשונה, ורק אם השם שלה מזכיר את הכותר (`Fit.Yes`). היא מתקבלת בלי בדיקה.
-   - כתובית אנושית שנמצאה **נשארת נבחרת בשרת**. היא מאפסת את מונה הסדרה ומוחקת תרגום שמור.
-5. לא נמצאה כתובית אנושית: המונה של הסדרה עולה באחד. אחרי 2 פרקים ברצף בלי כתובית, מדלגים על החיפוש, אבל כל פרק רביעי בודקים שוב. **[הוחלט]**
-6. אין תרגום לשפה הזאת: `NoHuman`.
-7. **מקור לתרגום (`english`)**, לפי הסדר:
-   - אנגלית מאומתת ששמורה לפריט (`entext`).
-   - קובץ אנגלית ליד הווידאו (`external` ולא `temporary`), אם יש בו לפחות 20 שורות ואם הוא מתאים לייחוס, כשיש ייחוס.
-   - תוצאות חיפוש באנגלית, אחרי `RefPick.rank` (בלי `Other`). הבחירה של הסנכרון לפי אנגלית (`enref`) ראשונה. עד 3 הורדות. מתקבלת:
-     - עם ייחוס: הראשונה שמתאימה לו.
-     - בלי ייחוס: התאמת hash, או שתי הוצאות שונות עם אותם זמנים.
-   - שום דבר לא מאמת: התוצאה הראשונה בדירוג, מסומנת **לא מאומתת**. התרגום יוצג בצהוב עם אזהרה. **[הוחלט]**
-   - רק אנגלית מאומתת נשמרת. אנגלית לא מאומתת נבדקת מחדש בפעם הבאה.
-   - אין אנגלית בכלל: `NoEnglish`.
-8. **תרגום** (ML Kit, במכשיר): אם המודל חסר, הוא מורד. התוצאה נשמרת ב-`mt` ומוחזרת כ-`Machine`.
-9. **`ready(outcome)`** נקרא **לפני** שהשרת מוחזר למצבו. כך תרגום מוצג מיד, בלי לחכות לקריאות לשרת. (תוקן 2026-12-10: התרגום היה מוכן, אבל הוצג רק אחרי 36 שניות.)
-10. **החזרה למצב הקודם** (`finally`, לא ניתנת לביטול): רק אם בוצעה הורדה (`touched`) ולא נבחרה כתובית אנושית (סעיף 5).
-
-### הצגת התוצאה בנגן (`runPilot` ← `applyOutcome`)
-- **Human:** הקובץ מהשרת נוסף ונבחר, והיסטים (אם יש) מוחלים כקטעים. אם לא היה ייחוס ו"סנכרון חכם" פועל, רץ סנכרון לפי אנגלית.
-- **Machine:** `showMachine` כותב את הקובץ ל-`cache/mt`, מוסיף אותו ובוחר בו. הטבעת כחולה. בתרגום לא מאומת מוצגת אזהרה בצהוב.
-- **NoHuman:** בהרצה שקטה כלום. אחרת הודעה.
-- **NoEnglish** / שגיאה: הודעת כישלון.
+**`MkvCues`:** line times from the Matroska index, without reading the file.
+- mkvmerge writes a cue point per subtitle block, and for text also its duration. Image subtitles have none, so a line is `start..start`.
+- Only the head, Info, Tracks and Cues are read: about 100KB an episode, in a few Range requests (`MediaServer.subtitleTimes`). Also a second SeekHead, usually at the end.
+- An index over 16MB is not read.
+- Null without MKV, without an index, or when the track is not a subtitle. **So a reference from a subtitle in the file works only for MKV.**
 
 ---
 
-## 5. החזרת השרת למצבו (`SubPilot.restore`)
+## 3. Alignment (`RefSync.align`)
 
-`orig` היא הכתובית שהייתה נבחרת בשרת לפני השרשרת, מכל סוג.
-- **`orig` היא הורדה:** מחפשים בשפה שלה את התוצאה עם אותו `sourceKey` ומורידים אותה שוב.
-  **חוץ מכשהתוצאה היא תרגום מכונה** (`redownload = false`): ההורדה לא מוחזרת (היא בדרך כלל האנגלית שממנה מתרגמים, והיא כבר שמורה במכשיר), והשרת נשאר בלי בחירה שמורה. **[2026-12-11]**
-- **אחרת:** מוחקים כל הורדה שנשארה ובוחרים שוב את `orig` (`rememberSubtitle`).
-  אם לא הייתה כתובית נבחרת (או שהיא הורדה שנמחקה), לא שומרים "כבוי", כי זה היה דורס את ברירת המחדל של השרת.
-- אותה פונקציה משמשת גם את הסנכרון לפי אנגלית (`restoreSub`).
+1. **Ratio and overall shift:**
+   - Each subtitle becomes a "a line is showing" signal on a 50ms grid.
+   - FFT cross-correlation over ±120s, for each common frame-rate ratio: 1.0, 25/23.976, 24/23.976, 25/24 and their inverses.
+   - The highest peak gives the ratio and shift. `z`: how many standard deviations the peak stands above the other shifts.
+2. **A shift per line:**
+   - On a 100ms grid, ±60s around the overall shift.
+   - One pass picks a path: same shift costs 0, a 100ms drift `DRIFT = 0.05`, any other jump (a cut, another edit) `JUMP = 15`.
+   - With 3, the intro and sparse stretches jumped back and forth.
+3. **Fine tuning:** each run between jumps is tuned at 10ms. Result: a shift for every line's start.
 
-> **נסגר (2026-12-11):** ב-16204 האנגלית שהורדה נשארה נבחרת בשרת אחרי השרשרת, כי ההחזרה הורידה אותה שוב. עכשיו תוצאה של תרגום לא מחזירה הורדה. אנגלית שהמשתמש הוריד בעצמו נשארת בשרת, וזה מכוון.
+**When not to trust it** (`align` returns null):
+- `MIN_SCORE = 0.35`: mean share of each line that lands on the reference.
+- `MIN_Z = 4.0`: unrelated pairs reach up to 3.0, real ones 4.7 and up.
 
----
+**By starts (`starts`, each line becomes 400ms from its start)**, when whole lines give no clear peak:
+- **"Glued" (`glued`):** in over half the lines, each line stays until the next starts (Amazon WEB-DLs; Leverage S1E2, 747 of 970). Starts still tell: z 8.3.
+- **Cut differently:** one Hebrew line over 2–3 English ones (The Ark S3E1). Whole lines z 3.7, starts z 19.
 
-## 6. סנכרון
-
-- **בתחילת ניגון (`smartSyncStart`):** 3 שניות אחרי ההתחלה, רק אם המנוע יודע להשהות כתוביות, אין הורדה שרצה, ויש קובץ כתוביות על המסך.
-  - קודם מוחזר הכוונון הידני השמור לקובץ הזה.
-  - תרגום מכונה לא מסונכרן, כי הוא כבר על הזמנים של האנגלית שלו.
-  - אם "סנכרון חכם" פועל, רץ `smartSync`. **[הוחלט]**
-- **`smartSync`:** אם יש בקובץ כתובית טקסט: `autoSync(check = true)`. אחרת, ובשרת עם חיפוש: `syncToEnglish(auto = true)`.
-  במצב בדיקה, כתובית שכבר בזמן (`RefSync.inSync`: לפחות 90% מהשורות בתוך 300ms) **נשארת כמו שהיא**.
-- **אין סנכרון ידני בתפריט** (הוסר 2026-12-11): SubPilot מסנכרן קובץ שלא נבדק (סעיף 8), ותיקון ידני נעשה בהשהיה.
-- **סנכרון לפי אנגלית:**
-  - הבחירה השמורה (`enref`) משמשת בבדיקה. (מקרה מוכר: 10834, בחירה ידנית ששמורה הייתה שגויה.)
-  - כתובית תמונה באנגלית בקובץ משמשת כשופטת.
-  - בסוף השרת מוחזר למצבו (סעיף 5).
-- **התוצאה:** קטעים (`setSubtitleSections`). מנוע בלי קטעים מקבל עותק מוזז של הקובץ.
-  - סנכרון אוטומטי שומר את הכוונון הידני שמעליו. סנכרון שהמשתמש ביקש מתחיל נקי.
-  - שום דבר מהסנכרון לא נשמר בשרת. **[הוחלט]**
+**Other tools:**
+- `compose`: chaining. A subtitle aligned to English, the English to the file; each line also takes the correction of the nearest English line.
+- `inSync(offsets, 300)`: at least 90% of lines within 300ms. Such a subtitle **stays as it is**.
+- `cueTimes`: times from SRT, WebVTT (also without hours) and ASS/SSA.
+- `shift`: the text with each line moved, same format. A line between reference lines takes the nearest one's shift.
 
 ---
 
-## 7. המנוע (`Media3Engine`)
+## 4. English: which to try and what to trust (`RefPick`, `SubMatch`)
 
-- **קובץ צד** נוסף דרך `addSubtitle(url, select, codec, keep)`. ה-`MediaItem` נבנה מחדש וכל קבצי הצד מצורפים אליו.
-  - `keep`: רק קבצים שעדיין קיימים בשרת נשארים. קובץ שנמחק עונה 404, והשגיאה מכבה את כל הכתוביות.
-  - עם `select`: לקובץ החדש בלבד יש סימון ברירת מחדל (עם שניים, Media3 בוחר את הראשון). ה-overrides הקודמים נמחקים.
-  - **עם `select`, הקובץ נבחר במפורש** (`wantSide` ← `pickSide`) ברגע ש-Media3 מציג אותו ברשימה. **אסור להסתמך על סימון ברירת המחדל:** לקובץ צד אין שפה, וכתובית מובנית שמסומנת כברירת מחדל ושיש לה שפה מנצחת אותו. (באג 2026-12-10: Apothecary Diaries S3E1, אנגלית מובנית `flags=1` הסתירה את התרגום.)
-- **קובץ צד נבחר:** האפליקציה מציירת אותו בעצמה (`manualId`, ‏`renderManual`), עם השהיה, קטעים וקנה מידה. כתובית מובנית מצוירת ע"י Media3. השהיה שלה דורשת לקרוא את הקובץ מחדש.
-- **404 על קובץ צד** (`SubtitleGone`): הקובץ יוצא מהרשימה, והאפליקציה טוענת מחדש את הנבחרת בשרת (`reloadServerSubtitle`). תרגום שמוצג נשאר.
-- **התאמה בין רצועות השרת למנוע** (`subPairs`): קבצי צד לפי הכתובת שלהם (`PlaybackEngine.subtitleUrl(id)`; עותק מוזז לפי הקובץ שממנו נוצר), ורצועות מובנות לפי שפה וקודק (`TrackMatcher`). **אסור** להתאים קבצים לפי הסדר: Media3 לא יודע את השפה שלהם. מקרים מוכרים: Leverage S1E3 (עברית שהורדה נקראה "English (SRT)"), ו-`X-MEDIA3-CUES` ברשימה (2026-12-10).
-- **שמות:** לתרגום שם משלו ("עברית (תרגום מכונה)", השפה מבודדת כדי שכיוון השורה יתאים לממשק). קובץ שהשרת כבר לא מכיר נקרא "קובץ כתוביות".
+About 24% of files have no text subtitle inside. Then the reference is a downloaded English subtitle.
+
+**`RefPick.rank` (order to try):**
+1. A hash match (`perfectMatch`). Stays first even when its name says another episode (a file named E08 was E07).
+2. The release name closest to the file name (`nameScore`): kind (WEB-DL and WEBRip of one service usually share timing), source, group, episode. A negative score means another episode.
+3. The server's score.
+
+**How many:** `MAX_TRIES = 3`; each try is a 1–3 second download. Stops early on a hash match that aligned, or two results that agree (`done`).
+
+**What to trust (`choose`), in order:**
+1. Two results that agree (most lines at one shift, within 300ms) **from different releases**. Two copies of one release prove nothing.
+2. A hash match.
+3. The first that aligned. This is a **guess**.
+
+**Referee from the file:** an English image subtitle. The English is aligned to it by starts, the subtitle to the English, then chained (`compose`).
+
+Measured on 8 episodes: in each, at least one of the first five results was timed to the file.
+
+The choice is kept in `enref` and tried first next time. It does not count as checked by itself, since it may have been a guess (known case: 10834).
+
+**Open (SPEC section 1):** a guess shows green today, like a success. Planned: a yellow ring and a "persistence" setting (2–5 tries).
+
+**`SubMatch`: does a result belong to the title:**
+- `fit` returns Yes, Other or Unknown from the release name.
+  - Other: another episode, a series for a movie, or a name with an episode mark or year and no word of the title.
+  - The words before the episode mark must be mostly the title's: "Killing.Eve.S01E04" is not "I've Been Killing Slimes".
+  - A hash match is always Yes. A name that says nothing (often Hebrew with no mark) is Unknown and never hidden.
+- `arrange` hides or dims Other results, per `otherSubs`. **[decided]**
+- Automatic download: the name must mention the title (`mentionsTitle`). Known case: The 8th Son got a Hebrew subtitle of "tell.me.you.love.me".
 
 ---
 
-## 8. תפריט הכתוביות וחלון האפשרויות
+## 5. Playback start
 
-### כפתור הכתוביות (💬) פותח ישר את חלון הכתוביות: `openSubs` ← `buildSubPanel` **[הוחלט 2026-12-11]**
-דף לכל שפה. ‹ › עוברים **רק בין השפות שב-`subLangs`**: כתובית בשפה שלא סומנה בהגדרות לא מוצגת. החלון נפתח בדף של שפת הכתוביות, עם הסימון על הכתובית שעל המסך (או על SubPilot כשאין).
+In order: `start` → first `Playing` event → `applyServerTracks`.
+1. **`start`:** an external subtitle selected on the server is added to the engine at once with `select = true`.
+2. **`applyServerTracks`** (once per item):
+   - Nothing selected on the server: subtitles off.
+   - Selected is external: already selected in step 1.
+   - Selected is embedded: `TrackMatcher` finds its counterpart in the engine (language, codec, channels, forced; position only breaks ties).
+3. **`autoDownloadSub`** (section 6).
+4. **`smartSyncStart`** (section 9).
 
-**[הוחלט 2026-12-11] פעולות האפליקציה נראות אחרת מהקבצים** (וריאציה ג מהמוקאפ): פעולות הן **שורת כפתורים עגולים עם אייקון** בראש החלון (`PanelItem.Choice(action = true, icon)`), וקבצים הם **רשימה של שמות קבצים עם תגית מקור** (`tag`).
-- **שורת הכפתורים:** ←/→ עוברים בין הכפתורים (לפי סדר התצוגה, גם ב-RTL), ובקצה השורה עוברים לשפה הבאה כמו בשאר החלון. ↓ יורד לקובץ הראשון. ↑ מהקובץ הראשון חוזר לכפתור שממנו ירדו (בפתיחה: הראשון). מתחת לשורה יש שורה בצבע המבטא שמסבירה את הכפתור המסומן; כשהסימון על קובץ, היא מציגה את מצב SubPilot.
-- **הכפתורים לפי הסדר:**
-  1. **SubPilot** (רק בדף של שפת הכתוביות): מריץ אותו שוב. השורה מתחת מראה מה יקרה בלחיצה (`pilotStatus`). כשהכתובית תקינה, כתוב רק "✓ הכתובית שעל המסך תקינה", בלי שם הקובץ, כי השם כבר מופיע ברשימה.
-  2. **כבוי**, עם ✓ כשהכתוביות כבויות.
-  3. **תרגום מכונה** (בשפה שיש לה תרגום במכשיר, כשהתרגום לא כבר בנגן), עם "שמור" בשורה מתחת כשיש.
-  4. **"אנגלית ›"**: בשורה מתחת כתוב ממה מתרגמים. הכפתור פותח את הדף באנגלית במצב בחירת בסיס, והורדה שם הופכת לבסיס ו**התרגום רץ מיד**. Back חוזר לדף שממנו באו.
-- **"בנגן":** קודם הכתובית שעל המסך (עם ✓; לחיצה עליה מכבה כתוביות), אחריה שאר הכתוביות בשפה הזאת. **[2026-12-11]** כתובית בשפה שלא ברשימה (או בלי שפה) מוצגת בדף הראשון. עותק מסונכרן מחליף את הקובץ שממנו נעשה, כך שהם לא מופיעים פעמיים. רצועת "שלטים בלבד" (forced, או Signs/Songs בשם) מסומנת כך ומופיעה אחרונה.
-- **"להורדה":** הערה כשבשרת כבר יש הורדה ("הורדה חדשה תחליף את: ..."; Plex שומר הורדה אחת לפריט), ואז תוצאות החיפוש. ברשימה באנגלית מסומנת "✓ ממנה מתרגמים" האנגלית שהיא בסיס התרגום כרגע.
-- **התגית בכל קובץ:** "מוטמעת בקובץ", "קובץ בשרת" (ליד הווידאו או הורדה), "במכשיר" (תרגום), ↓ (להורדה).
-- **הורדה ידנית של אנגלית הופכת לבסיס התרגום של הפרק** (`SubPilot.useEnglish`): מוזזת לזמני הסרט אם יש בקובץ כתובית לבדיקה, מחליפה את `entext`, ומוחקת תרגומים שנעשו מאנגלית אחרת. **אם יש בקובץ כתובית לבדיקה והאנגלית לא מתאימה לה** (פרק אחר), היא לא הופכת לבסיס, והתרגומים נשארים (הודעה).
-- תוצאות של כותר אחר (`SubMatch`): מוסתרות או מעומעמות, לפי `otherSubs`. **[הוחלט]**
-- כשהתוצאות מגיעות, השורות שכבר הוצגו נשארות במקומן, וגם הסימון. Back סוגר את החלון.
-- **החלון פתוח גם כש-SubPilot עובד** (`pilotBusy`, נפרד מ-`subBusy` של הורדה ידנית). בחירה בחלון (שורה, כיבוי, הורדה, תרגום) עוצרת אותו עם הודעה. הפעולה החדשה מחכה שהוא יסיים להחזיר את השרת (`prev.join()`), כדי ששתי שרשראות לא יפעלו על אותו פריט. הרצה אוטומטית (`quiet`) אף פעם לא עוצרת הרצה אחרת. **[2026-12-11]**
-- אין "סנכרון" בחלון: SubPilot והסנכרון החכם מסנכרנים לבד. תיקון ידני נעשה בהשהיה (חלון האפשרויות).
+> **Never** rely on Media3's automatic selection. Selection is always explicit (section 11).
 
-### מה SubPilot עושה בלחיצה (`pilotState` ← `pilotPress`)
-| מה מוצג עכשיו | מה קורה |
+---
+
+## 6. Automatic subtitles (`autoDownloadSub`)
+
+Only when the setting is on, the server can search, and once per item (`autoSubTried`). The first that holds decides:
+
+0. **A subtitle in the language inside the file, aiSubPilot included** (not signs-only: not forced, and no Signs/Songs/Forced/שלטים in the name): it wins. A kept translation is deleted, and if nothing in the language is on screen it is selected in the engine, not saved on the server. **[decided]**
+1. **A kept translation:** shown **at once**, even if the server has another download in the language. **[decided]**
+   - Manually choosing a subtitle in the language deletes the kept translation for it.
+   - A translation 6 hours old or more: the chain also runs quietly as an upgrade (`runPilot(quiet, upgrade)`). A human subtitle that passes the check replaces it and deletes it.
+2. **The server has a subtitle in the language:** nothing. **Exception:** a download whose name says another title (`SubMatch.fit == Other`) does not count (13405, Georgie & Mandy S2E3).
+3. **This episode's preparation is still running** (`prefetchJob`): wait for it, since two chains on one item cancel each other. Then, if the server now has a subtitle in the language: `reloadServerSubtitle`.
+4. **`autoDownloadNow`:** a kept translation younger than 6 hours is shown at once. Otherwise the chain runs (section 7).
+
+---
+
+## 7. The SubPilot chain (`SubPilot.run`)
+
+Input: item, version, language, `human` (`false` only from the "Machine translation" button), `useSaved`, `force` and `mt`. Also runs without a player (preparation).
+
+1. **No human search** (`human = false`, or the show's memory skips; `force` from the SubPilot button searches anyway), and a kept translation exists: return it.
+2. **Reference** (section 2).
+3. **No reference in the file:** checked English (step 7) becomes the reference.
+4. **A human subtitle in the language:** results that are not `Other`.
+   - With a reference: up to 3 results; the first that aligns is chosen, with offsets if needed.
+   - Without one: only the first, and only if its name mentions the title. Taken without a check.
+   - A human subtitle found **stays selected on the server**, resets the show's counter and deletes a kept translation.
+5. **Memory per show and language (`showsubs`):** after 2 episodes in a row with no human subtitle, the search is skipped; every 4th episode looks again. **[decided]**
+6. No translation for the language, or `mt = false`: `NoHuman`.
+7. **English to translate from (`english`)**, in order:
+   - The kept `entext`.
+   - An English file next to the video: at least 20 lines, and fits the reference when there is one.
+   - English search results by `RefPick.rank`, without `Other`, with `enref` first. Up to 3 downloads. Accepted:
+     - With a reference: the first that aligns.
+     - Without: a hash match, or two different releases with the same times (within 500ms).
+   - Nothing confirms: the best ranked, **unchecked**. The translation shows yellow with a warning. **[decided]**
+     - Not kept, not used to check human subtitles, and Smart sync does not touch a translation from it.
+     - Checked again next time.
+   - No English at all: `NoEnglish`.
+8. **Translation** (section 10). Kept in `mt`, returned as `Machine`.
+9. **`ready(outcome)` is called before the server is put back**, so a translation shows at once instead of waiting for server calls.
+10. **Putting the server back** (`restore`, in `finally`, not cancellable). Only if a download happened (`touched`) and no human subtitle was chosen.
+    - `orig` (what was selected) is a download: download the result with the same `sourceKey` again. **Except when the outcome is a translation** (`redownload = false`): that download is usually the English, already kept, so the server stays with no selection. **[2026-12-11]**
+    - Otherwise: delete any download left and select `orig` again.
+    - Nothing was selected: do not save "off", which would override the server's default.
+    - The English sync uses the same (`restoreSub`).
+
+**Shown in the player (`runPilot` → `applyOutcome`):**
+- **Human:** the server's file is added and selected; offsets applied as sections. Without a reference and with Smart sync: sync by English.
+- **Machine:** `showMachine` writes to `cache/mt`, adds and selects it. Unchecked: yellow warning.
+- **NoHuman:** nothing when quiet, else a message. **NoEnglish** or an error: a failure message.
+
+---
+
+## 8. Preparing the next episode (`prefetchNext`)
+
+- Runs 4 minutes before the end (not before minute 1), when the setting is on, once per episode.
+- If the next episode already has a subtitle in the language, nothing. Here the check does **not** filter another title's download, unlike section 6.2.
+- Otherwise `SubPilot.run` without a player:
+  - A human subtitle stays on the server.
+  - A translation is kept and shown at once when the episode starts (section 6.1).
+
+---
+
+## 9. Sync and display
+
+- **At playback start (`smartSyncStart`):** 3 seconds in, if the engine can delay subtitles, no download is running, and a subtitle file is on screen.
+  - First the file's manual tuning is restored.
+  - Machine translation is not synced: it is already on its English's times.
+  - Smart sync on: `smartSync`. **[decided]**
+- **`smartSync`:** a text subtitle in the file: `autoSync(check = true)`. Otherwise, on a server with search: `syncToEnglish(auto = true)`.
+  - **Check mode** (also after a download): an `inSync` subtitle does not move.
+  - Sync by English: `enref` in the check, an English image subtitle as referee, and the server put back at the end.
+- **How the result reaches the screen:**
+  - **Sections** (`setSubtitleSections`): the app draws a side file itself (`manualId`, `renderManual`) at the position minus the section's shift, plus the manual tuning. Checked every 50ms.
+  - Engine without sections: a **shifted copy** (`RefSync.shift`).
+  - Automatic sync keeps the manual tuning on top. A sync the user asked for starts clean.
+- **No manual sync**, only delay. SubPilot syncs a file that was not checked.
+- **Progress ring in the corner:**
+  - Accent color: working.
+  - Green with ✓: succeeded.
+  - Violet (`#B388FF`): machine translation, while working and when done. Was blue until 2026-12-12; blue looked too much like the accent's "working".
+  - Yellow with "!": translated from unchecked English.
+  - Red: nothing found.
+
+---
+
+## 10. AI translation on the device
+
+**One engine, opus-mt [decided 2026-12-12]** (shown to the user as "AI translation"). `MachineTranslator` turns cues into pieces and back; `OpusMt` translates. One translation at a time (the player and the preparation share it). The model cannot ship inside the app: it is downloaded from Settings › Subtitles › AI translation models, or by SubPilot when it first needs one (the ring shows the download's percent). ML Kit was the first engine (2026-12-10) and a second choice until 2026-12-12, when the user removed it: its sentences often made no sense to a reader without English. It also took 11.6MB of the APK and its models came from Google's servers.
+
+**opus-mt (`OpusMt`, `core/SentencePiece`):** Helsinki-NLP's opus-mt models (Marian, ~78M parameters each; the credit is under the models row) with ONNX Runtime. For every UI language (`OpusModels.LANGS`): `opus-mt-en-he`, `-es`, `-fr`, `-de`, `-ru`, `-ar` (token `>>ara<<`), and `-ROMANCE` for Portuguese (token `>>pt_BR<<`: Brazilian, like the UI; `>>pt<<` writes European Portuguese). Licenses: Apache-2.0, German CC-BY-4.0. Built and checked by `models/` (see `models/README.md`). Only Hebrew was measured on a TV; the others have the same size and shape.
+- **Phrases like a subtitle.** Blind test by the user on 20 lines against ML Kit (`ML Kit מול opus` page, 2026-12-12): opus better 14, ML Kit 3, equal 3.
+- **The model files** (~95MB a language, `no_backup/opus/<lang>`), made on the PC from the original model:
+  - Vocabulary cut: the shared vocabulary (58–66k pieces) split into the encoder's English (~32k) and the decoder's target pieces (~32k). Ids: 0 EOS, 1 UNK, 2 PAD (also the decoder's start). Same output as the full model on 300 of 300 pieces; in Spanish 299, where the original wrote `~` and `@`, which its Spanish side does not have (`build.py` stops on any other difference).
+  - A multi-target model gets its target-language token before every input: the first line of `src.vocab`, `>>xx<<\t0\tid` (`SentencePiece.prefix`).
+  - int8 weights (`quantize_dynamic`, MatMul and Gather, subgraphs included); greedy pick (ArgMax, PAD masked) inside the decoder graph, so 4MB of scores do not cross to Kotlin every step; ORT format for ARM.
+  - Files: `encoder_model.ort`, `decoder_model_merged.ort`, `src.vocab` ("piece, score, id"), `tgt.vocab` (a piece per id). Served from the public repo's release `opus-mt-1` as `<lang>-<file>`. **That release is never marked Latest** (a regular public release, `--latest=false`): `Updater` reads `releases/latest` and looks for the APK there. Each file's size and SHA-256 are in the app (`OpusModels`, made by `models/gen_kotlin.py`); a file that does not match is thrown away. New files go to a new release (`opus-mt-2`), never over old assets.
+- **Tokens:** `SentencePiece` (unigram, Viterbi; NFKC normalization). The same ids as Python's `MarianTokenizer` on all 3,500 pieces of 9 episodes (`SentencePieceTest`, data outside the repo: `OPUS_FIXTURE`).
+- **If opus fails** (a damaged model, no memory), the translation fails like any other SubPilot step: red ring and a note. Downloaded files are checked (size, SHA-256), so a damaged model is unlikely.
+- **Download:** lives as long as the app, not the Settings screen (leaving it does not stop it); one per language at a time; a failed one leaves no `.part` files. Progress in `OpusMt.downloading`.
+- **Run:** greedy, 16 pieces at a time sorted by length, 3 threads (a core left for playback). Nothing to translate: the model is not loaded. Weights read in place from a mapped file (`use_ort_model_bytes_directly`): clean pages the system can drop. The sessions live for one translation only.
+- **Measured on the bedroom TV** (CHiQ, 4× Cortex-A55, 32-bit, 1.8GB), the same 9 episodes (3,500 pieces): opus 505s (144ms a piece); ML Kit took 789s (225ms). Memory while translating: about 100MB that cannot be dropped, 250MB PSS with the mapped file. Load 1.5s. Not measured on the Shield yet.
+- **Decided with the user (2026-12-12):** translating during playback may go up to 100MB over the memory budget for those minutes.
+- **ONNX Runtime's telemetry is off:** its `TelemetryInitializer` provider is removed in the manifest (it ran at every launch), and `setTelemetry(false)`.
+
+**Every machine translation carries a credit [decided] (`SubText.withCredit`, added in `SubPilot.translate`):** "תורגם על ידי OpusSubPilot" ("Translated by OpusSubPilot", the words in the subtitle's language). No switch to turn it off (the user's choice, 2026-12-12). 3 seconds, in the first quiet of 4 seconds within the first 10 minutes (before the first line counts), otherwise after the last line; never over a line. In Hebrew and Arabic the name comes first in the text, because subtitle lines are laid out left to right (as `ltrOrder`); it then reads correctly. A translation kept before this has none.
+
+**Credits are not translated (`SubText.isCredit`):** web addresses anywhere, and lines that start like a credit ("Subtitles by…", "Synced and corrected by…", "Captioned by…") stay in English. Credit words inside dialogue ("it was translated by my aunt") are translated. opus made up credits for such lines ("תורגם וסונכרן ע"י…"). 7 of 3,500 pieces, all credits.
+
+**What goes to the translator (`SubText.pieces`, 2026-12-12):** "pieces" instead of one cue at a time.
+- **Speakers apart (`speakers`):** "-Where's my wife? -Your wife -- She's gone.", or one line per speaker. Comes back as dashed lines. "--" is a pause, not a speaker.
+- **A sentence cut over cues is translated whole:**
+  - When: the cue does not end a sentence and the next starts with a small letter, or both meet at "...".
+  - Limits: up to 3 cues, under 2 seconds apart, up to 220 characters.
+- **All capitals** ("UNDERSTOOD.") become sentence case (`sentenceCase`); ML Kit misread them ("הבין"), and it keeps the engine on familiar ground.
+- **Back onto the cues (`assemble`, `split`):** a sentence of several cues is cut at spaces in the share of each cue's English. After a comma or full stop only when close (up to 15% of the text); a full stop further off would move text into the wrong cue.
+- **Then:**
+  - `wrap`: two lines, at the space nearest the middle (42 characters).
+  - `ltrOrder`: the punctuation order of Hebrew subtitle files.
+- **Times never change.**
+
+**The translation is kept** in `mt` with the name of the English it came from. When the English changes (`useEnglish`), translations from another English are deleted.
+
+**ML Kit and opus compared on lines (2026-12-12, before ML Kit was removed):** the same English of 9 episodes, 3,631 lines.
+- **English left in the Hebrew:** ML Kit 5.1%, with pieces 4.5%. opus 2.0%.
+- **Lines cut short:** opus 1.3% (mostly two speakers in one cue), with pieces 0.8%. ML Kit 0.1%.
+
+---
+
+## 11. Engine and player windows
+
+### `Media3Engine`
+- **A side file** is added with `addSubtitle(url, select, codec, keep)`: the `MediaItem` is rebuilt with all side files.
+  - `keep`: only files still on the server. A deleted file answers 404, and the error turns off all subtitles.
+  - With `select`: only the new one has the default flag, and overrides are cleared. **The file is selected explicitly** (`wantSide` → `pickSide`) when it appears in the list. **Never** rely on the flag: a side file has no language, and an embedded one with a language and the flag wins (Apothecary Diaries S3E1).
+- **A selected side file** is drawn by the app (delay, sections, scale). An embedded one is drawn by Media3; delaying it needs a reload.
+- **404 on a side file** (`SubtitleGone`): it leaves the list, and the server's selection is reloaded. A translation on screen stays.
+- **Matching the server (`subPairs`):**
+  - Side files by URL (`subtitleUrl(id)`; a shifted copy by its source).
+  - Embedded by language and codec (`TrackMatcher`).
+  - **Never by order:** Media3 does not know a side file's language. Known cases: Leverage S1E3, and `X-MEDIA3-CUES` in the list.
+- **Names:** a translation has its own ("עברית (תרגום מכונה)", the language isolated for line direction). A file the server no longer knows: "Subtitle file".
+
+### Subtitle window (💬 button: `openSubs` → `buildSubPanel`) **[decided 2026-12-11]**
+- **Pages:**
+  - One per language. ‹ › move **only between the languages in `subLangs`**.
+  - Opens on the subtitle language's page, focus on the subtitle on screen (or on SubPilot).
+- **Actions look different from files:** actions are a row of round icon buttons at the top; files are a list of names with a source tag.
+- **Navigating the button row:**
+  - ←/→ between buttons (display order, also in RTL). At the end, to the next language.
+  - ↓ to the first file. ↑ from the first file returns to the button it came from.
+  - An accent-colored line below explains the focused button; on a file it shows SubPilot's state.
+- **The buttons:**
+  1. **SubPilot** (only on the subtitle language's page): runs again. Below: what will happen (`pilotStatus`), or "✓ The subtitle on screen is fine".
+  2. **Off**, with ✓ when off.
+  3. **Machine translation** (in a language with translation, when it is not already in the player), with "saved" when there is one.
+  4. **"English ›":** below, what is translated from. Opens the English page in base-choosing mode: a download there becomes the base, and **translation runs at once**. Back returns.
+- **"In the player":**
+  - First the subtitle on screen: ✓, and pressing it turns subtitles off.
+  - Then the other subtitles in the language.
+  - A subtitle in a language not in the list, or with none, is on the first page.
+  - A synced copy replaces its source.
+  - Signs-only is marked and comes last.
+- **"To download":**
+  - A note when the server already has a download ("A new download will replace: …").
+  - Then the results. Another title's results are hidden or dimmed. **[decided]**
+  - In English, "✓ translated from this" marks the base.
+  - When results arrive, rows and focus stay in place.
+- **Tags:** "embedded", "on the server", "on the device", ↓.
+- **A manual English download becomes the translation base** (`useEnglish`):
+  - Shifted to the film's times, replaces `entext`, deletes translations from another English.
+  - If the file has a subtitle to check by and the English does not fit it (another episode), it does not become the base (message).
+- **The window stays open while SubPilot works** (`pilotBusy`, separate from `subBusy`):
+  - A choice in the window stops it, with a message.
+  - The new action waits until the server is put back (`prev.join()`).
+  - A quiet run never stops another. **[2026-12-11]**
+
+### What the SubPilot button does (`pilotState` → `pilotPress`)
+| On screen | What happens |
 |---|---|
-| SubPilot או סנכרון עובדים | הלחיצה עוצרת אותם (השרת מוחזר למצבו). בזמן הורדה ידנית: הודעה "עובד" |
-| כלום, שפה אחרת, או הורדה של כותר אחר | יש בקובץ כתובית בשפה (לא שלטים בלבד): עוברים אליה. יש תרגום שמור: מוצג. אחרת: השרשרת עם `force` |
-| תרגום מכונה | חיפוש כתובית אנושית (`upgrade`). אין: הודעה, והתרגום נשאר |
-| קובץ בשפה שלא נבדק | סנכרון חכם. אם הוא לא מתאים לכתובית שבקובץ, השרשרת מחליפה אותו |
-| כתובית בשפה בתוך הקובץ (כולל aiSubPilot), או קובץ שנבדק | הודעה "✓ שם" בלבד |
+| SubPilot or sync working | Stops them (server put back). During a manual download: "working" |
+| Nothing, another language, or another title's download | A subtitle in the language in the file: switch to it. A kept translation: shown. Else: the chain with `force` |
+| Machine translation | Look for a human one (`upgrade`). None: message, translation stays |
+| A file in the language, not checked | Smart sync. Does not fit the file's subtitle: the chain replaces it |
+| A subtitle in the language inside the file, or a checked file | "✓ name" only |
 
-"נבדק" (`checkedSubs`): קובץ שסנכרון אוטומטי או סנכרון לפי אנגלית מצאו לו התאמה, או כתובית אנושית שהשרשרת בדקה מול בסיס.
+"Checked" (`checkedSubs`): a file a sync matched, or a human subtitle the chain checked against a base.
 
-### חלון האפשרויות (↑, או כפתור הפסקולים): `buildTracksPanel`
-- **שמע:** הפסקולים, ומתחתם המסלול (Passthrough/PCM).
-- **כתוביות:** (הבחירה עצמה בחלון הכתוביות; `selectSub` עוצרת סנכרון ומאפסת קטעים, ונשמרת בשרת רק אם היא תואמת לרצועה שלו, **ולא כשבשרת נבחרת הורדה**, כי Plex היה מוחק אותה)
-- **השהיית כתוביות** עם הערך; OK פותח את פס ההשהיה.
-- **מחיקת כתובית מקומית לפרק** (`SubPilot.forget`): התרגומים, האנגלית, בחירת הסנכרון וההשהיה של הפרק. מה שמוצג נשאר עד היציאה.
-- **איפוס כל נתוני הכתוביות** (`SubPilot.forgetAll`): כל מה שב-`mt`, `entext`, `enref`, `subdelay`, `showsubs`, וקבצי `cache/mt` ו-`cache/synced` (חוץ מקבצים שהנגן עדיין מחזיק: קובץ צד חסר מכבה את כל הכתוביות בטעינה הבאה). לחיצה ראשונה מבקשת אישור, השנייה בתוך 5 שניות מוחקת.
-- **אפשרויות:** שורה לכל אפשרות עם הערך שלה, ו-OK משנה אותו: טיימר שינה (כבוי ← 15 ← 30 ← 60 ← 90 ← סוף הפרק), מצב לילה (רק כשהשמע מפוענח במכשיר), סטטיסטיקה על המסך.
-
-## 9. הכנה מראש של הפרק הבא (`prefetchNext`)
-
-- רצה 4 דקות לפני הסוף (ולא לפני דקה 1), כשההגדרה פועלת, פעם אחת לפרק.
-- אם בפרק הבא כבר יש כתובית בשפה, לא עושים כלום. (שימו לב: כאן הבדיקה **לא** מסננת הורדה של כותר אחר, בשונה מסעיף 3.2.)
-- אחרת רצה `SubPilot.run` בלי נגן:
-  - כתובית אנושית נשארת נבחרת בשרת לפרק הבא.
-  - תרגום נשמר במכשיר ומוצג מיד כשהפרק הבא מתחיל (סעיף 3.1).
+### Options window (↑, or the audio button; `buildTracksPanel`)
+- **Audio:** tracks, and below them the route (Passthrough/PCM).
+- **Choosing a subtitle (`selectSub`):** stops sync and clears sections. Saved on the server only if it matches its track, **and not when the server has a download selected** (Plex would delete it).
+- **Subtitle delay:** OK opens the bar.
+- **Delete local subtitle data for the episode** (`forget`): translations, English, sync choice, delay. What is shown stays until exit.
+- **Reset all subtitle data** (`forgetAll`):
+  - All subtitle `LocalStore`, plus `cache/mt` and `cache/synced`.
+  - Except files the player holds: a missing side file turns off all subtitles on the next load.
+  - A second press within 5 seconds confirms.
+- **Options:** sleep timer, night mode (decoded audio only), stats.
 
 ---
 
-## 10. כללים שאסור לשבור (רשימת בדיקה לפני שינוי)
+## 12. Rules that must not break (check before a change)
 
-1. תרגום שמור מוצג מיד בכניסה לפרק, גם אם בשרת יש הורדה אחרת; כתובית בשפה בתוך הקובץ (aiSubPilot) גוברת עליו.
-2. תרגום שהושלם מוצג מיד, לפני ההחזרה של השרת למצבו.
-3. קובץ שנוסף עם `select` הוא זה שמוצג, גם כשבקובץ יש כתובית מובנית שמסומנת כברירת מחדל.
-4. הורדה של סדרה או פרק אחרים לא נחשבת "כתובית בשפה".
-5. אין שתי שרשראות במקביל על אותו פריט (ההכנה מראש והתחלת הפרק).
-6. אחרי ניסיונות, מה שהמשתמש בחר בשרת חוזר להיות נבחר, אלא אם נבחרה כתובית אנושית, או שהתוצאה תרגום והבחירה הייתה הורדה.
-7. לא שומרים בשרת "כבוי" כשלא הייתה בחירה.
-8. בחירה במנוע לא נשמרת בשרת כשבשרת נבחרת הורדה.
-9. סנכרון לא משנה כלום בשרת, וכתובית שכבר בזמן לא זזה בבדיקה אוטומטית.
-10. תרגום מכונה לא מסונכרן ב"סנכרון חכם".
-11. ביטול (יציאה מהנגן) לא נחשב "לא נמצא": `attempt` מעביר `CancellationException` הלאה.
-12. קריאת קובץ כתוביות מוגבלת בזמן (`SubPilot.readUrl`: 10s חיבור, 15s קריאה).
-13. כפתור SubPilot וההגדרה "SubPilot אוטומטי" מתנהגים אותו דבר; לחיצה כשהכתובית תקינה לא משנה כלום.
-14. קבצי צד מותאמים לשרת לפי כתובת, לא לפי סדר.
-15. בחירה של המשתמש במנוע גוברת על קובץ צד שעוד נטען (`wantSide` מתאפס ב-`select`).
-16. רצועת "שלטים בלבד" אף פעם לא נבחרת לבד ולא מוחקת תרגום שמור.
+1. A kept translation shows at once on entering an episode, even if the server has another download. A subtitle in the language inside the file (aiSubPilot) wins over it.
+2. A finished translation shows at once, before the server is put back.
+3. A file added with `select` is the one shown, even against an embedded subtitle flagged default.
+4. Another show's or episode's download does not count as "a subtitle in the language".
+5. Never two chains at once on one item.
+6. After tries, the user's server selection comes back, unless a human subtitle was chosen, or the outcome is a translation and the selection was a download.
+7. Never save "off" on the server when nothing was selected.
+8. An engine choice is not saved on the server when the server has a download selected.
+9. Sync changes nothing on the server, and a subtitle already in time does not move in an automatic check.
+10. Machine translation is not synced by Smart sync.
+11. Cancelling (leaving the player) is not "not found": `attempt` passes `CancellationException` on.
+12. Reading a subtitle file is time-limited (`readUrl`: 10s connect, 15s read).
+13. The SubPilot button and "Automatic SubPilot" behave the same. Pressing when the subtitle is fine changes nothing.
+14. Side files are matched to the server by URL, not by order.
+15. The user's choice in the engine wins over a side file still loading (`wantSide` cleared in `select`).
+16. Signs-only is never chosen by itself and never deletes a kept translation.
+17. Translation never changes times or loses text: every English cue gets text (`assemble`). The credit is the only line added, and only in `SubPilot.translate`.
+18. opus runs only for a language whose four files are all there (`OpusMt.ready`); a part download (`.part`) or a file whose checksum does not match `OpusModels` is not a model.
 
-### בדיקה על ה-Shield אחרי שינוי
-- `adb shell am start -n app.bingepilot/.MainActivity --es test_play <id> --el test_offset <ms>`
-- בלוג (debug): השורות `text track id=… selected=…`, ‏`text track format … -> manual=side:N` ו-`side subtitle side:N: <n> lines, drawn here`.
-- צילום מסך מראה כתובית.
-- פריטים מוכרים:
-  - 16204: Apothecary Diaries S3E1. AV1, עם אנגלית מובנית שמסומנת כברירת מחדל.
-  - 13405: Georgie & Mandy S2E3. הורדה של סדרה אחרת.
-  - Solo Leveling S1E8: אין עברית אנושית, ולכן עובר לתרגום.
-  - Leverage S1E2/S1E3: כתובית "דבוקה" ושמות של רצועות.
-- אחרי הבדיקה: להחזיר את נקודת ההמשך ואת ההגדרות (`docs/TESTPLAN.md`).
+---
+
+## 13. Tests
+
+**Unit (no Android):** `gradlew -PplexOnly :core:test`
+- `RefSyncTest`:
+  - Constant shift, frame-rate ratio, a cut in the middle, real pairs.
+  - A glued reference; refusing an unrelated subtitle and a starts-only reference.
+  - `compose`, `inSync`, `shift`, `cueTimes`.
+- `RefPickTest`:
+  - Name parts and ranking; hash before another episode's name.
+  - SDH only when nothing else.
+  - Agreement between different releases (not one release twice), `choose`, `done`.
+- `SubMatchTest`: same episode, another episode, another show, a series for a movie, hash, a Hebrew name, one shared word that is not enough.
+- `SubTextTest`:
+  - SRT, VTT and ASS, round trip.
+  - `ltrOrder`, `wrap`.
+  - `speakers`, `sentenceCase`, `pieces`, `split`/`assemble`, `isCredit`, `withCredit`.
+- `SentencePieceTest`: best split, unknown characters, normalization, the `>>xx<<` line; against Python's ids when `OPUS_FIXTURE` is set (per language: `<work>/build/<lang>/fixture` from `models/build.py`).
+- `TrackMatcherTest`: matching the server's tracks to the engine's.
+- **Every failure found on the TV becomes a test.**
+
+**On the Shield:**
+- `am start -n app.bingepilot/.MainActivity --es test_play <id> --el test_offset <ms>`. In the log (debug): `text track id=… selected=…`, `… -> manual=side:N`, `side subtitle side:N: <n> lines, drawn here`.
+- Translating all kept English: `--es test_mt store` (debug). Writes `<id>.en.srt`, `<id>.mt-he.srt` and `<id>.pieces.tsv` to `Android/data/app.bingepilot/files`, time in logcat (tag `BP-MT`). Delete the files afterwards.
+- **Known items:**
+  - 16204: Apothecary Diaries S3E1, AV1, embedded English flagged default.
+  - 13405: Georgie & Mandy S2E3, another show's download.
+  - Solo Leveling S1E8: no human Hebrew, so it goes to translation.
+  - Leverage S1E2/S1E3: a glued subtitle, and track names.
+- After testing: restore the resume point and the settings (`TESTPLAN.md`).
+
+---
+
+## 14. What was removed, and why
+
+- **Sync by speech** (2026-12-09, `5078c6c`): syncing against a subtitle in the file or against English is more accurate and cheaper. `Fft.kt` stayed for alignment step 1.
+- **A manual "Sync" button** (2026-12-11): SubPilot and Smart sync sync by themselves; manual correction is the delay.
+- **Saving a synced subtitle on the server:** researched and rejected. The user prefers no state on the server.
+- **ML Kit** (2026-12-12): opus-mt phrases like a subtitle and is faster; ML Kit's literal sentences often made no sense to a reader without English (the user's words). Removing it also took 11.6MB off the APK and Google's servers out of the translation. `SubText.tidy` (its "ללא שם:") went with it.

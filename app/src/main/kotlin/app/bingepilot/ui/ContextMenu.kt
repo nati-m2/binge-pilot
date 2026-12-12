@@ -65,13 +65,19 @@ fun ContextMenu(item: Item, onDismiss: () -> Unit, onChanged: () -> Unit) {
             if (app.watchlist.contains(item)) add(MenuItem(R.string.watchlist_remove) { app.watchlist.toggle(item); onChanged() })
             else add(MenuItem(R.string.watchlist_add) { app.watchlist.toggle(item); onChanged() })
         }
-        // Subtitles off for a whole show or season (the player starts its episodes with none)
+        // Subtitles off for a whole show or season (the player starts its episodes with none).
+        // The show's items only on the show itself; a season or episode offers the season's
         val season = when (item.type) { ItemType.Season -> item.id; ItemType.Episode -> item.parentId; else -> null }
-        val show = when (item.type) { ItemType.Show -> item.id; ItemType.Season -> item.parentId; ItemType.Episode -> item.showId; else -> null }
+        val show = if (item.type == ItemType.Show) item.id else null
         season?.let { id -> val off = app.prefs.subsOff(id)
             add(MenuItem(if (off) R.string.subs_on_season else R.string.subs_off_season) { app.prefs.setSubsOff(id, !off) }) }
         show?.let { id -> val off = app.prefs.subsOff(id)
             add(MenuItem(if (off) R.string.subs_on_show else R.string.subs_off_show) { app.prefs.setSubsOff(id, !off) }) }
+        // No automatic translation for a season or show (human subtitles still come); a library's is in Settings
+        season?.let { id -> val off = app.prefs.mtOff(id)
+            add(MenuItem(if (off) R.string.mt_on_season else R.string.mt_off_season) { app.prefs.setMtOff(id, !off) }) }
+        show?.let { id -> val off = app.prefs.mtOff(id)
+            add(MenuItem(if (off) R.string.mt_on_show else R.string.mt_off_show) { app.prefs.setMtOff(id, !off) }) }
         val showKey = if (item.type == ItemType.Episode) item.showId else if (item.type == ItemType.Season) item.parentId else null
         showKey?.let { add(MenuItem(R.string.menu_go_show) { nav.push(Screen.Show(it)) }) }
         item.libraryId?.let { id ->

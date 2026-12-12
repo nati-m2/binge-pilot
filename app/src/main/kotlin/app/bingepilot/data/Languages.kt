@@ -23,6 +23,12 @@ object Languages {
     val all = listOf(
         English,
         Language("iw", "he", "עברית"), // Android keeps the legacy "iw" folder name
+        Language("es", "es", "Español"),
+        Language("fr", "fr", "Français"),
+        Language("de", "de", "Deutsch"),
+        Language("pt", "pt", "Português"),
+        Language("ru", "ru", "Русский"),
+        Language("ar", "ar", "العربية"),
     )
 
     fun byCode(code: String?) = all.firstOrNull { it.code == code } ?: English

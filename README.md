@@ -30,7 +30,7 @@ It shows **only your own content**: no Discover, no free movies or Live TV from 
 - **Context menu** (long OK or Menu): mark watched/unwatched (episode or season), playback settings, subtitles off for a show or season, refresh metadata, delete (with confirmation), go to show or library.
 - **Card rows:** a focused card shows its full name, and rows can wrap from the last card back to the first (setting).
 - **Play Next** row on the Android TV home screen.
-- **Interface languages:** English and Hebrew (right to left), chosen inside the app.
+- **Interface languages:** English, Hebrew, Spanish, French, German, Portuguese, Russian and Arabic (Hebrew and Arabic right to left), chosen inside the app.
 
 **Playback**
 - **One engine:** Media3 (ExoPlayer) with FFmpeg for what Android can't decode (AV1, 10-bit video, DTS, TrueHD). A file the device still can't play is converted by the server, from the same point.
@@ -40,8 +40,8 @@ It shows **only your own content**: no Discover, no free movies or Live TV from 
 - **Sleep timer** and **night mode** (quieter loud scenes, clearer dialogue), when turned on in Settings.
 
 **Subtitles**
-- **SubPilot, automatic subtitles:** for each episode, a human subtitle in your language that is checked against the film's timing; if none fits, a machine translation of an English subtitle that does. The next episode is ready before this one ends, and each show remembers what worked.
-- **Machine translation on the device** (ML Kit), into the app's languages. No cloud, about half a minute an episode.
+- **SubPilot, automatic subtitles:** for each episode, a human subtitle in your language that is checked against the film's timing; if none fits, an AI translation of an English subtitle that does. The next episode is ready before this one ends, and each show remembers what worked.
+- **AI translation on the device** with opus-mt (Helsinki-NLP), into the app's languages: it phrases like a subtitle. ~95 MB a language, downloaded once. No cloud, a minute or two an episode. Every machine translation carries a short credit line. The opus-mt files are built by `models/` (see `models/README.md`) and served from the `opus-mt-1` release.
 - **Automatic sync** of any subtitle file to the film (below), with a small progress ring while it works.
 - **One subtitles window** from the player's subtitles button: SubPilot, off, translate, which English to translate from, the subtitles the player has (each tagged with where it comes from) and search results to download. One page per subtitle language.
 - **Several subtitle languages**, results of another show or episode hidden or dimmed, and subtitles off per show or season.
@@ -65,7 +65,7 @@ Downloaded subtitles are often made for another release, so their timing is off:
 3. **Confidence.** The match must stand out clearly, or nothing changes. A subtitle already in time is left as it is.
 4. **Drawing.** Each line is drawn with its own section's offset, and the manual delay adds on top. Nothing is saved on the server.
 
-How it works inside: [`docs/SUB_ENGINE.md`](docs/SUB_ENGINE.md). How a subtitle is chosen: [`docs/SUBTITLES.md`](docs/SUBTITLES.md).
+How a subtitle is chosen and how the engine works inside: [`docs/SUBTITLES.md`](docs/SUBTITLES.md).
 
 ## Remote in the player
 
@@ -87,7 +87,7 @@ How it works inside: [`docs/SUB_ENGINE.md`](docs/SUB_ENGINE.md). How a subtitle 
 | `core/` | Pure Kotlin: the neutral model (`Item`, `MediaVersion`, `Track`…), the `MediaServer` interface, `AudioPolicy`, `TrackMatcher`, and the subtitle engine (`RefSync`, `RefPick`, `MkvCues`, `SubMatch`, `SubText`). Screens and player talk only to `MediaServer`. |
 | `plex/` | Pure Kotlin: the Plex implementation. Covers plex.tv sign-in, GDM discovery, local connection picking, the server API and HLS conversion. |
 | `app/` | Android TV app: Compose for TV screens, the player and SubPilot (`player/`), diagnostics (`diag/`). Manual DI in `AppContainer`. |
-| `docs/` | `SUBTITLES.md` (subtitle behavior), `SUB_ENGINE.md` (sync and translation engine), `SPEC.md` (open work), `SPEC2.md` (future), `TRANSLATIONS.md`, mockups. |
+| `docs/` | `SUBTITLES.md` (subtitle behavior and engine), `SPEC.md` (open work), `SPEC2.md` (future), `TRANSLATIONS.md`, mockups. |
 | `scripts/` | `install.ps1` (build, keep, install over ADB), `make_icons.py`. |
 
 **Stack:** Kotlin 2.2, AGP 8.13, minSdk 30, compile/target 36. Libraries: Compose for TV, Media3 1.11 + NextLib FFmpeg, OkHttp, kotlinx.serialization, Coil 3. The build is 32-bit (`armeabi-v7a`), which most Android TV devices run (the Shield runs only 32-bit apps); a device that is 64-bit only would need an `arm64-v8a` build.

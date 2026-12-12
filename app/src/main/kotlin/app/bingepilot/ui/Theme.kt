@@ -1,5 +1,6 @@
 package app.bingepilot.ui
 
+import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
@@ -9,17 +10,21 @@ import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.darkColorScheme
+import app.bingepilot.R
 
-/** One accent color set. Adding a color = one more entry in [Accents.all]. */
-data class AccentScheme(val id: String, val base: Color, val onAccent: Color = Color.Black)
+/** One accent color set. Adding a color = one more entry in [Accents.all] and a name string. */
+data class AccentScheme(val id: String, @StringRes val name: Int, val base: Color, val onAccent: Color = Color.Black)
 
 object Accents {
-    val Orange = AccentScheme("orange", Color(0xFFF28C28))
-    val all = listOf(Orange)
-    fun byId(id: String?) = all.firstOrNull { it.id == id } ?: Orange
+    val Teal = AccentScheme("teal", R.string.accent_teal, Color(0xFF2EC4B6))
+    val Orange = AccentScheme("orange", R.string.accent_orange, Color(0xFFF28C28))
+    val Blue = AccentScheme("blue", R.string.accent_blue, Color(0xFF2F7CF6), Color.White)
+    /** Teal first: the default and the brand color. */
+    val all = listOf(Teal, Orange, Blue)
+    fun byId(id: String?) = all.firstOrNull { it.id == id } ?: Teal
 
     /** Set once per Activity start from Prefs.accent; a change needs recreate(), like language. */
-    @Volatile var current: AccentScheme = Orange
+    @Volatile var current: AccentScheme = Teal
 }
 
 object Pal {

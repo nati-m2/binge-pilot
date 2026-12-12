@@ -25,7 +25,7 @@ android {
         versionName = verName
         // The Shield (Android 11) runs 32-bit apps only (abilist: armeabi-v7a): arm64 libs (FFmpeg) were dead weight
         ndk { abiFilters += listOf("armeabi-v7a") }
-        resourceConfigurations += listOf("en", "iw")
+        resourceConfigurations += listOf("en", "iw", "es", "fr", "de", "pt", "ru", "ar")
     }
 
     signingConfigs {
@@ -74,7 +74,7 @@ dependencies {
     implementation(project(":core"))
     implementation(project(":plex"))
     // On-device English -> Hebrew subtitle translation (the model downloads once, ~39 MB)
-    implementation(libs.mlkit.translate)
+    implementation(libs.onnxruntime.android) // opus-mt translation (data/OpusMt)
     implementation(libs.core.ktx)
     implementation(libs.activity.compose)
     implementation(libs.lifecycle.runtime)

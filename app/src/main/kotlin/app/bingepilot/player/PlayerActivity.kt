@@ -410,6 +410,11 @@ class PlayerActivity : ComponentActivity() {
     /** Turned off for [m]'s show or season in its menu. */
     private fun subsMuted(m: Item) = m.type == ItemType.Episode && (app.prefs.subsOff(m.showId) || app.prefs.subsOff(m.parentId))
 
+    /** No automatic translation for this item's library, show or season (menu, Settings). The menu's
+     *  "Machine translation" still translates: the user asked for it. */
+    private fun mtOff(m: Item) = app.prefs.mtOff(m.libraryId) ||
+        (m.type == ItemType.Episode && (app.prefs.mtOff(m.showId) || app.prefs.mtOff(m.parentId)))
+
     /**
      * Smart sync ([app.bingepilot.data.Prefs.smartSync]) at the start: a subtitle file on screen is synced to
      * the text subtitle inside the video, else to the recommended English one (user's call, 2026-12-10).
@@ -459,7 +464,7 @@ class PlayerActivity : ComponentActivity() {
         }
         // A translation kept for this item was chosen over a download on the server: it shows at once.
         // An old one still looks for a human subtitle (upgrade), which replaces it only if one fits.
-        pilot.savedMachine(m, lang)?.let { saved ->
+        pilot.savedMachine(m, lang)?.takeIf { !mtOff(m) }?.let { saved ->
             showMachine(saved.outcome(), lang)
             if (System.currentTimeMillis() - saved.at >= 6 * 3_600_000L) runPilot(lang, human = true, quiet = true, upgrade = true)
             return
@@ -493,7 +498,7 @@ class PlayerActivity : ComponentActivity() {
     }
 
     private fun autoDownloadNow(m: Item, lang: String) {
-        val saved = pilot.savedMachine(m, lang)
+        val saved = pilot.savedMachine(m, lang)?.takeIf { !mtOff(m) }
         if (saved != null && System.currentTimeMillis() - saved.at < 6 * 3_600_000L) { showMachine(saved.outcome(), lang); return }
         runPilot(lang, human = true, quiet = true)
     }
@@ -717,6 +722,7 @@ class PlayerActivity : ComponentActivity() {
             PilotState.Busy -> getString(R.string.pilot_st_busy)
             is PilotState.Missing -> when {
                 st.inside != null -> getString(R.string.pilot_st_inside, streamLabel(st.inside))
+                item?.let { mtOff(it) } == true -> getString(R.string.pilot_st_missing_no_mt, lang)
                 item?.let { pilot.savedMachine(it, app.prefs.subLang) } != null -> getString(R.string.pilot_st_saved, lang)
                 else -> getString(R.string.pilot_st_missing, lang)
             }
@@ -740,7 +746,7 @@ class PlayerActivity : ComponentActivity() {
                 st.inside != null -> subPairs().firstOrNull { it.first.id == st.inside.id }?.let {
                     engine?.selectSubtitle(it.second.id); refreshTracks(); ui.toast(getString(R.string.pilot_st_good, streamLabel(st.inside)))
                 } ?: runPilot(lang, human = true, quiet = false, force = true)
-                else -> pilot.savedMachine(m, lang)?.let { showMachine(it.outcome(), lang) }
+                else -> pilot.savedMachine(m, lang)?.takeIf { !mtOff(m) }?.let { showMachine(it.outcome(), lang) }
                     ?: runPilot(lang, human = true, quiet = false, force = true)
             }
             // A translation on screen: look for a human subtitle that fits (an upgrade); none keeps it
@@ -1062,7 +1068,7 @@ class PlayerActivity : ComponentActivity() {
 
     private fun clearSyncRing() {
         ui.syncStatus.value = null; ui.syncFailed.value = false; ui.syncProgress.value = null; ui.syncDone.value = false
-        ui.syncBlue.value = false; ui.syncWarn.value = false
+        ui.syncMt.value = false; ui.syncWarn.value = false
     }
 
     /** "-3.768s", kept left to right inside Hebrew text. */
@@ -1215,6 +1221,7 @@ class PlayerActivity : ComponentActivity() {
                 })
             }
             if (m != null && subsMuted(m)) add(PanelItem.Note(getString(R.string.subs_muted_note)))
+            else if (m != null && mtOff(m)) add(PanelItem.Note(getString(R.string.mt_off_note)))
             if (forBase != null) add(PanelItem.Note(getString(R.string.mt_base_for, SubLangs.name(forBase))))
             // ---- Files: the name first, where it comes from as a tag ----
             val files = rows.filter { it.id != activeId && TrackMatcher.language(it.lang) == want }
@@ -1252,15 +1259,15 @@ class PlayerActivity : ComponentActivity() {
     private var mtUrl: String? = null
     private var mtLang = ""
 
-    /** The ring for the autopilot's stages; blue from the translation on. */
+    /** The ring for the autopilot's stages; violet from the translation on. */
     private fun pilotStep(lang: String) = SubPilot.Step { s, f, i, n ->
         runOnUiThread {
-            if (s == SubPilot.Stage.Model || s == SubPilot.Stage.Translate) ui.syncBlue.value = true
+            if (s == SubPilot.Stage.Model || s == SubPilot.Stage.Translate) ui.syncMt.value = true
             ui.syncStatus.value = when (s) {
                 SubPilot.Stage.Reference -> getString(R.string.pilot_ref)
                 SubPilot.Stage.English -> getString(R.string.pilot_english, i, n)
                 SubPilot.Stage.Human -> getString(R.string.pilot_human, SubLangs.name(lang), i, n)
-                SubPilot.Stage.Model -> getString(R.string.mt_model_get)
+                SubPilot.Stage.Model -> getString(R.string.mt_model_get) + if (f > 0) " ${(f * 100).toInt()}%" else ""
                 SubPilot.Stage.Translate -> getString(R.string.mt_running, (f * 100).toInt())
                 SubPilot.Stage.Restore -> getString(R.string.sync_en_restoring)
             }
@@ -1268,8 +1275,8 @@ class PlayerActivity : ComponentActivity() {
                 SubPilot.Stage.Reference -> 0.05f
                 SubPilot.Stage.English -> 0.1f + 0.15f * f
                 SubPilot.Stage.Human -> 0.3f + 0.2f * f
-                SubPilot.Stage.Model -> 0.5f
-                SubPilot.Stage.Translate -> 0.5f + 0.45f * f
+                SubPilot.Stage.Model -> 0.5f + 0.15f * f
+                SubPilot.Stage.Translate -> 0.65f + 0.3f * f
                 SubPilot.Stage.Restore -> 0.97f
             })
         }
@@ -1298,7 +1305,7 @@ class PlayerActivity : ComponentActivity() {
             val steps = pilotStep(lang)
             val step = SubPilot.Step { s, f, i, n -> if (!shown) steps.on(s, f, i, n) }
             val out = try {
-                pilot.run(m, p, lang, step, human = human, force = force) { o ->
+                pilot.run(m, p, lang, step, human = human, force = force, mt = !human || !mtOff(m)) { o ->
                     if (o is SubPilot.Outcome.Machine && !upgrade && item?.id == m.id && engine != null) { showMachine(o, lang); shown = true }
                 }
             } catch (e: kotlinx.coroutines.CancellationException) {
@@ -1323,7 +1330,7 @@ class PlayerActivity : ComponentActivity() {
         val eng = engine ?: return
         when (out) {
             is SubPilot.Outcome.Human -> {
-                ui.syncBlue.value = false
+                ui.syncMt.value = false
                 val url = server.subtitleUrl(out.track) ?: return
                 // Only files the server still has (the tries replaced each other)
                 val keep = part?.subtitles.orEmpty().filter { it.external }.mapNotNull { server.subtitleUrl(it) }.toSet()
@@ -1338,7 +1345,8 @@ class PlayerActivity : ComponentActivity() {
                 if (offs == null && app.prefs.smartSync && eng.canDelaySubtitles) window.decorView.post { smartSync(url) }
             }
             is SubPilot.Outcome.Machine -> showMachine(out, lang)
-            SubPilot.Outcome.NoHuman -> if (quiet) clearSyncRing() else syncNotice(getString(R.string.pilot_none), failed = true)
+            SubPilot.Outcome.NoHuman -> if (quiet) clearSyncRing()
+                else syncNotice(getString(if (item?.let { mtOff(it) } == true) R.string.pilot_none_mt_off else R.string.pilot_none), failed = true)
             SubPilot.Outcome.NoEnglish -> syncNotice(getString(R.string.mt_no_source), failed = true)
             null -> syncNotice(getString(R.string.mt_error), failed = true)
         }
@@ -1356,7 +1364,7 @@ class PlayerActivity : ComponentActivity() {
         val keep = part?.subtitles.orEmpty().filter { it.external }.mapNotNull { server.subtitleUrl(it) }.toSet()
         eng.addSubtitle(url, select = true, codec = "srt", keep = keep + url)
         refreshTracks()
-        ui.syncBlue.value = true
+        ui.syncMt.value = true
         if (out.checked) syncNotice(getString(R.string.mt_done, out.from))
         else syncNotice(getString(R.string.mt_unchecked, out.from), warn = true)
     }
@@ -1385,7 +1393,7 @@ class PlayerActivity : ComponentActivity() {
             val v = fresh.version ?: return@launch
             if (v.subtitles.any { TrackMatcher.language(it.languageCode ?: it.language) == TrackMatcher.language(lang) }) return@launch
             val started = System.currentTimeMillis()
-            val out = runCatching { pilot.run(fresh, v, lang, { _, _, _, _ -> }) }.getOrNull()
+            val out = runCatching { pilot.run(fresh, v, lang, { _, _, _, _ -> }, mt = !mtOff(fresh)) }.getOrNull()
             if (BuildConfig.DEBUG) android.util.Log.d("BingePilot", "next episode ${n.id} prepared: ${out?.javaClass?.simpleName} in ${System.currentTimeMillis() - started}ms")
         }
     }
@@ -2024,8 +2032,8 @@ class PlayerUi {
     /** Sync ring in the corner: progress 0..1 while running, 1 with [syncDone] at the end; null: hidden. */
     val syncProgress = mutableStateOf<Float?>(null)
     val syncDone = mutableStateOf(false)
-    /** The ring shows machine translation (blue). */
-    val syncBlue = mutableStateOf(false)
+    /** The ring shows machine translation (violet). */
+    val syncMt = mutableStateOf(false)
     /** Done, but nothing could confirm it (yellow): machine translation of unchecked English. */
     val syncWarn = mutableStateOf(false)
     val title = mutableStateOf("")

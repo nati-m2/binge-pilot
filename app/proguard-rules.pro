@@ -6,3 +6,6 @@
 -dontwarn org.conscrypt.**
 -dontwarn org.bouncycastle.**
 -dontwarn org.openjsse.**
+
+# ONNX Runtime: its native code finds these classes and fields by name
+-keep class ai.onnxruntime.** { *; }

@@ -215,9 +215,10 @@ class SubPilot(private val server: MediaServer, private val store: LocalStore, p
 
     /** English [en] in [lang], kept per item. */
     private suspend fun translate(m: Item, lang: String, en: English, step: Step): Outcome.Machine {
-        if (!tr.ready(lang)) { step.on(Stage.Model, 0f, 0, 0); tr.download(lang) }
+        if (!tr.ready(lang)) { step.on(Stage.Model, 0f, 0, 0); tr.download(lang) { f -> step.on(Stage.Model, f, 0, 0) } }
         val cues = SubText.parse(en.srt)
-        val out = tr.translate(cues, lang) { f -> step.on(Stage.Translate, f, 0, 0) }
+        // The credit is added here, after the translation (which keeps one text per English cue)
+        val out = SubText.withCredit(tr.translate(cues, lang) { f -> step.on(Stage.Translate, f, 0, 0) }, lang)
         val srt = SubText.toSrt(out)
         saveMachine(m, lang, en, srt)
         return Outcome.Machine(srt, en.name, en.checked)
@@ -230,10 +231,11 @@ class SubPilot(private val server: MediaServer, private val store: LocalStore, p
      * translation answers at once. The server is put back as it was unless a human subtitle was chosen.
      * [ready] gets the outcome before that restore, so it can be shown without waiting for the server.
      * [force]: search for a human subtitle even where the show's record says to skip (the SubPilot button).
+     * [mt] false: no translation, new or kept (translation is off for the library, show or season).
      */
     suspend fun run(
         m: Item, p: MediaVersion, lang: String, step: Step, human: Boolean = true, useSaved: Boolean = true,
-        force: Boolean = false, ready: suspend (Outcome) -> Unit = {},
+        force: Boolean = false, mt: Boolean = true, ready: suspend (Outcome) -> Unit = {},
     ): Outcome {
         // Any kind: an embedded choice must be put back too
         val orig = p.subtitles.firstOrNull { it.selected }
@@ -243,7 +245,7 @@ class SubPilot(private val server: MediaServer, private val store: LocalStore, p
         val touching = Step { s, f, i, n -> if (s == Stage.English || s == Stage.Human) touched = true; step.on(s, f, i, n) }
         try {
             val out: Outcome = kotlin.run chain@{
-                val canMt = tr.supports(lang)
+                val canMt = mt && tr.supports(lang)
                 val trySearch = human && (force || !skipHuman(m, lang))
                 if (!trySearch && canMt && useSaved) savedMachine(m, lang)?.let { return@chain it.outcome() }
                 step.on(Stage.Reference, 0f, 0, 0)

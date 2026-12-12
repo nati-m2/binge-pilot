@@ -42,7 +42,7 @@ d = ImageDraw.Draw(bn)
 font = ImageFont.truetype('C:/Windows/Fonts/segoeuib.ttf', 92)
 x = 300
 d.text((x, 62), 'Binge', font=font, fill=(237, 237, 237))
-d.text((x, 162), 'Pilot', font=font, fill=(242, 140, 40))
+d.text((x, 162), 'Pilot', font=font, fill=(46, 196, 182))
 bn.save(f'{res}/drawable-xhdpi/banner.png', optimize=True)
 
 # Preview sheet: banner + icon masked as circle and rounded square
