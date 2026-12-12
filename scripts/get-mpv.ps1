@@ -11,8 +11,10 @@ try {
     $ProgressPreference = 'SilentlyContinue'
     Invoke-WebRequest "https://github.com/shinchiro/mpv-winbuild-cmake/releases/download/$tag/$file" -OutFile $archive -UseBasicParsing
     if ((Get-FileHash $archive -Algorithm SHA256).Hash -ne $sha) { throw "Checksum mismatch: $file" }
-    # Windows' own tar (bsdtar) reads 7z
-    & "$env:SystemRoot\System32\tar.exe" -xf $archive -C $tmp libmpv-2.dll
+    # 7-Zip if it is here; else Windows' own tar, which reads 7z on Windows 11 but not on Server 2022 (the CI)
+    $7z = Get-Command 7z -ErrorAction SilentlyContinue
+    if ($7z) { & $7z.Source e $archive "-o$tmp" libmpv-2.dll -y | Out-Null }
+    else { & "$env:SystemRoot\System32\tar.exe" -xf $archive -C $tmp libmpv-2.dll }
     if ($LASTEXITCODE -ne 0) { throw "Could not unpack $file" }
     Copy-Item (Join-Path $tmp 'libmpv-2.dll') $out -Force
     Write-Host "libmpv-2.dll is in $((Resolve-Path $out).Path)"
