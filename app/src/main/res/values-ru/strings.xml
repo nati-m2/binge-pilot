@@ -261,7 +261,7 @@
     <string name="mt_running">Перевод… %d%%</string>
     <string name="mt_done">Переведено с английского: %s</string>
     <string name="mt_no_source">Нет английских субтитров, подходящих к фильму, переводить нечего</string>
-    <string name="pilot_refused">Сервер не скачал ни одних субтитров: вероятно, исчерпан дневной лимит OpenSubtitles. Попробуйте завтра</string>
+    <string name="pilot_refused">SubPilot пытался скачать «%1$s», но сервер ничего не скачал: вероятно, исчерпан дневной лимит OpenSubtitles. Попробуйте завтра</string>
     <string name="mt_error">Перевод не удался</string>
     <string name="sub_langs_none">Нет</string>
     <string name="pilot_ref">Читаем тайминг субтитров из файла…</string>

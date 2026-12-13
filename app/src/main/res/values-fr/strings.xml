@@ -261,7 +261,7 @@
     <string name="mt_running">Traduction… %d%%</string>
     <string name="mt_done">Traduit de l’anglais : %s</string>
     <string name="mt_no_source">Aucun sous-titre anglais adapté au film, rien à traduire</string>
-    <string name="pilot_refused">Le serveur n\'a téléchargé aucun sous-titre : la limite quotidienne d\'OpenSubtitles est peut-être atteinte. Réessayez demain</string>
+    <string name="pilot_refused">SubPilot a essayé de télécharger « %1$s », mais le serveur n\'a rien téléchargé : la limite quotidienne d\'OpenSubtitles est sans doute atteinte. Réessayez demain</string>
     <string name="mt_error">Échec de la traduction</string>
     <string name="sub_langs_none">Aucune</string>
     <string name="pilot_ref">Lecture des temps des sous-titres du fichier…</string>

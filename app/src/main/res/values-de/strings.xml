@@ -261,7 +261,7 @@
     <string name="mt_running">Übersetze… %d%%</string>
     <string name="mt_done">Aus dem Englischen übersetzt: %s</string>
     <string name="mt_no_source">Kein englischer Untertitel passt zum Film, nichts zu übersetzen</string>
-    <string name="pilot_refused">Der Server hat keine Untertitel geladen: Das tägliche Limit von OpenSubtitles ist wohl erreicht. Morgen erneut versuchen</string>
+    <string name="pilot_refused">SubPilot wollte „%1$s“ laden, aber der Server hat nichts geladen: Das tägliche Limit von OpenSubtitles ist wohl erreicht. Morgen erneut versuchen</string>
     <string name="mt_error">Übersetzung fehlgeschlagen</string>
     <string name="sub_langs_none">Keine</string>
     <string name="pilot_ref">Lese die Untertitelzeiten aus der Datei…</string>

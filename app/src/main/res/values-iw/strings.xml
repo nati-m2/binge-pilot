@@ -261,7 +261,7 @@
     <string name="mt_running">מתרגם… %d%%</string>
     <string name="mt_done">תורגם מאנגלית: %s</string>
     <string name="mt_no_source">לא נמצאה כתובית באנגלית שמתאימה לסרט, אין מה לתרגם</string>
-    <string name="pilot_refused">השרת לא הוריד אף כתובית: כנראה נגמרה המכסה היומית של OpenSubtitles. אפשר לנסות שוב מחר</string>
+    <string name="pilot_refused">SubPilot ניסה להוריד את \"%1$s\", אבל השרת לא הוריד אותה: כנראה נגמרה המכסה היומית של OpenSubtitles. אפשר לנסות שוב מחר</string>
     <string name="mt_error">התרגום נכשל</string>
     <string name="sub_langs_none">אין</string>
     <string name="pilot_ref">קורא את זמני הכתוביות שבקובץ…</string>

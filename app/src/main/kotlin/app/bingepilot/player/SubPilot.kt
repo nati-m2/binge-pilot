@@ -62,8 +62,8 @@ class SubPilot(private val server: MediaServer, private val store: LocalStore, p
         data object NoHuman : Outcome
         /** No English that fits the film: nothing to translate. */
         data object NoEnglish : Outcome
-        /** The server downloaded none of the tries (OpenSubtitles' daily limit, through Plex): nothing was judged. */
-        data object Refused : Outcome
+        /** The server downloaded none of the tries (OpenSubtitles' daily limit, through Plex): nothing was judged. [name]: the first it refused. */
+        data class Refused(val name: String) : Outcome
     }
 
     fun interface Step { fun on(stage: Stage, f: Float, i: Int, n: Int) }
@@ -340,21 +340,21 @@ class SubPilot(private val server: MediaServer, private val store: LocalStore, p
             if (useSaved) savedMachine(m, lang)?.let { return it.outcome() }
             // Looked for already and none: the same search again would find none
             val source = en ?: (if (looked) null else english(ref))
-                ?: return if (refused > 0 && downloaded == 0) Outcome.Refused else Outcome.NoEnglish
+                ?: return refused?.takeIf { downloaded == 0 }?.let { Outcome.Refused(it) } ?: Outcome.NoEnglish
             return translate(source)
         }
 
         // ---- Server ----
 
         /** Downloads [r] (it replaces what the server held) and reads it; null: failed, or under 20 lines. */
-        /** Downloads the server refused, and ones it made. */
-        var refused = 0
+        /** The first download the server refused, and how many it made. */
+        var refused: String? = null
         var downloaded = 0
 
         suspend fun download(r: SubtitleResult, stage: Stage, i: Int, n: Int): Sub? {
             step.on(stage, i.toFloat() / n, i + 1, n)
             touched = true
-            val t = attempt { server.downloadSubtitle(m, r) } ?: run { refused++; return null }
+            val t = attempt { server.downloadSubtitle(m, r) } ?: run { refused = refused ?: r.name; return null }
             onServer = r; downloaded++
             val text = server.subtitleUrl(t)?.let { u -> withContext(Dispatchers.IO) { readUrl(u) } } ?: return null
             val cues = RefSync.cueTimes(text)

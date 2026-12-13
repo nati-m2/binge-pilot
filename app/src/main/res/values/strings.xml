@@ -263,7 +263,7 @@
     <string name="mt_running">Translating… %d%%</string>
     <string name="mt_done">Translated from English: %s</string>
     <string name="mt_no_source">No English subtitle that fits the film, nothing to translate</string>
-    <string name="pilot_refused">The server downloaded no subtitle: OpenSubtitles\' daily download limit may be used up. Try again tomorrow</string>
+    <string name="pilot_refused">SubPilot tried to download “%1$s”, but the server downloaded nothing: OpenSubtitles\' daily download limit is probably used up. Try again tomorrow</string>
     <string name="mt_error">Translation failed</string>
     <string name="sub_langs_none">None</string>
     <string name="pilot_ref">Reading the subtitle times in the file…</string>

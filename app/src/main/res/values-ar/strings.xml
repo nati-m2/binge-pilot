@@ -261,7 +261,7 @@
     <string name="mt_running">جارٍ الترجمة… %d%%</string>
     <string name="mt_done">مترجمة من الإنجليزية: %s</string>
     <string name="mt_no_source">لا توجد ترجمة إنجليزية تناسب الفيلم، لا شيء للترجمة</string>
-    <string name="pilot_refused">لم ينزّل الخادم أي ترجمة: ربما نفد الحد اليومي لـ OpenSubtitles. حاول مجددًا غدًا</string>
+    <string name="pilot_refused">حاول SubPilot تنزيل «%1$s»، لكن الخادم لم ينزّل شيئًا: ربما نفد الحد اليومي لـ OpenSubtitles. حاول مجددًا غدًا</string>
     <string name="mt_error">فشلت الترجمة</string>
     <string name="sub_langs_none">لا شيء</string>
     <string name="pilot_ref">جارٍ قراءة توقيتات الترجمة في الملف…</string>

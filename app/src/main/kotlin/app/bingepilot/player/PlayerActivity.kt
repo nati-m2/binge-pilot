@@ -1516,7 +1516,7 @@ class PlayerActivity : ComponentActivity() {
             SubPilot.Outcome.NoHuman -> if (quiet) clearSyncRing()
                 else syncNotice(getString(if (item?.let { mtOff(it) } == true) R.string.pilot_none_mt_off else R.string.pilot_none), failed = true)
             SubPilot.Outcome.NoEnglish -> syncNotice(getString(R.string.mt_no_source), failed = true)
-            SubPilot.Outcome.Refused -> syncNotice(getString(R.string.pilot_refused), failed = true)
+            is SubPilot.Outcome.Refused -> syncNotice(getString(R.string.pilot_refused, "\u2068${out.name}\u2069"), failed = true)
             null -> syncNotice(getString(R.string.mt_error), failed = true)
         }
     }

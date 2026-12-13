@@ -222,7 +222,7 @@ class SubPilotTest {
         val s = Server().apply { refuse = true }
         s.add("en", "e1", name("WEB.NF"), film)
         val (out, _) = run(s, mt = true)
-        assertEquals(Outcome.Refused, out)
+        assertEquals(Outcome.Refused(name("WEB.NF")), out)
     }
 
     @Test fun englishIsLookedForOnce() {
