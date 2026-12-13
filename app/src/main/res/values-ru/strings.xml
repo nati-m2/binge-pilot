@@ -334,4 +334,16 @@
     <string name="mt_off_note">Автоперевод здесь выключен (медиатека, сериал или сезон). SubPilot ищет только субтитры от людей; кнопка «Перевести» выше по-прежнему работает.</string>
     <string name="pilot_none_mt_off">Нет подходящих к фильму субтитров от людей, а автоперевод здесь выключен</string>
     <string name="pilot_st_missing_no_mt">Нет субтитров (%s): поищем (здесь без перевода)</string>
+    <string name="report_button">Сохранить отчёт</string>
+    <string name="report_title">Диагностический отчёт</string>
+    <string name="report_what">Что случилось? (необязательно)</string>
+    <string name="report_note">Сохраняется в текстовый файл, который нужно отправить разработчику: версия приложения, компьютер, настройки, последний сбой и недавний журнал приложения. Не входят: вход в Plex, адрес сервера и учётная запись.</string>
+    <string name="report_send">Сохранить</string>
+    <string name="report_sending">Сохранение…</string>
+    <string name="report_sent">Сохранено. Отправьте этот файл разработчику:</string>
+    <string name="report_failed">Не удалось сохранить отчёт.</string>
+    <string name="close">Закрыть</string>
+    <string name="report_unlocked">Диагностический отчёт включён</string>
+    <string name="report_presses">Нажмите ещё %1$d раз</string>
+    <string name="report_open">Показать в папке</string>
 </resources>

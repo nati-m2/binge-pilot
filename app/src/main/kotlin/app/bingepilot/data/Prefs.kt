@@ -95,6 +95,11 @@ class Prefs(context: Context) {
         get() = sp.getInt("skipCountdown", 5)
         set(v) = sp.edit().putInt("skipCountdown", v).apply()
 
+    /** "Send a report" is shown: unlocked by pressing the version 7 times (Settings › Diagnostics). */
+    var reportUnlocked: Boolean
+        get() = sp.getBoolean("reportUnlocked", false)
+        set(v) = sp.edit().putBoolean("reportUnlocked", v).apply()
+
     /** Show the skip button 2 seconds before the intro/credits start. */
     var skipEarly: Boolean
         get() = sp.getBoolean("skipEarly", false)

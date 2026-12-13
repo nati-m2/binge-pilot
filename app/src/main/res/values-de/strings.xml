@@ -334,4 +334,16 @@
     <string name="mt_off_note">Die automatische Übersetzung ist hier aus (Mediathek, Serie oder Staffel). SubPilot sucht nur einen menschlichen Untertitel; die Schaltfläche Übersetzen oben funktioniert weiterhin.</string>
     <string name="pilot_none_mt_off">Kein menschlicher Untertitel passt zum Film, und die automatische Übersetzung ist hier aus</string>
     <string name="pilot_st_missing_no_mt">Kein Untertitel (%s): sucht einen (hier keine Übersetzung)</string>
+    <string name="report_button">Bericht speichern</string>
+    <string name="report_title">Diagnosebericht</string>
+    <string name="report_what">Was ist passiert? (optional)</string>
+    <string name="report_note">Wird als Textdatei gespeichert, die du dem Entwickler schickst: App-Version, Computer, Einstellungen, der letzte Absturz und das aktuelle Protokoll der App. Nicht enthalten: deine Plex-Anmeldung, Serveradresse und dein Konto.</string>
+    <string name="report_send">Speichern</string>
+    <string name="report_sending">Wird gespeichert…</string>
+    <string name="report_sent">Gespeichert. Schick diese Datei an den Entwickler:</string>
+    <string name="report_failed">Der Bericht konnte nicht gespeichert werden.</string>
+    <string name="close">Schließen</string>
+    <string name="report_unlocked">Diagnosebericht ist an</string>
+    <string name="report_presses">Noch %1$d-mal drücken</string>
+    <string name="report_open">Im Ordner zeigen</string>
 </resources>

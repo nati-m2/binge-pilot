@@ -334,4 +334,16 @@
     <string name="mt_off_note">A tradução automática está desligada aqui (biblioteca, série ou temporada). O SubPilot só procura uma legenda humana; o botão Traduzir acima continua funcionando.</string>
     <string name="pilot_none_mt_off">Nenhuma legenda humana combina com o filme, e a tradução automática está desligada aqui</string>
     <string name="pilot_st_missing_no_mt">Sem legenda em %s: vai procurar uma (sem tradução aqui)</string>
+    <string name="report_button">Salvar um relatório</string>
+    <string name="report_title">Relatório de diagnóstico</string>
+    <string name="report_what">O que aconteceu? (opcional)</string>
+    <string name="report_note">Salvo como arquivo de texto para enviar ao desenvolvedor: versão do app, computador, configurações, a última falha e o registro recente do app. Fica de fora: seu login do Plex, o endereço do servidor e a conta.</string>
+    <string name="report_send">Salvar</string>
+    <string name="report_sending">Salvando…</string>
+    <string name="report_sent">Salvo. Envie este arquivo ao desenvolvedor:</string>
+    <string name="report_failed">Não foi possível salvar o relatório.</string>
+    <string name="close">Fechar</string>
+    <string name="report_unlocked">Relatório de diagnóstico ativado</string>
+    <string name="report_presses">Pressione mais %1$d vezes</string>
+    <string name="report_open">Mostrar na pasta</string>
 </resources>

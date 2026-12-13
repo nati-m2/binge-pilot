@@ -1,5 +1,6 @@
 package app.bingepilot
 
+import app.bingepilot.data.Reports
 import android.content.Context
 import android.content.Intent
 import androidx.compose.runtime.Composable
@@ -19,6 +20,7 @@ class BingePilotApp(val config: Config = Config()) : Context() {
 
     /** Set by the window: the player opens over the screens. */
     var open: (Intent) -> Unit = {}
+    init { Reports.catchCrashes(config.dir) }
     val container = AppContainer(this)
 }
 

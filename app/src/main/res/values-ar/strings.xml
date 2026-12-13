@@ -334,4 +334,16 @@
     <string name="mt_off_note">الترجمة الآلية متوقفة هنا (مكتبة أو مسلسل أو موسم). يبحث SubPilot عن ترجمة بشرية فقط؛ وما زال زر «ترجمة» في الأعلى يعمل.</string>
     <string name="pilot_none_mt_off">لا توجد ترجمة بشرية تناسب الفيلم، والترجمة الآلية متوقفة هنا</string>
     <string name="pilot_st_missing_no_mt">لا توجد ترجمة (%s): سيبحث عن واحدة (بدون ترجمة آلية هنا)</string>
+    <string name="report_button">حفظ تقرير</string>
+    <string name="report_title">تقرير التشخيص</string>
+    <string name="report_what">ماذا حدث؟ (اختياري)</string>
+    <string name="report_note">يُحفظ كملف نصي لإرساله إلى المطوّر: إصدار التطبيق والكمبيوتر والإعدادات وآخر تعطّل وسجل التطبيق الأخير. لا يتضمن: تسجيل دخولك إلى Plex أو عنوان الخادم أو الحساب.</string>
+    <string name="report_send">حفظ</string>
+    <string name="report_sending">جارٍ الحفظ…</string>
+    <string name="report_sent">تم الحفظ. أرسل هذا الملف إلى المطوّر:</string>
+    <string name="report_failed">تعذّر حفظ التقرير.</string>
+    <string name="close">إغلاق</string>
+    <string name="report_unlocked">تم تفعيل تقرير التشخيص</string>
+    <string name="report_presses">اضغط %1$d مرات أخرى</string>
+    <string name="report_open">عرض في المجلد</string>
 </resources>

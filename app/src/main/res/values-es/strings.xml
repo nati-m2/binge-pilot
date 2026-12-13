@@ -334,4 +334,16 @@
     <string name="mt_off_note">La traducción automática está desactivada aquí (biblioteca, serie o temporada). SubPilot solo busca un subtítulo humano; el botón Traducir de arriba sigue funcionando.</string>
     <string name="pilot_none_mt_off">No hay subtítulo humano que encaje con la película, y la traducción automática está desactivada aquí</string>
     <string name="pilot_st_missing_no_mt">Sin subtítulo en %s: buscará uno (aquí sin traducción)</string>
+    <string name="report_button">Guardar un informe</string>
+    <string name="report_title">Informe de diagnóstico</string>
+    <string name="report_what">¿Qué pasó? (opcional)</string>
+    <string name="report_note">Se guarda como archivo de texto para enviar al desarrollador: versión de la app, equipo, ajustes, el último cierre inesperado y el registro reciente de la app. No incluye: tu inicio de sesión de Plex, la dirección del servidor ni la cuenta.</string>
+    <string name="report_send">Guardar</string>
+    <string name="report_sending">Guardando…</string>
+    <string name="report_sent">Guardado. Envía este archivo al desarrollador:</string>
+    <string name="report_failed">No se pudo guardar el informe.</string>
+    <string name="close">Cerrar</string>
+    <string name="report_unlocked">Informe de diagnóstico activado</string>
+    <string name="report_presses">Pulsa %1$d veces más</string>
+    <string name="report_open">Mostrar en la carpeta</string>
 </resources>
