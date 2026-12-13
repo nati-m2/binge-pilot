@@ -199,10 +199,11 @@ class SubPilot(private val server: MediaServer, private val store: LocalStore, p
         // The generic names: the server's, and what the file's path says (SubMatch.names)
         val names = SubMatch.names(m, p.file)
         val family = showFamily(m)
-        val ranked = attempt { server.searchSubtitles(m, "en") }
-            ?.let { rs -> SubMatch.others(m, rs, p.file).let { o -> rs.filter { it !in o && !SubScore.partial(it.name) } } }
-            ?.let { RefPick.rank(it, p.file, names, family) }.orEmpty()
-        val scored = SubScore.score(ranked, p.file, names, family)
+        val all = attempt { server.searchSubtitles(m, "en") }.orEmpty()
+        val ranked = SubMatch.others(m, all, p.file).let { o -> all.filter { it !in o && !SubScore.partial(it.name) } }
+            .let { RefPick.rank(it, p.file, names, family) }
+        // Scored among all the results, as the window scores them: popularity is against the most downloaded
+        val scored = SubScore.score(all, p.file, names, family)
         if (DEBUG) scored.forEach { log("english score ${SubScore.percent(it.p)}% ${it.result.name} ${it.why}") }
         return ranked to scored.associate { it.result.name to SubScore.percent(it.p) }
     }
@@ -241,7 +242,8 @@ class SubPilot(private val server: MediaServer, private val store: LocalStore, p
         val all = attempt { server.searchSubtitles(m, lang) }.orEmpty()
         val (tries, _) = humanOrder(m, all)
         val names = SubMatch.names(m, p.file)
-        val hp = SubScore.score(tries, p.file, names, showFamily(m)).associate { it.result to SubScore.percent(it.p) }
+        // Among all the results, as the language page scores them (popularity is against the most downloaded)
+        val hp = SubScore.score(all, p.file, names, showFamily(m)).associate { it.result to SubScore.percent(it.p) }
         val humans = tries.map { Cand(it, true, hp[it]) }
         val other = SubMatch.others(m, all).size
         if (!mt || !tr.supports(lang)) return Plan(humans, null, other, all.size)

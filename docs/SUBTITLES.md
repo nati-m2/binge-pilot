@@ -151,6 +151,8 @@ About 24% of files have no text subtitle inside. Then the reference is a downloa
 | Partial: "Foreign Parts Only", forced, signs | −3.0 |
 | Popularity: per factor of 10 below the most downloaded | −0.3 |
 
+- **Popularity is relative to the list scored**, so a score is always of the whole search (all results of the language, other titles too), as the window shows it. Scoring only the results tried made the one left the most downloaded: Arthdal Chronicles was 13% on the Hebrew page and 18% on SubPilot's page (2026-12-14).
+
 - **Families (`SubScore.family`):** groups that copy one service's subtitles with its timing count as one: Erai-raws, HorribleSubs, SubsPlease and Crunchyroll are `CR`. Otherwise the family is the source (NF, AMZN...) or the group.
 - **The show's family (`showfam`, per show):** written when English is kept as checked (`english`), and when the user picks English by hand (`useEnglish`). Known case: Slime S1E9, where the right one was HorribleSubs (score 264, the lowest), with Erai-raws confirmed in S1E1. Without the family NF is first (62% against 54%); with it HorribleSubs is first (84%).
 - **Season from anime names:** `RefPick.episode` also reads "3rd Season - 09", "Season 3 - 09" and "S3 - 09". Known case: Slime S1E9 offered `[Erai-raws] ... 3rd Season - 09`, which was not marked as another episode.
