@@ -240,6 +240,47 @@
 - [x] **סנכרון מול כתובית "דבוקה" (2026-12-10, תוקן):** ב-Leverage S1E2 (‏AMZN WEB-DL) הסנכרון מול הכתובית האנגלית שבקובץ נכשל: 747 מ-970 השורות נגמרות בדיוק כשהבאה מתחילה (כל שורה נשארת עד הבאה), אז אין הפסקות בין משפטים ולהתאמה הכללית אין שיא חד. עכשיו `RefSync.align` מזהה כתובית כזו (`glued`: יותר ממחצית השורות) ומיישר לפי תחילות השורות בלבד; שם z ‏8.3 (הסף 4.0), סחיפה הדרגתית מ-‎+2.1 ל-‎+11.1 שניות. **גם (2026-12-10):** ב-The Ark S3E1 הסנכרון "נכשל" על כתובית שבזמן: כל שורה בעברית מכסה 2–3 שורות באנגלית, וההתאמה לפי שורות שלמות יצאה שטוחה (z ‏3.7, מתחת לסף). כשההתאמה לפי שורות שלמות לא עוברת, `align` מנסה גם לפי תחילות השורות (שם z ‏19, היסט ‎-0.2 שניות, "בזמן"). כתובית בתמונה (שורות בלי אורך) עדיין נדחית כאן.
 - [ ] **סנכרון בניחוש מסומן בצהוב (2026-12-10, לבקשת המשתמש; לפתוח 2026-12-11):** היום סנכרון לפי אנגלית שנבחר בהסכמה ובניחוש נראים אותו דבר (טבעת ירוקה ו-✓). כשהבחירה הייתה ניחוש, כלומר בלי שופט מתוך הקובץ, בלי שתי כתוביות מגרסאות שונות שמסכימות ובלי `perfectMatch` (`RefPick.choose` נפל ל"הראשונה שהתיישרה", למשל כשיש רק כתובית אנגלית אחת): הטבעת נהיית **צהובה** במקום ירוקה, עם "סונכרן, כדאי לבדוק" בקצרה, ונשארת קצת יותר זמן. מכאן המשתמש יודע לפתוח "סנכרון לפי כתוביות באנגלית" ולבחור כתובית אחרת ביד. צריך ש-`RefPick.choose` יחזיר גם את הסיבה לבחירה.
 - [ ] **הגדרה: כמה כתוביות באנגלית לנסות (2026-12-10, לבקשת המשתמש; לפתוח 2026-12-11):** היום קבוע `RefPick.MAX_TRIES = 3`. המשתמש לא רוצה 5 קבוע (יותר הורדות וזמן), אלא בחירה בהגדרות. שם מוצע: **"עקשנות הסנכרון"**, עם 2 ("קליל"), 3 ("רגיל", ברירת מחדל), 4 ו-5 ("עקשן"). ההסבר בשורה: יותר ניסיונות = יותר סיכוי לזוג מסכים, אבל עוד הורדות ועוד שניות. ממשיכים לנסות רק כשאין עדיין בחירה בטוחה; עוצרים ברגע שיש הסכמה, שופט או `perfectMatch`.
+- [ ] **Choosing the English to translate from: our own score, with a probability (planned 2026-12-13, at the user's request; not started).**
+  - **Why (Slime S1E1, item 9424):** the file is an English dub (`(Dub) ... WCOStream .ts`, AAC stereo, no text subtitle inside), so there is no reference.
+    - **The candidates:** three English results: `...JAPANESE.WEBRip.NF.en` twice (scores 17456 and 7537) and `[Erai-raws] ...` (1070).
+    - **Why NF won:** the two NF copies are one release, so their agreement does not count, and Erai-raws does not agree with them. With nothing confirmed, SubPilot took the top-ranked one, NF, which is the most popular.
+    - **What was wrong:** NF is the same content, 2.3 to 3.8 s early through the whole episode. The user picked Erai-raws by hand, and it is the right one.
+  - **Measured (2026-12-13, from the VM).** Speech by loudness only: frames of 100 ms, band 250–3500 Hz, "speech" above the 55th percentile. The score is speech inside cues minus speech outside.
+    - **Whole episode:** Erai-raws −0.003 at 0 s (best at 0 s); NF −0.142 at 0 s (best at +3.5 s).
+    - **Three 1-minute windows (6, 12 and 18 min):** Erai-raws 0.101; NF −0.171 (best at +3.5 s). Reading took 0.2 s a window (about 18 MB each, for this 2.4 Mbps file), and the computing about 0.1 s.
+    - **Plex markers and file length barely tell these two apart:** the last line ends 4.4 s before the credits marker for Erai-raws and 7.9 s for NF. They catch another cut, not a shift.
+  - **Before downloading:**
+    - Results with the same release name (the same group, else the same whole name) take one try between them, so that another release gets a try (here Erai-raws would come second).
+    - Results that end far past the file's length are dropped, and so are those with many lines inside Plex intro or credits markers, once downloaded.
+    - **Release memory per show:** the release (group or source) that the audio confirmed in an earlier episode of the show goes first.
+    - **Source families:** groups that copy one service's subtitles, with its timing, count as one family: Erai-raws, HorribleSubs, SubsPlease and `CR` in the name are Crunchyroll. Known case: Slime S1E9, where Erai-raws has no season-1 episode and HorribleSubs (score 264, the lowest) was right; the user confirmed it by hand. When an episode confirms a family (the audio, or the user's pick), the whole family goes first in the show.
+    - **Season from the name:** "3rd Season - 09", "Season 3 - 09" and "S3 - 09" name a season too. Known case: Slime S1E9, where `[Erai-raws] Tensei shitara Slime Datta Ken 3rd Season - 09` (season 3) was not marked as another episode, and the user picked it.
+  - **The audio referee, during playback:**
+    - It judges the English already chosen, and the others already downloaded, against speech, and skips Plex intro and credits markers (music).
+    - **Source:** the audio the player decodes (Media3 `TeeAudioProcessor`, mpv on the desktop). This costs no extra read.
+    - **When there is passthrough** (AC3/EAC3 to the amp, or the server's AC3 5.1), there is no PCM, so it reads a few windows from the server instead: directly for light files (under about 10 Mbps), and for heavy ones as an audio-only transcode on the server.
+    - **Decided by the user:** the player is the normal source, and the server only with passthrough.
+  - **Outcome:**
+    - If the chosen English fits, it gets checked.
+    - **Same text, constant shift (as NF here):** the translation already made is shifted, at once, with no new translation.
+    - **Another cut:** switch to the English that fits and translate again.
+    - The finding is kept per item, and the release per show.
+  - **Our score, with a probability (the user wants to see what works and what does not):**
+    - Each candidate gets features:
+      - audio fit at 0 s, and how sharp it is against other shifts (z)
+      - best shift
+      - lines inside markers
+      - end against the file's length
+      - same release as the show's memory
+      - name closeness (`RefPick.nameScore`)
+      - Plex score
+      - hash match
+      - agreement with another release
+    - **Combined into P(fits) with a logistic:** weights set by hand at first, then fitted on `docs/SYNC_BENCH.md`, where the text subtitle inside the file is the truth. Above a threshold (start at 0.8) the choice is checked; below it the ring stays yellow.
+    - **Logged per item:** candidates, features, P, the choice and its reason. Shown in the subtitle window (a short line: "P 0.93, audio") and in the desktop diagnostics report.
+    - **A label for later:** when the user picks another English by hand (as here), the choice is saved, to measure which features fail.
+  - **Next episode:** prepared when 25% of this one is left, instead of 4 min before the end (`PlayerActivity`, `len - 240_000`). This was decided by the user, to leave more time for translation. The audio referee checks it when it starts playing.
+  - **Still to check before building:** the same windows test on more episodes from the bench (and anime with an opening song), and the read time on the Shield over Wi-Fi.
 
 - [x] **הורדת כתוביות מתוך האפליקציה** (2026-12-08, נבנה, עוד לא נבדק על המכשיר): "חיפוש כתוביות…" בחלון הפסקול והכתוביות של דף הפרק, ובחלון הכתוביות בנגן (בחירת שפה ב-‹ ›). התוצאות לפי ציון, עם שם הקובץ המקורי. בחירה שומרת בשרת, מחכה שהכתובית תופיע (עד 10 שניות), ובנגן מוסיפה ובוחרת אותה מיד. נבדק מול השרת: ההורדה ל-Notting Hill עבדה והכתובית נבחרה אוטומטית.
   כשאין כתובית מתאימה, אפשר לחפש ולהוריד אחת בלי לצאת מ-Binge Pilot.
