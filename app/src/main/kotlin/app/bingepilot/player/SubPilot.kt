@@ -161,6 +161,11 @@ class SubPilot(private val server: MediaServer, private val store: LocalStore, p
             store.write("entext", m.id, name.replace('\n', ' ') + "\n" + srt)
             return English(name, srt)
         }
+        // English text inside the file first: the best-timed English there is, and no download (none left some days)
+        embeddedEnglish(p)?.let { t ->
+            val text = attempt { server.subtitleText(p, t) }
+            if (text != null && RefSync.cueTimes(text).size >= 20) return keep(t.title ?: t.label ?: "English", text, null)
+        }
         p.subtitles.firstOrNull { it.external && !it.temporary && TrackMatcher.language(it.languageCode ?: it.language) == "eng" }?.let { t ->
             val text = fetch(t)
             val cues = text?.let { RefSync.cueTimes(it) }.orEmpty()
@@ -169,11 +174,6 @@ class SubPilot(private val server: MediaServer, private val store: LocalStore, p
                 if (ref == null) return keep(name, text, null)
                 match(cues, ref)?.let { return keep(name, text, it) }
             }
-        }
-        // English text inside the file: in sync by nature, and needs no download (none left some days)
-        embeddedEnglish(p)?.let { t ->
-            val text = attempt { server.subtitleText(p, t) }
-            if (text != null && RefSync.cueTimes(text).size >= 20) return keep(t.title ?: t.label ?: "English", text, null)
         }
         val ranked = attempt { server.searchSubtitles(m, "en") }
             ?.filter { SubMatch.fit(m, it) != SubMatch.Fit.Other }
@@ -227,7 +227,8 @@ class SubPilot(private val server: MediaServer, private val store: LocalStore, p
     /** English [en] in [lang], kept per item. */
     private suspend fun translate(m: Item, lang: String, en: English, step: Step): Outcome.Machine {
         if (!tr.ready(lang)) { step.on(Stage.Model, 0f, 0, 0); tr.download(lang) { f -> step.on(Stage.Model, f, 0, 0) } }
-        val cues = SubText.parse(en.srt)
+        // Sounds and speaker names (SDH, common in English inside the file) are not translated
+        val cues = SubText.withoutSdh(SubText.parse(en.srt))
         // The credit is added here, after the translation (which keeps one text per English cue)
         val out = SubText.withCredit(tr.translate(cues, lang) { f -> step.on(Stage.Translate, f, 0, 0) }, lang)
         val srt = SubText.toSrt(out)

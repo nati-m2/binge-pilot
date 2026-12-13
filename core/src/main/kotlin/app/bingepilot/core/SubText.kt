@@ -34,6 +34,25 @@ object SubText {
         return out.filter { it.endMs > it.startMs && it.text.isNotBlank() }.sortedBy { it.startMs }
     }
 
+    // Hearing-impaired extras: [wind blowing], (sighs) alone on a line, "WOMAN:" or "[WOMAN]" before the words
+    private val SOUND = Regex("""\[[^\]]*]""")
+    private val PAREN_LINE = Regex("""^\s*-?\s*\([^)]*\)\s*$""")
+    private val LABEL = Regex("""^(\s*-?\s*)[A-Z][A-Z0-9 .'#&-]{2,24}:\s+""")
+
+    /**
+     * Without the hearing-impaired extras, for translation: sounds in brackets, a line that is only a
+     * parenthesis, speaker names in capitals. A cue left with no words is dropped; times stay as they are.
+     */
+    fun withoutSdh(cues: List<Cue>): List<Cue> = cues.mapNotNull { c ->
+        val lines = c.text.lines().map { l ->
+            if (PAREN_LINE.matches(l)) return@map ""
+            val t = l.replace(SOUND, "").replace(LABEL) { it.groupValues[1] }.replace(Regex("""\s{2,}"""), " ").trim()
+            // "-" left from a dialogue line that was only a sound
+            if (t == "-" || t.isBlank()) "" else t.replace(Regex("""^-\s*"""), "-")
+        }.filter { it.isNotEmpty() }
+        if (lines.isEmpty()) null else c.copy(text = lines.joinToString("\n"))
+    }
+
     private fun stamp(ms: Long) = "%02d:%02d:%02d,%03d".format(ms / 3_600_000, ms / 60_000 % 60, ms / 1000 % 60, ms % 1000)
 
     fun toSrt(cues: List<Cue>) = cues.withIndex().joinToString("\n") { (i, c) ->

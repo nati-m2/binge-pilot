@@ -198,8 +198,8 @@ Input: item, version, language, `human` (`false` only from the "Machine translat
 6. No translation for the language, or `mt = false`: `NoHuman`.
 7. **English to translate from (`english`)**, in order:
    - The kept `entext`.
+   - **English text inside the file** (`embeddedEnglish`: MKV, srt/ass/ssa, not forced, not signs-only, SDH last), read with `subtitleText`: at least 20 lines. In sync by nature (the best-timed English there is), so kept as checked; it comes before a file next to the video (user, 2026-12-13). Needs no download: OpenSubtitles through Plex has a daily download limit, and once it is spent every download fails (2026-12-13: search still answered, downloads refused everywhere; before this, such an episode ended in `NoEnglish`).
    - An English file next to the video: at least 20 lines, and fits the reference when there is one.
-   - **English text inside the file** (`embeddedEnglish`: MKV, srt/ass/ssa, not forced, not signs-only, SDH last), read with `subtitleText`: at least 20 lines. In sync by nature, so kept as checked. Needs no download: OpenSubtitles through Plex has a daily download limit, and once it is spent every download fails (2026-12-13: search still answered, downloads refused everywhere; before this, such an episode ended in `NoEnglish`).
    - English search results by `RefPick.rank`, without `Other`, with `enref` first. Up to 3 downloads. Accepted:
      - With a reference: the first that aligns.
      - Without: a hash match, or two different releases with the same times (within 500ms).
@@ -258,6 +258,8 @@ Input: item, version, language, `human` (`false` only from the "Machine translat
 ## 10. AI translation on the device
 
 **One engine, opus-mt [decided 2026-12-12]** (shown to the user as "AI translation"). `MachineTranslator` turns cues into pieces and back; `OpusMt` translates. One translation at a time (the player and the preparation share it). The model cannot ship inside the app: it is downloaded from Settings › Subtitles › AI translation models, or by SubPilot when it first needs one (the ring shows the download's percent). ML Kit was the first engine (2026-12-10) and a second choice until 2026-12-12, when the user removed it: its sentences often made no sense to a reader without English. It also took 11.6MB of the APK and its models came from Google's servers.
+
+**Hearing-impaired extras are not translated (`SubText.withoutSdh`, 2026-12-13):** before translation, sounds in brackets (`[wind blowing]`, also `[WOMAN]` before the words), a line that is only a parenthesis (`(sighs)`), and speaker names in capitals (`MAN:`, 3+ letters) are removed; a cue left with no words is dropped. Times stay. Common in English inside the file (Closed Captions). A parenthesis inside a sentence and ♪ lyrics stay.
 
 **opus-mt (`OpusMt`, `core/SentencePiece`):** Helsinki-NLP's opus-mt models (Marian, ~78M parameters each; the credit is under the models row) with ONNX Runtime. For every UI language (`OpusModels.LANGS`): `opus-mt-en-he`, `-es`, `-fr`, `-de`, `-ru`, `-ar` (token `>>ara<<`), and `-ROMANCE` for Portuguese (token `>>pt_BR<<`: Brazilian, like the UI; `>>pt<<` writes European Portuguese). Licenses: Apache-2.0, German CC-BY-4.0. Built and checked by `models/` (see `models/README.md`). Only Hebrew was measured on a TV; the others have the same size and shape.
 - **Phrases like a subtitle.** Blind test by the user on 20 lines against ML Kit (`ML Kit מול opus` page, 2026-12-12): opus better 14, ML Kit 3, equal 3.
@@ -396,6 +398,7 @@ Input: item, version, language, `human` (`false` only from the "Machine translat
 ## 13. Tests
 
 **Unit (no Android):** `gradlew -PplexOnly :core:test`
+- `SubTextTest.withoutSdh`: sounds, speaker names and a parenthesis line removed; lyrics and a parenthesis in a sentence kept.
 - `MkvCuesTest`: a small Matroska file built in the test: line times, text (SRT out), ASS dialogue without styling, a track that is no subtitle.
 - `RefSyncTest`:
   - Constant shift, frame-rate ratio, a cut in the middle, real pairs.

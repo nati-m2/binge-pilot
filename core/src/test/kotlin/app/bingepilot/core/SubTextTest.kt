@@ -107,4 +107,18 @@ class SubTextTest {
         assertEquals("Translated by OpusSubPilot", SubText.creditLine("ja"))
         assertEquals(emptyList<SubText.Cue>(), SubText.withCredit(emptyList(), "he"))
     }
+
+    @Test fun withoutSdh() {
+        fun c(t: String) = SubText.Cue(0, 1000, t)
+        val out = SubText.withoutSdh(listOf(
+            c("[wind blowing]"),
+            c("[WOMAN] This is medicine."),
+            c("-[sighs]\n-What?"),
+            c("MAN: Wait, what did you just say?"),
+            c("(laughs)\nThat's funny."),
+            c("I said (quietly) no."),
+            c("♪ La la la ♪"),
+        )).map { it.text }
+        assertEquals(listOf("This is medicine.", "-What?", "Wait, what did you just say?", "That's funny.", "I said (quietly) no.", "♪ La la la ♪"), out)
+    }
 }
