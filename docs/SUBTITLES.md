@@ -149,9 +149,8 @@ About 24% of files have no text subtitle inside. Then the reference is a downloa
 | A second copy of one release (`RefPick.release`) | −1.0 |
 | SDH | −0.5 |
 | Partial: "Foreign Parts Only", forced, signs | −3.0 |
-| Popularity: per factor of 10 below the most downloaded | −0.3 |
 
-- **Popularity is relative to the list scored**, so a score is always of the whole search (all results of the language, other titles too), as the window shows it. Scoring only the results tried made the one left the most downloaded: Arthdal Chronicles was 13% on the Hebrew page and 18% on SubPilot's page (2026-12-14).
+- **No popularity (the user, 2026-12-14: a new rule).** How often a subtitle was downloaded says nothing of this file's timing, and it made a score depend on the list it was scored in (Arthdal Chronicles was 13% on the Hebrew page and 18% on SubPilot's page). Copies of one release are judged in the server's order. Scores are still of the whole search (all results of the language), as the window shows them. The corpus (242 episodes) after the change: the Hebrew taken without a reference is the same everywhere; the first English tried changed in 78 episodes (mostly the NF WEBRip before Erai-raws/SubsPlease in Slime S2), the set of three tried in 20.
 
 - **Families (`SubScore.family`):** groups that copy one service's subtitles with its timing count as one: Erai-raws, HorribleSubs, SubsPlease and Crunchyroll are `CR`. Otherwise the family is the source (NF, AMZN...) or the group.
 - **The show's family (`showfam`, per show):** written when English is kept as checked (`english`), and when the user picks English by hand (`useEnglish`). Known case: Slime S1E9, where the right one was HorribleSubs (score 264, the lowest), with Erai-raws confirmed in S1E1. Without the family NF is first (62% against 54%); with it HorribleSubs is first (84%).
@@ -450,6 +449,7 @@ The user, 2026-12-14: "I no longer know what I am looking at", then: three pages
 17. Translation never changes times or loses text: every English cue gets text (`assemble`). The credit is the only line added, and only in `SubPilot.translate`.
 18. opus runs only for a language whose four files are all there (`OpusMt.ready`); a part download (`.part`) or a file whose checksum does not match `OpusModels` is not a model.
 19. A preview is temporary: while it shows, the ring runs; a run that ends with no human subtitle takes it off the screen.
+20. No popularity in any choice or score (the user, 2026-12-14): the number of downloads never ranks a subtitle.
 
 ---
 

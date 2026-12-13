@@ -31,7 +31,8 @@ class RefPickTest {
         ), file, 3, 8).map { it.name }
         assertEquals("The.Expanse.S03E08.It.Reaches.Out.720p.AMZN.WEB-DL.DDP5.H.264-NTG", ranked[0])
         assertEquals("The.Expanse.S03E08.WEB.H264-DEFLATE", ranked[1])
-        assertEquals("The.Expanse.S03E08.1080p.BluRay.x264-YELLOWBiRD", ranked[2])
+        // The other two are other releases; no popularity decides between them (the user, 2026-12-14)
+        assertEquals(setOf("The.Expanse.S03E08.1080p.BluRay.x264-YELLOWBiRD", "Expanse S03E08 It Reaches Out.DVDRip.NonHI"), ranked.drop(2).toSet())
     }
 
     @Test fun hashMatchFirstEvenForAnotherEpisodeName() {

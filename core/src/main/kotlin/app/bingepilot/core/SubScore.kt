@@ -1,7 +1,6 @@
 package app.bingepilot.core
 
 import kotlin.math.exp
-import kotlin.math.log10
 
 /**
  * Our guess, before any download, of how likely a subtitle search result is the one timed to this file
@@ -26,8 +25,6 @@ object SubScore {
     const val DUPLICATE = -1.0
     const val SDH = -0.5
     const val PARTIAL = -3.0
-    /** Per factor of 10 below the most downloaded result. */
-    const val POPULARITY = 0.3
 
     private val PARTIAL_NAME = Regex("""(?i)foreign[ ._-]*parts|\bforced\b|\bsigns?\b""")
     private val NUMBER_MARK = Regex("""\s-\s(\d{1,3})(?:v\d)?\b""")
@@ -62,10 +59,10 @@ object SubScore {
         val allOther = fits.isNotEmpty() && fits.values.all { it == SubMatch.Fit.Other }
         val season = names.firstOrNull()?.season
         val episode = names.firstOrNull()?.episode
-        val top = results.filter { !partial(it.name) }.maxOfOrNull { it.score } ?: 0
         val seen = mutableSetOf<String>()
-        // Copies are judged in the server's order: the first of a release keeps its place
-        return results.sortedByDescending { it.score }.map { r ->
+        // Copies are judged in the server's order: the first of a release keeps its place. No popularity: the
+        // number of downloads says nothing of this file's timing (the user, 2026-12-14)
+        return results.map { r ->
             var x = 0.0
             val why = mutableListOf<String>()
             fun add(w: Double, tag: String) { x += w; why += tag }
@@ -84,7 +81,6 @@ object SubScore {
             if (!seen.add(RefPick.release(r.name))) add(DUPLICATE, "copy")
             if (r.hearingImpaired) add(SDH, "sdh")
             if (partial(r.name)) add(PARTIAL, "partial")
-            if (top > 0) add(POPULARITY * (log10(r.score + 1.0) - log10(top + 1.0)).coerceAtMost(0.0), "pop")
             Scored(r, 1 / (1 + exp(-x)), why)
         }.sortedByDescending { it.p }
     }
