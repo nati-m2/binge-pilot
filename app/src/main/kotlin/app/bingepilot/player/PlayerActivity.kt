@@ -535,6 +535,29 @@ class PlayerActivity : ComponentActivity() {
             ?.let { s -> lifecycleScope.launch { attempt { server.rememberAudio(p, s) } } }
     }
 
+    /**
+     * The episode's subtitles as before any download (the user, 2026-12-13): what is kept on the device, and
+     * the downloads on the server. Files next to the video and tracks inside it stay.
+     */
+    private fun resetEpisode(m: Item) {
+        pilot.forget(m)
+        lifecycleScope.launch {
+            val fresh = attempt { server.item(m.id) }
+            val gone = fresh?.version?.subtitles.orEmpty().filter { it.external && it.temporary }
+            val urls = gone.mapNotNull { server.subtitleUrl(it) }.toSet()
+            gone.forEach { attempt { server.removeSubtitle(m, it) } }
+            if (item?.id == m.id) {
+                if (gone.isNotEmpty()) attempt { server.item(m.id) }?.let { item = it; part = it.version }
+                // A removed download on screen goes off here; "off" is not saved (it would override the server's default)
+                engine?.takeIf { it.selectedSubtitleUrl in urls }?.let { eng ->
+                    stopSync(); eng.selectSubtitle(PlaybackEngine.NONE); ui.subId.value = PlaybackEngine.NONE
+                }
+            }
+            ui.toast(getString(R.string.sub_forget_done))
+            if (ui.panel.value == "tracks") buildTracksPanel()
+        }
+    }
+
     private fun selectSub(id: Int) {
         val eng = engine ?: return
         if (pilotBusy) ui.toast(getString(R.string.pilot_stopped))
@@ -590,11 +613,15 @@ class PlayerActivity : ComponentActivity() {
             if (engine?.canDelaySubtitles == true) add(PanelItem.Choice(getString(R.string.sub_delay), false,
                 delayText(ui.subTotalMs())) { openDelay() })
             item?.let { m ->
-                val has = pilot.hasLocal(m)
-                add(PanelItem.Choice(getString(R.string.sub_forget), false,
-                    getString(if (has) R.string.sub_forget_has else R.string.sub_forget_none)) {
-                    if (has) { pilot.forget(m); ui.toast(getString(R.string.sub_forget_done)) }
-                    buildTracksPanel()
+                // Downloads on the server too: a download replaces what was there, and can't be undone otherwise
+                val downloads = part?.subtitles.orEmpty().filter { it.external && it.temporary }
+                val has = pilot.hasLocal(m) || downloads.isNotEmpty()
+                add(PanelItem.Choice(getString(R.string.sub_forget), false, when {
+                    downloads.isNotEmpty() -> getString(R.string.sub_forget_server, downloads.joinToString { it.title ?: it.label ?: "" })
+                    has -> getString(R.string.sub_forget_has)
+                    else -> getString(R.string.sub_forget_none)
+                }) {
+                    if (has) resetEpisode(m) else buildTracksPanel()
                 })
             }
             // Everything, every episode: a second press within a few seconds confirms

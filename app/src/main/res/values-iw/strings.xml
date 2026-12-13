@@ -290,10 +290,11 @@
     <string name="mt_option_from">מתוך: %s</string>
     <string name="en_base">✓ ממנה מתרגמים</string>
     <string name="en_base_set">התרגום ייעשה מתוך: %s</string>
-    <string name="sub_forget">מחיקת כתובית מקומית לפרק</string>
+    <string name="sub_forget">איפוס הכתוביות של הפרק</string>
     <string name="sub_forget_has">תרגום, האנגלית שלו וההשהיה שנשמרו במכשיר</string>
+    <string name="sub_forget_server">מוחק גם את ההורדה בשרת: %1$s</string>
     <string name="sub_forget_none">לא נשמר כלום לפרק הזה</string>
-    <string name="sub_forget_done">הכתוביות המקומיות של הפרק נמחקו</string>
+    <string name="sub_forget_done">הכתוביות של הפרק אופסו</string>
     <string name="sub_reset">איפוס כל נתוני הכתוביות</string>
     <string name="sub_reset_detail">תרגומים, אנגלית, השהיות ובחירות, בכל הפרקים</string>
     <string name="sub_reset_confirm">לחיצה נוספת מוחקת הכול</string>

@@ -289,10 +289,11 @@
     <string name="mt_option_from">من: %s</string>
     <string name="en_base">✓ تُصنع الترجمات من هذه</string>
     <string name="en_base_set">ستُصنع الترجمات من: %s</string>
-    <string name="sub_forget">حذف الترجمات المحلية لهذه الحلقة</string>
+    <string name="sub_forget">إعادة ضبط ترجمات هذه الحلقة</string>
     <string name="sub_forget_has">الترجمة وإنجليزيتها والتأخير محفوظة على هذا الجهاز</string>
+    <string name="sub_forget_server">يحذف أيضًا التنزيل من الخادم: %1$s</string>
     <string name="sub_forget_none">لا شيء محفوظ لهذه الحلقة</string>
-    <string name="sub_forget_done">حُذفت الترجمات المحلية لهذه الحلقة</string>
+    <string name="sub_forget_done">أُعيد ضبط ترجمات هذه الحلقة</string>
     <string name="sub_reset">إعادة ضبط كل بيانات الترجمة</string>
     <string name="sub_reset_detail">الترجمات والإنجليزية والتأخيرات والاختيارات، لكل الحلقات</string>
     <string name="sub_reset_confirm">اضغط مرة أخرى لحذف الكل</string>

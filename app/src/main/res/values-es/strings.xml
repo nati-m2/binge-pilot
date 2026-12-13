@@ -289,10 +289,11 @@
     <string name="mt_option_from">Desde: %s</string>
     <string name="en_base">✓ las traducciones se hacen desde este</string>
     <string name="en_base_set">Las traducciones se harán desde: %s</string>
-    <string name="sub_forget">Borrar los subtítulos locales de este episodio</string>
+    <string name="sub_forget">Restablecer los subtítulos de este episodio</string>
     <string name="sub_forget_has">Traducción, su inglés y el retraso guardados en este dispositivo</string>
+    <string name="sub_forget_server">También quita la descarga del servidor: %1$s</string>
     <string name="sub_forget_none">Nada guardado para este episodio</string>
-    <string name="sub_forget_done">Subtítulos locales de este episodio borrados</string>
+    <string name="sub_forget_done">Subtítulos de este episodio restablecidos</string>
     <string name="sub_reset">Restablecer todos los datos de subtítulos</string>
     <string name="sub_reset_detail">Traducciones, inglés, retrasos y elecciones, de todos los episodios</string>
     <string name="sub_reset_confirm">Pulsa otra vez para borrarlo todo</string>

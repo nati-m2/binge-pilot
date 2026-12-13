@@ -408,7 +408,7 @@ Input: item, version, language, `human` (`false` only from the "Machine translat
 - **Audio:** tracks, and below them the route (Passthrough/PCM).
 - **Choosing a subtitle (`selectSub`):** stops sync and clears sections. Saved on the server only if it matches its track, **and not when the server has a download selected** (Plex would delete it).
 - **Subtitle delay:** OK opens the bar.
-- **Delete local subtitle data for the episode** (`forget`): translations, English, sync choice, delay. What is shown stays until exit.
+- **Reset this episode's subtitles** (`resetEpisode`, 2026-12-13, the user: a download replaces what the server had, and nothing else undoes it): what is kept on the device (`forget`: translations, English, sync choice, delay), **and every download on the server** (external and temporary; files next to the video and tracks inside it stay). A removed download on screen goes off, without saving "off" on the server. A translation shown stays until exit.
 - **Reset all subtitle data** (`forgetAll`):
   - All subtitle `LocalStore`, plus `cache/mt` and `cache/synced`.
   - Except files the player holds: a missing side file turns off all subtitles on the next load.

@@ -289,10 +289,11 @@
     <string name="mt_option_from">Из: %s</string>
     <string name="en_base">✓ переводы делаются из этих</string>
     <string name="en_base_set">Переводы будут делаться из: %s</string>
-    <string name="sub_forget">Удалить локальные субтитры этой серии</string>
+    <string name="sub_forget">Сбросить субтитры этой серии</string>
     <string name="sub_forget_has">Перевод, его английский и задержка на этом устройстве</string>
+    <string name="sub_forget_server">Также удаляет загрузку на сервере: %1$s</string>
     <string name="sub_forget_none">Для этой серии ничего не сохранено</string>
-    <string name="sub_forget_done">Локальные субтитры этой серии удалены</string>
+    <string name="sub_forget_done">Субтитры этой серии сброшены</string>
     <string name="sub_reset">Сбросить все данные субтитров</string>
     <string name="sub_reset_detail">Переводы, английский, задержки и выбор для всех серий</string>
     <string name="sub_reset_confirm">Нажмите ещё раз, чтобы удалить всё</string>

@@ -289,10 +289,11 @@
     <string name="mt_option_from">Aus: %s</string>
     <string name="en_base">✓ Übersetzungen entstehen hieraus</string>
     <string name="en_base_set">Übersetzungen entstehen aus: %s</string>
-    <string name="sub_forget">Lokale Untertitel dieser Folge löschen</string>
+    <string name="sub_forget">Untertitel dieser Folge zurücksetzen</string>
     <string name="sub_forget_has">Übersetzung, ihr Englisch und die Verzögerung auf diesem Gerät</string>
+    <string name="sub_forget_server">Entfernt auch den Download auf dem Server: %1$s</string>
     <string name="sub_forget_none">Für diese Folge ist nichts gespeichert</string>
-    <string name="sub_forget_done">Lokale Untertitel dieser Folge gelöscht</string>
+    <string name="sub_forget_done">Untertitel dieser Folge zurückgesetzt</string>
     <string name="sub_reset">Alle Untertiteldaten zurücksetzen</string>
     <string name="sub_reset_detail">Übersetzungen, Englisch, Verzögerungen und Auswahl, für alle Folgen</string>
     <string name="sub_reset_confirm">Erneut drücken, um alles zu löschen</string>

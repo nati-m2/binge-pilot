@@ -292,10 +292,11 @@
     <string name="mt_option_from">From: %s</string>
     <string name="en_base">✓ translations are made from this</string>
     <string name="en_base_set">Translations will be made from: %s</string>
-    <string name="sub_forget">Delete this episode\'s local subtitles</string>
+    <string name="sub_forget">Reset this episode\'s subtitles</string>
     <string name="sub_forget_has">Translation, its English and the delay kept on this device</string>
+    <string name="sub_forget_server">Also removes the download on the server: %1$s</string>
     <string name="sub_forget_none">Nothing kept for this episode</string>
-    <string name="sub_forget_done">Local subtitles of this episode deleted</string>
+    <string name="sub_forget_done">This episode\'s subtitles were reset</string>
     <string name="sub_reset">Reset all subtitle data</string>
     <string name="sub_reset_detail">Translations, English, delays and choices, every episode</string>
     <string name="sub_reset_confirm">Press again to delete everything</string>

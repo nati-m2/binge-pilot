@@ -289,10 +289,11 @@
     <string name="mt_option_from">De: %s</string>
     <string name="en_base">✓ as traduções são feitas a partir desta</string>
     <string name="en_base_set">As traduções serão feitas a partir de: %s</string>
-    <string name="sub_forget">Apagar as legendas locais deste episódio</string>
+    <string name="sub_forget">Redefinir as legendas deste episódio</string>
     <string name="sub_forget_has">Tradução, o inglês dela e o atraso salvos neste aparelho</string>
+    <string name="sub_forget_server">Também remove o download do servidor: %1$s</string>
     <string name="sub_forget_none">Nada salvo para este episódio</string>
-    <string name="sub_forget_done">Legendas locais deste episódio apagadas</string>
+    <string name="sub_forget_done">Legendas deste episódio redefinidas</string>
     <string name="sub_reset">Redefinir todos os dados de legendas</string>
     <string name="sub_reset_detail">Traduções, inglês, atrasos e escolhas, de todos os episódios</string>
     <string name="sub_reset_confirm">Pressione de novo para apagar tudo</string>
