@@ -1385,7 +1385,7 @@ class PlayerActivity : ComponentActivity() {
                 if (out.checked) checkedSubs += url.substringBefore('?')
                 if (offs != null && !RefSync.inSync(offs)) applySections(eng, out.cues, offs, out.text, url)
                 if (out.checked) syncNotice(getString(R.string.pilot_human_ok, out.name))
-                else syncNotice(getString(R.string.pilot_human_unchecked, out.name), warn = true)
+                else syncNotice(out.name, warn = true)
                 // Nothing confirmed it: smart sync tries English, after this job
                 if (!out.checked && app.prefs.smartSync && eng.canDelaySubtitles) window.decorView.post { smartSync(url) }
             }

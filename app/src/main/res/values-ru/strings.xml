@@ -267,7 +267,6 @@
     <string name="pilot_english">Ищем английские, подходящие к фильму (%1$d из %2$d)…</string>
     <string name="pilot_human">Проверяем субтитры (%1$s) %2$d из %3$d…</string>
     <string name="pilot_human_ok">Субтитры проверены по фильму: %s</string>
-    <string name="pilot_human_unchecked">Субтитры не проверены по фильму (%s): может понадобиться задержка</string>
     <string name="pilot_none">Нет субтитров, подходящих к фильму</string>
     <string name="stats_overlay">Статистика на экране</string>
     <string name="mt_unchecked">Перевод с английского не проверен по фильму (%s): может понадобиться задержка</string>

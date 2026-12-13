@@ -241,7 +241,7 @@ Input: item, version, language, `human` (`false` only from the "Machine translat
      - a hash match (`perfectMatch`);
      - the same times (within 500ms) as English downloaded in step 7 (`English.tried`), or as a different human release;
      - the audio referee over the human ones and that English. If it picks English, the human ones are aligned to it (offsets).
-   - Nothing confirms: the first with a sure name, **unchecked** (`Outcome.Human.checked = false`): yellow warning `pilot_human_unchecked`, and Smart sync tries English afterwards. No sure name: no human one.
+   - Nothing confirms: the first with a sure name, **unchecked** (`Outcome.Human.checked = false`): yellow ring with "!" (no text), and Smart sync tries English afterwards. No sure name: no human one.
    - The server keeps one download: a choice that is not the last download is downloaded again.
    - The sound levels are read once per item (`judgeLevels`, `lastLevels`), so the English and the human check share them.
    - A human subtitle found **stays selected on the server**, resets the show's counter and deletes a kept translation.
@@ -254,7 +254,7 @@ Input: item, version, language, `human` (`false` only from the "Machine translat
    - English search results by `RefPick.rank`, without `Other`, with `enref` first. Up to 3 downloads. Accepted:
      - With a reference: the first that aligns.
      - Without: a hash match, or two different releases with the same times (within 500ms).
-   - Nothing confirms: the best ranked, **unchecked**. The translation shows yellow with a warning. **[decided]**
+   - Nothing confirms: the best ranked, **unchecked**. The translation shows a yellow ring with "!" (no text, the user 2026-12-13). **[decided]**
      - Not kept, not used to check human subtitles, and Smart sync does not touch a translation from it.
      - Checked again next time.
    - No English at all: `NoEnglish`.
@@ -267,8 +267,8 @@ Input: item, version, language, `human` (`false` only from the "Machine translat
     - The English sync uses the same (`restoreSub`).
 
 **Shown in the player (`runPilot` → `applyOutcome`):**
-- **Human:** the server's file is added and selected; offsets applied as sections. Checked: counts as checked (SubPilot button "fine"). Unchecked: yellow warning, and with Smart sync it is synced by English.
-- **Machine:** `showMachine` writes to `cache/mt`, adds and selects it. Unchecked: yellow warning.
+- **Human:** the server's file is added and selected; offsets applied as sections. Checked: counts as checked (SubPilot button "fine"). Unchecked: yellow ring with "!", and with Smart sync it is synced by English.
+- **Machine:** `showMachine` writes to `cache/mt`, adds and selects it. Unchecked: yellow ring with "!", no text.
 - **NoHuman:** nothing when quiet, else a message. **NoEnglish** or an error: a failure message.
 
 ---

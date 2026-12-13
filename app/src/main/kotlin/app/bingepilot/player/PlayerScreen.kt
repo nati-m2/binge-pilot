@@ -405,8 +405,8 @@ private fun SyncRing(ui: PlayerUi) {
                     color = Pal.Text, textDirection = TextDirection.Ltr))
             }
         }
-        // A failure or a warning is said in words, to be read
-        if (failed || (ui.syncWarn.value && ui.syncDone.value)) ui.syncStatus.value?.let {
+        // A failure is said in words, to be read; a warning is only the yellow ring with "!" (the user, 2026-12-13)
+        if (failed) ui.syncStatus.value?.let {
             Text(it, style = TextStyle(shadow = BarShadow, fontSize = 14.sp, fontWeight = FontWeight.Medium, color = Pal.Text),
                 modifier = Modifier.padding(start = 12.dp).clip(RoundedCornerShape(6.dp))
                     .background(Color.Black.copy(alpha = 0.5f)).padding(horizontal = 12.dp, vertical = 6.dp))
