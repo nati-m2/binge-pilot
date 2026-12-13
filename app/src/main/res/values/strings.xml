@@ -192,6 +192,9 @@
     <string name="subs_download">Download subtitles</string>
     <string name="subs_download_title">Subtitles: %1$s</string>
     <string name="sub_score">%1$s, score %2$d</string>
+    <string name="sub_fit">Fit %1$d%%</string>
+    <string name="pilot_judge">Checking the English against the film\'s sound…</string>
+    <string name="judge_chosen">chosen by the sound</string>
     <string name="sub_delay_hint">‹ › 0.1s (hold to go faster) · later: right · OK or Back to close</string>
     <string name="sync_ref_running">Syncing to the built-in subtitle (%1$s)…</string>
     <string name="sync_ref_checking">Checking against the built-in subtitle (%1$s)…</string>

@@ -190,6 +190,9 @@
     <string name="subs_download">Descargar subtítulos</string>
     <string name="subs_download_title">Subtítulos: %1$s</string>
     <string name="sub_score">%1$s, puntuación %2$d</string>
+    <string name="sub_fit">Ajuste %1$d%%</string>
+    <string name="pilot_judge">Comprobando el inglés con el sonido…</string>
+    <string name="judge_chosen">elegido por el sonido</string>
     <string name="sub_delay_hint">‹ › 0,1 s (mantén para ir más rápido) · más tarde: derecha · OK o Atrás para cerrar</string>
     <string name="sync_ref_running">Sincronizando con el subtítulo integrado (%1$s)…</string>
     <string name="sync_ref_checking">Comprobando con el subtítulo integrado (%1$s)…</string>

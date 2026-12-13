@@ -83,6 +83,8 @@ class PlexMediaServer(
         return api.fileTimes(part, number)
     }
 
+    override fun fileUrl(version: MediaVersion): String? = version.ref?.let { api.directPlayUrl(it) }
+
     override suspend fun subtitleText(version: MediaVersion, track: Track): String? {
         if (track.external || version.container?.lowercase() != "mkv") return null
         val part = version.ref ?: return null

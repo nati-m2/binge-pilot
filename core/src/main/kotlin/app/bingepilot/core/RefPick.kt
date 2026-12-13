@@ -14,6 +14,9 @@ object RefPick {
 
     internal val EPISODE = Regex("""(?i)S(\d{1,2})\s*E(\d{1,3})|\b(\d{1,2})x(\d{2,3})\b""")
 
+    /** Anime names: "3rd Season - 09", "Season 3 - 09", "S3 - 09" (Slime S1E9 got a season-3 file). */
+    private val SEASON_DASH = Regex("""(?i)\b(?:(\d{1,2})(?:st|nd|rd|th)\s+season|season\s*(\d{1,2})|S(\d{1,2}))\s*-\s*(\d{1,3})\b""")
+
     /** Release kind; WEB-DL and WEBRip of one service share their timing more often than not. */
     internal fun kind(name: String): String? {
         val n = name.uppercase()
@@ -34,6 +37,10 @@ object RefPick {
     /** Release group: the part after the last '-' ("...H.264-NTG" -> NTG). */
     internal fun group(name: String): String? {
         val base = name.substringAfterLast('/').replace(Regex("""\.(mkv|mp4|avi|ts|m2ts|srt|ass|vtt)$""", RegexOption.IGNORE_CASE), "")
+        // Anime names start with it: "[Erai-raws] Show - 01 [720p]"
+        Regex("""^\s*\[([^\]]{2,30})]""").find(base)?.let { m ->
+            m.groupValues[1].uppercase().filter(Char::isLetterOrDigit).takeIf { it.length >= 2 }?.let { return it }
+        }
         val g = base.substringAfterLast('-', "").substringBefore(' ').substringBefore('[').trim()
         return g.uppercase().takeIf { it.length in 2..20 && it.all { c -> c.isLetterOrDigit() } }
     }
@@ -41,6 +48,8 @@ object RefPick {
     internal fun episode(name: String): Pair<Int, Int>? = EPISODE.find(name)?.let { m ->
         val (s, e) = if (m.groupValues[1].isNotEmpty()) m.groupValues[1] to m.groupValues[2] else m.groupValues[3] to m.groupValues[4]
         s.toInt() to e.toInt()
+    } ?: SEASON_DASH.find(name)?.let { m ->
+        m.groupValues.subList(1, 4).first { it.isNotEmpty() }.toInt() to m.groupValues[4].toInt()
     }
 
     /** How close a result's release name is to the video file's name; negative: another episode. */
@@ -57,15 +66,19 @@ object RefPick {
         return s
     }
 
-    /** Order to try: a file-hash match first, then the closest release name, then the server's score. */
-    fun rank(results: List<SubtitleResult>, file: String?, season: Int? = null, episode: Int? = null): List<SubtitleResult> =
-        results.filter { !it.hearingImpaired || results.all { r -> r.hearingImpaired } }
-            .map { it to nameScore(it.name, file, season, episode) }
+    /**
+     * Order to try, by our score ([SubScore]: a file-hash match, the closest release name, the show's
+     * family, then the server's score). SDH only when nothing else; another episode only on a hash match.
+     * One copy of each release: a second can't confirm the first, so downloading it wastes a try.
+     */
+    fun rank(results: List<SubtitleResult>, file: String?, season: Int? = null, episode: Int? = null,
+             title: String? = null, family: String? = null): List<SubtitleResult> =
+        SubScore.score(results.filter { !it.hearingImpaired || results.all { r -> r.hearingImpaired } },
+            file, title, season, episode, family)
             // A file-hash match stays even when its name says another episode: one file named E08 was E07
-            .filter { it.second > -100 || it.first.perfectMatch }
-            .sortedWith(compareByDescending<Pair<SubtitleResult, Int>> { it.first.perfectMatch }
-                .thenByDescending { it.second }.thenByDescending { it.first.score })
-            .map { it.first }
+            .filter { nameScore(it.result.name, file, season, episode) > -100 || it.result.perfectMatch }
+            .map { it.result }
+            .distinctBy { release(it.name) }
 
     /** Two alignments of the same lines agree: most lines get the same shift (within [tolMs]). */
     fun agree(a: LongArray, b: LongArray, tolMs: Long = 300): Boolean =

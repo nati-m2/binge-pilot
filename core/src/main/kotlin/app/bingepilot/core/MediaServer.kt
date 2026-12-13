@@ -74,6 +74,9 @@ interface MediaServer {
     /** A text subtitle inside the file as SRT ([MkvCues.subtitleText]: Matroska only). Null: not readable this way. */
     suspend fun subtitleText(version: MediaVersion, track: Track): String? = null
 
+    /** The file itself, for a reader on this device (the audio referee); null: this server can't. */
+    fun fileUrl(version: MediaVersion): String? = null
+
     // URLs
 
     /** Server-resized image (keeps bitmaps small on a 2GB device); null for no image. */

@@ -1,11 +1,15 @@
 package app.bingepilot.player
 
+import app.bingepilot.core.AudioJudge
 import app.bingepilot.core.Item
+import app.bingepilot.core.MarkerType
+import app.bingepilot.core.ItemType
 import app.bingepilot.core.MediaServer
 import app.bingepilot.core.MediaVersion
 import app.bingepilot.core.RefPick
 import app.bingepilot.core.RefSync
 import app.bingepilot.core.SubMatch
+import app.bingepilot.core.SubScore
 import app.bingepilot.core.SubText
 import app.bingepilot.core.SubtitleResult
 import app.bingepilot.core.Track
@@ -27,7 +31,8 @@ import kotlinx.coroutines.withContext
  * keeps one downloaded subtitle per item, so tries replace each other; the user's is put back unless a
  * human subtitle was chosen (it stays, selected).
  */
-class SubPilot(private val server: MediaServer, private val store: LocalStore, private val tr: MachineTranslator) {
+class SubPilot(private val server: MediaServer, private val store: LocalStore, private val tr: MachineTranslator,
+               private val audio: ServerAudio? = null) {
 
     /** The film's line times: [image] for an image subtitle (starts only). */
     class Ref(val times: List<LongRange>, val image: Boolean)
@@ -35,7 +40,7 @@ class SubPilot(private val server: MediaServer, private val store: LocalStore, p
     /** English checked against the film; [srt] already on the film's times. */
     class English(val name: String, val srt: String, val checked: Boolean = true)
 
-    enum class Stage { Reference, English, Human, Model, Translate, Restore }
+    enum class Stage { Reference, English, Judge, Human, Model, Translate, Restore }
 
     sealed interface Outcome {
         /** Downloaded and selected on the server; [offsets] to apply (null or in sync: as it is). */
@@ -86,10 +91,52 @@ class SubPilot(private val server: MediaServer, private val store: LocalStore, p
         val srt = if (offs != null && !RefSync.inSync(offs)) RefSync.shift(text, cues, offs) else text
         store.write("entext", m.id, name.replace('\n', ' ') + "\n" + srt)
         SubLangs.codes.forEach { dropMachine(m, it) }
+        noteFamily(m, name)
         return true
     }
 
-    private val ITEM_KINDS = listOf("entext", "enref", "subdelay")
+    private val ITEM_KINDS = listOf("entext", "enref", "subdelay", "enscore", "enjudge")
+
+    /** Our score (percent) of the English the translations come from; null: not a download, or none yet. */
+    fun englishScore(m: Item): Int? = store.read("enscore", m.id)?.split('\t')?.getOrNull(1)?.toIntOrNull()
+
+    /** The English [englishScore] is about. */
+    fun englishScoreName(m: Item): String? = store.read("enscore", m.id)?.substringBefore('\t')
+
+    /** The English the audio referee chose for [m], if it chose. */
+    fun judgedName(m: Item): String? = store.read("enjudge", m.id)?.trim()
+
+    /**
+     * The audio referee: three windows of 70 s of the film's sound, read from the server, between Plex intro
+     * and credits; the English that fits the speech clearly best ([AudioJudge.pick]), or null. It only chooses.
+     */
+    private suspend fun judge(m: Item, p: MediaVersion, tried: List<Pair<SubtitleResult, String>>): Pair<SubtitleResult, String>? =
+        judgeTexts(m, p, tried.map { it.first.name to it.second })?.let { name -> tried.firstOrNull { it.first.name == name } }
+
+    /** [judge] on texts by name (also the debug hook test_judge); the name it picked, or null. */
+    suspend fun judgeTexts(m: Item, p: MediaVersion, tried: List<Pair<String, String>>): String? {
+        val reader = audio ?: return null
+        val url = server.fileUrl(p) ?: return null
+        // The reader takes the picture's bytes too: 3.5 minutes of a 4K remux would be over 1 GB
+        if ((p.bitrate ?: 0) > MAX_JUDGE_KBPS) return null
+        val len = m.durationMs ?: p.durationMs ?: return null
+        val skip = m.markers.filter { it.type == MarkerType.Intro || it.type == MarkerType.Credits }.map { it.startMs..it.endMs }
+        val from = m.markers.filter { it.type == MarkerType.Intro && it.startMs < len / 3 }.maxOfOrNull { it.endMs } ?: 0L
+        val to = m.markers.filter { it.type == MarkerType.Credits && it.startMs > len / 2 }.minOfOrNull { it.startMs } ?: len
+        if (to - from < 5 * 60_000) return null
+        val windows = listOf(0.2, 0.5, 0.8).map { f -> (from + (to - from) * f).toLong().let { it - 35_000..it + 35_000 } }
+        val t0 = System.currentTimeMillis()
+        val levels = reader.levels(url, windows, mpegTs = p.container?.lowercase() in setOf("mpegts", "ts", "m2ts"), durationMs = len)
+        val log = app.bingepilot.BuildConfig.DEBUG
+        if (log) android.util.Log.d("BingePilot", "judge ${m.id}: audio ${if (levels == null) "none" else "read"} in ${System.currentTimeMillis() - t0}ms, windows ${windows.map { it.first / 1000 }}")
+        levels ?: return null
+        val fits = tried.mapNotNull { (n, t) -> AudioJudge.fit(levels, RefSync.cueTimes(t), skip, minFrames = 1000)?.let { n to it } }.toMap()
+        if (log) fits.forEach { (n, f) -> android.util.Log.d("BingePilot", "judge ${m.id}: %s at0 %.3f (best %.3f at %+d ms) frames %d".format(n, f.at0, f.best, f.shiftMs, f.frames)) }
+        val name = AudioJudge.pick(fits)
+        if (log) android.util.Log.d("BingePilot", "judge ${m.id}: picked $name")
+        return name
+    }
+
 
     /** Anything kept on the device for [m]: translations, their English, the sync choice, the manual delay. */
     fun hasLocal(m: Item) = SubLangs.codes.any { store.has("mt", mtKey(m, it)) } || ITEM_KINDS.any { store.has(it, m.id) }
@@ -100,9 +147,20 @@ class SubPilot(private val server: MediaServer, private val store: LocalStore, p
     }
 
     /** All subtitle data on the device, every item and show. */
-    fun forgetAll() = (ITEM_KINDS + listOf("mt", "showsubs")).forEach { store.deleteKind(it) }
+    fun forgetAll() = (ITEM_KINDS + listOf("mt", "showsubs", "showfam")).forEach { store.deleteKind(it) }
 
     private fun showKey(m: Item, lang: String) = m.showId?.let { "$it-$lang" }
+
+    /** The release family (SubScore.family) an episode of this show confirmed: the English kept as checked, or the user's pick. */
+    fun showFamily(m: Item): String? = m.showId?.let { store.read("showfam", it)?.trim()?.ifEmpty { null } }
+
+    private fun noteFamily(m: Item, name: String) {
+        val id = m.showId ?: return
+        SubScore.family(name)?.let { store.write("showfam", id, it) }
+    }
+
+    /** The show for an episode, else the title: what result names are matched against. */
+    private fun titleOf(m: Item) = if (m.type == ItemType.Episode) m.showTitle else m.title
 
     /** Episodes in a row of this show with no human subtitle that fit. */
     private fun misses(m: Item, lang: String) = showKey(m, lang)?.let { store.read("showsubs", it)?.trim()?.toIntOrNull() } ?: 0
@@ -159,6 +217,7 @@ class SubPilot(private val server: MediaServer, private val store: LocalStore, p
         fun keep(name: String, text: String, offs: LongArray?): English {
             val srt = if (offs != null && !RefSync.inSync(offs)) RefSync.shift(text, RefSync.cueTimes(text), offs) else text
             store.write("entext", m.id, name.replace('\n', ' ') + "\n" + srt)
+            noteFamily(m, name)
             return English(name, srt)
         }
         // English text inside the file first: the best-timed English there is, and no download (none left some days)
@@ -176,8 +235,13 @@ class SubPilot(private val server: MediaServer, private val store: LocalStore, p
             }
         }
         val ranked = attempt { server.searchSubtitles(m, "en") }
-            ?.filter { SubMatch.fit(m, it) != SubMatch.Fit.Other }
-            ?.let { RefPick.rank(it, p.file, m.parentIndex, m.index) }.orEmpty()
+            ?.filter { SubMatch.fit(m, it) != SubMatch.Fit.Other && !SubScore.partial(it.name) }
+            ?.let { RefPick.rank(it, p.file, m.parentIndex, m.index, titleOf(m), showFamily(m)) }.orEmpty()
+        val scored = SubScore.score(ranked, p.file, titleOf(m), m.parentIndex, m.index, showFamily(m))
+        if (app.bingepilot.BuildConfig.DEBUG)
+            scored.forEach { android.util.Log.d("BingePilot", "english score ${SubScore.percent(it.p)}% ${it.result.name} ${it.why}") }
+        val pct = scored.associate { it.result.name to SubScore.percent(it.p) }
+        fun noteScore(name: String) = pct[name]?.let { store.write("enscore", m.id, name.replace(Regex("[\t\n]"), " ") + "\t" + it) }
         val saved = store.read("enref", m.id)?.substringBefore('\n')
         val cands = (ranked.filter { it.name == saved } + ranked.filter { it.name != saved }).take(RefPick.MAX_TRIES)
         val seen = mutableListOf<Pair<SubtitleResult, String>>()
@@ -187,9 +251,9 @@ class SubPilot(private val server: MediaServer, private val store: LocalStore, p
             val text = fetch(t) ?: continue
             val cues = RefSync.cueTimes(text)
             if (cues.size < 20) continue
-            if (ref != null) { match(cues, ref)?.let { return keep(c.name, text, it) }; continue }
+            if (ref != null) { match(cues, ref)?.let { noteScore(c.name); return keep(c.name, text, it) }; continue }
             // English sync's saved choice only goes first: it may have been a guess (RefPick.choose falls back)
-            if (c.perfectMatch) return keep(c.name, text, null)
+            if (c.perfectMatch) { noteScore(c.name); return keep(c.name, text, null) }
             if (app.bingepilot.BuildConfig.DEBUG) seen.forEach { (o, ot) ->
                 val r = RefSync.align(cues, RefSync.cueTimes(ot))
                 android.util.Log.d("BingePilot", "english agree? ${c.name} vs ${o.name}: " + (r?.let { x ->
@@ -198,11 +262,22 @@ class SubPilot(private val server: MediaServer, private val store: LocalStore, p
             // Two releases with the same times both fit the film (English sync's agreement)
             seen.firstOrNull { (o, ot) -> RefPick.release(o.name) != RefPick.release(c.name) &&
                 RefSync.align(cues, RefSync.cueTimes(ot))?.offsets?.let { RefSync.inSync(it, 500) } == true
-            }?.let { (o, ot) -> return keep(o.name, ot, null) }
+            }?.let { (o, ot) -> noteScore(o.name); return keep(o.name, ot, null) }
             seen += c to text
         }
-        // Nothing confirms any: the best ranked, marked unchecked (the user decided, 2026-12-10)
-        return seen.firstOrNull()?.let { (c, text) -> English(c.name, text, checked = false) }
+        // Nothing confirms any: the best ranked, marked unchecked (the user decided, 2026-12-10).
+        // The audio referee only when in doubt (the user, 2026-12-13): two releases or more were tried, and
+        // our score of the first is below SubScore.SURE. It reads a few minutes of sound from the server
+        val doubt = seen.map { RefPick.release(it.first.name) }.distinct().size >= 2 &&
+            (seen.firstOrNull()?.let { pct[it.first.name] } ?: 0) < SubScore.SURE
+        if (doubt) {
+            step.on(Stage.Judge, 0f, 0, 0)
+            judge(m, p, seen)?.let { (c, text) ->
+                noteScore(c.name); store.write("enjudge", m.id, c.name.replace('\n', ' '))
+                return keep(c.name, text, null)
+            }
+        }
+        return seen.firstOrNull()?.let { (c, text) -> noteScore(c.name); English(c.name, text, checked = false) }
     }
 
     /** Up to [RefPick.MAX_TRIES] human results in [lang]; the first that fits [ref] (none: the first that names the title). */
@@ -324,6 +399,8 @@ class SubPilot(private val server: MediaServer, private val store: LocalStore, p
     }
 
     companion object {
+        /** Files above this (kbps) get no audio referee. */
+        const val MAX_JUDGE_KBPS = 15_000
         /** Signs/songs-only tracks, by name (same as the player's). */
         private val SIGNS = Regex("\\b(signs?|songs?|forced)\\b|שלטים", RegexOption.IGNORE_CASE)
         /** A subtitle file's text, with timeouts: a stalled server must not hold the chain forever. */

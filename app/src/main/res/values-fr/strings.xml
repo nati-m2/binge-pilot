@@ -190,6 +190,9 @@
     <string name="subs_download">Télécharger des sous-titres</string>
     <string name="subs_download_title">Sous-titres : %1$s</string>
     <string name="sub_score">%1$s, score %2$d</string>
+    <string name="sub_fit">Correspondance %1$d %%</string>
+    <string name="pilot_judge">Vérification de l\'anglais avec le son…</string>
+    <string name="judge_chosen">choisi d\'après le son</string>
     <string name="sub_delay_hint">‹ › 0,1 s (maintenir pour aller plus vite) · plus tard : droite · OK ou Retour pour fermer</string>
     <string name="sync_ref_running">Synchronisation sur le sous-titre intégré (%1$s)…</string>
     <string name="sync_ref_checking">Vérification avec le sous-titre intégré (%1$s)…</string>

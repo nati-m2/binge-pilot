@@ -43,6 +43,9 @@ Survives updates, removed with the app. One size cap for all of it (a setting); 
 | `enref/<item>` | The English sync's choice: name and times (may be a guess) | `syncToEnglish` |
 | `subdelay/<item>` | Manual tuning: file id (no token) and delay | `saveManualDelay` |
 | `showsubs/<show>-<lang>` | Episodes in a row with no human subtitle | `SubPilot.noteHuman` |
+| `showfam/<show>` | The release family the show's English came from (section 4) | `SubPilot.noteFamily` |
+| `enscore/<item>` | Our score (percent) of the English the translations come from: name, tab, percent | `SubPilot.english` |
+| `enjudge/<item>` | The English the audio referee chose | `SubPilot.english` |
 
 Deleting: `SubPilot.forget` (one item) and `forgetAll` (everything, section 11).
 
@@ -124,10 +127,41 @@ In order (`SubPilot.reference`):
 
 About 24% of files have no text subtitle inside. Then the reference is a downloaded English subtitle.
 
-**`RefPick.rank` (order to try):**
-1. A hash match (`perfectMatch`). Stays first even when its name says another episode (a file named E08 was E07).
-2. The release name closest to the file name (`nameScore`): kind (WEB-DL and WEBRip of one service usually share timing), source, group, episode. A negative score means another episode.
-3. The server's score.
+**`RefPick.rank` (order to try):** by our score (`SubScore`, below). It drops SDH when anything else is there, and another episode unless it is a hash match (a file named E08 was E07).
+
+**`SubScore`: our guess before any download (2026-12-13).** Each result gets a probability that it is the one timed to this file. Features are added as log-odds, then a logistic gives P. The weights are set by hand; they are to be fitted on SYNC_BENCH (SPEC section 1).
+
+| Feature | Log-odds |
+|---|---|
+| Hash match (`perfectMatch`) | +3.0 |
+| Name fits the title (`SubMatch.fit` Yes) | +0.5 |
+| Another title, episode or season (Other) | −4.0 |
+| Each `nameScore` point (group 4, source 3, kind 2 or 1) | +0.6 |
+| Anime number (" - 09") equals the episode, season 1 only | +0.5 |
+| The show's confirmed family | +1.5 |
+| Another family, when the show has one | −0.5 |
+| A second copy of one release (`RefPick.release`) | −1.0 |
+| SDH | −0.5 |
+| Partial: "Foreign Parts Only", forced, signs | −3.0 |
+| Popularity: per factor of 10 below the most downloaded | −0.3 |
+
+- **Families (`SubScore.family`):** groups that copy one service's subtitles with its timing count as one: Erai-raws, HorribleSubs, SubsPlease and Crunchyroll are `CR`. Otherwise the family is the source (NF, AMZN...) or the group.
+- **The show's family (`showfam`, per show):** written when English is kept as checked (`english`), and when the user picks English by hand (`useEnglish`). Known case: Slime S1E9, where the right one was HorribleSubs (score 264, the lowest), with Erai-raws confirmed in S1E1. Without the family NF is first (62% against 54%); with it HorribleSubs is first (84%).
+- **Season from anime names:** `RefPick.episode` also reads "3rd Season - 09", "Season 3 - 09" and "S3 - 09". Known case: Slime S1E9 offered `[Erai-raws] ... 3rd Season - 09`, which was not marked as another episode.
+- **Bracket groups:** `RefPick.group` reads "[Erai-raws] Show - 01" as ERAIRAWS.
+- **Downloads window:** results are sorted by P, shown as "Fit 84%" before the server's score. Other titles are still hidden or last, per `otherSubs`.
+- **SubPilot:** does not try partial results for English, and logs each result's P and features in debug ("english score").
+- **Copies are skipped before download:** `rank` keeps one result per release (`RefPick.release`), so the second copy of NF does not use a try that another release could have had.
+- **The translation row** in the subtitle window shows what it was translated from: "From: <name> · Fit N% · chosen by the sound" (`machineFrom`; `enscore`, `enjudge`).
+
+**The audio referee (`core/AudioJudge`, `core/SpeechMeter`, `player/ServerAudio`) (2026-12-13).** It **only chooses** between downloaded English; it never shifts or syncs (the user: sync by sound was tried and fails on noisy files). It runs **only when in doubt** (the user): no reference, nothing confirmed (no hash, no agreement), two distinct releases or more were tried, and our score of the first is below `SubScore.SURE` (80%).
+- **Sound from the server, not the player** (the user: waiting for playback took too long): three windows of 70 s at 20/50/80% between the end of Plex's intro and the start of its credits (at least 5 minutes between them). Files above `MAX_JUDGE_KBPS` (15000) are skipped, since the picture's bytes come too.
+- **`SpeechMeter`:** speech-band energy (250–3500 Hz, one-pole filters, every 4th sample) per 100 ms, as log energy.
+- **`AudioJudge.fit`:** "speech" is above the 55th percentile; the fit is the share of speech inside cues minus outside, at shift 0 (the best shift within ±6 s is logged only). Needs 1000 frames in the windows, intro and credits left out. **`pick`:** the top one if it beats the second by `MARGIN` (0.05); else nothing, and the first by score stays, unchecked.
+- **The winner** is kept as checked (`entext`), written to `enjudge`, and sets the show's family.
+- **Android (`ServerAudio`):** `MediaExtractor` + `MediaCodec`. MKV and MP4: one extractor on the URL, a seek per window. **MPEG-TS** has no index, and the extractor can't seek in it (Slime S1E1 went back to 0 s): each window's byte offset is found from PES timestamps (start at the share of the size, then correct by the local byte rate, up to 6 probes of 1MB; the byte rate there is far from even: 10:29 landed at 8:12 at first), its bytes go to a temp file (a `MediaDataSource` crosses processes in small reads: 28 s a window), and the film time is the window's first audio PTS minus the file's first PTS. Measured on the Shield: 3 windows in 37–39 s (about 0.7 s download and 10 s decode each). No decoder (DTS, TrueHD): no answer.
+- **Desktop (`desktop/.../player/ServerAudio.kt`):** a second libmpv with `ao=pcm` to a temp file, untimed, 16 kHz mono, `start`/`end` per window. About 1 s for 3 windows on the VM.
+- **Measured, Slime S1E1 (9424):** Shield: Erai-raws 0.344 at 0 (best at +0 ms), NF −0.058 (best at +3.7 s): Erai-raws. Desktop: 0.320 against −0.060.
 
 **How many:** `MAX_TRIES = 3`; each try is a 1–3 second download. Stops early on a hash match that aligned, or two results that agree (`done`).
 
@@ -408,6 +442,8 @@ Input: item, version, language, `human` (`false` only from the "Machine translat
   - Name parts and ranking; hash before another episode's name.
   - SDH only when nothing else.
   - Agreement between different releases (not one release twice), `choose`, `done`.
+- `SubScoreTest`: families; another season from an anime name; Slime S1E9 without and with the show's family; a hash match.
+- `AudioJudgeTest`: a made-up film whose speech fits one subtitle and not a shifted copy; too little heard gives nothing; with `AUDIO_FIXTURE` (`audio.raw` 16 kHz mono s16, `erai.srt`, `nf.srt`), the real Slime S1E1.
 - `SubMatchTest`: same episode, another episode, another show, a series for a movie, hash, a Hebrew name, one shared word that is not enough.
 - `SubTextTest`:
   - SRT, VTT and ASS, round trip.
@@ -419,6 +455,7 @@ Input: item, version, language, `human` (`false` only from the "Machine translat
 
 **On the Shield:**
 - `am start -n app.bingepilot/.MainActivity --es test_play <id> --el test_offset <ms>`. In the log (debug): `text track id=… selected=…`, `… -> manual=side:N`, `side subtitle side:N: <n> lines, drawn here`.
+- The audio referee: `--es test_judge <item id>` (debug) reads `Android/data/app.bingepilot/files/judge/*.srt`, runs the referee on them and logs the fits and "test_judge <id>: N files, picked X". Downloads nothing from OpenSubtitles.
 - Translating all kept English: `--es test_mt store` (debug). Writes `<id>.en.srt`, `<id>.mt-he.srt` and `<id>.pieces.tsv` to `Android/data/app.bingepilot/files`, time in logcat (tag `BP-MT`). Delete the files afterwards.
 - **Known items:**
   - 16204: Apothecary Diaries S3E1, AV1, embedded English flagged default.
@@ -431,6 +468,7 @@ Input: item, version, language, `human` (`false` only from the "Machine translat
 
 **Desktop:** `gradlew -Pdesktop :desktop:test`
 - `PlayerTest` (real mpv, made-up server): a late subtitle is synced without touching the server; SubPilot skips a subtitle that does not fit and takes the one that does; left-to-right marks; a subtitle turned off while it loads stays off; the delay outlives a retry.
+- `JudgeAudioTest` (with `JUDGE_FIXTURE`: `url.txt`, `expect.txt`, `*.srt`): the desktop referee against a real server.
 - `OpusTest`: ONNX Runtime loads; translates two lines if the Hebrew model is installed (nothing is downloaded).
 
 ---

@@ -190,6 +190,9 @@
     <string name="subs_download">הורדת כתוביות</string>
     <string name="subs_download_title">כתוביות: %1$s</string>
     <string name="sub_score">%1$s, ציון %2$d</string>
+    <string name="sub_fit">התאמה %1$d%%</string>
+    <string name="pilot_judge">בודק את האנגלית מול הצליל של הסרט…</string>
+    <string name="judge_chosen">נבחרה לפי הצליל</string>
     <string name="sub_delay_hint">‹ › ‏0.1 שניות (החזקה: מהר יותר) · מאוחר יותר: ימינה · OK או חזרה לסגירה</string>
     <string name="sync_ref_running">מסנכרן לפי הכתובית שבקובץ (%1$s)…</string>
     <string name="sync_ref_checking">בודק מול הכתובית שבקובץ (%1$s)…</string>

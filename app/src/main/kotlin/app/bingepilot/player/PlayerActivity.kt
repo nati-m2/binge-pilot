@@ -33,6 +33,7 @@ import app.bingepilot.core.PlayState
 import app.bingepilot.core.RefPick
 import app.bingepilot.core.RefSync
 import app.bingepilot.core.SubMatch
+import app.bingepilot.core.SubScore
 import app.bingepilot.core.SubText
 import app.bingepilot.core.StreamRequest
 import app.bingepilot.core.StreamSource
@@ -978,7 +979,8 @@ class PlayerActivity : ComponentActivity() {
                 if (offs == null && check) error("cached English reference does not match")
                 if (offs == null) {
                     val cands = if (pick != null) listOf(pick) else (enResults ?: attempt { server.searchSubtitles(m, "en") }
-                        ?.let { RefPick.rank(it, part?.file, m.parentIndex, m.index) }?.also { enResults = it })
+                        ?.let { RefPick.rank(it, part?.file, m.parentIndex, m.index,
+                            if (m.type == ItemType.Episode) m.showTitle else m.title, pilot.showFamily(m)) }?.also { enResults = it })
                         .orEmpty().take(RefPick.MAX_TRIES)
                     if (cands.isEmpty()) error("no English results")
                     val trials = mutableListOf<RefPick.Trial>()
@@ -1120,6 +1122,10 @@ class PlayerActivity : ComponentActivity() {
     /** The English page was opened to choose what [pickBaseFor] is translated from: a download there translates at once. */
     private var pickBaseFor: String? = null
 
+    /** Search results by our score, the most likely first; the show's confirmed family counts. */
+    private fun scoreSubs(m: Item, rs: List<SubtitleResult>): List<SubScore.Scored> =
+        SubScore.score(rs, part?.file, if (m.type == ItemType.Episode) m.showTitle else m.title, m.parentIndex, m.index, pilot.showFamily(m))
+
     private fun openSubSearch(lang: String) {
         val m = item ?: return
         if (subBusy) return
@@ -1146,6 +1152,16 @@ class PlayerActivity : ComponentActivity() {
             buildSubPanel()
             ui.panelIndex.value = if (selectable(at)) at else firstSelectable()
         }
+    }
+
+    /** For a translation on screen: the English it was made from, with our score of it. */
+    private fun machineFrom(r: SubRow): String? {
+        val m = item ?: return null
+        if (r.src != R.string.src_device) return null
+        val from = pilot.savedMachine(m, mtLang)?.from ?: return null
+        val pct = pilot.englishScore(m)?.takeIf { from == pilot.englishScoreName(m) }
+        return getString(R.string.mt_option_from, from) + (pct?.let { " · " + getString(R.string.sub_fit, it) } ?: "") +
+            (if (from == pilot.judgedName(m)) " · " + getString(R.string.judge_chosen) else "")
     }
 
     /** A subtitle the engine has: [src] says where it comes from (inside the file, a file on the server, this device). */
@@ -1227,7 +1243,7 @@ class PlayerActivity : ComponentActivity() {
             val files = rows.filter { it.id != activeId && TrackMatcher.language(it.lang) == want }
             if (active != null || files.isNotEmpty()) add(PanelItem.Header(getString(R.string.subs_in_player)))
             // The ✓ row again: unchecked, subtitles off
-            active?.let { add(PanelItem.Choice(it.name, true, if (it.signs) getString(R.string.signs_only) else null, tag = getString(it.src)) {
+            active?.let { add(PanelItem.Choice(it.name, true, if (it.signs) getString(R.string.signs_only) else machineFrom(it), tag = getString(it.src)) {
                 selectSub(PlaybackEngine.NONE); closePanel() }) }
             files.forEach { r ->
                 add(PanelItem.Choice(r.name, false, if (r.signs) getString(R.string.signs_only) else null, tag = getString(r.src)) {
@@ -1241,9 +1257,12 @@ class PlayerActivity : ComponentActivity() {
             // Plex keeps one download per item: a new one replaces it
             part?.subtitles?.firstOrNull { it.external && it.temporary }?.let { add(PanelItem.Note(getString(R.string.sub_replaces, streamLabel(it)))) }
             subStatus?.let { add(PanelItem.Note(it)) }
-            subResults?.let { rs -> if (m == null) rs.map { it to false } else SubMatch.arrange(m, rs, app.prefs.otherSubs) }
+            // Our score first (SubScore), the most likely on top; other titles still hidden or last
+            val scored = subResults?.let { rs -> m?.let { scoreSubs(it, rs) } }.orEmpty().associateBy { it.result }
+            subResults?.let { rs -> if (m == null) rs.map { it to false } else SubMatch.arrange(m, scored.keys.toList(), app.prefs.otherSubs) }
                 ?.forEach { (r, other) ->
-                    val head = listOfNotNull(getString(R.string.sub_score, r.provider ?: "", r.score),
+                    val head = listOfNotNull(scored[r]?.let { getString(R.string.sub_fit, SubScore.percent(it.p)) },
+                        getString(R.string.sub_score, r.provider ?: "", r.score),
                         if (r.hearingImpaired) "SDH" else null, if (other) getString(R.string.sub_other_title) else null,
                         if (base != null && r.name == base) getString(R.string.en_base) else null).joinToString(" · ")
                     add(PanelItem.Choice(r.name, false, head, dim = other, tag = "↓") { downloadSub(r) })
@@ -1253,7 +1272,7 @@ class PlayerActivity : ComponentActivity() {
 
         // ---- Subtitle autopilot and machine translation (SubPilot) ----
 
-    private val pilot by lazy { SubPilot(server, app.store, app.translator) }
+    private val pilot by lazy { SubPilot(server, app.store, app.translator, ServerAudio()) }
 
     /** The translated file in the engine, and its language, to name its track. */
     private var mtUrl: String? = null
@@ -1266,6 +1285,7 @@ class PlayerActivity : ComponentActivity() {
             ui.syncStatus.value = when (s) {
                 SubPilot.Stage.Reference -> getString(R.string.pilot_ref)
                 SubPilot.Stage.English -> getString(R.string.pilot_english, i, n)
+                SubPilot.Stage.Judge -> getString(R.string.pilot_judge)
                 SubPilot.Stage.Human -> getString(R.string.pilot_human, SubLangs.name(lang), i, n)
                 SubPilot.Stage.Model -> getString(R.string.mt_model_get) + if (f > 0) " ${(f * 100).toInt()}%" else ""
                 SubPilot.Stage.Translate -> getString(R.string.mt_running, (f * 100).toInt())
@@ -1274,6 +1294,7 @@ class PlayerActivity : ComponentActivity() {
             syncStep(when (s) {
                 SubPilot.Stage.Reference -> 0.05f
                 SubPilot.Stage.English -> 0.1f + 0.15f * f
+                SubPilot.Stage.Judge -> 0.27f
                 SubPilot.Stage.Human -> 0.3f + 0.2f * f
                 SubPilot.Stage.Model -> 0.5f + 0.15f * f
                 SubPilot.Stage.Translate -> 0.65f + 0.3f * f

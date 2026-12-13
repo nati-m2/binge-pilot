@@ -190,6 +190,9 @@
     <string name="subs_download">Baixar legendas</string>
     <string name="subs_download_title">Legendas: %1$s</string>
     <string name="sub_score">%1$s, pontuação %2$d</string>
+    <string name="sub_fit">Ajuste %1$d%%</string>
+    <string name="pilot_judge">Verificando o inglês com o som…</string>
+    <string name="judge_chosen">escolhido pelo som</string>
     <string name="sub_delay_hint">‹ › 0,1 s (segure para ir mais rápido) · mais tarde: direita · OK ou Voltar para fechar</string>
     <string name="sync_ref_running">Sincronizando com a legenda embutida (%1$s)…</string>
     <string name="sync_ref_checking">Conferindo com a legenda embutida (%1$s)…</string>

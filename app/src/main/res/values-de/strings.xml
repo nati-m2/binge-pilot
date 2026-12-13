@@ -190,6 +190,9 @@
     <string name="subs_download">Untertitel herunterladen</string>
     <string name="subs_download_title">Untertitel: %1$s</string>
     <string name="sub_score">%1$s, Wertung %2$d</string>
+    <string name="sub_fit">Passung %1$d%%</string>
+    <string name="pilot_judge">Englisch wird mit dem Ton abgeglichen…</string>
+    <string name="judge_chosen">nach dem Ton gewählt</string>
     <string name="sub_delay_hint">‹ › 0,1 s (halten für schneller) · später: rechts · OK oder Zurück zum Schließen</string>
     <string name="sync_ref_running">Synchronisiere mit dem eingebetteten Untertitel (%1$s)…</string>
     <string name="sync_ref_checking">Prüfe gegen den eingebetteten Untertitel (%1$s)…</string>

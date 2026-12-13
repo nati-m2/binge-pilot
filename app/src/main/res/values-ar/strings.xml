@@ -190,6 +190,9 @@
     <string name="subs_download">تنزيل الترجمة</string>
     <string name="subs_download_title">الترجمة: %1$s</string>
     <string name="sub_score">%1$s، التقييم %2$d</string>
+    <string name="sub_fit">تطابق %1$d%%</string>
+    <string name="pilot_judge">مطابقة الإنجليزية مع صوت الفيلم…</string>
+    <string name="judge_chosen">اختيرت حسب الصوت</string>
     <string name="sub_delay_hint">‹ › 0.1 ث (اضغط مطولًا للتسريع) · لاحقًا: يمين · OK أو رجوع للإغلاق</string>
     <string name="sync_ref_running">جارٍ المزامنة مع الترجمة المضمّنة (%1$s)…</string>
     <string name="sync_ref_checking">جارٍ التحقق مقابل الترجمة المضمّنة (%1$s)…</string>

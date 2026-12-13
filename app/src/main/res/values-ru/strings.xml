@@ -190,6 +190,9 @@
     <string name="subs_download">Скачать субтитры</string>
     <string name="subs_download_title">Субтитры: %1$s</string>
     <string name="sub_score">%1$s, рейтинг %2$d</string>
+    <string name="sub_fit">Совпадение %1$d%%</string>
+    <string name="pilot_judge">Сверяю английский со звуком…</string>
+    <string name="judge_chosen">выбран по звуку</string>
     <string name="sub_delay_hint">‹ › 0,1 с (удерживайте для ускорения) · позже: вправо · OK или Назад — закрыть</string>
     <string name="sync_ref_running">Синхронизация по встроенным субтитрам (%1$s)…</string>
     <string name="sync_ref_checking">Проверка по встроенным субтитрам (%1$s)…</string>

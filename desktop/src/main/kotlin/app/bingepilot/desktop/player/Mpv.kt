@@ -41,6 +41,8 @@ internal interface LibMpv : Library {
             if (file != null) Native.load(file, LibMpv::class.java, opts)
             else runCatching { Native.load("libmpv-2", LibMpv::class.java, opts) }
                 .recoverCatching { Native.load("mpv-2", LibMpv::class.java, opts) }
+                // Elsewhere (the tests on Linux): libmpv.so
+                .recoverCatching { Native.load("mpv", LibMpv::class.java, opts) }
                 .getOrElse { throw IllegalStateException("libmpv-2.dll is missing. Run scripts\\get-mpv.ps1", it) }
         }
 

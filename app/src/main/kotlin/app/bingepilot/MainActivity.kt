@@ -20,6 +20,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import app.bingepilot.data.Locales
 import app.bingepilot.player.PlayerActivity
+import app.bingepilot.player.ServerAudio
+import app.bingepilot.player.SubPilot
 import app.bingepilot.ui.*
 import app.bingepilot.ui.screens.*
 
@@ -42,6 +44,22 @@ class MainActivity : ComponentActivity() {
             lifecycleScope.launch {
                 val r = runCatching { app.translator.opus.download(l) }
                 android.util.Log.i("BP-MT", "opus $l " + (r.exceptionOrNull()?.message ?: "ok"))
+            }
+        }
+        // Debug: --es test_judge <item id>: the audio referee on the .srt files in Android/data/app.bingepilot/files/judge
+        // (no download); logcat BingePilot "judge ..." lines, then "test_judge <id>: <picked>"
+        if (BuildConfig.DEBUG) intent.getStringExtra("test_judge")?.let { id ->
+            lifecycleScope.launch {
+                // Boot connects first: wait for the server
+                var found: app.bingepilot.core.MediaServer? = null
+                repeat(60) { if (found == null) { found = runCatching { app.requireServer() }.getOrNull(); if (found == null) kotlinx.coroutines.delay(500) } }
+                val server = found ?: return@launch
+                val m = server.item(id); val v = m?.version
+                val texts = java.io.File(getExternalFilesDir(null), "judge").listFiles { f -> f.name.endsWith(".srt") }.orEmpty()
+                    .sortedBy { it.name }.map { it.name to it.readText() }
+                val pick = if (m == null || v == null) null
+                    else SubPilot(server, app.store, app.translator, ServerAudio()).judgeTexts(m, v, texts)
+                android.util.Log.i("BingePilot", "test_judge $id: ${texts.size} files, picked $pick")
             }
         }
         if (BuildConfig.DEBUG) intent.getStringExtra("test_mt")?.let { name ->
