@@ -182,6 +182,8 @@ The choice is kept in `enref` and tried first next time. It does not count as ch
 - `fit` returns Yes, Other or Unknown from the release name.
   - Other: another episode, a series for a movie, or a name with an episode mark or year and no word of the title.
   - The words before the episode mark must be mostly the title's: "Killing.Eve.S01E04" is not "I've Been Killing Slimes".
+  - **Without an episode mark, the name must mention the title:** a long title (3+ words) needs two of its words or one of 5+ letters ("once.upon.a.time" is not Slime, "Tensei Shitara Slime Datta Ken" is). A name that mentions it with the anime number of this episode (" - 09") is Yes.
+  - **Release names** (Other when they do not mention the title): an episode mark, a year, an anime number (" - 09"), a short code ("mother.409"; not 480/576/720/264/265), or "Season 04 Episode 03".
   - **And cover enough of the title** (at least 2 of its words, or half): "Time.2021.S02E03" is one word of "That Time I Got Reincarnated as a Slime", and a Hebrew subtitle of Time was taken for Slime S2E3 (2026-12-13).
   - A hash match is always Yes. A name that says nothing (often Hebrew with no mark) is Unknown and never hidden.
 - `arrange` hides or dims Other results, per `otherSubs`. **[decided]**
@@ -447,6 +449,7 @@ Input: item, version, language, `human` (`false` only from the "Machine translat
   - Agreement between different releases (not one release twice), `choose`, `done`.
 - `SubScoreTest`: families; another season from an anime name; Slime S1E9 without and with the show's family; a hash match; generic names (the friend's Slime S2E1: the server's S1E25 or a Japanese title, the path's "Season 02 ... Episode 01"); all Other means the server is off.
 - `AudioJudgeTest`: a made-up film whose speech fits one subtitle and not a shifted copy; too little heard gives nothing; with `AUDIO_FIXTURE` (`audio.raw` 16 kHz mono s16, `erai.srt`, `nf.srt`), the real Slime S1E1.
+- `SubCorpusTest` (with `SUBS_CORPUS`, a .tsv from `scripts/subs_corpus.py <settings> <show id> <out.tsv>`, search only, no quota): every result's fit, score and reasons, what SubPilot would try in English and take in Hebrew, written to `<out>.report.txt`. Asserts nothing; it is for finding where the matching is wrong. Slime (105 episodes, 2026-12-13) found: other shows sharing one word ("Once Upon a Time", "As Time Goes By"), short codes ("himym404"), "Season 04 Episode 03" names, and anime names of this episode only Unknown. Its cases are in `SubMatchTest.slimeCorpus`.
 - `SubMatchTest`: same episode, another episode, another show, a series for a movie, hash, a Hebrew name, one shared word that is not enough.
 - `SubTextTest`:
   - SRT, VTT and ASS, round trip.

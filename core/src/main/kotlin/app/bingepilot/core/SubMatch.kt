@@ -18,7 +18,10 @@ object SubMatch {
         val want = all.filter { it !in STOP }.ifEmpty { all }
         if (want.isEmpty()) return null
         val have = words(name).toSet()
-        return want.any { it in have }
+        val hit = want.filter { it in have }
+        // A long title needs two of its words, or one long one: "once.upon.a.time.407" is not "That Time I Got
+        // Reincarnated as a Slime", "Tensei Shitara Slime Datta Ken - 09" is (2026-12-13, the Slime corpus)
+        return if (want.size <= 2) hit.isNotEmpty() else hit.size >= 2 || hit.any { it.length >= 5 }
     }
 
     /**
@@ -80,6 +83,14 @@ object SubMatch {
 
     private fun fileOf(item: Item) = item.versions.firstNotNullOfOrNull { it.file }
 
+    /** A release name: an episode mark, a year, an anime number (" - 09") or a short code ("mother.409"). */
+    private fun releaseName(name: String) = RefPick.episode(name) != null || YEAR.containsMatchIn(name) ||
+        ANIME_NUMBER.containsMatchIn(name) || CODE.containsMatchIn(name) || PATH_NUMBERS.containsMatchIn(name)
+
+    private val ANIME_NUMBER = Regex("""\s-\s(\d{1,3})(v\d)?\b""")
+    private fun animeNumber(name: String) = ANIME_NUMBER.find(name)?.groupValues?.get(1)?.toInt()
+    /** "409" for S4E9, but not a resolution or codec. */
+    private val CODE = Regex("""(?<![0-9])(?!480|576|720|264|265)\d{3}(?![0-9])""")
     private val SEASON_DIR = Regex("""(?i)(season|series|staffel|saison|temporada|stagione)?\s*\d{1,3}|s\d{1,3}|specials?""")
     private val FOLDER_EXTRA = Regex("""\(\d{4}\)|\[[^\]]*]|\{[^}]*\}""")
     private val PATH_NUMBERS = Regex("""(?i)\bseason\s*(\d{1,2})\b.*?\b(?:episode|ep)\.?\s*(\d{1,3})\b""")
@@ -105,7 +116,7 @@ object SubMatch {
         if (title == null) return false
         val mark = RefPick.EPISODE.find(name)?.range?.first
         return if (mark != null) namesTitle(name.substring(0, mark), title) == false
-        else mentionsTitle(name, title) == false && (RefPick.episode(name) != null || YEAR.containsMatchIn(name))
+        else mentionsTitle(name, title) == false && releaseName(name)
     }
 
     /** Another title by every one of [names]. */
@@ -125,9 +136,9 @@ object SubMatch {
             return when (namesTitle(name.substring(0, mark), title)) { true -> Fit.Yes; false -> Fit.Other; null -> Fit.Unknown }
         }
         val mentions = title?.let { mentionsTitle(name, it) }
-        val releaseName = ep != null || YEAR.containsMatchIn(name)
+        val releaseName = releaseName(name)
         return when {
-            mentions == true -> if (ep != null || !isEpisode) Fit.Yes else Fit.Unknown
+            mentions == true -> if (ep != null || !isEpisode || animeNumber(name) == episode) Fit.Yes else Fit.Unknown
             mentions == false && releaseName -> Fit.Other
             else -> Fit.Unknown
         }

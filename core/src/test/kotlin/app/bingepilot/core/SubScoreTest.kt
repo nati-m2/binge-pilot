@@ -33,9 +33,11 @@ class SubScoreTest {
         assertEquals(SubMatch.Fit.Other, SubMatch.fit("[Erai-raws] Tensei shitara Slime Datta Ken 3rd Season - 09.en", title, 1, 9))
     }
 
-    @Test fun withoutMemoryPopularWins() {
+    @Test fun withoutMemoryTheNamedEpisodeWins() {
+        // HorribleSubs names the show and the episode (" - 09"): it fits, and it was the right one
         val s = SubScore.score(e9, file, title, 1, 9)
-        assertEquals(2887, s[0].result.score)
+        assertEquals(264, s[0].result.score)
+        assertTrue(s[1].result.score == 2887 && s[0].p - s[1].p < 0.1)
         // The season-3 file and the foreign-parts one are last
         assertTrue(s.takeLast(2).all { it.p < 0.1 })
         // The second NF copy is below HorribleSubs: one release, one try

@@ -49,4 +49,16 @@ class SubMatchTest {
         assertEquals(SubMatch.Fit.Yes, SubMatch.fit("Dune.2021.1080p.WEB", "Dune", null, null))
         assertEquals(SubMatch.Fit.Yes, SubMatch.fit("Solo.Leveling.S01E08.1080p", "Solo Leveling", 1, 8))
     }
+
+    /** From the Slime corpus (2026-12-13): other shows that share a word, and anime names of this episode. */
+    @Test fun slimeCorpus() {
+        val slime = "That Time I Got Reincarnated as a Slime"
+        for (n in listOf("once.upon.a.time.407.hdtv-lol", "how.i.met.your.mother.409.hdtv-lol", "OnceUponATime201",
+                "How I Met Your Mother Season 04 Episode 03 - I Heart NJ-heb", "[Merchant] Danganronpa 3 ~Despair~ - 09 [720p]"))
+            assertEquals(n, SubMatch.Fit.Other, SubMatch.fit(n, slime, 4, 9))
+        assertEquals(SubMatch.Fit.Yes, SubMatch.fit("[HorribleSubs] Tensei Shitara Slime Datta Ken - 09 [480p]", slime, 1, 9))
+        assertEquals(SubMatch.Fit.Yes, SubMatch.fit("That Time I Got Reincarnated as a Slime - 12.enUS", slime, 1, 12))
+        assertEquals(SubMatch.Fit.Unknown, SubMatch.fit("[SubsPlease] Tensei Shitara Slime Datta Ken - 31 (1080p) [E8E18B33]", slime, 2, 7))
+        assertEquals(SubMatch.Fit.Unknown, SubMatch.fit("S04E03.Pinciotti.vs.Forman.DVDRip.XviD-FOV", slime, 4, 3))
+    }
 }
