@@ -13,6 +13,7 @@ pluginManagement {
         id("org.jetbrains.kotlin.jvm") version "2.2.21"
         id("org.jetbrains.kotlin.plugin.compose") version "2.2.21"
         id("org.jetbrains.kotlin.plugin.serialization") version "2.2.21"
+        id("org.jetbrains.compose") version "1.9.3"
     }
 }
 
@@ -29,3 +30,5 @@ include(":core")
 include(":plex")
 // -PplexOnly builds/tests the pure-Kotlin core and Plex modules without the Android SDK
 if (!plexOnly) include(":app")
+// -Pdesktop adds the Windows desktop app (desktop/); without it the Android build is unchanged
+if (providers.gradleProperty("desktop").orNull != null) include(":desktop")

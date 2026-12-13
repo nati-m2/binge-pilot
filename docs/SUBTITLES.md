@@ -11,6 +11,8 @@ How a subtitle is chosen, what is shown, what is kept, and how the engine (refer
 - `data/MachineTranslator` (pieces in, cues out), `data/OpusMt` (opus-mt with ONNX Runtime), `data/OpusModels` (sizes and checksums).
 - `core/`: `MkvCues`, `RefSync`, `RefPick`, `SubMatch`, `SubText`, `SentencePiece`, `TrackMatcher`, `Fft`.
 
+- `desktop/` (Windows): `player/MpvPlayback` is the engine, in place of `Media3Engine`. The flow, the window (`PlayerActivity`), the chain, the store and the translator are the TV app's own files, compiled there with a few lines rewritten (`sharedSources` in `desktop/build.gradle.kts`): **a change to them changes both apps**, and a new Android call in them needs a stand-in in `desktop/src/main/kotlin/android`. Differences: section 15.
+
 **The principle:** only **line times** are aligned, never text or language (the alass idea). That is how Hebrew is synced against English, or a subtitle against the file's index, without reading a word. **Nothing from syncing is saved on the server. [decided]**
 
 ---
@@ -424,9 +426,28 @@ Input: item, version, language, `human` (`false` only from the "Machine translat
 
 ---
 
+**Desktop:** `gradlew -Pdesktop :desktop:test`
+- `PlayerTest` (real mpv, made-up server): a late subtitle is synced without touching the server; SubPilot skips a subtitle that does not fit and takes the one that does; left-to-right marks; a subtitle turned off while it loads stays off; the delay outlives a retry.
+- `OpusTest`: ONNX Runtime loads; translates two lines if the Hebrew model is installed (nothing is downloaded).
+
+---
+
 ## 14. What was removed, and why
 
 - **Sync by speech** (2026-12-09, `5078c6c`): syncing against a subtitle in the file or against English is more accurate and cheaper. `Fft.kt` stayed for alignment step 1.
 - **A manual "Sync" button** (2026-12-11): SubPilot and Smart sync sync by themselves; manual correction is the delay.
 - **Saving a synced subtitle on the server:** researched and rejected. The user prefers no state on the server.
 - **ML Kit** (2026-12-12): opus-mt phrases like a subtitle and is faster; ML Kit's literal sentences often made no sense to a reader without English (the user's words). Removing it also took 11.6MB off the APK and Google's servers out of the translation. `SubText.tidy` (its "ללא שם:") went with it.
+
+---
+
+## 15. Desktop (Windows): what differs
+
+The desktop compiles the TV's own `PlayerActivity`, `PlayerScreen`, `SubPilot` and settings, so everything above holds there too. Only the engine is its own (`desktop/player/MpvPlayback.kt`):
+
+- **Subtitle files are drawn from local copies**, in `cache/subs`, deleted with the player. The addresses the player sees stay the original ones.
+- **Sections:** mpv has one delay and no sections, so `setSubtitleSections` writes a shifted copy (`RefSync.shift`). The delay set by hand is mpv's own, on top.
+- **Punctuation:** mpv lays a line out by its first letter, so Hebrew files in the `ltrOrder` convention showed the "?" at the wrong end. Each Hebrew or Arabic line in the copy starts with a left-to-right mark (`MpvPlayback.leftToRight`). ASS files are left as they are. A Hebrew text subtitle **inside** the video is drawn by mpv directly, without the mark.
+- **Storage:** `%APPDATA%\BingePilot\store`; models in `%LOCALAPPDATA%\BingePilot\opus`.
+- **Translation speed:** the ARM-built models run on x64 as they are: 600 short lines (10 different ones, repeated) in 3 seconds, sensible Hebrew (measured 2026-12-12, the developer's PC).
+- **Tests:** `PlayerTest` in `desktop/src/test` (real mpv, made-up server).

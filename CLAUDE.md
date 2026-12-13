@@ -83,5 +83,30 @@ OK: מציג את הפקדים כשהם מוסתרים; OK נוסף (על Play) 
 - הדמיות המסכים: https://claude.ai/artifact/GUFZV7f9w4ZWYh7iQYh82m
   - בית, סדרה, פרק, ספרייה, נגן. ההדמיות בעברית RTL, ב-1920×1080, בצבע מבטא #F28C28.
 
+## דסקטופ ל-Windows (ברנץ `desktop`, התחיל 2026-12-12)
+- **מטרה:** Binge Pilot ל-Windows בלבד בשלב זה, עם מקלדת, עכבר או שלט (כמו בטלוויזיה). ההחלטה מ-SPEC2 סעיף 9 ("נדחה") בוטלה לבקשת המשתמש. **לא לפגוע בהתנהגות של אפליקציית הטלוויזיה**; העבודה בברנץ `desktop` בלבד, עד שהמשתמש יגיד למזג.
+- **מבנה:** `desktop/` (Compose Desktop 1.9.3) משתמש ב-`core/` וב-`plex/` כמו שהם. נכלל ב-build רק עם `-Pdesktop`, כך שה-build של Android לא משתנה.
+- **הממשק הוא הקוד של הטלוויזיה עצמו** (2026-12-12, לבקשת המשתמש "תדייק את ה-UI"; קודם היו מסכים מצוירים מחדש, והם הוסרו). המשימה `sharedSources` ב-`desktop/build.gradle.kts` מעתיקה ל-build את `ui/**`, ‏`PlayerActivity`, ‏`PlayerScreen`, ‏`SubPilot`, ‏`AppContainer`, ‏`Prefs` ועוד, עם כמה שורות משוכתבות (`rewrites`; ה-build נכשל אם שורה כזו השתנתה ב-`app/`, ואז מעדכנים אותה שם). **שינוי במסך או בנגן ב-`app/` משנה את שתי האפליקציות**, ואין לצייר מסך נפרד לדסקטופ.
+  - תחליפים ל-Android: ‏`desktop/src/main/kotlin/android/` ו-`androidx/` (Context, Activity, KeyEvent, ‏tv-material, ‏stringResource...). קריאה חדשה ל-Android בקוד המשותף צריכה תחליף שם. ‏`R` נוצר מ-`strings.xml`.
+  - מקבילות באותו שם: `TokenStore`, ‏`Updater` (כבוי), ‏`WatchNext` (ריק), ‏`Caps`, ‏`ThemeMusic`, ‏`DeviceFrames`, ‏`DisplayMode` (ריק), ‏`Sounds`.
+  - של הדסקטופ בלבד: `desktop/Main.kt`, ‏`MainActivity.kt` (המסך תמיד 960×540 dp כמו בטלוויזיה, לפי גודל החלון), ‏`PlayerHost.kt` (mpv ב-Canvas של Windows, והפקדים בחלון שקוף מעליו), ‏`Keys.kt` (חצים, Esc, גלילה), ‏`player/MpvPlayback.kt` (‏`PlaybackEngine` מעל mpv), ‏`player/PlayerMouse.kt` (קליקים בנגן).
+  - ההגדרות והטוקנים ב-`%APPDATA%\BingePilot\settings.properties` (TODO: DPAPI), דרך `SavedPrefs`. ברירות מחדל שונות במחשב: סראונד מפוענח במכשיר, בלי המרת AV1, בלי צלילי ניווט.
+- **הרצה:** `gradlew -Pdesktop :desktop:run`; חבילה: `gradlew -Pdesktop :desktop:packageMsi`. ‏`-PbpArgs="-Dbp.configDir=<dir> -Dbp.shot=<png> -Dbp.shotAfter=<ms> [-Dbp.shotLoop=true]"` לבדיקות: תיקיית הגדרות נפרדת וצילום חלון.
+- **אייקון:** `desktop/icon.ico` (התקנה ו-exe) ו-`desktop/src/main/resources/icon/` (החלון), נוצרים מ-`docs/mockups/icon-concept.jpg` עם `scripts/make_desktop_icon.py`.
+- **אשף התקנה:** `scripts/make-installer.ps1 -Version <v>` אורז את האפליקציה (עם Java ו-libmpv בפנים) ובונה `dist\BingePilot-Setup-<v>.exe` עם Inno Setup 7 לפי `desktop/installer/binge-pilot.iss` (כהה, שמונה שפות, התקנה למשתמש בלבד). התמונות מ-`scripts/make_installer_art.py`. אין לשנות את ה-`AppId`.
+- **מסך מלא:** `FullScreen.kt`, חלון בלי מסגרת על כל המסך. לא להשתמש ב-`WindowPlacement.Fullscreen` של Compose: הוא ממזער את החלון כשהמיקוד עובר, ונסגר כשנפתח חלון נוסף. לשנות רק את סיביות המסגרת בסגנון הנוכחי, ולא להחזיר סגנון שמור: הוא כולל גם "חלון נעול" (`WS_DISABLED`). חלון הפקדים של הנגן אינו modal, מאותה סיבה.
+- **libmpv:** `scripts/get-mpv.ps1` מוריד את `libmpv-2.dll` (גרסה קבועה, SHA-256) ל-`desktop/mpv/windows-x64` (לא בגיט), מה-release ‏`libmpv-<build>` בריפו שלנו, כי המקור מוחק גרסאות אחרי כחודשיים. גרסה חדשה: קודם `.github/workflows/libmpv.yml` (יוצר release, לא Latest), ואחר כך הסקריפט; משם הוא נכנס גם לחבילת ה-msi.
+- **מקשים בנגן, בנוסף לשלט:** Space עצירה, F/F11 מסך מלא, N/P פרק הבא/קודם, Shift+חצים ‎-30/+60, ‏+/- או גלגלת עוצמה, I סטטיסטיקה, Esc חזרה.
+- **מקשים במסכים:** חצים, Enter, ‏Esc או Backspace חזרה, F11 מסך מלא (וגם כפתור למעלה). תפריט ההקשר: קליק ימני, M או החזקת Enter.
+- **בדיקות:** `:desktop:test`: ‏`BrowseTest` (המסכים, צילומים ב-`desktop/build/shots`) ו-`PlayerTest` (mpv אמיתי מול שרת מדומה, פותח חלונות לרגע).
+- **בדיקה מול השרת האמיתי:** `gradlew -Pdesktop -PbpReal=true :desktop:test --tests "*RealServerTest*"`, לקריאה בלבד (`ReadOnly` חוסם דיווח, סימונים, הורדות והמרות; בלי חלון ובלי קול; עותק זמני של ההגדרות). **להריץ אחרי כל שינוי במסכים או בנגן**, לבקשת המשתמש (2026-12-12), ולהסתכל על `build/shots/real-*`.
+- **אישר המשתמש מול השרת שלו (2026-12-12, בגרסה הקודמת של הממשק):** ניגון וכתוביות. הממשק החדש נבדק רק מול שרת מדומה.
+- **CI:** `.github/workflows/windows.yml`, בכל push ל-`master` או `desktop` שנוגע בקוד: בדיקות (בלי `PlayerTest`, שפותח חלונות; `MpvEngineTest` מדולג, כי אין שם `vulkan-1.dll`, ש-libmpv לא נטען בלעדיו), אשף, התקנה והסרה לניסיון, והקובץ נשמר 14 יום. תגית `v<version>` מוסיפה את האשף ל-release, ליד ה-APK. הגרסה חייבת להיות מספרים בלבד.
+- **באגים פתוחים לסבב הבא (דסקטופ):**
+  - **האפליקציה נפתחת "ישר על 100 אחוז"** (דיווח המשתמש, 2026-12-13). הכוונה כנראה לעוצמת הקול: ב-`player/VideoSurface.kt` היא קבועה על 100 בכל הפעלה ולא נשמרת. כיוון: לזכור את העוצמה האחרונה ב-`Prefs`/`SavedPrefs`, ולקבוע ערך מתון להפעלה הראשונה. לוודא עם המשתמש שלא התכוון לגודל החלון.
+  - **החלון נפתח נמוך מדי, רובו מחוץ למסך:** נראה פעם אחת בגרסה הארוזה (2026-12-12, שלושה מסכים בקני מידה שונים). הסיבה לא ידועה.
+  - **מחשב בלי `vulkan-1.dll`:** ‏libmpv לא נטען, ולכן כנראה אין ניגון. לשקול לצרף את הקובץ להתקנה.
+- **הבא:** עדכון באפליקציה. ג'ויסטיק ירד מהתוכנית לבקשת המשתמש (2026-12-12).
+
 ## סביבה
 Windows, הפרויקט ב-`D:\AppsProject\binge-pilot`. ה-Shield ב-`192.168.0.16`, עם ADB ברשת.

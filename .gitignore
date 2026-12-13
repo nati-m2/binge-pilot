@@ -11,3 +11,4 @@ captures/
 .claude/settings.local.json
 .DS_Store
 test-results/
+desktop/mpv/
