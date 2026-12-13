@@ -54,4 +54,38 @@ class SubScoreTest {
             null, "Some Show", 1, 1)
         assertTrue(s[0].result.perfectMatch && s[0].p > 0.9)
     }
+
+    /** A friend's Slime S2E1 (2026-12-13): every English result got 1%; the server numbered or named it otherwise. */
+    private val s2e1 = listOf(
+        r("That Time I Got Reincarnated as a Slime Season 2 - 01.enUS", 5794),
+        r("That.Time.I.Got.Reincarnated.as.a.Slime.S02E01.JAPANESE.WEBRip.NF.en", 4747),
+        r("That.Time.I.Got.Reincarnated.as.a.Slime.S02E01.JAPANESE.WEBRip.NF.en", 1225))
+    private val friendFile = "/media/That Time I Got Reincarnated as a Slime/Season 02 That Time I Got Reincarnated as a Slime (Dub) Episode 01 - WCOStream.mp4"
+    private fun ep(title: String, s: Int, e: Int) = Item("1", ItemType.Episode, "Rimuru's Busy Life", showTitle = title, parentIndex = s, index = e)
+
+    @Test fun genericNames() {
+        // The server numbers it S1E25; the path says Season 02 Episode 01
+        val n = SubMatch.names(ep("That Time I Got Reincarnated as a Slime", 1, 25), friendFile)
+        assertTrue(n.toString(), SubMatch.Name("That Time I Got Reincarnated as a Slime", 2, 1) in n)
+        val s = SubScore.score(s2e1, friendFile, n)
+        assertTrue(s.joinToString { "${SubScore.percent(it.p)} ${it.why}" }, s.all { SubScore.percent(it.p) > 30 || "copy" in it.why })
+        // A Japanese title on the server: the show's folder names it
+        val j = SubScore.score(s2e1, friendFile, SubMatch.names(ep("転生したらスライムだった件", 2, 1), friendFile))
+        assertTrue(j.joinToString { "${SubScore.percent(it.p)} ${it.why}" }, j.none { "other" in it.why })
+        // Season folders are not the show
+        val f = SubMatch.names(ep("X", 2, 1), "/tv/Some Show (2019) [tvdb-1]/Season 02/Some Show - S02E01.mkv")
+        assertTrue(f.toString(), f.any { it.title == "Some Show" })
+    }
+
+    @Test fun allOtherIsTheServer() {
+        // Nothing fits by any name: not 1% each, and none hidden
+        val m = ep("転生したらスライムだった件", 1, 25)
+        assertEquals(emptySet<SubtitleResult>(), SubMatch.others(m, s2e1, "/x/ep25.mkv"))
+        val s = SubScore.score(s2e1, "/x/ep25.mkv", SubMatch.names(m, "/x/ep25.mkv"))
+        assertTrue(s.none { "other" in it.why })
+        assertEquals(2, RefPick.rank(s2e1, "/x/ep25.mkv", SubMatch.names(m, "/x/ep25.mkv")).size)
+        // One that fits: the rest stay another title's
+        val mixed = s2e1 + r("Slime.S01E25.WEB", 10)
+        assertEquals(s2e1.toSet(), SubMatch.others(ep("That Time I Got Reincarnated as a Slime", 1, 25), mixed, "/x/ep25.mkv"))
+    }
 }

@@ -54,6 +54,8 @@ class AudioJudgeTest {
         // One alone, or two alike: no answer
         assertEquals(null, AudioJudge.pick(mapOf("a" to right)))
         assertEquals(null, AudioJudge.pick(mapOf("a" to right, "a2" to right)))
+        // Every one off on its own (another episode): no answer
+        assertEquals(null, AudioJudge.pick(mapOf("b" to early, "c" to other)))
     }
 
     @Test fun notEnoughHeard() {

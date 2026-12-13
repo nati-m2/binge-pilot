@@ -73,12 +73,18 @@ object RefPick {
      */
     fun rank(results: List<SubtitleResult>, file: String?, season: Int? = null, episode: Int? = null,
              title: String? = null, family: String? = null): List<SubtitleResult> =
-        SubScore.score(results.filter { !it.hearingImpaired || results.all { r -> r.hearingImpaired } },
-            file, title, season, episode, family)
-            // A file-hash match stays even when its name says another episode: one file named E08 was E07
-            .filter { nameScore(it.result.name, file, season, episode) > -100 || it.result.perfectMatch }
-            .map { it.result }
-            .distinctBy { release(it.name) }
+        rank(results, file, listOf(SubMatch.Name(title, season, episode)), family)
+
+    /** [names]: the title's generic names ([SubMatch.names]). */
+    fun rank(results: List<SubtitleResult>, file: String?, names: List<SubMatch.Name>, family: String? = null): List<SubtitleResult> {
+        val scored = SubScore.score(results.filter { !it.hearingImpaired || results.all { r -> r.hearingImpaired } },
+            file, names, family)
+        // A file-hash match stays even when its name says another episode: one file named E08 was E07
+        val episode = scored.filter { s -> s.result.perfectMatch ||
+            names.ifEmpty { listOf(SubMatch.Name(null, null, null)) }.any { nameScore(s.result.name, file, it.season, it.episode) > -100 } }
+        // Every one of another episode: the server's numbers are off, not the results
+        return episode.ifEmpty { scored }.map { it.result }.distinctBy { release(it.name) }
+    }
 
     /** Two alignments of the same lines agree: most lines get the same shift (within [tolMs]). */
     fun agree(a: LongArray, b: LongArray, tolMs: Long = 300): Boolean =

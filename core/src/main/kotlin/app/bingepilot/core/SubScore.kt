@@ -50,7 +50,15 @@ object SubScore {
      * this show's earlier episodes confirmed (the audio or the user's pick).
      */
     fun score(results: List<SubtitleResult>, file: String?, title: String?, season: Int?, episode: Int?,
-              family: String? = null): List<Scored> {
+              family: String? = null): List<Scored> = score(results, file, listOf(SubMatch.Name(title, season, episode)), family)
+
+    /** [names]: the title's generic names ([SubMatch.names]); a result fits if it fits any. */
+    fun score(results: List<SubtitleResult>, file: String?, names: List<SubMatch.Name>, family: String? = null): List<Scored> {
+        val fits = results.associateWith { SubMatch.fit(it.name, names, it.perfectMatch) }
+        // All of another title: the server's names are off, not the results (SubMatch.others)
+        val allOther = fits.isNotEmpty() && fits.values.all { it == SubMatch.Fit.Other }
+        val season = names.firstOrNull()?.season
+        val episode = names.firstOrNull()?.episode
         val top = results.filter { !partial(it.name) }.maxOfOrNull { it.score } ?: 0
         val seen = mutableSetOf<String>()
         // Copies are judged in the server's order: the first of a release keeps its place
@@ -59,14 +67,14 @@ object SubScore {
             val why = mutableListOf<String>()
             fun add(w: Double, tag: String) { x += w; why += tag }
             if (r.perfectMatch) add(HASH, "hash")
-            when (SubMatch.fit(r.name, title, season, episode, r.perfectMatch)) {
+            when (fits[r]) {
                 SubMatch.Fit.Yes -> add(FIT_YES, "title")
-                SubMatch.Fit.Other -> add(FIT_OTHER, "other")
-                SubMatch.Fit.Unknown -> {}
+                SubMatch.Fit.Other -> if (!allOther) add(FIT_OTHER, "other")
+                else -> {}
             }
             RefPick.nameScore(r.name, file, season, episode).takeIf { it > 0 }?.let { add(it * NAME_POINT, "name+$it") }
-            if (RefPick.episode(r.name) == null && season == 1 && episode != null &&
-                NUMBER_MARK.find(r.name)?.groupValues?.get(1)?.toInt() == episode) add(NUMBER, "number")
+            if (RefPick.episode(r.name) == null && names.any { it.season == 1 && it.episode != null &&
+                    NUMBER_MARK.find(r.name)?.groupValues?.get(1)?.toInt() == it.episode }) add(NUMBER, "number")
             val fam = family(r.name)
             if (family != null && fam != null) { if (fam == family) add(FAMILY, "family") else add(OTHER_FAMILY, "family-") }
             if (!seen.add(RefPick.release(r.name))) add(DUPLICATE, "copy")

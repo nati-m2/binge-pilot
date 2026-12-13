@@ -3,7 +3,6 @@ package app.bingepilot.player
 import app.bingepilot.core.AudioJudge
 import app.bingepilot.core.Item
 import app.bingepilot.core.MarkerType
-import app.bingepilot.core.ItemType
 import app.bingepilot.core.MediaServer
 import app.bingepilot.core.MediaVersion
 import app.bingepilot.core.RefPick
@@ -159,8 +158,6 @@ class SubPilot(private val server: MediaServer, private val store: LocalStore, p
         SubScore.family(name)?.let { store.write("showfam", id, it) }
     }
 
-    /** The show for an episode, else the title: what result names are matched against. */
-    private fun titleOf(m: Item) = if (m.type == ItemType.Episode) m.showTitle else m.title
 
     /** Episodes in a row of this show with no human subtitle that fit. */
     private fun misses(m: Item, lang: String) = showKey(m, lang)?.let { store.read("showsubs", it)?.trim()?.toIntOrNull() } ?: 0
@@ -234,10 +231,12 @@ class SubPilot(private val server: MediaServer, private val store: LocalStore, p
                 match(cues, ref)?.let { return keep(name, text, it) }
             }
         }
+        // The generic names: the server's, and what the file's path says (SubMatch.names)
+        val names = SubMatch.names(m, p.file)
         val ranked = attempt { server.searchSubtitles(m, "en") }
-            ?.filter { SubMatch.fit(m, it) != SubMatch.Fit.Other && !SubScore.partial(it.name) }
-            ?.let { RefPick.rank(it, p.file, m.parentIndex, m.index, titleOf(m), showFamily(m)) }.orEmpty()
-        val scored = SubScore.score(ranked, p.file, titleOf(m), m.parentIndex, m.index, showFamily(m))
+            ?.let { rs -> SubMatch.others(m, rs, p.file).let { o -> rs.filter { it !in o && !SubScore.partial(it.name) } } }
+            ?.let { RefPick.rank(it, p.file, names, showFamily(m)) }.orEmpty()
+        val scored = SubScore.score(ranked, p.file, names, showFamily(m))
         if (app.bingepilot.BuildConfig.DEBUG)
             scored.forEach { android.util.Log.d("BingePilot", "english score ${SubScore.percent(it.p)}% ${it.result.name} ${it.why}") }
         val pct = scored.associate { it.result.name to SubScore.percent(it.p) }
@@ -282,8 +281,10 @@ class SubPilot(private val server: MediaServer, private val store: LocalStore, p
 
     /** Up to [RefPick.MAX_TRIES] human results in [lang]; the first that fits [ref] (none: the first that names the title). */
     private suspend fun human(m: Item, lang: String, ref: Ref?, step: Step): Outcome.Human? {
-        val rs = attempt { server.searchSubtitles(m, lang) }.orEmpty()
-            .filter { SubMatch.fit(m, it).let { f -> if (ref == null) f == SubMatch.Fit.Yes else f != SubMatch.Fit.Other } }
+        val all = attempt { server.searchSubtitles(m, lang) }.orEmpty()
+        val other = SubMatch.others(m, all)
+        // Without a reference only a sure name; with one the alignment checks it
+        val rs = all.filter { if (ref == null) SubMatch.fit(m, it) == SubMatch.Fit.Yes else it !in other }
             .take(if (ref == null) 1 else RefPick.MAX_TRIES)
         if (app.bingepilot.BuildConfig.DEBUG) android.util.Log.d("BingePilot", "human $lang: ${rs.size} to try, reference ${ref != null}")
         for ((i, c) in rs.withIndex()) {

@@ -16,6 +16,8 @@ object AudioJudge {
     const val MAX_SHIFT_MS = 6000L
     const val STEP_MS = 100L
     const val MARGIN = 0.05        // a clear difference
+    /** The winner's own fit at 0 at least (Slime S1E1 on 3 windows: the right one 0.32–0.37, the early one −0.06). */
+    const val MIN_FIT = 0.1
     const val SAME = 0.03          // as good as
 
     /** [levels] from [SpeechMeter.levels]; [skip] film times with music, not speech (Plex intro and credits). */
@@ -56,6 +58,10 @@ object AudioJudge {
     fun pick(fits: Map<String, Fit>): String? {
         val by = fits.entries.sortedByDescending { it.value.at0 }
         if (by.size < 2) return null
-        return by[0].key.takeIf { by[0].value.at0 - by[1].value.at0 >= MARGIN }
+        val top = by[0].value
+        // Also fits on its own: speech clearly inside its lines, and not better at another shift. Otherwise all
+        // may be another episode's (a server with other names lets those through, SubMatch.others)
+        if (top.at0 < MIN_FIT || top.best - top.at0 >= MARGIN) return null
+        return by[0].key.takeIf { top.at0 - by[1].value.at0 >= MARGIN }
     }
 }

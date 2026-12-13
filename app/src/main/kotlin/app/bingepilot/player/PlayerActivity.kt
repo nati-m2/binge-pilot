@@ -491,11 +491,8 @@ class PlayerActivity : ComponentActivity() {
     /** A downloaded subtitle whose release name belongs to another show or episode ([SubMatch]). */
     private fun otherTitle(m: Item, t: Track): Boolean {
         if (!t.temporary) return false
-        val ep = m.type == ItemType.Episode
-        val title = if (ep) m.showTitle else m.title
-        return listOfNotNull(t.title, t.label).any { n ->
-            SubMatch.fit(n, title, if (ep) m.parentIndex else null, if (ep) m.index else null) == SubMatch.Fit.Other
-        }
+        val names = SubMatch.names(m, part?.file)
+        return listOfNotNull(t.title, t.label).any { n -> SubMatch.fit(n, names) == SubMatch.Fit.Other }
     }
 
     private fun autoDownloadNow(m: Item, lang: String) {
@@ -979,8 +976,7 @@ class PlayerActivity : ComponentActivity() {
                 if (offs == null && check) error("cached English reference does not match")
                 if (offs == null) {
                     val cands = if (pick != null) listOf(pick) else (enResults ?: attempt { server.searchSubtitles(m, "en") }
-                        ?.let { RefPick.rank(it, part?.file, m.parentIndex, m.index,
-                            if (m.type == ItemType.Episode) m.showTitle else m.title, pilot.showFamily(m)) }?.also { enResults = it })
+                        ?.let { RefPick.rank(it, part?.file, SubMatch.names(m, part?.file), pilot.showFamily(m)) }?.also { enResults = it })
                         .orEmpty().take(RefPick.MAX_TRIES)
                     if (cands.isEmpty()) error("no English results")
                     val trials = mutableListOf<RefPick.Trial>()
@@ -1124,7 +1120,7 @@ class PlayerActivity : ComponentActivity() {
 
     /** Search results by our score, the most likely first; the show's confirmed family counts. */
     private fun scoreSubs(m: Item, rs: List<SubtitleResult>): List<SubScore.Scored> =
-        SubScore.score(rs, part?.file, if (m.type == ItemType.Episode) m.showTitle else m.title, m.parentIndex, m.index, pilot.showFamily(m))
+        SubScore.score(rs, part?.file, SubMatch.names(m, part?.file), pilot.showFamily(m))
 
     private fun openSubSearch(lang: String) {
         val m = item ?: return

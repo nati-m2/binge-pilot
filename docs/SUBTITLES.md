@@ -157,7 +157,7 @@ About 24% of files have no text subtitle inside. Then the reference is a downloa
 **The audio referee (`core/AudioJudge`, `core/SpeechMeter`, `player/ServerAudio`) (2026-12-13).** It **only chooses** between downloaded English; it never shifts or syncs (the user: sync by sound was tried and fails on noisy files). It runs **only when in doubt** (the user): no reference, nothing confirmed (no hash, no agreement), two distinct releases or more were tried, and our score of the first is below `SubScore.SURE` (80%).
 - **Sound from the server, not the player** (the user: waiting for playback took too long): three windows of 70 s at 20/50/80% between the end of Plex's intro and the start of its credits (at least 5 minutes between them). Files above `MAX_JUDGE_KBPS` (15000) are skipped, since the picture's bytes come too.
 - **`SpeechMeter`:** speech-band energy (250–3500 Hz, one-pole filters, every 4th sample) per 100 ms, as log energy.
-- **`AudioJudge.fit`:** "speech" is above the 55th percentile; the fit is the share of speech inside cues minus outside, at shift 0 (the best shift within ±6 s is logged only). Needs 1000 frames in the windows, intro and credits left out. **`pick`:** the top one if it beats the second by `MARGIN` (0.05); else nothing, and the first by score stays, unchecked.
+- **`AudioJudge.fit`:** "speech" is above the 55th percentile; the fit is the share of speech inside cues minus outside, at shift 0 (the best shift within ±6 s is logged only). Needs 1000 frames in the windows, intro and credits left out. **`pick`:** the top one if it beats the second by `MARGIN` (0.05), and also fits on its own: at least `MIN_FIT` (0.1) at shift 0, and not better by `MARGIN` at another shift (so when all are another episode's, none wins). Else nothing, and the first by score stays, unchecked.
 - **The winner** is kept as checked (`entext`), written to `enjudge`, and sets the show's family.
 - **Android (`ServerAudio`):** `MediaExtractor` + `MediaCodec`. MKV and MP4: one extractor on the URL, a seek per window. **MPEG-TS** has no index, and the extractor can't seek in it (Slime S1E1 went back to 0 s): each window's byte offset is found from PES timestamps (start at the share of the size, then correct by the local byte rate, up to 6 probes of 1MB; the byte rate there is far from even: 10:29 landed at 8:12 at first), its bytes go to a temp file (a `MediaDataSource` crosses processes in small reads: 28 s a window), and the film time is the window's first audio PTS minus the file's first PTS. Measured on the Shield: 3 windows in 37–39 s (about 0.7 s download and 10 s decode each). No decoder (DTS, TrueHD): no answer.
 - **Desktop (`desktop/.../player/ServerAudio.kt`):** a second libmpv with `ao=pcm` to a temp file, untimed, 16 kHz mono, `start`/`end` per window. About 1 s for 3 windows on the VM.
@@ -184,6 +184,8 @@ The choice is kept in `enref` and tried first next time. It does not count as ch
   - The words before the episode mark must be mostly the title's: "Killing.Eve.S01E04" is not "I've Been Killing Slimes".
   - A hash match is always Yes. A name that says nothing (often Hebrew with no mark) is Unknown and never hidden.
 - `arrange` hides or dims Other results, per `otherSubs`. **[decided]**
+- **Generic names (`SubMatch.names`, 2026-12-13):** a result is matched against every name of the title, and fits if it fits any: the server's show title and numbers, the show's folder in the file's path (the first folder above the file that is not a season folder; "(2019)", "[tvdb-1]" dropped), and the season and episode the path says ("S02E01", or "Season 02 ... Episode 01"). Known case: a friend's Slime S2E1 got 1% for every English result, because his server numbered or named the show unlike the subtitles.
+- **All Other means the server is off (`SubMatch.others`):** when every result would be Other, none is: nothing is hidden, the score adds no penalty, `RefPick.rank` keeps them even if all name another episode, and SubPilot tries them. The order and the audio referee decide, and the English stays unchecked unless something confirms it.
 - Automatic download: the name must mention the title (`mentionsTitle`). Known case: The 8th Son got a Hebrew subtitle of "tell.me.you.love.me".
 
 ---
@@ -442,7 +444,7 @@ Input: item, version, language, `human` (`false` only from the "Machine translat
   - Name parts and ranking; hash before another episode's name.
   - SDH only when nothing else.
   - Agreement between different releases (not one release twice), `choose`, `done`.
-- `SubScoreTest`: families; another season from an anime name; Slime S1E9 without and with the show's family; a hash match.
+- `SubScoreTest`: families; another season from an anime name; Slime S1E9 without and with the show's family; a hash match; generic names (the friend's Slime S2E1: the server's S1E25 or a Japanese title, the path's "Season 02 ... Episode 01"); all Other means the server is off.
 - `AudioJudgeTest`: a made-up film whose speech fits one subtitle and not a shifted copy; too little heard gives nothing; with `AUDIO_FIXTURE` (`audio.raw` 16 kHz mono s16, `erai.srt`, `nf.srt`), the real Slime S1E1.
 - `SubMatchTest`: same episode, another episode, another show, a series for a movie, hash, a Hebrew name, one shared word that is not enough.
 - `SubTextTest`:
