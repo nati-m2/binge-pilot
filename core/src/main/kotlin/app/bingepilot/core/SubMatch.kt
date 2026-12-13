@@ -105,10 +105,16 @@ object SubMatch {
         if (p.isEmpty()) return null
         // Both ways: "Time.2021.S02E03" is all title words of "That Time I Got Reincarnated as a Slime",
         // but names one of them (a Hebrew subtitle of Time was taken for Slime S2E3, 2026-12-13)
-        val want = t.filter { it !in STOP && !YEAR.matches(it) }.toSet().ifEmpty { t }
+        val order = words(title).filter { it !in STOP && !YEAR.matches(it) }.distinct().ifEmpty { t.toList() }
+        val want = order.toSet()
         val covered = want.count { it in p }
-        val enough = covered >= minOf(2, want.size) || covered * 2 >= want.size
-        return p.count { it in t } * 10 >= p.size * 6 && enough
+        if (p.count { it in t } * 10 < p.size * 6) return false
+        // Most of the title, or its start: short names keep the title's first words ("Failure.Frame" for "Failure
+        // Frame: I Became the Strongest..."). Two words from elsewhere may be another show ("Brave.New.World"
+        // for "Our Last Crusade or the Rise of a New World"): unknown, never taken unchecked (Slime corpus, 2026-12-13)
+        // (two thirds, since a folder may cut the title: "Crusade or the Rise of a New World")
+        if (covered * 3 >= want.size * 2 || (p.first() == order.first() && covered >= minOf(2, want.size))) return true
+        return if (covered >= minOf(2, want.size)) null else false
     }
 
     /** [name] does not name [title], whatever its numbers say (another show or movie). */

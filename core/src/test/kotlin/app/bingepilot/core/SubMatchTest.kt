@@ -61,4 +61,14 @@ class SubMatchTest {
         assertEquals(SubMatch.Fit.Unknown, SubMatch.fit("[SubsPlease] Tensei Shitara Slime Datta Ken - 31 (1080p) [E8E18B33]", slime, 2, 7))
         assertEquals(SubMatch.Fit.Unknown, SubMatch.fit("S04E03.Pinciotti.vs.Forman.DVDRip.XviD-FOV", slime, 4, 3))
     }
+
+    /** Seven random shows (2026-12-13): two words from the end of a long title are another show's. */
+    @Test fun randomShowsCorpus() {
+        val crusade = "Our Last Crusade or the Rise of a New World"
+        assertEquals(SubMatch.Fit.Unknown, SubMatch.fit("Brave.New.World.US.S01E07.1080p.WEB.H264-GHOSTS", crusade, 1, 7))
+        assertEquals(SubMatch.Fit.Unknown, SubMatch.fit("primeval.new.world.s01e08.hdtv.x264-2hd-heb", crusade, 1, 8))
+        assertEquals(SubMatch.Fit.Yes, SubMatch.fit("[CR] Our Last Crusade or the Rise of a New World S01E03", crusade, 1, 3))
+        val frame = "Failure Frame: I Became the Strongest and Annihilated Everything with Low-Level Spells"
+        assertEquals(SubMatch.Fit.Yes, SubMatch.fit("Failure.Frame.S01E01.1080p.AMZN.WEB-DL", frame, 1, 1))
+    }
 }
