@@ -1349,9 +1349,12 @@ class PlayerActivity : ComponentActivity() {
             val steps = pilotStep(lang)
             val step = SubPilot.Step { s, f, i, n -> if (!shown) steps.on(s, f, i, n) }
             val out = try {
-                pilot.run(m, p, lang, step, human = human, force = force, mt = !human || !mtOff(m)) { o ->
-                    if (o is SubPilot.Outcome.Machine && !upgrade && item?.id == m.id && engine != null) { showMachine(o, lang); shown = true }
-                }
+                pilot.run(m, p, lang, step, human = human, force = force, mt = !human || !mtOff(m),
+                    // Shown while it is checked; the ring stays on until the outcome (the user, 2026-12-14)
+                    preview = { h -> if (item?.id == m.id && engine != null) showPreview(h) },
+                    ready = { o ->
+                        if (o is SubPilot.Outcome.Machine && !upgrade && item?.id == m.id && engine != null) { showMachine(o, lang); shown = true }
+                    })
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -1395,6 +1398,22 @@ class PlayerActivity : ComponentActivity() {
             SubPilot.Outcome.NoEnglish -> syncNotice(getString(R.string.mt_no_source), failed = true)
             null -> syncNotice(getString(R.string.mt_error), failed = true)
         }
+    }
+
+    /**
+     * A human subtitle still being checked, from a local copy (the next tries replace it on the server).
+     * The ring keeps running: the chain's outcome replaces it.
+     */
+    private fun showPreview(h: SubPilot.Outcome.Human) {
+        val eng = engine ?: return
+        val ext = when (h.track.codec?.lowercase()) { "ass", "ssa" -> h.track.codec!!.lowercase(); else -> "srt" }
+        val dir = java.io.File(cacheDir, "preview").apply { mkdirs(); listFiles()?.forEach { it.delete() } }
+        val f = java.io.File(dir, "pre-${System.currentTimeMillis()}.$ext").apply { writeText(h.text) }
+        val url = android.net.Uri.fromFile(f).toString()
+        mtUrl = null; shiftedFrom = null; ui.syncBreaks.value = null; ui.syncMt.value = false
+        val keep = part?.subtitles.orEmpty().filter { it.external }.mapNotNull { server.subtitleUrl(it) }.toSet()
+        eng.addSubtitle(url, select = true, codec = ext, keep = keep + url)
+        refreshTracks()
     }
 
     /** A translated subtitle into the engine, selected; nothing on the server. */

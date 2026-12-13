@@ -308,13 +308,9 @@ class SubPilot(private val server: MediaServer, private val store: LocalStore, p
      * times as a different release or as English downloaded ([english]), or the audio referee. Nothing
      * confirms: the first whose name is a sure fit, unchecked.
      */
-    private suspend fun human(m: Item, p: MediaVersion, lang: String, ref: Ref?, english: List<Pair<String, String>>, step: Step): Outcome.Human? {
-        val all = attempt { server.searchSubtitles(m, lang) }.orEmpty()
-        val other = SubMatch.others(m, all)
-        val fits = all.filter { it !in other }.associateWith { SubMatch.fit(m, it) }
-        // Sure names first; others only where something can check them
-        val rs = (fits.keys.filter { it.perfectMatch } + fits.filterValues { it == SubMatch.Fit.Yes }.keys + fits.keys)
-            .distinct().take(RefPick.MAX_TRIES)
+    private suspend fun human(m: Item, p: MediaVersion, lang: String, ref: Ref?, english: List<Pair<String, String>>, step: Step,
+                              found: Found? = null): Outcome.Human? {
+        val (fits, rs) = found ?: candidates(m, lang)
         if (app.bingepilot.BuildConfig.DEBUG) android.util.Log.d("BingePilot", "human $lang: ${rs.size} to try, reference ${ref != null}, english ${english.size}")
         class Got(val c: SubtitleResult, val t: Track, val text: String, val cues: List<LongRange>)
         val got = mutableListOf<Got>()
@@ -325,7 +321,14 @@ class SubPilot(private val server: MediaServer, private val store: LocalStore, p
             return Outcome.Human(t, g.c.name, g.text, g.cues, offs, checked)
         }
         fun same(a: List<LongRange>, b: List<LongRange>) = RefSync.align(a, b)?.offsets?.let { RefSync.inSync(it, 500) } == true
+        // The preview was downloaded before the English: on the server it was replaced since
+        found?.first?.let { (c, t, text) ->
+            val g = Got(c, t, text, RefSync.cueTimes(text))
+            if (ref != null) { match(g.cues, ref)?.let { return chosen(g, it, true) } }
+            got += g
+        }
         for ((i, c) in rs.withIndex()) {
+            if (got.any { it.c == c }) continue
             // Without a reference a name that is not a sure fit needs something to check it by
             if (ref == null && fits[c] != SubMatch.Fit.Yes && !c.perfectMatch && english.isEmpty() && got.isEmpty()) continue
             step.on(Stage.Human, i.toFloat() / rs.size, i + 1, rs.size)
@@ -340,6 +343,9 @@ class SubPilot(private val server: MediaServer, private val store: LocalStore, p
             got += g
         }
         if (ref != null || got.isEmpty()) return null
+        // A hash match downloaded first (the preview) needs nothing more
+        got.firstOrNull { it.c.perfectMatch }?.let { return chosen(it, null, true) }
+        if (english.isNotEmpty()) got.firstOrNull { g -> english.any { same(g.cues, RefSync.cueTimes(it.second)) } }?.let { return chosen(it, null, true) }
         // The audio referee, over these and the English: a human one it picks is checked; English it picks
         // checks the human ones by alignment
         step.on(Stage.Judge, 0f, 0, 0)
@@ -350,6 +356,40 @@ class SubPilot(private val server: MediaServer, private val store: LocalStore, p
             got.firstNotNullOfOrNull { g -> match(g.cues, r)?.let { g to it } }?.let { (g, offs) -> return chosen(g, offs, true) }
         }
         return got.firstOrNull { fits[it.c] == SubMatch.Fit.Yes }?.let { chosen(it, null, false) }
+    }
+
+    /** Human results in [lang] that are not another show's, and the ones to try (hash matches, sure names, the rest). */
+    class Found(val fits: Map<SubtitleResult, SubMatch.Fit>, val tries: List<SubtitleResult>,
+                val first: Triple<SubtitleResult, Track, String>? = null) {
+        operator fun component1() = fits
+        operator fun component2() = tries
+    }
+
+    private suspend fun candidates(m: Item, lang: String): Found {
+        val all = attempt { server.searchSubtitles(m, lang) }.orEmpty()
+        val other = SubMatch.others(m, all)
+        val fits = all.filter { it !in other }.associateWith { SubMatch.fit(m, it) }
+        // Sure names first; others only where something can check them
+        val rs = (fits.keys.filter { it.perfectMatch } + fits.filterValues { it == SubMatch.Fit.Yes }.keys + fits.keys)
+            .distinct().take(RefPick.MAX_TRIES)
+        return Found(fits, rs)
+    }
+
+    /**
+     * Without a reference the checks take a while (English downloads, the audio referee): the first human
+     * result with a sure name is downloaded at once and shown through [preview] while they run (the user,
+     * 2026-12-14). The chain's outcome then confirms it, shifts it or replaces it.
+     */
+    private suspend fun previewHuman(m: Item, lang: String, step: Step, preview: suspend (Outcome.Human) -> Unit): Found {
+        val f = candidates(m, lang)
+        val c = f.tries.firstOrNull { it.perfectMatch || f.fits[it] == SubMatch.Fit.Yes } ?: return f
+        step.on(Stage.Human, 0f, 1, f.tries.size)
+        val t = attempt { server.downloadSubtitle(m, c) } ?: return f
+        val text = fetch(t) ?: return f
+        val cues = RefSync.cueTimes(text)
+        if (cues.size < 20) return f
+        preview(Outcome.Human(t, c.name, text, cues, null, checked = c.perfectMatch))
+        return Found(f.fits, f.tries, Triple(c, t, text))
     }
 
     /** English [en] in [lang], kept per item. */
@@ -376,6 +416,7 @@ class SubPilot(private val server: MediaServer, private val store: LocalStore, p
     suspend fun run(
         m: Item, p: MediaVersion, lang: String, step: Step, human: Boolean = true, useSaved: Boolean = true,
         force: Boolean = false, mt: Boolean = true, ready: suspend (Outcome) -> Unit = {},
+        preview: (suspend (Outcome.Human) -> Unit)? = null,
     ): Outcome {
         // Any kind: an embedded choice must be put back too
         val orig = p.subtitles.firstOrNull { it.selected }
@@ -391,6 +432,13 @@ class SubPilot(private val server: MediaServer, private val store: LocalStore, p
                 step.on(Stage.Reference, 0f, 0, 0)
                 var ref = reference(p)
                 var en: English? = null
+                // Without one in the file: a human one on screen at once, while the checks run
+                val found = if (ref == null && trySearch && preview != null) previewHuman(m, lang, touching, preview) else null
+                // A hash match is the file's own: nothing more to check
+                found?.first?.takeIf { it.first.perfectMatch }?.let { (c, t, text) ->
+                    keepServer = true; noteHuman(m, lang, true); dropMachine(m, lang)
+                    return@chain Outcome.Human(t, c.name, text, RefSync.cueTimes(text), null, checked = true)
+                }
                 // Without one in the file, checked English is the reference (and the source for translation)
                 if (ref == null && (trySearch || canMt)) {
                     en = english(m, p, null, touching)
@@ -398,7 +446,8 @@ class SubPilot(private val server: MediaServer, private val store: LocalStore, p
                     en?.takeIf { it.checked }?.let { ref = Ref(RefSync.cueTimes(it.srt), false) }
                 }
                 if (trySearch) {
-                    human(m, p, lang, ref, en?.tried.orEmpty(), touching)?.let { h ->
+                    // With checked English as the reference the preview is aligned to it like any other
+                    human(m, p, lang, ref, en?.tried.orEmpty(), touching, found)?.let { h ->
                         keepServer = true; noteHuman(m, lang, true); dropMachine(m, lang)
                         return@chain h
                     }
