@@ -1,0 +1,15 @@
+Binge Pilot, with SubPilot (automatic subtitles: choosing, syncing and translating them)
+Copyright (C) 2026 natilab
+https://github.com/nati-m2/binge-pilot
+
+This program is free software: you can redistribute it and/or modify it under the terms of the GNU General Public
+License, version 3, as published by the Free Software Foundation (see LICENSE). It comes WITHOUT ANY WARRANTY.
+
+Additional term under section 7(b) of that license, for all of Binge Pilot and for SubPilot or any other part of it
+taken alone: whoever conveys this material, or a work based on it, must keep this notice, and must keep this author
+attribution in the Appropriate Legal Notices that the work displays, or in its documentation if it displays none:
+
+    Includes SubPilot, from Binge Pilot by natilab (https://github.com/nati-m2/binge-pilot)
+
+Software by others in Binge Pilot stays under its own licenses; for the Windows app they are listed in
+desktop/installer/licenses/THIRD-PARTY.txt. The translation models are covered in models/README.md.

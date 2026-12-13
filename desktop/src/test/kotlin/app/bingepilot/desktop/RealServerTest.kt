@@ -12,6 +12,7 @@ import app.bingepilot.core.*
 import app.bingepilot.player.PlayerActivity
 import app.bingepilot.ui.Screen
 import app.bingepilot.ui.screens.Boot
+import app.bingepilot.ui.screens.BrowserSignIn
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertTrue
@@ -95,6 +96,25 @@ class RealServerTest {
         look(Screen.Watchlist, "watchlist"); look(Screen.Search, "search"); look(Screen.Profiles(true), "profiles")
         look(Screen.Servers, "servers"); look(Screen.Libraries(false), "libraries"); look(Screen.Settings, "settings")
         assertTrue(failed.joinToString("\n"), failed.isEmpty())
+    }
+
+    /** Signed out, with Plex's own codes: the button opens the page behind the QR code. Nothing is signed in. */
+    @Test fun signIn() = listOf("en", "iw", "ru").forEach { lang ->
+        val out = BingePilotApp(Config(File(dir, "signed-out-$lang"))).also { it.container.prefs.language = lang }
+        val opened = CopyOnWriteArrayList<String>()
+        val real = BrowserSignIn.browse
+        BrowserSignIn.browse = { opened += it }
+        try {
+            runDesktopComposeUiTest(1600, 900) {
+                val main = MainActivity().also { it.launch(out, Intent(out, MainActivity::class.java)); it.applyPrefs() }
+                setContent { main.Content(false, {}, Screen.Login) }
+                repeat(15) { Thread.sleep(200); mainClock.advanceTimeBy(100); waitForIdle() }
+                javax.imageio.ImageIO.write(onAllNodes(isRoot()).onLast().captureToImage().toAwtImage(), "png", File("build/shots/real-login-$lang.png").apply { parentFile.mkdirs() })
+                onNodeWithText(BrowserSignIn.label).performClick(); waitForIdle()
+            }
+        } finally { BrowserSignIn.browse = real }
+        assertTrue("$lang: ${opened.size}", opened.single().startsWith("https://app.plex.tv/auth#?clientID=") && "&code=" in opened.single())
+        java.net.URI(opened.single())
     }
 
     private fun <T> ui(block: () -> T): T { var r: Result<T>? = null; SwingUtilities.invokeAndWait { r = runCatching(block) }; return r!!.getOrThrow() }

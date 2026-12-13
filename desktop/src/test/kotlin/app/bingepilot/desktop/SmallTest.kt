@@ -59,6 +59,19 @@ class SmallTest {
         assertEquals("PC", android.os.Build.header(null))
     }
 
+    @Test fun theVolumeIsKept() {
+        val dir = Files.createTempDirectory("bp-volume").toFile()
+        try {
+            /** Opens the player's surface, turns the wheel and closes it: the volume it opened with, and after. */
+            fun turn(d: Int) = app.bingepilot.desktop.player.VideoSurface(SavedPrefs(Config(dir))).run {
+                val was = volume
+                if (d != 0) changeVolume(d)
+                close(); was to volume
+            }
+            assertEquals(listOf(70 to 55, 55 to 0, 0 to 100, 100 to 100), listOf(-15, -80, 130, 0).map(::turn))
+        } finally { dir.deleteRecursively() }
+    }
+
     @Test fun settingsAreSwappedIn() {
         val dir = Files.createTempDirectory("bp-config").toFile()
         try {

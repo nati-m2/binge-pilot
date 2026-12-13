@@ -1,4 +1,5 @@
-# Downloads libmpv-2.dll (the desktop player's engine) into desktop\mpv\windows-x64. Pinned by SHA-256.
+# Downloads libmpv-2.dll (the desktop player's engine) into desktop\mpv\windows-x64, and the Vulkan loader it needs on a
+# computer whose graphics driver has none into vulkan\ there (player/Mpv.kt). Pinned by SHA-256.
 # From our own release: the publisher (shinchiro/mpv-winbuild-cmake) deletes old builds. A new one: .github/workflows/libmpv.yml first.
 $ErrorActionPreference = 'Stop'
 $tag  = '20261210'
@@ -18,5 +19,14 @@ try {
     else { & "$env:SystemRoot\System32\tar.exe" -xf $archive -C $tmp libmpv-2.dll }
     if ($LASTEXITCODE -ne 0) { throw "Could not unpack $file" }
     Copy-Item (Join-Path $tmp 'libmpv-2.dll') $out -Force
+    # From LunarG, Vulkan's SDK publisher
+    $vk = Join-Path $tmp 'vulkan.zip'
+    Invoke-WebRequest 'https://sdk.lunarg.com/sdk/download/1.4.363.0/windows/VulkanRT-X64-1.4.363.0-Components.zip' -OutFile $vk -UseBasicParsing
+    if ((Get-FileHash $vk -Algorithm SHA256).Hash -ne 'a25a927aa8b9f0371048f1861cf88ac3b9bc9b1fb332c42d897c8ab32695769a') { throw 'Checksum mismatch: Vulkan' }
+    Expand-Archive $vk (Join-Path $tmp 'vk')
+    $dll = @(Get-ChildItem (Join-Path $tmp 'vk') -Recurse -Filter vulkan-1.dll | Where-Object { $_.FullName -notmatch '\\x86\\' })
+    if ($dll.Count -ne 1) { throw "vulkan-1.dll: $($dll.Count) found" }
+    New-Item -ItemType Directory -Force (Join-Path $out 'vulkan') | Out-Null
+    Copy-Item $dll[0].FullName (Join-Path $out 'vulkan') -Force
     Write-Host "libmpv-2.dll is in $((Resolve-Path $out).Path)"
 } finally { Remove-Item -Recurse -Force $tmp }

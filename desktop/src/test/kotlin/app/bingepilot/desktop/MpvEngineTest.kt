@@ -13,13 +13,11 @@ import java.io.File
 import java.util.concurrent.CopyOnWriteArrayList
 import javax.swing.SwingUtilities
 
-/** The real libmpv with a made-up video, in a small window; skipped where the DLL or Vulkan is missing. */
+/** The real libmpv with a made-up video, in a small window; skipped where the DLL is missing. */
 class MpvEngineTest {
     @Test fun playsSeeksAndEnds() {
         val dir = File("mpv/windows-x64").absoluteFile
         assumeTrue(File(dir, "libmpv-2.dll").isFile)
-        // libmpv doesn't load without it; it comes with the graphics driver, which the CI's machine lacks
-        assumeTrue(File(System.getenv("SystemRoot"), "System32/vulkan-1.dll").isFile)
         System.setProperty("bp.mpvDir", dir.path)
         val events = CopyOnWriteArrayList<MpvEvent>()
         fun waitFor(what: String, test: (MpvEvent) -> Boolean) {

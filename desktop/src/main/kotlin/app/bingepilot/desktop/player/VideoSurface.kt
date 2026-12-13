@@ -1,5 +1,6 @@
 package app.bingepilot.desktop.player
 
+import android.content.SharedPreferences
 import com.sun.jna.Native
 import java.awt.Canvas
 import java.awt.Graphics
@@ -9,7 +10,7 @@ import javax.swing.SwingUtilities
  * The native window mpv draws into, and its one mpv for as long as the player is open: each item gets a new
  * [MpvPlayback] on top of it. Work asked for before the window exists waits for it.
  */
-class VideoSurface : AutoCloseable {
+class VideoSurface(private val prefs: SharedPreferences) : AutoCloseable {
     private var mpv: MpvEngine? = null
     private var failed: String? = null
     private var closed = false
@@ -41,10 +42,16 @@ class VideoSurface : AutoCloseable {
     fun use(work: (MpvEngine) -> Unit) { if (!closed) mpv?.let(work) ?: run { waiting += work } }
     val stats: Map<String, String> get() = mpv?.stats.orEmpty()
 
-    /** Percent; the same for every item of this run. */
+    /** Percent, as it was left last time; not full the first time. Saved on closing, not at every step of the wheel. */
+    private val saved = prefs.getInt(VOLUME, 70).coerceIn(0, 100)
+    internal var volume = saved; private set
     fun changeVolume(d: Int): Int { volume = (volume + d).coerceIn(0, 100); use { it.volume(volume) }; return volume }
 
-    override fun close() { closed = true; waiting.clear(); mpv?.release(); mpv = null }
+    override fun close() { 
+        if (closed) return
+        closed = true; waiting.clear(); mpv?.release(); mpv = null
+        if (volume != saved) prefs.edit().putInt(VOLUME, volume).apply()
+    }
 
-    private companion object { var volume = 100 }
+    private companion object { const val VOLUME = "pcVolume" }
 }

@@ -107,6 +107,18 @@ class BrowseTest {
         assertEquals(Screen.Home, nav.current)
     }
 
+    @Test fun anUpdateIsOffered() = screen(Screen.Home) { _, _, pilot ->
+        see("Continue watching"); waitForFocus()
+        try {
+            runOnIdle { app.bingepilot.ui.Updates.offer = app.bingepilot.data.Updater.Release("9.0.0", 9_000_000, "http://127.0.0.1:1/none", 1, "00") }
+            see("Version 9.0.0"); shot("update")
+            click("Update"); see("The update failed")
+            click("Later")
+            waitUntil(timeoutMillis = 5000) { onAllNodesWithText("Version 9.0.0", substring = true).fetchSemanticsNodes().isEmpty() }
+            assertEquals(9_000_000, pilot.container.prefs.updateSkipped)
+        } finally { app.bingepilot.ui.Updates.offer = null }
+    }
+
     @Test fun arrowsMoveAndEnterOpens() = screen(Screen.Home) { _, nav, _ ->
         see("Continue watching"); waitForFocus(); mainClock.advanceTimeBy(500); waitForIdle()
         press(Key.DirectionRight); press(Key.Enter)

@@ -4,6 +4,7 @@ import app.bingepilot.core.StreamSource
 import app.bingepilot.core.TrackInfo
 import com.sun.jna.Library
 import com.sun.jna.Native
+import com.sun.jna.NativeLibrary
 import com.sun.jna.Pointer
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -35,11 +36,18 @@ internal interface LibMpv : Library {
             val dirs = listOfNotNull(System.getProperty("bp.mpvDir"), System.getProperty("compose.application.resources.dir"))
             val names = listOf("libmpv-2.dll", "mpv-2.dll")
             val file = dirs.flatMap { d -> names.map { File(d, it) } }.firstOrNull { it.isFile }?.absolutePath
+            vulkan(dirs)
             val opts = mapOf(Library.OPTION_STRING_ENCODING to "UTF-8")
             if (file != null) Native.load(file, LibMpv::class.java, opts)
             else runCatching { Native.load("libmpv-2", LibMpv::class.java, opts) }
                 .recoverCatching { Native.load("mpv-2", LibMpv::class.java, opts) }
                 .getOrElse { throw IllegalStateException("libmpv-2.dll is missing. Run scripts\\get-mpv.ps1", it) }
+        }
+
+        /** libmpv doesn't load without vulkan-1.dll, though it can draw without Vulkan. The graphics driver brings it; where it didn't, ours (vulkan/). */
+        private fun vulkan(dirs: List<String>) {
+            if (runCatching { NativeLibrary.getInstance("vulkan-1") }.isSuccess) return
+            dirs.map { File(it, "vulkan/vulkan-1.dll") }.firstOrNull { it.isFile }?.let { System.load(it.absolutePath) }
         }
     }
 }

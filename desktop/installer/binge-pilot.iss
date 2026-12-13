@@ -47,6 +47,16 @@ Name: "de"; MessagesFile: "compiler:Languages\German.isl"
 Name: "pt"; MessagesFile: "compiler:Languages\BrazilianPortuguese.isl"
 Name: "ru"; MessagesFile: "compiler:Languages\Russian.isl"
 
+[CustomMessages]
+en.OpenSource=Includes mpv (GPL 3) and other open-source software. After the installation, the licenses are in the app's "licenses" folder.
+he.OpenSource=כולל את mpv (ברישיון GPL 3) ותוכנות קוד פתוח נוספות. אחרי ההתקנה, הרישיונות נמצאים בתיקייה "licenses" של האפליקציה.
+ar.OpenSource=يتضمن mpv (برخصة GPL 3) وبرامج أخرى مفتوحة المصدر. بعد التثبيت تجد التراخيص في مجلد "licenses" الخاص بالتطبيق.
+es.OpenSource=Incluye mpv (GPL 3) y otro software de código abierto. Tras la instalación, las licencias están en la carpeta "licenses" de la aplicación.
+fr.OpenSource=Comprend mpv (GPL 3) et d'autres logiciels libres. Après l'installation, les licences se trouvent dans le dossier « licenses » de l'application.
+de.OpenSource=Enthält mpv (GPL 3) und weitere Open-Source-Software. Nach der Installation liegen die Lizenzen im Ordner "licenses" der App.
+pt.OpenSource=Inclui o mpv (GPL 3) e outros softwares de código aberto. Após a instalação, as licenças ficam na pasta "licenses" do aplicativo.
+ru.OpenSource=Включает mpv (GPL 3) и другое ПО с открытым кодом. После установки лицензии находятся в папке «licenses» приложения.
+
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"
 
@@ -57,6 +67,8 @@ Type: filesandordirs; Name: "{app}\runtime"
 
 [Files]
 Source: "{#AppDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "licenses\*"; DestDir: "{app}\licenses"; Flags: ignoreversion
+Source: "..\..\NOTICE"; DestDir: "{app}\licenses"; DestName: "Binge Pilot.txt"; Flags: ignoreversion
 
 [Icons]
 Name: "{autoprograms}\{#Name}"; Filename: "{app}\{#Name}.exe"
@@ -64,5 +76,18 @@ Name: "{autodesktop}\{#Name}"; Filename: "{app}\{#Name}.exe"; Tasks: desktopicon
 
 [Run]
 Filename: "{app}\{#Name}.exe"; Description: "{cm:LaunchProgram,{#Name}}"; Flags: nowait postinstall skipifsilent
+; An update from inside the app (data/Updater.kt) runs silently and asks for the app to open again
+Filename: "{app}\{#Name}.exe"; Flags: nowait; Check: Relaunch
 
 ; Settings and the sign-in (%APPDATA%\BingePilot) stay after an uninstall, for the next install.
+
+[Code]
+function Relaunch: Boolean;
+begin
+  Result := ExpandConstant('{param:RELAUNCH|0}') = '1';
+end;
+
+procedure InitializeWizard;
+begin
+  WizardForm.WelcomeLabel2.Caption := WizardForm.WelcomeLabel2.Caption + #13#10#13#10 + CustomMessage('OpenSource');
+end;

@@ -35,7 +35,8 @@ fun lines(pattern: String, count: Int, to: String): (String) -> String = { s ->
 val rewrites: Map<String, List<(String) -> String>> = mapOf(
     "AppContainer.kt" to listOf(once("version = BuildConfig.VERSION_NAME,", "version = BuildConfig.VERSION_NAME, platform = \"Windows\",")),
     "PlaybackEngine.kt" to listOf(once("= Media3Engine(", "= app.bingepilot.desktop.player.MpvPlayback(")),
-    "SettingsScreen.kt" to listOf(once("            item { UpdateCheckRow() }\n", "")),
+    // A button that opens the QR code's page here
+    "LoginScreen.kt" to listOf(once("                Text(stringResource(R.string.login_step1)", "                qr?.let { BrowserSignIn.Button(it) }\n                Text(stringResource(R.string.login_step1)")),
     "PlayerActivity.kt" to listOf(
         once("private fun seekTo(", "internal fun seekTo("), once("private fun showOverlay(", "internal fun showOverlay("),
         once("private fun stepSubLang(", "internal fun stepSubLang("),

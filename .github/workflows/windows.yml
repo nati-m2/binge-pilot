@@ -45,7 +45,7 @@ jobs:
       # PlayerTest opens real windows and plays on the screen: run it on a computer (gradlew -Pdesktop :desktop:test)
       - name: Tests
         shell: pwsh
-        run: ./gradlew.bat --no-daemon -Pdesktop :core:test :plex:test :desktop:test --tests '*BrowseTest*' --tests '*SmallTest*' --tests '*MpvEngineTest*' --console=plain
+        run: ./gradlew.bat --no-daemon -Pdesktop :core:test :plex:test :desktop:test --tests '*BrowseTest*' --tests '*SmallTest*' --tests '*UpdaterTest*' --tests '*MpvEngineTest*' --console=plain
 
       # On the run's page, so a failure can be read without the log
       - name: What failed
@@ -83,18 +83,23 @@ jobs:
         shell: pwsh
         run: scripts/make-installer.ps1 -Version '${{ steps.v.outputs.version }}' -Iscc "$env:RUNNER_TEMP\inno\ISCC.exe"
 
-      # Install, update over it, uninstall
+      # Install, update over it as the app itself does (silent, and the app opens again), uninstall
       - name: Try the wizard
         if: ${{ !cancelled() }}
         shell: pwsh
         run: |
           $setup = (Get-Item dist\BingePilot-Setup-*.exe).FullName
           $dir = "$env:RUNNER_TEMP\bp"
-          foreach ($i in 1..2) {
-              $p = Start-Process $setup -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/DIR=$dir" -Wait -PassThru
-              if ($p.ExitCode) { throw "Install $i`: exit $($p.ExitCode)" }
-          }
-          foreach ($f in 'Binge Pilot.exe', 'app\resources\libmpv-2.dll', 'runtime\bin\java.dll') { if (-not (Test-Path "$dir\$f")) { throw "Missing: $f" } }
+          $p = Start-Process $setup -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/DIR=$dir" -PassThru
+          $p.WaitForExit(); if ($p.ExitCode) { throw "Install: exit $($p.ExitCode)" }
+          if (Get-Process 'Binge Pilot' -ErrorAction SilentlyContinue) { throw 'A silent install opened the app' }
+          $p = Start-Process $setup -ArgumentList '/SILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/RELAUNCH=1' -PassThru
+          $p.WaitForExit(); if ($p.ExitCode) { throw "Update: exit $($p.ExitCode)" }
+          Start-Sleep 5
+          $app = Get-Process 'Binge Pilot' -ErrorAction SilentlyContinue
+          if (-not $app) { throw 'The update did not open the app again' }
+          $app | Stop-Process -Force; Start-Sleep 2
+          foreach ($f in 'Binge Pilot.exe', 'app\resources\libmpv-2.dll', 'app\resources\vulkan\vulkan-1.dll', 'runtime\bin\java.dll', 'licenses\GPL-3.0.txt') { if (-not (Test-Path "$dir\$f")) { throw "Missing: $f" } }
           Start-Process "$dir\unins000.exe" -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART' -Wait
           foreach ($n in 1..20) { if (-not (Test-Path "$dir\Binge Pilot.exe")) { break }; Start-Sleep 1 }
           if (Test-Path "$dir\Binge Pilot.exe") { throw 'The uninstall left the app' }

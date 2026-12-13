@@ -48,6 +48,7 @@ import app.bingepilot.ui.LocalServer
 import app.bingepilot.ui.Nav
 import app.bingepilot.ui.Pal
 import app.bingepilot.ui.Screen
+import app.bingepilot.ui.UpdateHost
 import app.bingepilot.ui.screens.*
 
 /** Every screen but the player, as the TV app's MainActivity shows them. */
@@ -115,6 +116,7 @@ private fun AppNav(nav: Nav) {
             is Screen.Libraries -> LibrariesScreen(s.firstRun)
             is Screen.Person -> PersonScreen(s)
         }
+        if (nav.current != Screen.Login) UpdateHost()
     }
 }
 

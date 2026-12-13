@@ -127,3 +127,9 @@ Tests (no Android needed):
 ```bat
 gradlew -PplexOnly :core:test :plex:test
 ```
+
+## License
+
+Copyright (C) 2026 natilab. Binge Pilot and SubPilot are free software under the [GNU GPL, version 3](LICENSE): you may use, change and share them, and a version you give to others must come with its source under the same license. It must also keep the credit described in [NOTICE](NOTICE):
+
+> Includes SubPilot, from Binge Pilot by natilab (https://github.com/nati-m2/binge-pilot)

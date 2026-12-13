@@ -8,7 +8,7 @@ if (-not $Iscc) {
         Where-Object { Test-Path $_ } | Select-Object -First 1
 }
 if (-not $Iscc) { throw 'Inno Setup 7 is missing: https://jrsoftware.org/isdl.php' }
-if (-not (Test-Path "$root\desktop\mpv\windows-x64\libmpv-2.dll")) { throw 'libmpv-2.dll is missing: run scripts\get-mpv.ps1' }
+foreach ($f in 'libmpv-2.dll', 'vulkan\vulkan-1.dll') { if (-not (Test-Path "$root\desktop\mpv\windows-x64\$f")) { throw "$f is missing: run scripts\get-mpv.ps1" } }
 & "$root\gradlew.bat" -p $root -Pdesktop "-PversionName=$Version" :desktop:createDistributable
 if ($LASTEXITCODE) { throw 'The app was not packaged' }
 & $Iscc "/DAppVersion=$Version" "/DAppDir=$root\desktop\build\compose\binaries\main\app\Binge Pilot" "/DOutputDir=$root\dist" "$root\desktop\installer\binge-pilot.iss"
