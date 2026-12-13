@@ -32,7 +32,13 @@ How a subtitle is chosen, what is shown, what is kept, and how the engine (refer
 ### Plex rules the code relies on
 - **One download per item.** A new download replaces the previous one, which is deleted (404).
 - A download is kept only while it is **the selected one**. Selecting another subtitle, or off, deletes it.
-- So every SubPilot or sync try overwrites the user's download, and it must be put back at the end (section 7).
+- So every SubPilot or sync try overwrites the user's download.
+- **The server holds what is on screen (the user, 2026-12-14).** After a run, the server has the subtitle being watched, so it is there next time (also in other Plex apps); "Reset this episode's subtitles" undoes it (section 11). In practice:
+  - A human subtitle SubPilot chose stays.
+  - A translation on screen: no download on the server (the translation and its English are kept on the device).
+  - Nothing better found, or stopped: the user's subtitle again, since it is still on screen. **Except a wrong one** (another title, or it did not fit the file's subtitle): it is not downloaded again, and the screen goes off. No download is spent to bring a mistake back.
+  - Sync by English uses English kept on the device first, so the user's subtitle is not replaced at all.
+  - A subtitle chosen in the player is saved on the server, even when Plex then deletes a download.
 
 ### What is kept on the device (`LocalStore`, `files/store`)
 Survives updates, removed with the app. One size cap for all of it (a setting); past it, the least recently used files go first.
@@ -265,14 +271,15 @@ Only when the setting is on, the server can search, and once per item (`autoSubT
    - No English at all: `NoEnglish`. Looked for already in step 5 and none: not searched again.
 9. **Translation** (section 10). Kept in `mt`, returned as `Machine`.
 10. **`ready(outcome)` is called before the server is put back**, so a translation shows at once instead of waiting for server calls.
-11. **Putting the server back** (`restore`, in `finally`, not cancellable). Only if a download happened (`touched`) and no human subtitle was chosen (`keepServer`).
+11. **Putting the server back** (`restore`, in `finally`, not cancellable): the server holds what is on screen (section 1). Only if a download happened (`touched`) or the user's download is `wrong`, and no human subtitle was chosen (`keepServer`).
+    - **`wrong`** (from the player, `runPilot`): the download the server holds is another title's (`otherTitle`), or it did not fit the file's subtitle (the SubPilot button on an unchecked file, section 11). It is not put back (`orig` is null): leftover downloads are removed and nothing is saved, and the player turns it off if it is still on screen.
     - `orig` (what was selected) is a download: download the result with the same `sourceKey` again. **Except when the outcome is a translation** (`redownload = false`): that download is usually the English, already kept, so the server stays with no selection. **[2026-12-11]**
     - Otherwise: delete any download left and select `orig` again.
     - Nothing was selected: do not save "off", which would override the server's default.
     - The English sync uses the same (`restoreSub`).
 
 **Shown in the player (`runPilot` → `applyOutcome`):**
-- **Preview** (`showPreview`): a local copy in `cache/preview` (the next tries replace it on the server), selected; the ring keeps running. Not over a translation being upgraded (`upgrade`): that stays until something better is sure. **When the run ends with no human subtitle on screen** (none found, an error, or stopped) and the preview is still the selected one, it goes (`withdrawPreview`): the server's selection again (it was put back), or off.
+- **Preview** (`showPreview`): a local copy in `cache/preview` (the next tries replace it on the server), selected; the ring keeps running. Not over a translation being upgraded (`upgrade`): that stays until something better is sure. **When the run ends with no human subtitle on screen** (none found, an error, or stopped) and the preview is still the selected one, it goes (`showServerChoice`): the server's selection again (it was put back), or off. The same for a `wrong` download still on screen.
 - **Human:** the server's file is added and selected (it replaces the preview); offsets applied as sections. Checked: green ✓, counts as checked (SubPilot button "fine"). Unchecked: yellow ring with "!", and with Smart sync it is synced by English.
 - **Machine:** `showMachine` writes to `cache/mt`, adds and selects it. Unchecked: yellow ring with "!", no text.
 - **NoHuman:** nothing when quiet, else a message. **NoEnglish** or an error: a failure message.
@@ -297,7 +304,7 @@ Only when the setting is on, the server can search, and once per item (`autoSubT
   - Smart sync on: `smartSync`. **[decided]**
 - **`smartSync`:** a text subtitle in the file: `autoSync(check = true)`. Otherwise, on a server with search: `syncToEnglish(auto = true)`.
   - **Check mode** (also after a download): an `inSync` subtitle does not move.
-  - Sync by English: `enref` in the check, an English image subtitle as referee, and the server put back at the end.
+  - Sync by English: **first the episode's checked English kept on the device** (`entext`, `SubPilot.keptEnglishTimes`; the user, 2026-12-14): no download, so the user's subtitle is not replaced on the server. Then `enref` in the check, then downloads, with an English image subtitle as referee, and the server put back at the end.
 - **How the result reaches the screen:**
   - **Sections** (`setSubtitleSections`): the app draws a side file itself (`manualId`, `renderManual`) at the position minus the section's shift, plus the manual tuning. Checked every 50ms.
   - Engine without sections: a **shifted copy** (`RefSync.shift`).
@@ -418,7 +425,7 @@ Only when the setting is on, the server can search, and once per item (`autoSubT
 
 ### Options window (↑, or the audio button; `buildTracksPanel`)
 - **Audio:** tracks, and below them the route (Passthrough/PCM).
-- **Choosing a subtitle (`selectSub`):** stops sync and clears sections. Saved on the server only if it matches its track, **and not when the server has a download selected** (Plex would delete it).
+- **Choosing a subtitle (`selectSub`):** stops sync and clears sections. Saved on the server when it matches its track, **even when the server has a download selected** and Plex deletes it (the user, 2026-12-14: the server holds what is watched; until then the download stayed remembered). A translation is not on the server, so choosing it changes nothing there. The item is read again afterwards, so a deleted download leaves the lists.
 - **Subtitle delay:** OK opens the bar.
 - **Reset this episode's subtitles** (`resetEpisode`, 2026-12-13, the user: a download replaces what the server had, and nothing else undoes it): what is kept on the device (`forget`: translations, English, sync choice, delay), **and every download on the server** (external and temporary; files next to the video and tracks inside it stay). A removed download on screen goes off, without saving "off" on the server. A translation shown stays until exit.
 - **Reset all subtitle data** (`forgetAll`):
@@ -436,9 +443,9 @@ Only when the setting is on, the server can search, and once per item (`autoSubT
 3. A file added with `select` is the one shown, even against an embedded subtitle flagged default.
 4. Another show's or episode's download does not count as "a subtitle in the language".
 5. Never two chains at once on one item.
-6. After tries, the user's server selection comes back, unless a human subtitle was chosen, or the outcome is a translation and the selection was a download.
+6. After tries, the user's server selection comes back, unless a human subtitle was chosen, the outcome is a translation and the selection was a download, or the selection was a wrong download.
 7. Never save "off" on the server when nothing was selected.
-8. An engine choice is not saved on the server when the server has a download selected.
+8. The server holds what is on screen after a run, and a choice in the player is saved there (even over a download). A wrong download (another title, or not fitting the file) is never downloaded again.
 9. Sync changes nothing on the server, and a subtitle already in time does not move in an automatic check.
 10. Machine translation is not synced by Smart sync.
 11. Cancelling (leaving the player) is not "not found": `attempt` passes `CancellationException` on.
@@ -493,7 +500,7 @@ Only when the setting is on, the server can search, and once per item (`autoSubT
 ---
 
 **Desktop:** `gradlew -Pdesktop :desktop:test`
-- `SubPilotTest` (no window, no mpv; runs on Linux too): the chain against a made-up server whose downloads replace each other. With a reference: the one that aligns, shifted; none fits: `NoHuman` and the server put back. Without: a hash match ends at once; English with the same times confirms the preview (downloaded again after the English replaced it); nothing confirms: the sure name, unchecked; another human release confirms; confirmed English is the reference; a name that says nothing is not taken unchecked; English is looked for once; the same outcome without a player.
+- `SubPilotTest` (no window, no mpv; runs on Linux too): the chain against a made-up server whose downloads replace each other. With a reference: the one that aligns, shifted; none fits: `NoHuman` and the server put back. Without: a hash match ends at once; English with the same times confirms the preview (downloaded again after the English replaced it); nothing confirms: the sure name, unchecked; another human release confirms; confirmed English is the reference; a name that says nothing is not taken unchecked; English is looked for once; the same outcome without a player; a wrong download is not put back; the user's download comes back when nothing better was found.
 - `PlayerTest` (real mpv, made-up server): a late subtitle is synced without touching the server; SubPilot skips a subtitle that does not fit and takes the one that does; left-to-right marks; a subtitle turned off while it loads stays off; the delay outlives a retry.
 - `JudgeAudioTest` (with `JUDGE_FIXTURE`: `url.txt`, `expect.txt`, `*.srt`): the desktop referee against a real server.
 - `OpusTest`: ONNX Runtime loads; translates two lines if the Hebrew model is installed (nothing is downloaded).

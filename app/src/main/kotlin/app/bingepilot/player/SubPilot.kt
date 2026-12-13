@@ -92,6 +92,10 @@ class SubPilot(private val server: MediaServer, private val store: LocalStore, p
     /** Checked English, already on the film's times. */
     private fun keptEnglish(m: Item): English? = store.read("entext", m.id)?.let { English(it.substringBefore('\n'), it.substringAfter('\n')) }
 
+    /** The name and line times of [m]'s checked English, to sync by with no download (null: none kept). */
+    fun keptEnglishTimes(m: Item): Pair<String, List<LongRange>>? =
+        keptEnglish(m)?.let { it.name to RefSync.cueTimes(it.srt) }?.takeIf { it.second.size >= 20 }
+
     /** Keeps [text] as [m]'s checked English, shifted by [offs] when it is off; the show's family follows it. */
     private fun keepEnglish(m: Item, name: String, text: String, offs: LongArray?): English {
         val srt = if (offs != null && !RefSync.inSync(offs)) RefSync.shift(text, RefSync.cueTimes(text), offs) else text
@@ -244,31 +248,34 @@ class SubPilot(private val server: MediaServer, private val store: LocalStore, p
      * [force]: search for a human subtitle even where the show's record says to skip (the SubPilot button).
      * [mt] false: no translation, new or kept (translation is off for the library, show or season).
      * [preview] (a player): without a reference in the file, a human subtitle to show while it is checked.
+     * [wrong]: the download the server holds is wrong (another title, or it does not fit the file): it is
+     * not put back, whatever the outcome (the user, 2026-12-14: no download spent to bring a mistake back).
      */
     suspend fun run(
         m: Item, p: MediaVersion, lang: String, step: Step, human: Boolean = true, useSaved: Boolean = true,
         force: Boolean = false, mt: Boolean = true, ready: suspend (Outcome) -> Unit = {},
-        preview: (suspend (Outcome.Human) -> Unit)? = null,
+        preview: (suspend (Outcome.Human) -> Unit)? = null, wrong: Boolean = false,
     ): Outcome {
-        val run = Run(m, p, lang, step)
+        val run = Run(m, p, lang, step, wrong)
         var out: Outcome? = null
         try {
             out = run.chain(human, useSaved, force, mt, preview)
             ready(out)
             return out
         } finally {
-            if (!run.keepServer && run.touched) withContext(NonCancellable) {
+            // The server holds what is on screen: a human one chosen stays; else the user's again, unless it was
+            // wrong (then none); with a translation on screen, no download (the English it came from is kept here)
+            if (!run.keepServer && (run.touched || wrong)) withContext(NonCancellable) {
                 step.on(Stage.Restore, 1f, 0, 0)
-                // A translation is what shows: a download the user had (the English it may come from) is not put back
                 restore(m, run.orig, redownload = out !is Outcome.Machine)
             }
         }
     }
 
     /** One run of the chain on one item: what it downloaded, and what the server holds now. */
-    private inner class Run(val m: Item, val p: MediaVersion, val lang: String, val step: Step) {
-        /** The user's selection before (any kind: an embedded choice must be put back too). */
-        val orig: Track? = p.subtitles.firstOrNull { it.selected }
+    private inner class Run(val m: Item, val p: MediaVersion, val lang: String, val step: Step, wrong: Boolean) {
+        /** The user's selection before, to put back (any kind: an embedded choice too); not a wrong download. */
+        val orig: Track? = p.subtitles.firstOrNull { it.selected }?.takeUnless { wrong && it.temporary }
         /** A download happened: the server must be put back, unless [keepServer]. */
         var touched = false
         /** A human subtitle was chosen: it stays selected on the server. */

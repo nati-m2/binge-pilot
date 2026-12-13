@@ -52,6 +52,11 @@ class SubPilotTest {
             online += SubtitleResult(id, name, lang, sourceKey = id, perfectMatch = hash) to times
         }
 
+        /** The user's download before the run, selected. */
+        fun holds(id: String, lang: String) {
+            download = Track(id, TrackType.Subtitle, "srt", lang, lang, selected = true, external = true, temporary = true, sourceKey = id)
+        }
+
         private val ref = Track("in", TrackType.Subtitle, "srt", "English", "eng", streamIndex = 2)
         private val audio = Track("a", TrackType.Audio, "aac", "Japanese", "jpn", selected = true, streamIndex = 1)
         fun item() = Item("e3", ItemType.Episode, "The Third", showTitle = show, showId = "sh", parentIndex = 1, index = 3,
@@ -97,12 +102,12 @@ class SubPilotTest {
         MachineTranslator(OpusMt(File(dir, "opus"), OkHttpClient())))
 
     /** One run into Hebrew, without translation unless [mt]; the previews it showed. */
-    private fun run(s: Server, mt: Boolean = false, preview: Boolean = true): Pair<Outcome, List<String>> {
+    private fun run(s: Server, mt: Boolean = false, preview: Boolean = true, wrong: Boolean = false): Pair<Outcome, List<String>> {
         val shown = mutableListOf<String>()
         val m = s.item()
         val out = runBlocking {
             pilot(s).run(m, m.version!!, "he", { _, _, _, _ -> }, mt = mt,
-                preview = if (preview) { h: Outcome.Human -> shown += h.name } else null)
+                preview = if (preview) { h: Outcome.Human -> shown += h.name } else null, wrong = wrong)
         }
         return out to shown
     }
@@ -214,6 +219,27 @@ class SubPilotTest {
         val (out, _) = run(s, mt = true)
         assertEquals(Outcome.NoEnglish, out)
         assertEquals(1, s.calls.count { it == "search en" })
+    }
+
+    @Test fun aWrongDownloadIsNotPutBack() {
+        val s = Server()
+        s.holds("t1", "he") // another show's, found wrong by the player
+        val (out, _) = run(s, wrong = true)
+        assertEquals(Outcome.NoHuman, out)
+        assertNull(s.download)
+        assertFalse(s.calls.any { it.startsWith("download") || it.startsWith("remember") })
+    }
+
+    @Test fun theUsersDownloadComesBackWhenNothingBetter() {
+        val s = Server()
+        s.add("en", "e1", name("WEB.AMZN"), other)
+        s.add("en", "e0", name("WEB.NF"), film)
+        s.holds("e0", "en")
+        val (out, _) = run(s)
+        assertEquals(Outcome.NoHuman, out)
+        // The English tries replaced it; it is on screen, so it is downloaded again to stay
+        assertEquals("e0", s.download?.id)
+        assertEquals("download e0", s.calls.last())
     }
 
     @Test fun withoutAPlayerTheSameOutcome() {

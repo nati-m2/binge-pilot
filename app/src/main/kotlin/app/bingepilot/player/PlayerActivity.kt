@@ -567,11 +567,17 @@ class PlayerActivity : ComponentActivity() {
         ui.subId.value = id
         val p = part ?: return
         if (!server.features.rememberTracks) return
-        // Saving another choice would make the server delete a downloaded subtitle: it stays the remembered one
-        if (p.subtitles.any { it.selected && it.temporary }) return
+        // The server holds what is watched (the user, 2026-12-14), even when that deletes a download on it
+        // (Plex keeps one only while selected); a translation is not on the server, so nothing changes for it
         val s = if (id == PlaybackEngine.NONE) null
             else subPairs().firstOrNull { it.second.id == id }?.first ?: return
-        lifecycleScope.launch { attempt { server.rememberSubtitle(p, s) } }
+        if (s?.selected == true) return
+        val m = item ?: return
+        lifecycleScope.launch {
+            attempt { server.rememberSubtitle(p, s) }
+            // A download it deleted is gone from the lists too
+            attempt { server.item(m.id) }?.let { fresh -> if (item?.id == m.id) { item = fresh; part = fresh.version } }
+        }
     }
 
     /** Moves the shown delay (auto sync's offset here plus the manual part) by [deltaMs], within ±3 min. */
@@ -778,7 +784,7 @@ class PlayerActivity : ComponentActivity() {
             PilotState.Machine -> runPilot(lang, human = true, quiet = false, force = true, upgrade = true)
             // Checked against the film; one that does not fit the file's own subtitle is replaced
             is PilotState.Unchecked -> smartSync(st.url) { ok ->
-                if (!ok && syncRefs().isNotEmpty()) window.decorView.post { runPilot(lang, human = true, quiet = false, force = true) }
+                if (!ok && syncRefs().isNotEmpty()) window.decorView.post { runPilot(lang, human = true, quiet = false, force = true, wrong = true) }
             }
             is PilotState.Good -> ui.toast(getString(R.string.pilot_st_good, st.name))
         }
@@ -992,10 +998,12 @@ class PlayerActivity : ComponentActivity() {
                         if (toFile != null && toEn != null) RefSync.compose(cues, toEn.offsets, times, toFile.offsets) else null
                     }
                 } }
+                syncStep(0.25f)
+                // The episode's checked English, kept here: no download, so the user's subtitle stays on the server
+                pilot.keptEnglishTimes(m)?.let { c -> match(c.second)?.let { offs = it; chosen = c } }
                 // The saved choice only for the check after a download (no downloads there); "Automatic" in
                 // the menu chooses again: a hand pick saved earlier was wrong once (10834, 2026-12-10)
-                syncStep(0.25f)
-                if (check || auto) loadEnRef(m.id)?.let { c ->
+                if (offs == null && (check || auto)) loadEnRef(m.id)?.let { c ->
                     offs = match(c.second)
                     syncStep(0.8f)
                     if (offs != null) chosen = c
@@ -1329,10 +1337,15 @@ class PlayerActivity : ComponentActivity() {
     /**
      * The autopilot on the playing item in [lang]; [human] false: translation only (the menu's choice).
      * [force]: search even where the show's record says to skip. [upgrade]: a translation is on screen and
-     * only a human subtitle should replace it.
+     * only a human subtitle should replace it. [wrong]: the download on the server did not fit the file's
+     * subtitle (another title's is found here).
      */
-    private fun runPilot(lang: String, human: Boolean, quiet: Boolean, force: Boolean = false, upgrade: Boolean = false) {
+    private fun runPilot(lang: String, human: Boolean, quiet: Boolean, force: Boolean = false, upgrade: Boolean = false,
+                         wrong: Boolean = false) {
         val m = item ?: return; val p = part ?: return
+        // A wrong download is not put back on the server, and leaves the screen with no better one
+        val bad = p.subtitles.firstOrNull { it.selected && it.temporary }?.takeIf { wrong || otherTitle(m, it) }
+        val badUrl = bad?.let { server.subtitleUrl(it) }
         if (subBusy) return
         // Automatic runs never interrupt; the user's choice replaces what runs
         if (quiet && (pilotBusy || syncJob?.isActive == true)) return
@@ -1356,6 +1369,7 @@ class PlayerActivity : ComponentActivity() {
                         // Shown while it is checked; the ring stays on until the outcome (the user, 2026-12-14).
                         // Not over a translation being upgraded: it stays until something better is sure
                         preview = if (upgrade) null else { h: SubPilot.Outcome.Human -> if (item?.id == m.id && engine != null) showPreview(h) },
+                        wrong = bad != null,
                         ready = { o ->
                             if (o is SubPilot.Outcome.Machine && !upgrade && item?.id == m.id && engine != null) { showMachine(o, lang); shown = true }
                         })
@@ -1375,7 +1389,9 @@ class PlayerActivity : ComponentActivity() {
                 }
                 applyOutcome(lang, out, quiet)
             } finally {
-                if (previewUrl != null && item?.id == m.id && engine?.selectedSubtitleUrl == previewUrl) withdrawPreview(m)
+                // The run is over: the screen shows what the server holds, not a preview or a wrong download
+                val onScreen = engine?.selectedSubtitleUrl
+                if (item?.id == m.id && onScreen != null && (onScreen == previewUrl || onScreen == badUrl)) showServerChoice(m)
                 previewUrl = null
             }
         }
@@ -1384,8 +1400,8 @@ class PlayerActivity : ComponentActivity() {
     /** The human subtitle shown while the chain checks it (a local copy), until the outcome. */
     private var previewUrl: String? = null
 
-    /** The chain chose no human one after a preview: the server's selection again (it was put back). */
-    private fun withdrawPreview(m: Item) {
+    /** The server's selection on screen (after a run: it was put back, or it has none). */
+    private fun showServerChoice(m: Item) {
         lifecycleScope.launch {
             val fresh = attempt { server.item(m.id) }
             val eng = engine ?: return@launch
