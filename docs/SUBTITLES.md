@@ -490,6 +490,7 @@ Input: item, version, language, `human` (`false` only from the "Machine translat
 
 - **Sync by speech** (2026-12-09, `5078c6c`): syncing against a subtitle in the file or against English is more accurate and cheaper. `Fft.kt` stayed for alignment step 1.
 - **A manual "Sync" button** (2026-12-11): SubPilot and Smart sync sync by themselves; manual correction is the delay.
+- **Downloading straight from the OpenSubtitles API** (2026-12-13): rejected by the user. The app's key gets 5 downloads a day; more needs each user's own OpenSubtitles account. Not worth the risk to the key. The API is used for search only (`SubtitleIndex`); downloads stay through Plex.
 - **Saving a synced subtitle on the server:** researched and rejected. The user prefers no state on the server.
 - **ML Kit** (2026-12-12): opus-mt phrases like a subtitle and is faster; ML Kit's literal sentences often made no sense to a reader without English (the user's words). Removing it also took 11.6MB off the APK and Google's servers out of the translation. `SubText.tidy` (its "ללא שם:") went with it.
 
