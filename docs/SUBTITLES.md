@@ -454,6 +454,7 @@ Input: item, version, language, `human` (`false` only from the "Machine translat
 - `SentencePieceTest`: best split, unknown characters, normalization, the `>>xx<<` line; against Python's ids when `OPUS_FIXTURE` is set (per language: `<work>/build/<lang>/fixture` from `models/build.py`).
 - `TrackMatcherTest`: matching the server's tracks to the engine's.
 - **Every failure found on the TV becomes a test.**
+- **Patterns on Android:** Android's regex engine (ICU) refuses some patterns the JVM accepts; a bare `}` crashed the 0.3.8 player. After adding or changing a `Regex`, run `scripts/android-regex-check.sh` (compiles every pattern in core/app/plex on the Shield).
 
 **On the Shield:**
 - `am start -n app.bingepilot/.MainActivity --es test_play <id> --el test_offset <ms>`. In the log (debug): `text track id=… selected=…`, `… -> manual=side:N`, `side subtitle side:N: <n> lines, drawn here`.

@@ -105,7 +105,7 @@ object MkvCues {
     internal fun assText(payload: String): String {
         var i = 0
         repeat(8) { i = payload.indexOf(',', i).let { k -> if (k < 0) return "" else k + 1 } }
-        return payload.substring(i).replace(Regex("""\{[^}]*}"""), "").replace("\\N", "\n").replace("\\n", "\n")
+        return payload.substring(i).replace(Regex("""\{[^}]*\}"""), "").replace("\\N", "\n").replace("\\n", "\n")
             .replace("\\h", " ").trim()
     }
 

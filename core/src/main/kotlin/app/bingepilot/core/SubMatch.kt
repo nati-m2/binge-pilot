@@ -79,7 +79,7 @@ object SubMatch {
     private fun fileOf(item: Item) = item.versions.firstNotNullOfOrNull { it.file }
 
     private val SEASON_DIR = Regex("""(?i)(season|series|staffel|saison|temporada|stagione)?\s*\d{1,3}|s\d{1,3}|specials?""")
-    private val FOLDER_EXTRA = Regex("""\(\d{4}\)|\[[^\]]*]|\{[^}]*}""")
+    private val FOLDER_EXTRA = Regex("""\(\d{4}\)|\[[^\]]*]|\{[^}]*\}""")
     private val PATH_NUMBERS = Regex("""(?i)\bseason\s*(\d{1,2})\b.*?\b(?:episode|ep)\.?\s*(\d{1,3})\b""")
 
     fun fit(name: String, title: String?, season: Int?, episode: Int?, perfectMatch: Boolean = false): Fit {
