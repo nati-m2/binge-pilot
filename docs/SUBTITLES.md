@@ -1,6 +1,6 @@
 # Subtitles: behavior and engine
 
-Updated: 2026-12-12 (merged with the former engine document, `SUB_ENGINE.md`).
+Updated: 2026-12-14 (chain refactored, section 7). Merged with the former engine document, `SUB_ENGINE.md`, 2026-12-12.
 How a subtitle is chosen, what is shown, what is kept, and how the engine (reference, alignment, English, translation) works inside.
 - **Read before any subtitle change, and update it in the same commit.**
 - **[decided]**: set at the user's request. Do not change without asking.
@@ -84,7 +84,7 @@ In order (`SubPilot.reference`):
 2. **An English image subtitle** (PGS/VobSub, not forced; `Ref.image`): start times only.
    - As a normal reference it does not work: Hebrew line starts met it no better at the right shift than at a wrong one (Sherlock & Daughter).
    - So it serves only as a referee for English (section 4).
-3. **Checked English** (section 7, step 7).
+3. **Checked English** (section 7, steps 5 and 8).
 
 **`MkvCues`:** line times from the Matroska index, without reading the file.
 - mkvmerge writes a cue point per subtitle block, and for text also its duration. Image subtitles have none, so a line is `start..start`.
@@ -230,45 +230,50 @@ Only when the setting is on, the server can search, and once per item (`autoSubT
 
 ## 7. The SubPilot chain (`SubPilot.run`)
 
-Input: item, version, language, `human` (`false` only from the "Machine translation" button), `useSaved`, `force` and `mt`. Also runs without a player (preparation).
+**The goal:** the subtitle whose times fit this file best. A human subtitle in the language always comes before a translation, **and its times are checked too** (the user, 2026-12-13: "human first does not mean its sync is not checked").
 
+**Input:** item, version, language, `human` (`false` only from the "Machine translation" button), `useSaved`, `force`, `mt`, `ready`, and `preview` (only with a player). Also runs without a player (preparation).
+
+**Structure (refactored 2026-12-14):** `run` makes a `Run` for one item. It knows the user's selection before (`orig`), whether a download happened (`touched`), whether a human subtitle was chosen (`keepServer`), and which result the server holds now (`onServer`; the server keeps one download). Every download goes through `Run.download` (returns a `Sub`: result, track, text, line times; under 20 lines is none), and every choice of a human subtitle through `Run.found`, which downloads it again if a later try replaced it. Timing evidence is in one place:
+- **A reference** (section 2): `match` aligns to it, with offsets.
+- **`confirmed(sub, others)`:** a hash match (`perfectMatch`), or the same times (within 500ms) as one of `others` from a different release (`RefPick.release`). Two copies of one release prove nothing. Line times only, so Hebrew can confirm English and English Hebrew.
+- **`judge(subs)`:** the audio referee (section 4) picks one of them, or none. The sound is read once per item (`judgeLevels`, `lastLevels`).
+
+**The steps (`Run.chain`):**
 1. **No human search** (`human = false`, or the show's memory skips; `force` from the SubPilot button searches anyway), and a kept translation exists: return it.
-2. **Reference** (section 2).
-3. **No reference in the file:** checked English (step 7) becomes the reference.
-4. **A human subtitle in the language:** results that are not `Other`. **Always before a translation, but its times are checked too** (the user, 2026-12-13: "human first does not mean its sync is not checked"). Hash matches first, then sure names (`Fit.Yes`), then the rest.
-   - With a reference: up to 3 results; the first that aligns is chosen, with offsets if needed. None aligns: no human one (they do not fit this file).
-   - Without one: up to 3 downloads (a name that is not a sure fit only when something can check it). The first confirmed is chosen, checked:
-     - a hash match (`perfectMatch`);
-     - the same times (within 500ms) as English downloaded in step 7 (`English.tried`), or as a different human release;
-     - the audio referee over the human ones and that English. If it picks English, the human ones are aligned to it (offsets).
-   - Nothing confirms: the first with a sure name, **unchecked** (`Outcome.Human.checked = false`): yellow ring with "!" (no text), and Smart sync tries English afterwards. No sure name: no human one.
-   - The server keeps one download: a choice that is not the last download is downloaded again.
-   - **Preview in the player (the user, 2026-12-14):** without a reference, before the English (step 3) the first result with a hash match or a sure name is downloaded and shown at once (`preview` → `showPreview`, a local copy in `cache/preview`, since the next tries replace it on the server). **The ring keeps running while the checks run**, so it is clear the subtitle is temporary; the outcome then confirms it (green ✓), shifts it, replaces it, or leaves it unchecked (yellow "!"). A hash match ends the chain at once. With checked English as the reference, the preview is aligned to it like any other. Preparing the next episode has no preview (no player).
-   - The sound levels are read once per item (`judgeLevels`, `lastLevels`), so the English and the human check share them.
+2. **Reference** from the file (section 2).
+3. **Human results** in the language (`humanTries`): not `Other`; hash matches first, then sure names (`Fit.Yes`), then the rest; up to 3.
+4. **Preview (no reference, with a player; the user, 2026-12-14):** the first hash match or sure name is downloaded and shown at once (`preview` → `showPreview`), while the checks below run; **the ring keeps running**, so it is clear it is temporary. A hash match ends the chain here (timed to this very file).
+5. **No reference: English** (step 8) is looked for now, **once**. Confirmed English becomes the reference. Unchecked English is not a reference, but its downloads (`English.tried`) take part in the human check.
+6. **A human subtitle (`human`):**
+   - With a reference: the first that aligns, with offsets if needed (the preview first). None aligns: no human one (they do not fit this file).
+   - Without one: the first confirmed (`confirmed` against the English tried and the other human ones): the preview first, then the next results. A name that is not a sure fit is downloaded only when something can check it.
+   - Nothing confirmed: the audio referee over the human ones and the English. A human one it picks is checked; English it picks becomes the reference, and the human ones are aligned to it.
+   - Still nothing: the first with a sure name, **unchecked** (`Outcome.Human.checked = false`). No sure name: no human one.
    - A human subtitle found **stays selected on the server**, resets the show's counter and deletes a kept translation.
-5. **Memory per show and language (`showsubs`):** after 2 episodes in a row with no human subtitle, the search is skipped; every 4th episode looks again. **[decided]**
-6. No translation for the language, or `mt = false`: `NoHuman`.
-7. **English to translate from (`english`)**, in order:
+7. **Memory per show and language (`showsubs`):** after 2 episodes in a row with no human subtitle, the search is skipped; every 4th episode looks again. **[decided]** No translation for the language, or `mt = false`: `NoHuman`.
+8. **English to translate from (`english`)**, in order:
    - The kept `entext`.
    - **English text inside the file** (`embeddedEnglish`: MKV, srt/ass/ssa, not forced, not signs-only, SDH last), read with `subtitleText`: at least 20 lines. In sync by nature (the best-timed English there is), so kept as checked; it comes before a file next to the video (user, 2026-12-13). Needs no download: OpenSubtitles through Plex has a daily download limit, and once it is spent every download fails (2026-12-13: search still answered, downloads refused everywhere; before this, such an episode ended in `NoEnglish`).
    - An English file next to the video: at least 20 lines, and fits the reference when there is one.
    - English search results by `RefPick.rank`, without `Other`, with `enref` first. Up to 3 downloads. Accepted:
      - With a reference: the first that aligns.
-     - Without: a hash match, or two different releases with the same times (within 500ms).
+     - Without: `confirmed` (a hash match, or two different releases with the same times; the higher ranked is kept).
+     - When in doubt (two releases or more, our score of the first under `SubScore.SURE`): the audio referee.
    - Nothing confirms: the best ranked, **unchecked**. The translation shows a yellow ring with "!" (no text, the user 2026-12-13). **[decided]**
-     - Not kept, not used to check human subtitles, and Smart sync does not touch a translation from it.
-     - Checked again next time.
-   - No English at all: `NoEnglish`.
-8. **Translation** (section 10). Kept in `mt`, returned as `Machine`.
-9. **`ready(outcome)` is called before the server is put back**, so a translation shows at once instead of waiting for server calls.
-10. **Putting the server back** (`restore`, in `finally`, not cancellable). Only if a download happened (`touched`) and no human subtitle was chosen.
+     - Not kept, and Smart sync does not touch a translation from it. Checked again next time.
+   - No English at all: `NoEnglish`. Looked for already in step 5 and none: not searched again.
+9. **Translation** (section 10). Kept in `mt`, returned as `Machine`.
+10. **`ready(outcome)` is called before the server is put back**, so a translation shows at once instead of waiting for server calls.
+11. **Putting the server back** (`restore`, in `finally`, not cancellable). Only if a download happened (`touched`) and no human subtitle was chosen (`keepServer`).
     - `orig` (what was selected) is a download: download the result with the same `sourceKey` again. **Except when the outcome is a translation** (`redownload = false`): that download is usually the English, already kept, so the server stays with no selection. **[2026-12-11]**
     - Otherwise: delete any download left and select `orig` again.
     - Nothing was selected: do not save "off", which would override the server's default.
     - The English sync uses the same (`restoreSub`).
 
 **Shown in the player (`runPilot` → `applyOutcome`):**
-- **Human:** the server's file is added and selected; offsets applied as sections. Checked: counts as checked (SubPilot button "fine"). Unchecked: yellow ring with "!", and with Smart sync it is synced by English.
+- **Preview** (`showPreview`): a local copy in `cache/preview` (the next tries replace it on the server), selected; the ring keeps running. Not over a translation being upgraded (`upgrade`): that stays until something better is sure. **When the run ends with no human subtitle on screen** (none found, an error, or stopped) and the preview is still the selected one, it goes (`withdrawPreview`): the server's selection again (it was put back), or off.
+- **Human:** the server's file is added and selected (it replaces the preview); offsets applied as sections. Checked: green ✓, counts as checked (SubPilot button "fine"). Unchecked: yellow ring with "!", and with Smart sync it is synced by English.
 - **Machine:** `showMachine` writes to `cache/mt`, adds and selects it. Unchecked: yellow ring with "!", no text.
 - **NoHuman:** nothing when quiet, else a message. **NoEnglish** or an error: a failure message.
 
@@ -302,7 +307,7 @@ Input: item, version, language, `human` (`false` only from the "Machine translat
   - Accent color: working.
   - Green with ✓: succeeded.
   - Violet (`#B388FF`): machine translation, while working and when done. Was blue until 2026-12-12; blue looked too much like the accent's "working".
-  - Yellow with "!": translated from unchecked English.
+  - Yellow with "!": unchecked (a human subtitle nothing confirmed, or a translation from unchecked English). No text.
   - Red: nothing found.
 
 ---
@@ -444,6 +449,7 @@ Input: item, version, language, `human` (`false` only from the "Machine translat
 16. Signs-only is never chosen by itself and never deletes a kept translation.
 17. Translation never changes times or loses text: every English cue gets text (`assemble`). The credit is the only line added, and only in `SubPilot.translate`.
 18. opus runs only for a language whose four files are all there (`OpusMt.ready`); a part download (`.part`) or a file whose checksum does not match `OpusModels` is not a model.
+19. A preview is temporary: while it shows, the ring runs; a run that ends with no human subtitle takes it off the screen.
 
 ---
 
@@ -487,6 +493,7 @@ Input: item, version, language, `human` (`false` only from the "Machine translat
 ---
 
 **Desktop:** `gradlew -Pdesktop :desktop:test`
+- `SubPilotTest` (no window, no mpv; runs on Linux too): the chain against a made-up server whose downloads replace each other. With a reference: the one that aligns, shifted; none fits: `NoHuman` and the server put back. Without: a hash match ends at once; English with the same times confirms the preview (downloaded again after the English replaced it); nothing confirms: the sure name, unchecked; another human release confirms; confirmed English is the reference; a name that says nothing is not taken unchecked; English is looked for once; the same outcome without a player.
 - `PlayerTest` (real mpv, made-up server): a late subtitle is synced without touching the server; SubPilot skips a subtitle that does not fit and takes the one that does; left-to-right marks; a subtitle turned off while it loads stays off; the delay outlives a retry.
 - `JudgeAudioTest` (with `JUDGE_FIXTURE`: `url.txt`, `expect.txt`, `*.srt`): the desktop referee against a real server.
 - `OpusTest`: ONNX Runtime loads; translates two lines if the Hebrew model is installed (nothing is downloaded).

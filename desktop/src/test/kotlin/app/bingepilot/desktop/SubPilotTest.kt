@@ -1,0 +1,229 @@
+package app.bingepilot.desktop
+
+import app.bingepilot.core.*
+import app.bingepilot.data.LocalStore
+import app.bingepilot.data.MachineTranslator
+import app.bingepilot.data.OpusMt
+import app.bingepilot.player.SubPilot
+import app.bingepilot.player.SubPilot.Outcome
+import kotlinx.coroutines.runBlocking
+import okhttp3.OkHttpClient
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.File
+import java.nio.file.Files
+
+/**
+ * The SubPilot chain (docs/SUBTITLES.md section 7) against a made-up server: no player, no window, no audio
+ * referee. Downloads replace each other, as on Plex; every call is recorded.
+ */
+class SubPilotTest {
+    private val dir = Files.createTempDirectory("bp-pilot-test").toFile()
+    @After fun clean() { dir.deleteRecursively() }
+
+    /** Line times of one cut of the film; another [seed] is another film. */
+    private fun times(seed: Long) = java.util.Random(seed).let { r ->
+        generateSequence(5_000L) { it + 2500 + r.nextInt(6000) }.take(300).map { it..it + 1200 + r.nextInt(1200) }.toList()
+    }
+    private val film = times(7)
+    private val other = times(99)
+    private fun shifted(ms: Long) = film.map { it.first + ms..it.last + ms }
+
+    private val show = "The Quiet Harbor"
+    private fun name(release: String) = "The.Quiet.Harbor.S01E03.$release"
+
+    private inner class Server(val inFile: List<LongRange>? = null) : MediaServer {
+        override val id = "s"; override val name = "Test"; override val kind = ServerKind.Plex
+        override val features = Features(subtitleSearch = true)
+        override val personalList: PersonalList? = null
+        val calls = mutableListOf<String>()
+        /** Results by language, with the times of the file each one downloads. */
+        val online = mutableListOf<Pair<SubtitleResult, List<LongRange>>>()
+        /** The one download the server holds, selected. */
+        var download: Track? = null
+        private val files = mutableMapOf<String, File>()
+
+        fun add(lang: String, id: String, name: String, times: List<LongRange>, hash: Boolean = false) {
+            online += SubtitleResult(id, name, lang, sourceKey = id, perfectMatch = hash) to times
+        }
+
+        private val ref = Track("in", TrackType.Subtitle, "srt", "English", "eng", streamIndex = 2)
+        private val audio = Track("a", TrackType.Audio, "aac", "Japanese", "jpn", selected = true, streamIndex = 1)
+        fun item() = Item("e3", ItemType.Episode, "The Third", showTitle = show, showId = "sh", parentIndex = 1, index = 3,
+            durationMs = 1_400_000, versions = listOf(MediaVersion("v", "ref", 1_400_000, container = "mkv",
+                file = "/tv/$show/Season 01/$show - S01E03.mkv", tracks = listOfNotNull(audio, ref.takeIf { inFile != null }, download))))
+
+        override suspend fun item(id: String) = item()
+        override suspend fun searchSubtitles(item: Item, language: String) =
+            online.filter { it.first.languageCode == language }.map { it.first }.also { calls += "search $language" }
+        override suspend fun downloadSubtitle(item: Item, result: SubtitleResult): Track {
+            calls += "download ${result.id}"
+            val times = online.first { it.first.id == result.id }.second
+            files[result.id] = File(dir, "${result.id}.srt").apply {
+                writeText(SubText.toSrt(times.mapIndexed { i, t -> SubText.Cue(t.first, t.last, "line $i") }))
+            }
+            return Track(result.id, TrackType.Subtitle, "srt", result.languageCode, result.languageCode, selected = true,
+                external = true, temporary = true, sourceKey = result.sourceKey).also { download = it }
+        }
+        override suspend fun removeSubtitle(item: Item, track: Track): Boolean { calls += "remove ${track.id}"; download = null; return true }
+        override fun subtitleUrl(track: Track) = files[track.id]?.toURI()?.toString()
+        override suspend fun subtitleTimes(version: MediaVersion, track: Track) = inFile.takeIf { track.id == "in" }
+        override suspend fun rememberSubtitle(version: MediaVersion, track: Track?) { calls += "remember ${track?.id}" }
+
+        override suspend fun libraries() = emptyList<Library>()
+        override suspend fun browse(library: Library, start: Int, size: Int, sort: SortBy, filter: Filter) = Page(emptyList<Item>(), 0)
+        override suspend fun genres(library: Library) = emptyList<Tag>()
+        override suspend fun continueWatching(limit: Int) = emptyList<Item>()
+        override suspend fun recentlyAdded(library: Library, limit: Int) = emptyList<Item>()
+        override suspend fun children(id: String) = emptyList<Item>()
+        override suspend fun episodes(showId: String) = emptyList<Item>()
+        override suspend fun setWatched(id: String, watched: Boolean) {}
+        override suspend fun refresh(id: String) {}
+        override suspend fun delete(id: String) {}
+        override suspend fun rememberAudio(version: MediaVersion, track: Track) {}
+        override fun imageUrl(ref: String?, width: Int, height: Int, blur: Int): String? = null
+        override fun themeUrl(item: Item): String? = null
+        override suspend fun stream(item: Item, request: StreamRequest) = StreamSource("x")
+        override suspend fun stopStream(session: String) {}
+        override suspend fun report(item: Item, state: PlayState, positionMs: Long, durationMs: Long) {}
+    }
+
+    private fun pilot(s: Server) = SubPilot(s, LocalStore(File(dir, "files"), File(dir, "cache")) { 50 },
+        MachineTranslator(OpusMt(File(dir, "opus"), OkHttpClient())))
+
+    /** One run into Hebrew, without translation unless [mt]; the previews it showed. */
+    private fun run(s: Server, mt: Boolean = false, preview: Boolean = true): Pair<Outcome, List<String>> {
+        val shown = mutableListOf<String>()
+        val m = s.item()
+        val out = runBlocking {
+            pilot(s).run(m, m.version!!, "he", { _, _, _, _ -> }, mt = mt,
+                preview = if (preview) { h: Outcome.Human -> shown += h.name } else null)
+        }
+        return out to shown
+    }
+
+    @Test fun withAReferenceTheOneThatAlignsIsShiftedAndStays() {
+        val s = Server(inFile = film)
+        s.add("he", "h1", name("WEB.NF"), other)
+        s.add("he", "h2", name("HDTV.KILLERS"), shifted(2000))
+        val (out, shown) = run(s)
+        out as Outcome.Human
+        assertEquals(name("HDTV.KILLERS"), out.name)
+        assertTrue(out.checked)
+        assertFalse(RefSync.inSync(out.offsets!!))
+        // The file had a reference: nothing to preview, and no English
+        assertEquals(emptyList<String>(), shown)
+        assertFalse("search en" in s.calls)
+        assertEquals("h2", s.download?.id)
+    }
+
+    @Test fun withAReferenceNoneThatFitsIsNoHuman() {
+        val s = Server(inFile = film)
+        s.add("he", "h1", name("WEB.NF"), other)
+        val (out, _) = run(s)
+        assertEquals(Outcome.NoHuman, out)
+        // Put back: the try removed, and no "off" saved (nothing was selected)
+        assertNull(s.download)
+        assertFalse(s.calls.any { it.startsWith("remember") })
+    }
+
+    @Test fun aHashMatchEndsTheChainAtOnce() {
+        val s = Server()
+        s.add("he", "h1", name("WEB.NF"), film, hash = true)
+        s.add("en", "e1", name("WEB.NF"), film)
+        val (out, shown) = run(s)
+        out as Outcome.Human
+        assertTrue(out.checked)
+        assertEquals(listOf(name("WEB.NF")), shown)
+        assertEquals(listOf("search he", "download h1"), s.calls)
+    }
+
+    @Test fun theSameTimesAsEnglishConfirmTheShownOne() {
+        val s = Server()
+        s.add("he", "h1", name("WEB.NF"), film)
+        // One English release: not confirmed itself, but it confirms the Hebrew
+        s.add("en", "e1", name("WEB.AMZN"), film)
+        val (out, shown) = run(s)
+        out as Outcome.Human
+        assertTrue(out.checked)
+        assertEquals(name("WEB.NF"), out.name)
+        assertEquals(listOf(name("WEB.NF")), shown)
+        // The English replaced it on the server: downloaded again to stay
+        assertEquals("h1", s.download?.id)
+        assertEquals(listOf("download h1", "download e1", "download h1"), s.calls.filter { it.startsWith("download") })
+    }
+
+    @Test fun nothingConfirmsTheSureNameStaysUnchecked() {
+        val s = Server()
+        s.add("he", "h1", name("WEB.NF"), film)
+        s.add("en", "e1", name("WEB.AMZN"), other)
+        val (out, shown) = run(s)
+        out as Outcome.Human
+        assertFalse(out.checked)
+        assertNull(out.offsets)
+        assertEquals(name("WEB.NF"), out.name)
+        assertEquals(listOf(name("WEB.NF")), shown)
+        assertEquals("h1", s.download?.id)
+    }
+
+    @Test fun anotherHumanReleaseConfirmsTheSecond() {
+        val s = Server()
+        s.add("he", "h1", name("WEB.NF"), other)
+        s.add("he", "h2", name("HDTV.KILLERS"), film)
+        s.add("he", "h3", name("BluRay.SPARKS"), film)
+        val (out, _) = run(s)
+        out as Outcome.Human
+        assertTrue(out.checked)
+        // h3 agrees with h2 (another release): h3 is the one found agreeing
+        assertEquals(name("BluRay.SPARKS"), out.name)
+        assertEquals("h3", s.download?.id)
+    }
+
+    @Test fun confirmedEnglishIsTheReferenceAndShiftsTheHuman() {
+        val s = Server()
+        s.add("he", "h1", name("WEB.NF"), other)
+        s.add("he", "h2", name("HDTV.KILLERS"), shifted(3000))
+        // Two English releases with the same times: confirmed, so the film's times
+        s.add("en", "e1", name("WEB.AMZN"), film)
+        s.add("en", "e2", name("BluRay.SPARKS"), film)
+        val (out, shown) = run(s)
+        out as Outcome.Human
+        assertEquals(name("HDTV.KILLERS"), out.name)
+        assertTrue(out.checked)
+        assertFalse(RefSync.inSync(out.offsets!!))
+        // The preview was the first sure name, replaced by the outcome
+        assertEquals(listOf(name("WEB.NF")), shown)
+    }
+
+    @Test fun aNameThatSaysNothingIsNotTakenUnchecked() {
+        val s = Server()
+        s.add("he", "h1", "hebrew subs", film)
+        val (out, shown) = run(s)
+        assertEquals(Outcome.NoHuman, out)
+        assertEquals(emptyList<String>(), shown)
+        assertFalse(s.calls.any { it == "download h1" })
+    }
+
+    @Test fun englishIsLookedForOnce() {
+        val s = Server()
+        val (out, _) = run(s, mt = true)
+        assertEquals(Outcome.NoEnglish, out)
+        assertEquals(1, s.calls.count { it == "search en" })
+    }
+
+    @Test fun withoutAPlayerTheSameOutcome() {
+        val s = Server()
+        s.add("he", "h1", name("WEB.NF"), film)
+        s.add("en", "e1", name("WEB.AMZN"), film)
+        val (out, shown) = run(s, preview = false)
+        out as Outcome.Human
+        assertTrue(out.checked)
+        assertEquals(emptyList<String>(), shown)
+        assertNotNull(s.download)
+    }
+}

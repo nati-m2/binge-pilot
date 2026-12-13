@@ -1348,28 +1348,60 @@ class PlayerActivity : ComponentActivity() {
             var shown = false
             val steps = pilotStep(lang)
             val step = SubPilot.Step { s, f, i, n -> if (!shown) steps.on(s, f, i, n) }
-            val out = try {
-                pilot.run(m, p, lang, step, human = human, force = force, mt = !human || !mtOff(m),
-                    // Shown while it is checked; the ring stays on until the outcome (the user, 2026-12-14)
-                    preview = { h -> if (item?.id == m.id && engine != null) showPreview(h) },
-                    ready = { o ->
-                        if (o is SubPilot.Outcome.Machine && !upgrade && item?.id == m.id && engine != null) { showMachine(o, lang); shown = true }
-                    })
-            } catch (e: kotlinx.coroutines.CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                android.util.Log.w("BingePilot", "subtitle autopilot failed: $e"); null
+            previewUrl = null
+            // Whatever ends the run (no human one, an error, stopped): a preview still on screen goes
+            try {
+                val out = try {
+                    pilot.run(m, p, lang, step, human = human, force = force, mt = !human || !mtOff(m),
+                        // Shown while it is checked; the ring stays on until the outcome (the user, 2026-12-14).
+                        // Not over a translation being upgraded: it stays until something better is sure
+                        preview = if (upgrade) null else { h: SubPilot.Outcome.Human -> if (item?.id == m.id && engine != null) showPreview(h) },
+                        ready = { o ->
+                            if (o is SubPilot.Outcome.Machine && !upgrade && item?.id == m.id && engine != null) { showMachine(o, lang); shown = true }
+                        })
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    android.util.Log.w("BingePilot", "subtitle autopilot failed: $e"); null
+                } finally {
+                    pilotBusy = false
+                }
+                if (BuildConfig.DEBUG) android.util.Log.d("BingePilot", "autopilot $lang: ${out?.javaClass?.simpleName} in ${System.currentTimeMillis() - started}ms")
+                attempt { server.item(m.id) }?.let { fresh -> if (item?.id == m.id) { item = fresh; part = fresh.version } }
+                if (item?.id != m.id || engine == null || shown) return@launch
+                // No human one: the translation on screen stays
+                if (upgrade && (out is SubPilot.Outcome.Machine || out == SubPilot.Outcome.NoHuman) && mtUrl != null && engine?.selectedSubtitleUrl == mtUrl) {
+                    clearSyncRing(); if (!quiet) ui.toast(getString(R.string.pilot_keep_mt), 4000); return@launch
+                }
+                applyOutcome(lang, out, quiet)
             } finally {
-                pilotBusy = false
+                if (previewUrl != null && item?.id == m.id && engine?.selectedSubtitleUrl == previewUrl) withdrawPreview(m)
+                previewUrl = null
             }
-            if (BuildConfig.DEBUG) android.util.Log.d("BingePilot", "autopilot $lang: ${out?.javaClass?.simpleName} in ${System.currentTimeMillis() - started}ms")
-            attempt { server.item(m.id) }?.let { fresh -> if (item?.id == m.id) { item = fresh; part = fresh.version } }
-            if (item?.id != m.id || engine == null || shown) return@launch
-            // No human one: the translation on screen stays
-            if (upgrade && (out is SubPilot.Outcome.Machine || out == SubPilot.Outcome.NoHuman) && mtUrl != null && engine?.selectedSubtitleUrl == mtUrl) {
-                clearSyncRing(); if (!quiet) ui.toast(getString(R.string.pilot_keep_mt), 4000); return@launch
+        }
+    }
+
+    /** The human subtitle shown while the chain checks it (a local copy), until the outcome. */
+    private var previewUrl: String? = null
+
+    /** The chain chose no human one after a preview: the server's selection again (it was put back). */
+    private fun withdrawPreview(m: Item) {
+        lifecycleScope.launch {
+            val fresh = attempt { server.item(m.id) }
+            val eng = engine ?: return@launch
+            if (item?.id != m.id) return@launch
+            fresh?.let { item = it; part = it.version }
+            val subs = part?.subtitles.orEmpty()
+            val chosen = subs.firstOrNull { it.selected }
+            val keep = subs.filter { it.external }.mapNotNull { server.subtitleUrl(it) }.toSet()
+            when {
+                chosen == null -> eng.selectSubtitle(PlaybackEngine.NONE)
+                chosen.external -> server.subtitleUrl(chosen)?.let { eng.addSubtitle(it, select = true, codec = chosen.codec, keep = keep) }
+                    ?: eng.selectSubtitle(PlaybackEngine.NONE)
+                else -> subPairs().firstOrNull { it.first.id == chosen.id }?.let { eng.selectSubtitle(it.second.id) }
+                    ?: eng.selectSubtitle(PlaybackEngine.NONE)
             }
-            applyOutcome(lang, out, quiet)
+            refreshTracks()
         }
     }
 
@@ -1413,6 +1445,7 @@ class PlayerActivity : ComponentActivity() {
         mtUrl = null; shiftedFrom = null; ui.syncBreaks.value = null; ui.syncMt.value = false
         val keep = part?.subtitles.orEmpty().filter { it.external }.mapNotNull { server.subtitleUrl(it) }.toSet()
         eng.addSubtitle(url, select = true, codec = ext, keep = keep + url)
+        previewUrl = url
         refreshTracks()
     }
 
