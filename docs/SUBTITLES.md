@@ -84,6 +84,7 @@ In order (`SubPilot.reference`):
 **`MkvCues`:** line times from the Matroska index, without reading the file.
 - mkvmerge writes a cue point per subtitle block, and for text also its duration. Image subtitles have none, so a line is `start..start`.
 - Only the head, Info, Tracks and Cues are read: about 100KB an episode, in a few Range requests (`MediaServer.subtitleTimes`). Also a second SeekHead, usually at the end.
+- **The text too (`MkvCues.subtitleText`, `MediaServer.subtitleText`, 2026-12-13):** each cue point also says where its block is (cluster and position in it), so a text track is read line by line: one small Range read a line, ~500 lines in ~1.5–10s on the home network. Plex itself does not serve a subtitle inside the file (`/library/streams/<id>` answers 501). S_TEXT/UTF8, and ASS/SSA as plain dialogue (no styling); zlib and header-stripped tracks are unpacked. Duration from the cue, else from the BlockGroup.
 - An index over 16MB is not read.
 - Null without MKV, without an index, or when the track is not a subtitle. **So a reference from a subtitle in the file works only for MKV.**
 
@@ -196,6 +197,7 @@ Input: item, version, language, `human` (`false` only from the "Machine translat
 7. **English to translate from (`english`)**, in order:
    - The kept `entext`.
    - An English file next to the video: at least 20 lines, and fits the reference when there is one.
+   - **English text inside the file** (`embeddedEnglish`: MKV, srt/ass/ssa, not forced, not signs-only, SDH last), read with `subtitleText`: at least 20 lines. In sync by nature, so kept as checked. Needs no download: OpenSubtitles through Plex has a daily download limit, and once it is spent every download fails (2026-12-13: search still answered, downloads refused everywhere; before this, such an episode ended in `NoEnglish`).
    - English search results by `RefPick.rank`, without `Other`, with `enref` first. Up to 3 downloads. Accepted:
      - With a reference: the first that aligns.
      - Without: a hash match, or two different releases with the same times (within 500ms).
@@ -392,6 +394,7 @@ Input: item, version, language, `human` (`false` only from the "Machine translat
 ## 13. Tests
 
 **Unit (no Android):** `gradlew -PplexOnly :core:test`
+- `MkvCuesTest`: a small Matroska file built in the test: line times, text (SRT out), ASS dialogue without styling, a track that is no subtitle.
 - `RefSyncTest`:
   - Constant shift, frame-rate ratio, a cut in the middle, real pairs.
   - A glued reference; refusing an unrelated subtitle and a starts-only reference.

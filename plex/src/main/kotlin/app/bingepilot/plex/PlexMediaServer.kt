@@ -83,6 +83,13 @@ class PlexMediaServer(
         return api.fileTimes(part, number)
     }
 
+    override suspend fun subtitleText(version: MediaVersion, track: Track): String? {
+        if (track.external || version.container?.lowercase() != "mkv") return null
+        val part = version.ref ?: return null
+        val number = (track.streamIndex ?: return null) + 1
+        return api.fileText(part, number)
+    }
+
     override suspend fun removeSubtitle(item: Item, track: Track): Boolean =
         runCatching { api.deleteStream(track.id) }.isSuccess
 

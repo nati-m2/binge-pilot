@@ -127,6 +127,12 @@ class SubPilot(private val server: MediaServer, private val store: LocalStore, p
             TrackMatcher.language(it.languageCode ?: it.language) == "eng"
     }
 
+    /** An English text subtitle in the file to translate from: not forced, not signs only; SDH last. */
+    private fun embeddedEnglish(p: MediaVersion): Track? = RefSync.references(p, "eng").firstOrNull {
+        TrackMatcher.language(it.languageCode ?: it.language) == "eng" &&
+            !SIGNS.containsMatchIn(it.title.orEmpty() + " " + it.label.orEmpty())
+    }
+
     /** The film's line times from a subtitle inside the file, or null. */
     suspend fun reference(p: MediaVersion): Ref? {
         val audioLang = p.audio.firstOrNull { it.selected }?.languageCode ?: p.audio.firstOrNull()?.languageCode
@@ -163,6 +169,11 @@ class SubPilot(private val server: MediaServer, private val store: LocalStore, p
                 if (ref == null) return keep(name, text, null)
                 match(cues, ref)?.let { return keep(name, text, it) }
             }
+        }
+        // English text inside the file: in sync by nature, and needs no download (none left some days)
+        embeddedEnglish(p)?.let { t ->
+            val text = attempt { server.subtitleText(p, t) }
+            if (text != null && RefSync.cueTimes(text).size >= 20) return keep(t.title ?: t.label ?: "English", text, null)
         }
         val ranked = attempt { server.searchSubtitles(m, "en") }
             ?.filter { SubMatch.fit(m, it) != SubMatch.Fit.Other }
@@ -312,6 +323,8 @@ class SubPilot(private val server: MediaServer, private val store: LocalStore, p
     }
 
     companion object {
+        /** Signs/songs-only tracks, by name (same as the player's). */
+        private val SIGNS = Regex("\\b(signs?|songs?|forced)\\b|שלטים", RegexOption.IGNORE_CASE)
         /** A subtitle file's text, with timeouts: a stalled server must not hold the chain forever. */
         fun readUrl(url: String): String? = runCatching {
             // Our own files (translation, shifted copy) are on the device

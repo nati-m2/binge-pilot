@@ -4,6 +4,7 @@ package app.bingepilot.core
  * Subtitle line times from a Matroska file's index (Cues), without reading the file itself.
  * mkvmerge writes a cue point for every subtitle block, with its duration for text subtitles
  * (none for PGS/VobSub). A few reads: the head, Info, Tracks and Cues (~100KB for an episode).
+ * The index also says where each line's block is, so a text track can be read line by line ([subtitleText]).
  */
 object MkvCues {
     private const val SEGMENT = 0x18538067L
@@ -24,6 +25,18 @@ object MkvCues {
     private const val CUE_TRACK = 0xF7L
     private const val CUE_DURATION = 0xB2L
     private const val SUBTITLE = 0x11L
+    private const val CODEC_ID = 0x86L
+    private const val CONTENT_ENCODINGS = 0x6D80L
+    private const val CONTENT_ENCODING = 0x6240L
+    private const val CONTENT_COMPRESSION = 0x5034L
+    private const val COMP_ALGO = 0x4254L
+    private const val COMP_SETTINGS = 0x4255L
+    private const val CUE_CLUSTER = 0xF1L
+    private const val CUE_RELATIVE = 0xF0L
+    private const val BLOCK_GROUP = 0xA0L
+    private const val BLOCK = 0xA1L
+    private const val BLOCK_DURATION = 0x9BL
+    private const val SIMPLE_BLOCK = 0xA3L
     /** Larger indexes are not read (a feature film's is well under 1MB). */
     private const val MAX_CUES = 16 shl 20
 
@@ -33,7 +46,93 @@ object MkvCues {
      * Null when the file is no Matroska, has no index, or [track] is no subtitle track.
      * [read]: bytes [offset, offset + length) of the file (fewer at its end).
      */
-    fun subtitleTimes(read: (offset: Long, length: Int) -> ByteArray, track: Int): List<LongRange>? {
+    fun subtitleTimes(read: (offset: Long, length: Int) -> ByteArray, track: Int): List<LongRange>? =
+        index(read, track)?.points?.map { it.ms..(it.ms + it.durMs) }?.sortedBy { it.first }
+
+    /**
+     * The text of Matroska subtitle track [track] (1-based) as SRT, read block by block where the index
+     * points (one small read a line: ~600 reads, ~1.5s for an episode on a home network). Text tracks only
+     * (S_TEXT/UTF8, ASS/SSA: dialogue text without styling); zlib or header-stripped tracks are unpacked.
+     * Null when it can't be read this way.
+     */
+    fun subtitleText(read: (offset: Long, length: Int) -> ByteArray, track: Int): String? {
+        val ix = index(read, track) ?: return null
+        val codec = ix.codec ?: return null
+        val ass = codec == "S_TEXT/ASS" || codec == "S_TEXT/SSA" || codec == "S_ASS" || codec == "S_SSA"
+        if (codec != "S_TEXT/UTF8" && !ass) return null
+        val clusters = HashMap<Long, Long>()
+        val lines = ArrayList<Triple<Long, Long, String>>()
+        for (pt in ix.points.sortedBy { it.ms }) {
+            val cl = pt.cluster ?: continue
+            val rel = pt.relative ?: continue
+            val data = clusters.getOrPut(cl) {
+                val at = ix.segData + cl
+                val e = Element.at(read(at, 16), 0) ?: continue
+                at + e.data
+            }
+            var b = read(data + rel, 4096)
+            val e = Element.at(b, 0) ?: continue
+            if (e.size < 0 || e.size > 1 shl 20) continue
+            if (e.data + e.size > b.size) b = read(data + rel, (e.data + e.size).toInt())
+            var dur = pt.durMs
+            val (bd, bs) = when (e.id) {
+                BLOCK_GROUP -> {
+                    val kids = children(b, e.data, e.data + e.size.toInt())
+                    kids.firstOrNull { it.id == BLOCK_DURATION }?.let { if (dur == 0L) dur = uint(b, it) * ix.scale / 1_000_000 }
+                    val blk = kids.firstOrNull { it.id == BLOCK } ?: continue
+                    blk.data to blk.size.toInt()
+                }
+                SIMPLE_BLOCK -> e.data to e.size.toInt()
+                else -> continue
+            }
+            if (bd + bs > b.size) continue
+            // Block: track number (vint), 16-bit time, flags, then the payload
+            val (tn, j) = Element.vint(b, bd, keepMarker = false) ?: continue
+            if (tn != track.toLong()) continue
+            val raw = b.copyOfRange(j + 3, bd + bs)
+            val text = ix.unpack(raw)?.toString(Charsets.UTF_8) ?: continue
+            val clean = if (ass) assText(text) else text.trim()
+            if (clean.isNotBlank()) lines += Triple(pt.ms, if (dur > 0) dur else 2000L, clean)
+        }
+        if (lines.isEmpty()) return null
+        fun stamp(ms: Long) = "%02d:%02d:%02d,%03d".format(ms / 3_600_000, ms / 60_000 % 60, ms / 1000 % 60, ms % 1000)
+        return lines.withIndex().joinToString("\n") { (i, l) ->
+            "${i + 1}\n${stamp(l.first)} --> ${stamp(l.first + l.second)}\n${l.third.replace("\r\n", "\n")}\n"
+        }
+    }
+
+    /** ASS in Matroska: ReadOrder, Layer, Style, Name, MarginL, MarginR, MarginV, Effect, Text. */
+    internal fun assText(payload: String): String {
+        var i = 0
+        repeat(8) { i = payload.indexOf(',', i).let { k -> if (k < 0) return "" else k + 1 } }
+        return payload.substring(i).replace(Regex("""\{[^}]*}"""), "").replace("\\N", "\n").replace("\\n", "\n")
+            .replace("\\h", " ").trim()
+    }
+
+    private class Point(val ms: Long, val durMs: Long, val cluster: Long?, val relative: Long?)
+
+    private class Index(
+        val segData: Long, val scale: Long, val codec: String?, val points: List<Point>,
+        /** ContentCompression: 0 zlib, 3 header stripping (with the stripped bytes); null when none. */
+        val compAlgo: Long?, val compSettings: ByteArray?,
+    ) {
+        fun unpack(b: ByteArray): ByteArray? = when (compAlgo) {
+            null -> b
+            3L -> (compSettings ?: ByteArray(0)) + b
+            0L -> runCatching {
+                val inf = java.util.zip.Inflater()
+                inf.setInput(b)
+                val out = java.io.ByteArrayOutputStream()
+                val buf = ByteArray(4096)
+                while (!inf.finished()) { val n = inf.inflate(buf); if (n == 0 && (inf.needsInput() || inf.needsDictionary())) break; out.write(buf, 0, n) }
+                inf.end(); out.toByteArray()
+            }.getOrNull()
+            else -> null
+        }
+    }
+
+    /** Head, Info, the track's entry and its cue points. Null: not Matroska, no index, or no subtitle track [track]. */
+    private fun index(read: (offset: Long, length: Int) -> ByteArray, track: Int): Index? {
         val head = read(0, 64 * 1024)
         var segData = -1L
         run {
@@ -56,14 +155,25 @@ object MkvCues {
             children(info, 0, info.size).firstOrNull { it.id == TIMESTAMP_SCALE }?.let { uint(info, it) }
         } ?: 1_000_000L
         val tracks = element(read, segData + tracksAt) ?: return null
-        val isSub = children(tracks, 0, tracks.size).filter { it.id == TRACK_ENTRY }.any { t ->
-            val kids = children(tracks, t.data, t.data + t.size.toInt())
+        val entry = children(tracks, 0, tracks.size).filter { it.id == TRACK_ENTRY }.map { t ->
+            children(tracks, t.data, t.data + t.size.toInt())
+        }.firstOrNull { kids ->
             kids.firstOrNull { it.id == TRACK_NUMBER }?.let { uint(tracks, it) } == track.toLong() &&
                 kids.firstOrNull { it.id == TRACK_TYPE }?.let { uint(tracks, it) } == SUBTITLE
+        } ?: return null
+        val codec = entry.firstOrNull { it.id == CODEC_ID }?.let { String(tracks, it.data, it.size.toInt(), Charsets.US_ASCII).trimEnd('\u0000') }
+        var compAlgo: Long? = null; var compSettings: ByteArray? = null
+        entry.firstOrNull { it.id == CONTENT_ENCODINGS }?.let { encs ->
+            children(tracks, encs.data, encs.data + encs.size.toInt()).filter { it.id == CONTENT_ENCODING }.forEach { enc ->
+                children(tracks, enc.data, enc.data + enc.size.toInt()).firstOrNull { it.id == CONTENT_COMPRESSION }?.let { c ->
+                    val kids = children(tracks, c.data, c.data + c.size.toInt())
+                    compAlgo = kids.firstOrNull { it.id == COMP_ALGO }?.let { uint(tracks, it) } ?: 0L
+                    compSettings = kids.firstOrNull { it.id == COMP_SETTINGS }?.let { tracks.copyOfRange(it.data, it.data + it.size.toInt()) }
+                }
+            }
         }
-        if (!isSub) return null
         val cues = element(read, segData + cuesAt) ?: return null
-        val out = ArrayList<LongRange>()
+        val out = ArrayList<Point>()
         for (cp in children(cues, 0, cues.size)) {
             if (cp.id != CUE_POINT) continue
             var time = -1L
@@ -71,18 +181,19 @@ object MkvCues {
             for (c in children(cues, cp.data, end)) {
                 if (c.id == CUE_TIME) time = uint(cues, c)
                 if (c.id != CUE_POSITIONS) continue
-                var tr = -1L; var dur = 0L
+                var tr = -1L; var dur = 0L; var cl: Long? = null; var rel: Long? = null
                 for (x in children(cues, c.data, c.data + c.size.toInt())) {
-                    if (x.id == CUE_TRACK) tr = uint(cues, x)
-                    if (x.id == CUE_DURATION) dur = uint(cues, x)
+                    when (x.id) {
+                        CUE_TRACK -> tr = uint(cues, x)
+                        CUE_DURATION -> dur = uint(cues, x)
+                        CUE_CLUSTER -> cl = uint(cues, x)
+                        CUE_RELATIVE -> rel = uint(cues, x)
+                    }
                 }
-                if (tr == track.toLong() && time >= 0) {
-                    val ms = time * scale / 1_000_000
-                    out += ms..(ms + dur * scale / 1_000_000)
-                }
+                if (tr == track.toLong() && time >= 0) out += Point(time * scale / 1_000_000, dur * scale / 1_000_000, cl, rel)
             }
         }
-        return out.sortedBy { it.first }
+        return Index(segData, scale, codec, out, compAlgo, compSettings)
     }
 
     private fun seekHead(b: ByteArray, from: Int, pos: MutableMap<Long, Long>, whole: Boolean = false) {
@@ -137,7 +248,7 @@ object MkvCues {
             }
 
             /** Variable-length integer; all value bits set means "unknown" (-1) for sizes. */
-            private fun vint(b: ByteArray, i: Int, keepMarker: Boolean): Pair<Long, Int>? {
+            fun vint(b: ByteArray, i: Int, keepMarker: Boolean): Pair<Long, Int>? {
                 if (i >= b.size) return null
                 val first = b[i].toInt() and 0xFF
                 if (first == 0) return null

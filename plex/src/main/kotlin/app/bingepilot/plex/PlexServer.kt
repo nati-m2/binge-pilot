@@ -159,17 +159,24 @@ class PlexServer(
 
     /** Subtitle line times of Matroska track [trackNumber] from the file's index, by Range requests. */
     suspend fun fileTimes(partKey: String, trackNumber: Int): List<LongRange>? = withContext(Dispatchers.IO) {
+        runCatching { MkvCues.subtitleTimes(rangeReader(partKey), trackNumber) }.getOrNull()
+    }
+
+    /** A text subtitle inside the file, read line by line where the index points ([MkvCues.subtitleText]). */
+    suspend fun fileText(partKey: String, trackNumber: Int): String? = withContext(Dispatchers.IO) {
+        runCatching { MkvCues.subtitleText(rangeReader(partKey), trackNumber) }.getOrNull()
+    }
+
+    private fun rangeReader(partKey: String): (Long, Int) -> ByteArray {
         val file = url(partKey)
-        runCatching {
-            MkvCues.subtitleTimes({ offset, length ->
-                val req = info.apply(Request.Builder(), token).url(file).header("Range", "bytes=$offset-${offset + length - 1}").build()
-                http.newCall(req).execute().use { r ->
-                    // 200 would be the whole file (Range ignored): never read that
-                    if (r.code != 206) throw PlexException(r.code, "HTTP ${r.code} for a range")
-                    r.body?.bytes() ?: ByteArray(0)
-                }
-            }, trackNumber)
-        }.getOrNull()
+        return { offset, length ->
+            val req = info.apply(Request.Builder(), token).url(file).header("Range", "bytes=$offset-${offset + length - 1}").build()
+            http.newCall(req).execute().use { r ->
+                // 200 would be the whole file (Range ignored): never read that
+                if (r.code != 206) throw PlexException(r.code, "HTTP ${r.code} for a range")
+                r.body?.bytes() ?: ByteArray(0)
+            }
+        }
     }
 
     /** Streams through the server (theme songs). */
