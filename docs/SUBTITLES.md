@@ -235,9 +235,15 @@ Input: item, version, language, `human` (`false` only from the "Machine translat
 1. **No human search** (`human = false`, or the show's memory skips; `force` from the SubPilot button searches anyway), and a kept translation exists: return it.
 2. **Reference** (section 2).
 3. **No reference in the file:** checked English (step 7) becomes the reference.
-4. **A human subtitle in the language:** results that are not `Other`.
-   - With a reference: up to 3 results; the first that aligns is chosen, with offsets if needed.
-   - Without one: only the first, and only if its name mentions the title. Taken without a check.
+4. **A human subtitle in the language:** results that are not `Other`. **Always before a translation, but its times are checked too** (the user, 2026-12-13: "human first does not mean its sync is not checked"). Hash matches first, then sure names (`Fit.Yes`), then the rest.
+   - With a reference: up to 3 results; the first that aligns is chosen, with offsets if needed. None aligns: no human one (they do not fit this file).
+   - Without one: up to 3 downloads (a name that is not a sure fit only when something can check it). The first confirmed is chosen, checked:
+     - a hash match (`perfectMatch`);
+     - the same times (within 500ms) as English downloaded in step 7 (`English.tried`), or as a different human release;
+     - the audio referee over the human ones and that English. If it picks English, the human ones are aligned to it (offsets).
+   - Nothing confirms: the first with a sure name, **unchecked** (`Outcome.Human.checked = false`): yellow warning `pilot_human_unchecked`, and Smart sync tries English afterwards. No sure name: no human one.
+   - The server keeps one download: a choice that is not the last download is downloaded again.
+   - The sound levels are read once per item (`judgeLevels`, `lastLevels`), so the English and the human check share them.
    - A human subtitle found **stays selected on the server**, resets the show's counter and deletes a kept translation.
 5. **Memory per show and language (`showsubs`):** after 2 episodes in a row with no human subtitle, the search is skipped; every 4th episode looks again. **[decided]**
 6. No translation for the language, or `mt = false`: `NoHuman`.
@@ -261,7 +267,7 @@ Input: item, version, language, `human` (`false` only from the "Machine translat
     - The English sync uses the same (`restoreSub`).
 
 **Shown in the player (`runPilot` → `applyOutcome`):**
-- **Human:** the server's file is added and selected; offsets applied as sections. Without a reference and with Smart sync: sync by English.
+- **Human:** the server's file is added and selected; offsets applied as sections. Checked: counts as checked (SubPilot button "fine"). Unchecked: yellow warning, and with Smart sync it is synced by English.
 - **Machine:** `showMachine` writes to `cache/mt`, adds and selects it. Unchecked: yellow warning.
 - **NoHuman:** nothing when quiet, else a message. **NoEnglish** or an error: a failure message.
 

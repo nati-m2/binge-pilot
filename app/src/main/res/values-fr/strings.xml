@@ -267,6 +267,7 @@
     <string name="pilot_english">Recherche d’un anglais adapté au film (%1$d sur %2$d)…</string>
     <string name="pilot_human">Vérification du sous-titre %1$s %2$d sur %3$d…</string>
     <string name="pilot_human_ok">Sous-titre vérifié avec le film : %s</string>
+    <string name="pilot_human_unchecked">Sous-titre non vérifié avec le film (%s) : un décalage peut être nécessaire</string>
     <string name="pilot_none">Aucun sous-titre adapté au film</string>
     <string name="stats_overlay">Statistiques à l’écran</string>
     <string name="mt_unchecked">Traduit de l’anglais sans vérification avec le film (%s) : un décalage peut être nécessaire</string>

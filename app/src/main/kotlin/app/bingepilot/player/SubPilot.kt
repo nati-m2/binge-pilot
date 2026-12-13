@@ -37,13 +37,19 @@ class SubPilot(private val server: MediaServer, private val store: LocalStore, p
     class Ref(val times: List<LongRange>, val image: Boolean)
 
     /** English checked against the film; [srt] already on the film's times. */
-    class English(val name: String, val srt: String, val checked: Boolean = true)
+    class English(val name: String, val srt: String, val checked: Boolean = true,
+                  val tried: List<Pair<String, String>> = emptyList())
 
     enum class Stage { Reference, English, Judge, Human, Model, Translate, Restore }
 
     sealed interface Outcome {
-        /** Downloaded and selected on the server; [offsets] to apply (null or in sync: as it is). */
-        class Human(val track: Track, val name: String, val text: String, val cues: List<LongRange>, val offsets: LongArray?) : Outcome
+        /**
+         * Downloaded and selected on the server; [offsets] to apply (null or in sync: as it is). [checked]: its
+         * times were confirmed (a reference, a hash match, another release or English with the same times, or the
+         * audio referee); false: nothing could confirm it (yellow, a delay may be needed).
+         */
+        class Human(val track: Track, val name: String, val text: String, val cues: List<LongRange>, val offsets: LongArray?,
+                    val checked: Boolean = offsets != null) : Outcome
         /** [checked] false: from English nothing could confirm (yellow ring, a delay may be needed). */
         class Machine(val srt: String, val from: String, val checked: Boolean = true) : Outcome
         /** No human one, and no translation into this language. */
@@ -114,8 +120,25 @@ class SubPilot(private val server: MediaServer, private val store: LocalStore, p
 
     /** [judge] on texts by name (also the debug hook test_judge); the name it picked, or null. */
     suspend fun judgeTexts(m: Item, p: MediaVersion, tried: List<Pair<String, String>>): String? {
+        if (tried.size < 2) return null
+        val (levels, skip) = judgeLevels(m, p) ?: return null
+        val log = app.bingepilot.BuildConfig.DEBUG
+        val fits = tried.mapNotNull { (n, t) -> AudioJudge.fit(levels, RefSync.cueTimes(t), skip, minFrames = 1000)?.let { n to it } }.toMap()
+        if (log) fits.forEach { (n, f) -> android.util.Log.d("BingePilot", "judge ${m.id}: %s at0 %.3f (best %.3f at %+d ms) frames %d".format(n, f.at0, f.best, f.shiftMs, f.frames)) }
+        val name = AudioJudge.pick(fits)
+        if (log) android.util.Log.d("BingePilot", "judge ${m.id}: picked $name")
+        return name
+    }
+
+    /** The last item's sound levels: the English and the human check may both ask, and reading takes ~40 s. */
+    @Volatile private var lastLevels: Triple<String, FloatArray, List<LongRange>>? = null
+
+    /** The film's sound in three windows, and the parts to skip (intro, credits); null: cannot read it. */
+    private suspend fun judgeLevels(m: Item, p: MediaVersion): Pair<FloatArray, List<LongRange>>? {
         val reader = audio ?: return null
         val url = server.fileUrl(p) ?: return null
+        val key = "${m.id}|$url"
+        lastLevels?.takeIf { it.first == key }?.let { return it.second to it.third }
         // The reader takes the picture's bytes too: 3.5 minutes of a 4K remux would be over 1 GB
         if ((p.bitrate ?: 0) > MAX_JUDGE_KBPS) return null
         val len = m.durationMs ?: p.durationMs ?: return null
@@ -129,11 +152,8 @@ class SubPilot(private val server: MediaServer, private val store: LocalStore, p
         val log = app.bingepilot.BuildConfig.DEBUG
         if (log) android.util.Log.d("BingePilot", "judge ${m.id}: audio ${if (levels == null) "none" else "read"} in ${System.currentTimeMillis() - t0}ms, windows ${windows.map { it.first / 1000 }}")
         levels ?: return null
-        val fits = tried.mapNotNull { (n, t) -> AudioJudge.fit(levels, RefSync.cueTimes(t), skip, minFrames = 1000)?.let { n to it } }.toMap()
-        if (log) fits.forEach { (n, f) -> android.util.Log.d("BingePilot", "judge ${m.id}: %s at0 %.3f (best %.3f at %+d ms) frames %d".format(n, f.at0, f.best, f.shiftMs, f.frames)) }
-        val name = AudioJudge.pick(fits)
-        if (log) android.util.Log.d("BingePilot", "judge ${m.id}: picked $name")
-        return name
+        lastLevels = Triple(key, levels, skip)
+        return levels to skip
     }
 
 
@@ -276,28 +296,60 @@ class SubPilot(private val server: MediaServer, private val store: LocalStore, p
                 return keep(c.name, text, null)
             }
         }
-        return seen.firstOrNull()?.let { (c, text) -> noteScore(c.name); English(c.name, text, checked = false) }
+        return seen.firstOrNull()?.let { (c, text) ->
+            noteScore(c.name); English(c.name, text, checked = false, tried = seen.map { it.first.name to it.second })
+        }
     }
 
-    /** Up to [RefPick.MAX_TRIES] human results in [lang]; the first that fits [ref] (none: the first that names the title). */
-    private suspend fun human(m: Item, lang: String, ref: Ref?, step: Step): Outcome.Human? {
+    /**
+     * A human subtitle in [lang]: always before a translation, but its times are checked too (the user,
+     * 2026-12-13). With [ref], up to [RefPick.MAX_TRIES] results and the first that aligns (none: null).
+     * Without one, up to [RefPick.MAX_TRIES] downloads, and the first confirmed by a hash match, or the same
+     * times as a different release or as English downloaded ([english]), or the audio referee. Nothing
+     * confirms: the first whose name is a sure fit, unchecked.
+     */
+    private suspend fun human(m: Item, p: MediaVersion, lang: String, ref: Ref?, english: List<Pair<String, String>>, step: Step): Outcome.Human? {
         val all = attempt { server.searchSubtitles(m, lang) }.orEmpty()
         val other = SubMatch.others(m, all)
-        // Without a reference only a sure name; with one the alignment checks it
-        val rs = all.filter { if (ref == null) SubMatch.fit(m, it) == SubMatch.Fit.Yes else it !in other }
-            .take(if (ref == null) 1 else RefPick.MAX_TRIES)
-        if (app.bingepilot.BuildConfig.DEBUG) android.util.Log.d("BingePilot", "human $lang: ${rs.size} to try, reference ${ref != null}")
+        val fits = all.filter { it !in other }.associateWith { SubMatch.fit(m, it) }
+        // Sure names first; others only where something can check them
+        val rs = (fits.keys.filter { it.perfectMatch } + fits.filterValues { it == SubMatch.Fit.Yes }.keys + fits.keys)
+            .distinct().take(RefPick.MAX_TRIES)
+        if (app.bingepilot.BuildConfig.DEBUG) android.util.Log.d("BingePilot", "human $lang: ${rs.size} to try, reference ${ref != null}, english ${english.size}")
+        class Got(val c: SubtitleResult, val t: Track, val text: String, val cues: List<LongRange>)
+        val got = mutableListOf<Got>()
+        var last: Got? = null
+        // The server keeps one download: a choice that is not the last one is downloaded again
+        suspend fun chosen(g: Got, offs: LongArray?, checked: Boolean): Outcome.Human? {
+            val t = if (g === last) g.t else attempt { server.downloadSubtitle(m, g.c) } ?: return null
+            return Outcome.Human(t, g.c.name, g.text, g.cues, offs, checked)
+        }
+        fun same(a: List<LongRange>, b: List<LongRange>) = RefSync.align(a, b)?.offsets?.let { RefSync.inSync(it, 500) } == true
         for ((i, c) in rs.withIndex()) {
+            // Without a reference a name that is not a sure fit needs something to check it by
+            if (ref == null && fits[c] != SubMatch.Fit.Yes && !c.perfectMatch && english.isEmpty() && got.isEmpty()) continue
             step.on(Stage.Human, i.toFloat() / rs.size, i + 1, rs.size)
             val t = attempt { server.downloadSubtitle(m, c) } ?: continue
             val text = fetch(t) ?: continue
             val cues = RefSync.cueTimes(text)
             if (cues.size < 20) continue
-            if (ref == null) return Outcome.Human(t, c.name, text, cues, null) // nothing to check against
-            val offs = match(cues, ref) ?: continue
-            return Outcome.Human(t, c.name, text, cues, offs)
+            val g = Got(c, t, text, cues).also { last = it }
+            if (ref != null) { match(cues, ref)?.let { return chosen(g, it, true) }; continue }
+            if (c.perfectMatch || english.any { same(cues, RefSync.cueTimes(it.second)) } ||
+                got.any { RefPick.release(it.c.name) != RefPick.release(c.name) && same(cues, it.cues) }) return chosen(g, null, true)
+            got += g
         }
-        return null
+        if (ref != null || got.isEmpty()) return null
+        // The audio referee, over these and the English: a human one it picks is checked; English it picks
+        // checks the human ones by alignment
+        step.on(Stage.Judge, 0f, 0, 0)
+        val picked = judgeTexts(m, p, got.map { it.c.name to it.text } + english)
+        got.firstOrNull { it.c.name == picked }?.let { return chosen(it, null, true) }
+        english.firstOrNull { it.first == picked }?.let { (_, en) ->
+            val r = Ref(RefSync.cueTimes(en), false)
+            got.firstNotNullOfOrNull { g -> match(g.cues, r)?.let { g to it } }?.let { (g, offs) -> return chosen(g, offs, true) }
+        }
+        return got.firstOrNull { fits[it.c] == SubMatch.Fit.Yes }?.let { chosen(it, null, false) }
     }
 
     /** English [en] in [lang], kept per item. */
@@ -346,7 +398,7 @@ class SubPilot(private val server: MediaServer, private val store: LocalStore, p
                     en?.takeIf { it.checked }?.let { ref = Ref(RefSync.cueTimes(it.srt), false) }
                 }
                 if (trySearch) {
-                    human(m, lang, ref, touching)?.let { h ->
+                    human(m, p, lang, ref, en?.tried.orEmpty(), touching)?.let { h ->
                         keepServer = true; noteHuman(m, lang, true); dropMachine(m, lang)
                         return@chain h
                     }

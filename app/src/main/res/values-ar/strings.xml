@@ -267,6 +267,7 @@
     <string name="pilot_english">البحث عن إنجليزية تناسب الفيلم (%1$d من %2$d)…</string>
     <string name="pilot_human">التحقق من الترجمة (%1$s) %2$d من %3$d…</string>
     <string name="pilot_human_ok">تم التحقق من الترجمة مقابل الفيلم: %s</string>
+    <string name="pilot_human_unchecked">ترجمة لم يتم التحقق منها مقابل الفيلم (%s): قد يلزم تأخير</string>
     <string name="pilot_none">لا توجد ترجمة تناسب الفيلم</string>
     <string name="stats_overlay">الإحصاءات على الشاشة</string>
     <string name="mt_unchecked">مترجمة من الإنجليزية دون تحقق مقابل الفيلم (%s): قد يلزم تأخير</string>

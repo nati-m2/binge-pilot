@@ -1382,11 +1382,12 @@ class PlayerActivity : ComponentActivity() {
                 eng.addSubtitle(url, select = true, codec = out.track.codec, keep = keep + url)
                 refreshTracks()
                 val offs = out.offsets
-                if (offs != null) checkedSubs += url.substringBefore('?')
+                if (out.checked) checkedSubs += url.substringBefore('?')
                 if (offs != null && !RefSync.inSync(offs)) applySections(eng, out.cues, offs, out.text, url)
-                syncNotice(getString(R.string.pilot_human_ok, out.name))
-                // Nothing to check it against here: smart sync tries English, after this job
-                if (offs == null && app.prefs.smartSync && eng.canDelaySubtitles) window.decorView.post { smartSync(url) }
+                if (out.checked) syncNotice(getString(R.string.pilot_human_ok, out.name))
+                else syncNotice(getString(R.string.pilot_human_unchecked, out.name), warn = true)
+                // Nothing confirmed it: smart sync tries English, after this job
+                if (!out.checked && app.prefs.smartSync && eng.canDelaySubtitles) window.decorView.post { smartSync(url) }
             }
             is SubPilot.Outcome.Machine -> showMachine(out, lang)
             SubPilot.Outcome.NoHuman -> if (quiet) clearSyncRing()
