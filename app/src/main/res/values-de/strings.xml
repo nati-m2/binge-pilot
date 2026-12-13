@@ -352,8 +352,6 @@
     <string name="report_presses">Noch %1$d-mal drücken</string>
     <string name="report_open">Im Ordner zeigen</string>
     <string name="pilot_card_none">Kein Untertitel auf %1$s für diese Folge</string>
-    <string name="pilot_card_will_mt">SubPilot sucht einen auf %1$s; gibt es keinen, übersetzt er aus dem Englischen:</string>
-    <string name="pilot_card_will">SubPilot sucht einen Untertitel auf %1$s, der zu dieser Folge passt</string>
     <string name="pilot_card_saved">Für diese Folge ist eine Übersetzung gespeichert</string>
     <string name="pilot_card_inside">Ein Untertitel auf %1$s ist in der Datei</string>
     <string name="pilot_card_mt">Auf dem Bildschirm: KI-Übersetzung ins %1$s</string>
@@ -363,7 +361,6 @@
     <string name="chip_name_fit">Name passt zur Folge: %1$d %%</string>
     <string name="chip_timing_ok">✓ Timing geprüft</string>
     <string name="chip_timing_no">! Timing nicht geprüft</string>
-    <string name="chip_timing_later">Timing: wird beim Start geprüft</string>
     <string name="btn_run">SubPilot starten</string>
     <string name="btn_show">Anzeigen</string>
     <string name="btn_find_human">Menschlichen suchen</string>
@@ -373,4 +370,30 @@
     <string name="subs_results_for">Untertitel auf %1$s zum Herunterladen</string>
     <string name="sub_hidden_other">%1$d von anderen Serien ausgeblendet</string>
     <string name="subs_legend">Name: eine Schätzung nach dem Dateinamen, vor dem Download · Timing: ✓ mit dem Film geprüft, ! nicht geprüft</string>
+    <string name="pilot_page_title">SubPilot: %1$s</string>
+    <string name="pilot_list">Was SubPilot versucht, der Reihe nach</string>
+    <string name="mark_first">Wird zuerst versucht</string>
+    <string name="mark_queue">In der Warteschlange</string>
+    <string name="mark_queue_en">Wartet: nur wenn kein %1$s-Untertitel passt</string>
+    <string name="mark_trying">Wird gerade versucht: Laden und Timing prüfen…</string>
+    <string name="mark_refused">! Der Server hat ihn nicht geladen (Tageslimit)</string>
+    <string name="mark_bad">✗ Timing passt nicht zum Video</string>
+    <string name="mark_unconfirmed">! Geladen, Timing nicht bestätigt</string>
+    <string name="mark_skipped">Nicht versucht: Name passt nicht sicher zur Folge</string>
+    <string name="mark_chosen">✓ Gewählt</string>
+    <string name="mark_chosen_mt">✓ Als Übersetzungsquelle gewählt</string>
+    <string name="mark_chosen_unchecked">✓ Gewählt · ! Timing nicht bestätigt</string>
+    <string name="mark_chosen_mt_unchecked">✓ Als Quelle gewählt · ! Timing nicht bestätigt</string>
+    <string name="mark_not_tried">Nicht versucht</string>
+    <string name="mark_ready">✓ Bereit, ohne Download</string>
+    <string name="use_human">menschlicher Untertitel</string>
+    <string name="use_mt">für KI-Übersetzung</string>
+    <string name="pilot_no_human">Kein %1$s-Untertitel für diese Folge gefunden</string>
+    <string name="pilot_no_human_others">Kein %1$s-Untertitel passt zur Folge: die %2$d Ergebnisse gehören zu anderen Titeln, SubPilot versucht sie nicht. Sie stehen auf der Seite %1$s</string>
+    <string name="pilot_legend">%% · wie gut der Dateiname passt (die Reihenfolge) · %1$s vor Englisch: Übersetzung nur ohne guten %1$s-Untertitel</string>
+    <string name="pilot_card_trying">Versucht Nummer %1$d</string>
+    <string name="pilot_card_failed">SubPilot war nicht erfolgreich</string>
+    <string name="pilot_card_order">SubPilot versucht die Liste unten der Reihe nach</string>
+    <string name="btn_retry">Erneut versuchen</string>
+    <string name="btn_translate_this">Hieraus übersetzen</string>
 </resources>

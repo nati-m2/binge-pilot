@@ -352,8 +352,6 @@
     <string name="report_presses">Encore %1$d appuis</string>
     <string name="report_open">Afficher dans le dossier</string>
     <string name="pilot_card_none">Aucun sous-titre en %1$s pour cet épisode</string>
-    <string name="pilot_card_will_mt">SubPilot en cherche un en %1$s ; s’il n’y en a pas, il traduit depuis l’anglais :</string>
-    <string name="pilot_card_will">SubPilot cherche un sous-titre en %1$s adapté à cet épisode</string>
     <string name="pilot_card_saved">Une traduction est enregistrée pour cet épisode</string>
     <string name="pilot_card_inside">Un sous-titre en %1$s est dans le fichier</string>
     <string name="pilot_card_mt">À l’écran : traduction IA en %1$s</string>
@@ -363,7 +361,6 @@
     <string name="chip_name_fit">Le nom correspond à l’épisode : %1$d %%</string>
     <string name="chip_timing_ok">✓ Synchro vérifiée</string>
     <string name="chip_timing_no">! Synchro non vérifiée</string>
-    <string name="chip_timing_later">Synchro : vérifiée au lancement</string>
     <string name="btn_run">Lancer SubPilot</string>
     <string name="btn_show">Afficher</string>
     <string name="btn_find_human">Chercher un sous-titre humain</string>
@@ -373,4 +370,30 @@
     <string name="subs_results_for">Sous-titres en %1$s à télécharger</string>
     <string name="sub_hidden_other">%1$d d’autres séries masqués</string>
     <string name="subs_legend">Nom : une estimation d’après le nom du fichier, avant téléchargement · Synchro : ✓ vérifiée avec le film, ! non vérifiée</string>
+    <string name="pilot_page_title">SubPilot : %1$s</string>
+    <string name="pilot_list">Ce que SubPilot va essayer, dans l\'ordre</string>
+    <string name="mark_first">Essayé en premier</string>
+    <string name="mark_queue">En attente</string>
+    <string name="mark_queue_en">En attente : seulement si aucun sous-titre en %1$s ne convient</string>
+    <string name="mark_trying">Essai en cours : téléchargement et vérification du timing…</string>
+    <string name="mark_refused">! Le serveur ne l\'a pas téléchargé (limite quotidienne)</string>
+    <string name="mark_bad">✗ Le timing ne correspond pas à la vidéo</string>
+    <string name="mark_unconfirmed">! Téléchargé, timing non confirmé</string>
+    <string name="mark_skipped">Non essayé : le nom n\'est pas sûr pour cet épisode</string>
+    <string name="mark_chosen">✓ Choisi</string>
+    <string name="mark_chosen_mt">✓ Choisi comme source de traduction</string>
+    <string name="mark_chosen_unchecked">✓ Choisi · ! timing non confirmé</string>
+    <string name="mark_chosen_mt_unchecked">✓ Choisi comme source · ! timing non confirmé</string>
+    <string name="mark_not_tried">Non essayé</string>
+    <string name="mark_ready">✓ Prêt, sans téléchargement</string>
+    <string name="use_human">sous-titre humain</string>
+    <string name="use_mt">pour traduction IA</string>
+    <string name="pilot_no_human">Aucun sous-titre en %1$s trouvé pour cet épisode</string>
+    <string name="pilot_no_human_others">Aucun sous-titre en %1$s ne correspond : les %2$d résultats sont d\'autres titres, SubPilot ne les essaiera pas. Ils sont sur la page %1$s</string>
+    <string name="pilot_legend">%% · correspondance du nom de fichier (l\'ordre) · %1$s avant l\'anglais : traduction seulement sans bon sous-titre en %1$s</string>
+    <string name="pilot_card_trying">Essai du numéro %1$d</string>
+    <string name="pilot_card_failed">SubPilot n\'a pas réussi</string>
+    <string name="pilot_card_order">SubPilot essaiera la liste ci-dessous, dans l\'ordre</string>
+    <string name="btn_retry">Réessayer</string>
+    <string name="btn_translate_this">Traduire depuis celui-ci</string>
 </resources>

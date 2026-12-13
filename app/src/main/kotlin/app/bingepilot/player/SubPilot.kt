@@ -207,19 +207,61 @@ class SubPilot(private val server: MediaServer, private val store: LocalStore, p
         return ranked to scored.associate { it.result.name to SubScore.percent(it.p) }
     }
 
-    /** The English a translation would come from; [pct] our score of a download; [checked] its times are known good. */
-    class Plan(val name: String, val pct: Int?, val checked: Boolean)
+    // ---- What SubPilot will try, and what it did with each (the window's SubPilot page) ----
 
-    /** What [Run.english] would take first, without downloading (the subtitle window says it before a run). */
-    suspend fun englishPlan(m: Item, p: MediaVersion): Plan? {
-        keptEnglish(m)?.let { e -> return Plan(e.name, englishScore(m)?.takeIf { englishScoreName(m) == e.name }, true) }
-        embeddedEnglish(p)?.let { return Plan(it.title ?: it.label ?: "English", null, true) }
-        p.subtitles.firstOrNull { it.external && !it.temporary && TrackMatcher.language(it.languageCode ?: it.language) == "eng" }
-            ?.let { return Plan(it.title ?: it.label ?: "English", null, false) }
+    /** What a run did with one candidate. */
+    enum class Mark { Trying, Refused, BadTiming, Unconfirmed, Skipped, Chosen, ChosenUnchecked }
+
+    /** Marks of the last run per item, this session only: item id → [markKey] → mark. */
+    private val marks = java.util.concurrent.ConcurrentHashMap<String, MutableMap<String, Mark>>()
+
+    /** Called (on any thread) when a mark changes. */
+    @Volatile var onMark: (() -> Unit)? = null
+
+    /** A run on [m] happened this session. */
+    fun ran(m: Item) = marks.containsKey(m.id)
+
+    /** What the last run on [m] did with [r]. */
+    fun mark(m: Item, r: SubtitleResult): Mark? = marks[m.id]?.get(markKey(r))
+
+    /** Plex gives a result a new id on every search: its file's number (OpenSubtitles) stays. */
+    private fun markKey(r: SubtitleResult) = r.sourceKey ?: r.name
+
+    /** One candidate in SubPilot's order: [human] in the language, else English to translate; [pct] our name score. */
+    class Cand(val result: SubtitleResult, val human: Boolean, val pct: Int?)
+
+    /**
+     * What a run will try, in its order, without downloading: human ones in [lang] (not another show's), then
+     * English to translate ([mt]). [english] English it needs no download for (kept, inside the file, next to
+     * the video): no English results then. [others]: results in [lang] of other titles, not tried.
+     */
+    class Plan(val cands: List<Cand>, val english: String?, val others: Int, val found: Int)
+
+    suspend fun plan(m: Item, p: MediaVersion, lang: String, mt: Boolean): Plan {
+        val all = attempt { server.searchSubtitles(m, lang) }.orEmpty()
+        val (tries, _) = humanOrder(m, all)
+        val names = SubMatch.names(m, p.file)
+        val hp = SubScore.score(tries, p.file, names, showFamily(m)).associate { it.result to SubScore.percent(it.p) }
+        val humans = tries.map { Cand(it, true, hp[it]) }
+        val other = SubMatch.others(m, all).size
+        if (!mt || !tr.supports(lang)) return Plan(humans, null, other, all.size)
+        val fixed = keptEnglish(m)?.name ?: embeddedEnglish(p)?.let { it.title ?: it.label ?: "English" }
+            ?: p.subtitles.firstOrNull { it.external && !it.temporary && TrackMatcher.language(it.languageCode ?: it.language) == "eng" }
+                ?.let { it.title ?: it.label ?: "English" }
+        if (fixed != null) return Plan(humans, fixed, other, all.size)
         val (ranked, pct) = rankedEnglish(m, p)
         val saved = store.read("enref", m.id)?.substringBefore('\n')
-        val first = ranked.firstOrNull { it.name == saved } ?: ranked.firstOrNull() ?: return null
-        return Plan(first.name, pct[first.name], false)
+        val en = (ranked.filter { it.name == saved } + ranked.filter { it.name != saved }).take(RefPick.MAX_TRIES)
+        return Plan(humans + en.map { Cand(it, false, pct[it.name]) }, null, other, all.size)
+    }
+
+    /** Human results to try, not another show's: hash matches, then sure names, then the rest; and each one's fit. */
+    private fun humanOrder(m: Item, all: List<SubtitleResult>): Pair<List<SubtitleResult>, Map<SubtitleResult, SubMatch.Fit>> {
+        val other = SubMatch.others(m, all)
+        val fits = all.filter { it !in other }.associateWith { SubMatch.fit(m, it) }
+        val tries = (fits.keys.filter { it.perfectMatch } + fits.filterValues { it == SubMatch.Fit.Yes }.keys + fits.keys)
+            .distinct().take(RefPick.MAX_TRIES)
+        return tries to fits
     }
 
     // ---- The audio referee ----
@@ -315,6 +357,13 @@ class SubPilot(private val server: MediaServer, private val store: LocalStore, p
         /** The result the server holds now (one download per item). */
         private var onServer: SubtitleResult? = null
 
+        init { marks[m.id] = java.util.concurrent.ConcurrentHashMap() }
+
+        fun mark(r: SubtitleResult, k: Mark) {
+            marks[m.id]?.put(markKey(r), k)
+            onMark?.invoke()
+        }
+
         suspend fun chain(human: Boolean, useSaved: Boolean, force: Boolean, mt: Boolean,
                           preview: (suspend (Outcome.Human) -> Unit)?): Outcome {
             val canMt = mt && tr.supports(lang)
@@ -354,17 +403,20 @@ class SubPilot(private val server: MediaServer, private val store: LocalStore, p
         suspend fun download(r: SubtitleResult, stage: Stage, i: Int, n: Int): Sub? {
             step.on(stage, i.toFloat() / n, i + 1, n)
             touched = true
-            val t = attempt { server.downloadSubtitle(m, r) } ?: run { refused = refused ?: r.name; return null }
+            mark(r, Mark.Trying)
+            val t = attempt { server.downloadSubtitle(m, r) } ?: run { refused = refused ?: r.name; mark(r, Mark.Refused); return null }
             onServer = r; downloaded++
             val text = server.subtitleUrl(t)?.let { u -> withContext(Dispatchers.IO) { readUrl(u) } } ?: return null
             val cues = RefSync.cueTimes(text)
-            return if (cues.size >= 20) Sub(r, t, text, cues) else null
+            if (cues.size < 20) { mark(r, Mark.BadTiming); return null }
+            return Sub(r, t, text, cues)
         }
 
         /** [s] chosen: it stays on the server (downloaded again if a later try replaced it). */
         suspend fun found(s: Sub, offs: LongArray?, checked: Boolean): Outcome.Human? {
             val t = if (onServer == s.result) s.track else attempt { server.downloadSubtitle(m, s.result) }?.also { onServer = s.result } ?: return null
             keepServer = true
+            mark(s.result, if (checked) Mark.Chosen else Mark.ChosenUnchecked)
             noteHuman(m, lang, true); dropMachine(m, lang)
             return Outcome.Human(t, s.name, s.text, s.cues, offs, checked)
         }
@@ -393,11 +445,9 @@ class SubPilot(private val server: MediaServer, private val store: LocalStore, p
         private var fits: Map<SubtitleResult, SubMatch.Fit> = emptyMap()
 
         suspend fun humanTries(): List<SubtitleResult> {
-            val all = attempt { server.searchSubtitles(m, lang) }.orEmpty()
-            val other = SubMatch.others(m, all)
-            fits = all.filter { it !in other }.associateWith { SubMatch.fit(m, it) }
-            return (fits.keys.filter { it.perfectMatch } + fits.filterValues { it == SubMatch.Fit.Yes }.keys + fits.keys)
-                .distinct().take(RefPick.MAX_TRIES)
+            val (tries, f) = humanOrder(m, attempt { server.searchSubtitles(m, lang) }.orEmpty())
+            fits = f
+            return tries
         }
 
         private fun sure(r: SubtitleResult) = r.perfectMatch || fits[r] == SubMatch.Fit.Yes
@@ -421,11 +471,12 @@ class SubPilot(private val server: MediaServer, private val store: LocalStore, p
             if (DEBUG) log("human $lang: ${tries.size} to try, reference ${ref != null}, english ${english.size}")
             val got = listOfNotNull(shown).toMutableList()
             if (ref != null) {
-                shown?.let { s -> match(s.cues, ref)?.let { return found(s, it, true) } }
+                shown?.let { s -> match(s.cues, ref)?.let { return found(s, it, true) }; mark(s.result, Mark.BadTiming) }
                 for ((i, r) in tries.withIndex()) {
                     if (r == shown?.result) continue
                     val s = download(r, Stage.Human, i, tries.size) ?: continue
                     match(s.cues, ref)?.let { return found(s, it, true) }
+                    mark(r, Mark.BadTiming)
                 }
                 return null
             }
@@ -433,11 +484,13 @@ class SubPilot(private val server: MediaServer, private val store: LocalStore, p
             for ((i, r) in tries.withIndex()) {
                 if (r == shown?.result) continue
                 // A name that is not a sure fit only where something can check it
-                if (!sure(r) && english.isEmpty() && got.isEmpty()) continue
+                if (!sure(r) && english.isEmpty() && got.isEmpty()) { mark(r, Mark.Skipped); continue }
                 val s = download(r, Stage.Human, i, tries.size) ?: continue
                 if (confirmed(s, english + got)) return found(s, null, true)
                 got += s
+                mark(r, Mark.Unconfirmed)
             }
+            shown?.let { mark(it.result, Mark.Unconfirmed) }
             if (got.isEmpty()) return null
             when (val j = judge(got + english)) {
                 null -> {}
@@ -475,6 +528,7 @@ class SubPilot(private val server: MediaServer, private val store: LocalStore, p
             }
             val (ranked, pct) = rankedEnglish(m, p)
             fun keep(s: Sub, offs: LongArray?): English {
+                mark(s.result, Mark.Chosen)
                 pct[s.name]?.let { store.write("enscore", m.id, oneLine(s.name) + "\t" + it) }
                 return keepEnglish(m, s.name, s.text, offs)
             }
@@ -484,11 +538,12 @@ class SubPilot(private val server: MediaServer, private val store: LocalStore, p
             val seen = mutableListOf<Sub>()
             for ((i, r) in tries.withIndex()) {
                 val s = download(r, Stage.English, i, tries.size) ?: continue
-                if (ref != null) { match(s.cues, ref)?.let { return keep(s, it) }; continue }
+                if (ref != null) { match(s.cues, ref)?.let { return keep(s, it) }; mark(r, Mark.BadTiming); continue }
                 if (s.result.perfectMatch) return keep(s, null)
                 // Two releases with the same times both fit the film: the earlier one ranked higher
                 seen.firstOrNull { confirmed(s, listOf(it)) }?.let { return keep(it, null) }
                 seen += s
+                mark(r, Mark.Unconfirmed)
             }
             // Nothing confirms any: the best ranked, marked unchecked (the user decided, 2026-12-10).
             // The audio referee only when in doubt (the user, 2026-12-13): two releases or more were tried, and
@@ -499,6 +554,7 @@ class SubPilot(private val server: MediaServer, private val store: LocalStore, p
                 return keep(s, null)
             }
             val first = seen.firstOrNull() ?: return null
+            mark(first.result, Mark.ChosenUnchecked)
             pct[first.name]?.let { store.write("enscore", m.id, oneLine(first.name) + "\t" + it) }
             return English(first.name, first.text, checked = false, tried = seen.toList())
         }

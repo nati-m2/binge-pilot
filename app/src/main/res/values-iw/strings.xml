@@ -353,8 +353,6 @@
     <string name="report_presses">עוד %1$d לחיצות</string>
     <string name="report_open">הצגה בתיקייה</string>
     <string name="pilot_card_none">אין כתובית ב%1$s לפרק הזה</string>
-    <string name="pilot_card_will_mt">SubPilot יחפש כתובית ב%1$s, ואם אין יתרגם מאנגלית:</string>
-    <string name="pilot_card_will">SubPilot יחפש כתובית ב%1$s שמתאימה לפרק</string>
     <string name="pilot_card_saved">יש תרגום שמור לפרק הזה</string>
     <string name="pilot_card_inside">יש כתובית ב%1$s בתוך הקובץ</string>
     <string name="pilot_card_mt">על המסך: תרגום AI ל%1$s</string>
@@ -364,7 +362,6 @@
     <string name="chip_name_fit">שם מתאים לפרק: %1$d%%</string>
     <string name="chip_timing_ok">✓ התזמון נבדק</string>
     <string name="chip_timing_no">! התזמון לא אומת</string>
-    <string name="chip_timing_later">תזמון: ייבדק כשתפעיל</string>
     <string name="btn_run">הפעל SubPilot</string>
     <string name="btn_show">להציג</string>
     <string name="btn_find_human">לחפש כתובית אנושית</string>
@@ -374,4 +371,30 @@
     <string name="subs_results_for">כתוביות ב%1$s להורדה</string>
     <string name="sub_hidden_other">%1$d של סדרות אחרות הוסתרו</string>
     <string name="subs_legend">שם מתאים לפרק: ניחוש לפי שם הקובץ, לפני הורדה · תזמון: ✓ נבדק מול הסרט, ! לא אומת</string>
+    <string name="pilot_page_title">SubPilot: %1$s</string>
+    <string name="pilot_list">מה SubPilot ינסה, לפי הסדר</string>
+    <string name="mark_first">ינסה ראשון</string>
+    <string name="mark_queue">בתור</string>
+    <string name="mark_queue_en">בתור: רק אם אף כתובית ב%1$s לא מתאימה</string>
+    <string name="mark_trying">מנסה עכשיו: מוריד ובודק תזמון…</string>
+    <string name="mark_refused">! השרת לא הוריד אותה (מכסה יומית)</string>
+    <string name="mark_bad">✗ התזמון לא מתאים לסרט</string>
+    <string name="mark_unconfirmed">! ירדה, התזמון לא אומת</string>
+    <string name="mark_skipped">לא נוסתה: השם לא בטוח לפרק</string>
+    <string name="mark_chosen">✓ נבחרה</string>
+    <string name="mark_chosen_mt">✓ נבחרה לתרגום</string>
+    <string name="mark_chosen_unchecked">✓ נבחרה · ! תזמון לא אומת</string>
+    <string name="mark_chosen_mt_unchecked">✓ נבחרה לתרגום · ! תזמון לא אומת</string>
+    <string name="mark_not_tried">לא נוסתה</string>
+    <string name="mark_ready">✓ מוכנה, בלי הורדה</string>
+    <string name="use_human">כתובית אנושית</string>
+    <string name="use_mt">לתרגום AI</string>
+    <string name="pilot_no_human">לא נמצאה כתובית ב%1$s לפרק הזה</string>
+    <string name="pilot_no_human_others">ב%1$s אין כתובית שמתאימה לפרק: %2$d התוצאות הן של סדרות אחרות, ו-SubPilot לא ינסה אותן. הן בדף \"%1$s\"</string>
+    <string name="pilot_legend">%% · כמה שם הקובץ מתאים לפרק (לפי זה הסדר) · %1$s לפני אנגלית: מתרגמים רק אם אין כתובית טובה ב%1$s</string>
+    <string name="pilot_card_trying">מנסה עכשיו את מספר %1$d</string>
+    <string name="pilot_card_failed">SubPilot לא הצליח</string>
+    <string name="pilot_card_order">SubPilot ינסה לפי הסדר שלמטה</string>
+    <string name="btn_retry">נסה שוב</string>
+    <string name="btn_translate_this">תרגם מזו</string>
 </resources>

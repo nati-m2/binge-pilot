@@ -378,24 +378,18 @@ Only when the setting is on, the server can search, and once per item (`autoSubT
   - **Never by order:** Media3 does not know a side file's language. Known cases: Leverage S1E3, and `X-MEDIA3-CUES` in the list.
 - **Names:** a translation has its own ("עברית (תרגום מכונה)", the language isolated for line direction). A file the server no longer knows: "Subtitle file".
 
-### Subtitle window (💬 button: `openSubs` → `buildSubPanel`) **[decided 2026-12-11; layout 2026-12-14]**
-The user, 2026-12-14: "I no longer know what I am looking at" (a result's name score next to the English one SubPilot would use, with nothing saying which is chosen and why). The layout follows the canvas "חלון כתוביות: הצעה ברורה יותר" (https://claude.ai/artifact/4MHpMzYy6MRjmub6jiMWoB), artboard Main.
-- **Pages:**
-  - One per language. ‹ › move **only between the languages in `subLangs`**.
-  - Opens on the subtitle language's page, focus on the subtitle on screen (or on SubPilot's card).
-- **Order, top to bottom:**
-  1. **SubPilot's card** (`pilotCard`, only on the subtitle language's page): one line of what is on screen or what a run will do, from what, and two chips: the name's fit for the episode (`chip_name_fit`, a guess from the name, before any download) and the timing (✓ checked against the film, ! not confirmed, or "checked when you run it"). OK on it is `pilotPress` (the button on the card says what that does). Yellow when the timing is not confirmed.
-     - Nothing in the language: "No Hebrew subtitle for this episode", and the English it would translate from (`SubPilot.englishPlan`: kept English, English inside the file, an English file next to the video, else the ranked results with English sync's choice first; a search, no download; looked up once per item, `enPlans`, and the window is redrawn when it arrives).
-     - A kept translation: from what, and whether its timing was checked. Inside the file: its name.
-     - Translation on screen: from what (with its fit when the score is of that file), "look for a human one".
-     - A human one not checked: "check sync". Checked: ✓ only.
-     - SubPilot working: its step, and "stop". The window is redrawn when the run ends (`refreshSubPanel`).
-  2. **"On screen now":** the subtitle on screen (✓; pressing it turns subtitles off).
-  3. **"In the player":** the other subtitles in the language. A subtitle in a language not in the list, or with none, is on the first page. A synced copy replaces its source. Signs-only is marked and comes last.
-  4. **"<language> subtitles to download":** the results, each with its name fit only (the score number is gone: it said nothing to the user). Another title's results are hidden (a note counts them, `sub_hidden_other`) or dimmed. **[decided]** Results not listed under the IMDb id are not hidden: Hebrew results are almost never listed (1 of 1922).
-  5. **The other actions in one row:** Off (✓ when off), Machine translation (in a language with translation, when it is not already in the player; "saved" when there is one), **"English ›"** (below, what is translated from; opens the English page in base-choosing mode: a download there becomes the base, and **translation runs at once**; Back returns).
-  6. **A legend** (`subs_legend`): what the fit and the timing mean.
-- **Navigating a row of buttons:** ←/→ between buttons (display order, also in RTL); at the end, to the next language. An accent-colored line below explains the focused button.
+### Subtitle window (💬 button: `openSubs` → `buildSubPanel`) **[decided 2026-12-11; pages 2026-12-14]**
+The user, 2026-12-14: "I no longer know what I am looking at", then: three pages, one automatic and the others by hand, "so if we look for something automatic we look only there; by hand, in the manual pages". Canvas "חלון כתוביות: הצעה ברורה יותר" (https://claude.ai/artifact/4MHpMzYy6MRjmub6jiMWoB), second row.
+- **Pages (‹ ›, `subPages`):** SubPilot's (only where the server searches subtitles; the window opens on it), then one per language in `subLangs`. ‹ › move between them in a loop.
+- **SubPilot's page (`buildPilotPanel`)**, for the subtitle language:
+  1. **The card (`pilotCard`):** what is on screen and whether its timing was checked (✓ / ! yellow), or what a run will do, or "trying number N" while it runs (stop), or **the last run's failure in red** with "try again" (`lastFail`, until the next run). OK on it is `pilotPress`.
+  2. **What SubPilot will try, in order (`SubPilot.plan`):** human results in the language (not another show's; the order of `Run.humanTries`), then English to translate (the order of `Run.english`, English sync's choice first), each numbered, with our name score and what the last run did with it: tries first, queued, queued only if no human one fits, trying now, not downloaded (limit), timing does not fit, downloaded but not confirmed, not tried (name not sure), chosen (✓, with "! not confirmed" when so), not tried. English it needs no download for (kept, inside the file, next to the video) is one row, "ready". Searches only, no download; looked up once per item and language (`plans`).
+  3. A note when no human result fits (the count of other titles' results, on the language page), and a legend.
+  - **Marks (`SubPilot.Mark`)** are set by `Run` as it goes (`mark`, `onMark` redraws the page), per item, this session only, keyed by the result's file number (`sourceKey`): Plex gives a result a new id on every search.
+  - Nothing on this page is chosen by hand; rows do nothing on OK.
+- **A language page (by hand):** "On screen now" (✓; pressing turns subtitles off), "In the player" (the others in the language; a subtitle in no listed language is on the first language page; a synced copy replaces its source; signs-only last), "<language> subtitles to download" (each with its name fit only; another title's results hidden with a count, or dimmed **[decided]**; results not listed under the IMDb id are not hidden: Hebrew is almost never listed, 1 of 1922), then the Off button and a legend. No SubPilot card and no machine translation here.
+- **English page:** each result also has **"Translate from this"** (a second button on the row: → reaches it in reading order, ← returns, past it the next page; `PanelItem.Choice.alt`). It downloads the result, makes it the translation base (`useEnglish`) and translates at once (`pickBaseFor`). Only where SubPilot's language can be translated and translation is not off there.
+- **The buttons row is at the bottom:** ↑ and ↓ leave it; when results arrive the focus moves to the first result, not the row.
 - **"To download" details:**
   - A note when the server already has a download ("A new download will replace: …").
   - In English, "✓ translated from this" marks the base.

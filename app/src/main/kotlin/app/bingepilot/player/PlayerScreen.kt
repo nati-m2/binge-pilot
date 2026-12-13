@@ -87,6 +87,7 @@ sealed interface PanelItem {
                  val icon: androidx.compose.ui.graphics.vector.ImageVector? = null, val action: Boolean = false,
                  val tag: String? = null, val card: Boolean = false, val extra: String? = null,
                  val chips: List<String> = emptyList(), val button: String? = null, val tone: Int = 0,
+                 val alt: String? = null, val altRun: (() -> Unit)? = null,
                  val run: () -> Unit) : PanelItem
     /** A value changed with left/right. */
     class Stepper(val text: String, val step: (Int) -> Unit) : PanelItem
@@ -377,6 +378,7 @@ private val SyncRed = Color(0xFFFF5A5F)
 private val SyncViolet = Color(0xFFB388FF)
 /** Done but unchecked against the film. */
 private val SyncYellow = Color(0xFFFFC83D)
+private val FailRed = Color(0xFFFF8A80)
 
 /** Progress ring: the arc follows the stages, a faint comet circles while it works; full -> green tick. */
 @Composable
@@ -427,6 +429,7 @@ private val PanelBg = Color(0xF20C0F16)
 private fun SubSearchDialog(ui: PlayerUi, modifier: Modifier, arrows: Boolean = true) {
     val items = ui.panelItems.value
     val sel = ui.panelIndex.value
+    val onAlt = ui.panelAlt.value
     val list = rememberLazyListState()
     LaunchedEffect(sel) { if (sel > 2) list.animateScrollToItem(sel - 2) else list.animateScrollToItem(0) }
     Column(modifier.width(700.dp).heightIn(max = 440.dp).clip(RoundedCornerShape(10.dp)).background(PanelBg)
@@ -444,7 +447,8 @@ private fun SubSearchDialog(ui: PlayerUi, modifier: Modifier, arrows: Boolean = 
                     is PanelItem.Note -> Text(it.text, style = TextStyle(fontSize = 13.sp, color = Dim),
                         modifier = Modifier.padding(horizontal = 24.dp, vertical = 10.dp))
                     is PanelItem.Choice -> {
-                        val f = i == sel
+                        // [alt]: a second button on the row (→ reaches it); the row is not lit then
+                        val f = i == sel && !(onAlt && it.alt != null)
                         val ink = if (f) Pal.Bg else Pal.Text
                         if (it.card) PilotCard(it, f)
                         else if (it.action) {
@@ -491,6 +495,13 @@ private fun SubSearchDialog(ui: PlayerUi, modifier: Modifier, arrows: Boolean = 
                                 }
                                 // The subtitle on screen
                                 if (it.selected) Icon(Ic.Check, null, Modifier.padding(start = 12.dp).size(18.dp), tint = if (f) Pal.Bg else Pal.Accent)
+                                it.alt?.let { a ->
+                                    val af = i == sel && onAlt
+                                    Text(a, style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = if (af) Pal.Bg else if (f) Pal.Bg else Pal.Accent),
+                                        maxLines = 1, modifier = Modifier.padding(start = 12.dp).clip(RoundedCornerShape(8.dp))
+                                            .background(if (af) Pal.Accent else Color.Transparent)
+                                            .border(1.5.dp, if (f) Pal.Bg else Pal.Accent, RoundedCornerShape(8.dp)).padding(horizontal = 12.dp, vertical = 6.dp))
+                                }
                             }
                         }
                     }
@@ -506,7 +517,7 @@ private fun SubSearchDialog(ui: PlayerUi, modifier: Modifier, arrows: Boolean = 
 /** SubPilot's card: what is on screen, or what a run will do and from which file, and its one button. */
 @Composable
 private fun PilotCard(c: PanelItem.Choice, focused: Boolean) {
-    val tint = if (c.tone == 1) SyncYellow else Pal.Accent
+    val tint = when (c.tone) { 1 -> SyncYellow; 2 -> FailRed; else -> Pal.Accent }
     val shape = RoundedCornerShape(12.dp)
     Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 4.dp).clip(shape).background(tint.copy(alpha = 0.12f))
         .border(if (focused) 2.dp else 1.dp, tint.copy(alpha = if (focused) 1f else 0.45f), shape)

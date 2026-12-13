@@ -703,8 +703,11 @@ class PlayerActivity : ComponentActivity() {
     private fun openSubs() {
         hideJob?.cancel()
         pickBaseFor = null
-        openSubSearch(app.prefs.subLang)
+        openSubSearch(subPages().first())
     }
+
+    /** The window's pages (‹ ›): SubPilot's (where search exists), then one per subtitle language, chosen by hand. */
+    private fun subPages() = (if (server.features.subtitleSearch) listOf(PILOT) else emptyList()) + app.prefs.subLangs
 
     // ---- SubPilot: one button that does what is missing for a good subtitle in the subtitle language ----
 
@@ -1144,6 +1147,8 @@ class PlayerActivity : ComponentActivity() {
     // ---- Online subtitle search, in the side panel ----
 
     private var subLang = ""
+    /** [subLang] of SubPilot's page. */
+    private val PILOT = "pilot"
     private var subResults: List<SubtitleResult>? = null
     private var subStatus: String? = null
     private var subJob: Job? = null
@@ -1160,6 +1165,15 @@ class PlayerActivity : ComponentActivity() {
     private fun openSubSearch(lang: String) {
         val m = item ?: return
         if (subBusy) return
+        ui.panelAlt.value = false
+        if (lang == PILOT) {
+            subJob?.cancel()
+            subLang = PILOT; subResults = null; subStatus = null
+            ui.panel.value = "subsearch"
+            buildSubPanel()
+            ui.panelIndex.value = firstSelectable()
+            return
+        }
         subLang = lang; subResults = null; subStatus = getString(R.string.sub_searching)
         ui.panel.value = "subsearch"
         buildSubPanel()
@@ -1178,10 +1192,13 @@ class PlayerActivity : ComponentActivity() {
                 shown.isEmpty() -> getString(R.string.sub_only_other, r.size)
                 else -> null
             }
-            // The rows already there (the player's own subtitles) keep their place; the highlight stays
+            // The rows already there (the player's own subtitles) keep their place; the highlight stays, but not on
+            // the buttons at the bottom (they were first only while the list was empty)
             val at = ui.panelIndex.value
             buildSubPanel()
-            ui.panelIndex.value = if (selectable(at)) at else firstSelectable()
+            val items = ui.panelItems.value
+            ui.panelIndex.value = if (selectable(at) && !items[at].isAction()) at
+                else items.indices.firstOrNull { selectable(it) && !items[it].isAction() } ?: firstSelectable()
         }
     }
 
@@ -1229,6 +1246,7 @@ class PlayerActivity : ComponentActivity() {
      * English it is made from, then what can be downloaded. Where it comes from is said on each row.
      */
     private fun buildSubPanel() {
+        if (subLang == PILOT) { buildPilotPanel(); return }
         // Language in the title; ‹ › anywhere in the dialog changes it
         ui.panelTitle.value = getString(R.string.subs_download_title, SubLangs.name(subLang))
         val want = TrackMatcher.language(subLang)
@@ -1244,8 +1262,6 @@ class PlayerActivity : ComponentActivity() {
         ui.panelItems.value = buildList {
             val m = item
             val forBase = pickBaseFor?.takeIf { want == "eng" }
-            // ---- On top: SubPilot's card, on the subtitle language's page (what is on screen, or what a run will do) ----
-            if (server.features.subtitleSearch && forBase == null && subLang == app.prefs.subLang) add(pilotCard())
             if (m != null && subsMuted(m)) add(PanelItem.Note(getString(R.string.subs_muted_note)))
             else if (m != null && mtOff(m)) add(PanelItem.Note(getString(R.string.mt_off_note)))
             if (forBase != null) add(PanelItem.Note(getString(R.string.mt_base_for, SubLangs.name(forBase))))
@@ -1275,7 +1291,11 @@ class PlayerActivity : ComponentActivity() {
                 val head = listOfNotNull(scored[r]?.let { getString(R.string.chip_name_fit, SubScore.percent(it.p)) },
                     if (r.hearingImpaired) "SDH" else null, if (other) getString(R.string.sub_other_title) else null,
                     if (base != null && r.name == base) getString(R.string.en_base) else null).joinToString(" · ")
-                add(PanelItem.Choice(r.name, false, head, dim = other, tag = "↓") { downloadSub(r) })
+                // English: "translate from this" too (SubPilot's language), the user's own choice of what it translates
+                val alt = m?.takeIf { want == "eng" && server.features.subtitleSearch && app.translator.supports(app.prefs.subLang) && !mtOff(it) }
+                add(PanelItem.Choice(r.name, false, head, dim = other, tag = "↓",
+                    alt = alt?.let { getString(R.string.btn_translate_this) },
+                    altRun = alt?.let { { pickBaseFor = app.prefs.subLang; downloadSub(r) } }) { downloadSub(r) })
             }
             val hidden = (subResults?.size ?: 0) - (shown?.size ?: 0)
             if (hidden > 0 && shown?.isNotEmpty() == true) add(PanelItem.Note(getString(R.string.sub_hidden_other, hidden)))
@@ -1283,56 +1303,93 @@ class PlayerActivity : ComponentActivity() {
             add(PanelItem.Choice(getString(R.string.chip_off), activeId == PlaybackEngine.NONE, getString(R.string.subs_disable),
                 icon = Ic.Off, action = true) {
                 selectSub(PlaybackEngine.NONE); closePanel() })
-            // A language the device translates into: machine translation, and the English it is made from (› to choose)
-            if (m != null && app.translator.supports(subLang) && want != "eng") {
-                val from = pilot.englishName(m)
-                // The translation the player already has is a file above: no second one
-                if (rows.none { it.src == R.string.src_device && TrackMatcher.language(it.lang) == want }) {
-                    val note = if (pilot.savedMachine(m, subLang) != null) getString(R.string.mt_option_saved) else getString(R.string.mt_option_detail)
-                    add(PanelItem.Choice(getString(R.string.chip_mt), false, getString(R.string.mt_option) + " · " + note,
-                        icon = Ic.Translate, action = true) { machineTranslate(subLang) })
-                }
-                add(PanelItem.Choice(getString(R.string.chip_base), false, getString(R.string.mt_base_line, from ?: getString(R.string.mt_base_none)),
-                    icon = Ic.Swap, action = true) {
-                    pickBaseFor = subLang
-                    openSubSearch("en")
-                })
-            }
             add(PanelItem.Note(getString(R.string.subs_legend)))
         }
     }
 
-    /** The English SubPilot would translate from, per item (null: none; not in the map: not looked up yet). */
-    private val enPlans = mutableMapOf<String, SubPilot.Plan?>()
+    /** SubPilot's page: what it will try for the subtitle language (its plan, by item and language). */
+    private val plans = mutableMapOf<String, SubPilot.Plan>()
     private val planning = mutableSetOf<String>()
+    /** The last run's failure, by item: the card says it until the next run. */
+    private val lastFail = mutableMapOf<String, String>()
 
-    /** SubPilot's card: what is on screen and whether its timing was checked, or what a run will do and from what. */
-    private fun pilotCard(): PanelItem.Choice {
+    /**
+     * SubPilot's page (the first): its card (what is on screen, or what it will do or is doing), then what it
+     * will try in its order, each with our name score and what the last run did with it. Nothing here is
+     * chosen by hand: that is the language pages (the user, 2026-12-14).
+     */
+    private fun buildPilotPanel() {
+        val lang = app.prefs.subLang
+        val name = SubLangs.name(lang)
+        ui.panelTitle.value = getString(R.string.pilot_page_title, name)
+        val m = item
+        val plan = m?.let { plans["${it.id}-$lang"] }
+        if (m != null && plan == null) loadPilotPlan(m, lang)
+        val marks = plan?.cands.orEmpty().mapNotNull { c -> m?.let { pilot.mark(it, c.result) }?.let { c.result.id to it } }.toMap()
+        val busy = pilotBusy
+        ui.panelItems.value = buildList {
+            add(pilotCard(plan, marks))
+            if (m != null && subsMuted(m)) add(PanelItem.Note(getString(R.string.subs_muted_note)))
+            else if (m != null && mtOff(m)) add(PanelItem.Note(getString(R.string.mt_off_note)))
+            add(PanelItem.Header(getString(R.string.pilot_list)))
+            if (plan == null) { add(PanelItem.Note(getString(R.string.sub_searching))); return@buildList }
+            val anyHuman = plan.cands.any { it.human }
+            plan.cands.forEachIndexed { i, c ->
+                val mk = marks[c.result.id]
+                val status = when (mk) {
+                    SubPilot.Mark.Trying -> getString(R.string.mark_trying)
+                    SubPilot.Mark.Refused -> getString(R.string.mark_refused)
+                    SubPilot.Mark.BadTiming -> getString(R.string.mark_bad)
+                    SubPilot.Mark.Unconfirmed -> getString(R.string.mark_unconfirmed)
+                    SubPilot.Mark.Skipped -> getString(R.string.mark_skipped)
+                    SubPilot.Mark.Chosen -> getString(if (c.human) R.string.mark_chosen else R.string.mark_chosen_mt)
+                    SubPilot.Mark.ChosenUnchecked -> getString(if (c.human) R.string.mark_chosen_unchecked else R.string.mark_chosen_mt_unchecked)
+                    null -> when {
+                        m?.let { pilot.ran(it) } == true && !busy -> getString(R.string.mark_not_tried)
+                        !c.human && anyHuman -> getString(R.string.mark_queue_en, name)
+                        i == 0 && !busy -> getString(R.string.mark_first)
+                        else -> getString(R.string.mark_queue)
+                    }
+                }
+                val head = listOfNotNull(if (c.human) name else SubLangs.name("en"),
+                    getString(if (c.human) R.string.use_human else R.string.use_mt),
+                    c.pct?.let { getString(R.string.chip_name_fit, it) }, status).joinToString(" · ")
+                add(PanelItem.Choice(c.result.name, mk == SubPilot.Mark.Chosen || mk == SubPilot.Mark.ChosenUnchecked, head,
+                    dim = mk == SubPilot.Mark.BadTiming || mk == SubPilot.Mark.Refused || mk == SubPilot.Mark.Skipped, tag = "${i + 1}") {})
+            }
+            plan.english?.let { e ->
+                add(PanelItem.Choice(e, false, listOf(SubLangs.name("en"), getString(R.string.use_mt), getString(R.string.mark_ready)).joinToString(" · "),
+                    tag = "${plan.cands.size + 1}") {})
+            }
+            if (!anyHuman) add(PanelItem.Note(if (plan.others > 0) getString(R.string.pilot_no_human_others, name, plan.others)
+                else getString(R.string.pilot_no_human, name)))
+            add(PanelItem.Note(getString(R.string.pilot_legend, name)))
+        }
+    }
+
+    /** SubPilot's card: what is on screen and whether its timing was checked, or what it will do or is doing. */
+    private fun pilotCard(plan: SubPilot.Plan?, marks: Map<String, SubPilot.Mark>): PanelItem.Choice {
         val lang = app.prefs.subLang
         val name = SubLangs.name(lang)
         val m = item
         fun card(title: String, detail: String?, extra: String?, chips: List<String>, button: String?, tone: Int = 0) =
             PanelItem.Choice(title, false, detail, card = true, extra = extra, chips = chips, button = button, tone = tone) { pilotPress() }
-        fun fit(pct: Int?) = pct?.let { getString(R.string.chip_name_fit, it) }
         val ok = getString(R.string.chip_timing_ok); val no = getString(R.string.chip_timing_no)
         return when (val st = pilotState()) {
-            PilotState.Busy -> card(getString(R.string.pilot_card_busy), ui.syncStatus.value, null, emptyList(), getString(R.string.btn_stop))
+            PilotState.Busy -> {
+                val n = plan?.cands?.indexOfFirst { marks[it.result.id] == SubPilot.Mark.Trying }?.takeIf { it >= 0 }
+                card(n?.let { getString(R.string.pilot_card_trying, it + 1) } ?: getString(R.string.pilot_card_busy),
+                    ui.syncStatus.value, null, emptyList(), getString(R.string.btn_stop))
+            }
             is PilotState.Missing -> {
                 val saved = m?.let { pilot.savedMachine(it, lang) }?.takeIf { m != null && !mtOff(m) }
+                val fail = m?.let { lastFail[it.id] }
                 when {
                     st.inside != null -> card(getString(R.string.pilot_card_inside, name), null, streamLabel(st.inside), listOf(ok), getString(R.string.btn_show))
                     saved != null -> card(getString(R.string.pilot_card_saved), getString(R.string.pilot_card_mt_from), saved.from,
                         listOf(if (saved.checked) ok else no), getString(R.string.btn_show), if (saved.checked) 0 else 1)
-                    m == null || mtOff(m) || !app.translator.supports(lang) ->
-                        card(getString(R.string.pilot_card_none, name), getString(R.string.pilot_card_will, name), null, emptyList(), getString(R.string.btn_run))
-                    else -> {
-                        val plan = enPlans[m.id]
-                        if (m.id !in enPlans) loadPlan(m)
-                        card(getString(R.string.pilot_card_none, name), getString(R.string.pilot_card_will_mt, name),
-                            if (m.id in enPlans) plan?.name else "…",
-                            listOfNotNull(fit(plan?.pct), if (plan?.checked == true) ok else getString(R.string.chip_timing_later)),
-                            getString(R.string.btn_run))
-                    }
+                    fail != null -> card(getString(R.string.pilot_card_failed), fail, null, emptyList(), getString(R.string.btn_retry), 2)
+                    else -> card(getString(R.string.pilot_card_none, name), getString(R.string.pilot_card_order), null, emptyList(), getString(R.string.btn_run))
                 }
             }
             PilotState.Machine -> {
@@ -1340,7 +1397,7 @@ class PlayerActivity : ComponentActivity() {
                 val pct = m?.let { pilot.englishScore(it)?.takeIf { _ -> saved?.from == pilot.englishScoreName(it) } }
                 val checked = saved?.checked != false
                 card(getString(R.string.pilot_card_mt, SubLangs.name(mtLang)), getString(R.string.pilot_card_mt_from), saved?.from,
-                    listOfNotNull(fit(pct), if (checked) ok else no), getString(R.string.btn_find_human), if (checked) 0 else 1)
+                    listOfNotNull(pct?.let { getString(R.string.chip_name_fit, it) }, if (checked) ok else no), getString(R.string.btn_find_human), if (checked) 0 else 1)
             }
             is PilotState.Unchecked -> card(getString(R.string.pilot_card_on, onScreenName()), null, null, listOf(no),
                 getString(R.string.btn_check_sync), 1)
@@ -1351,14 +1408,14 @@ class PlayerActivity : ComponentActivity() {
     /** The name of the subtitle on screen. */
     private fun onScreenName(): String = engine?.subtitleTrack?.let { id -> ui.subTracks.value.firstOrNull { it.first == id }?.second } ?: ""
 
-    /** Looks up [SubPilot.englishPlan] once per item (a search, no download), then redraws the window. */
-    private fun loadPlan(m: Item) {
+    /** Looks up [SubPilot.plan] once per item and language (searches, no download), then redraws the window. */
+    private fun loadPilotPlan(m: Item, lang: String) {
         val p = part ?: return
-        if (!planning.add(m.id)) return
+        val key = "${m.id}-$lang"
+        if (!planning.add(key)) return
         lifecycleScope.launch {
-            val plan = attempt { pilot.englishPlan(m, p) }
-            enPlans[m.id] = plan
-            planning.remove(m.id)
+            plans[key] = attempt { pilot.plan(m, p, lang, mt = !mtOff(m)) } ?: SubPilot.Plan(emptyList(), null, 0, 0)
+            planning.remove(key)
             if (item?.id == m.id) refreshSubPanel()
         }
     }
@@ -1373,7 +1430,12 @@ class PlayerActivity : ComponentActivity() {
 
         // ---- Subtitle autopilot and machine translation (SubPilot) ----
 
-    private val pilot by lazy { SubPilot(server, app.store, app.translator, ServerAudio()) }
+    private val pilot by lazy {
+        SubPilot(server, app.store, app.translator, ServerAudio()).also { p ->
+            // SubPilot's page follows each try
+            p.onMark = { window.decorView.post { if (subLang == PILOT) refreshSubPanel() } }
+        }
+    }
 
     /** The translated file in the engine, and its language, to name its track. */
     private var mtUrl: String? = null
@@ -1422,6 +1484,7 @@ class PlayerActivity : ComponentActivity() {
         val prev = syncJob
         stopSync()
         pilotBusy = true
+        lastFail.remove(m.id)
         syncJob = lifecycleScope.launch {
             // The one stopped puts the server back first: two chains on one item undo each other
             prev?.join()
@@ -1463,8 +1526,8 @@ class PlayerActivity : ComponentActivity() {
                 val onScreen = engine?.selectedSubtitleUrl
                 if (item?.id == m.id && onScreen != null && (onScreen == previewUrl || onScreen == badUrl)) showServerChoice(m)
                 previewUrl = null
-                // The window, if open, shows the run's end on its card
-                refreshSubPanel()
+                // The window, if open, shows the run's end on its card (posted: this job is still running here)
+                window.decorView.post { refreshSubPanel() }
             }
         }
     }
@@ -1493,6 +1556,12 @@ class PlayerActivity : ComponentActivity() {
         }
     }
 
+    /** A run that ended with nothing: the message, kept for SubPilot's card until the next run. */
+    private fun fail(msg: String) {
+        item?.id?.let { lastFail[it] = msg }
+        syncNotice(msg, failed = true)
+    }
+
     private fun applyOutcome(lang: String, out: SubPilot.Outcome?, quiet: Boolean) {
         val eng = engine ?: return
         when (out) {
@@ -1514,10 +1583,10 @@ class PlayerActivity : ComponentActivity() {
             }
             is SubPilot.Outcome.Machine -> showMachine(out, lang)
             SubPilot.Outcome.NoHuman -> if (quiet) clearSyncRing()
-                else syncNotice(getString(if (item?.let { mtOff(it) } == true) R.string.pilot_none_mt_off else R.string.pilot_none), failed = true)
-            SubPilot.Outcome.NoEnglish -> syncNotice(getString(R.string.mt_no_source), failed = true)
-            is SubPilot.Outcome.Refused -> syncNotice(getString(R.string.pilot_refused, "\u2068${out.name}\u2069"), failed = true)
-            null -> syncNotice(getString(R.string.mt_error), failed = true)
+                else fail(getString(if (item?.let { mtOff(it) } == true) R.string.pilot_none_mt_off else R.string.pilot_none))
+            SubPilot.Outcome.NoEnglish -> fail(getString(R.string.mt_no_source))
+            is SubPilot.Outcome.Refused -> fail(getString(R.string.pilot_refused, "\u2068${out.name}\u2069"))
+            null -> fail(getString(R.string.mt_error))
         }
     }
 
@@ -1586,7 +1655,7 @@ class PlayerActivity : ComponentActivity() {
 
     private fun stepSubLang(d: Int) {
         pickBaseFor = null
-        val all = app.prefs.subLangs
+        val all = subPages()
         val i = all.indexOf(subLang).coerceAtLeast(0)
         openSubSearch(all[(i + d + all.size) % all.size])
     }
@@ -1665,13 +1734,15 @@ class PlayerActivity : ComponentActivity() {
     private fun firstSelectable() = ui.panelItems.value.indices.firstOrNull { selectable(it) } ?: 0
 
     private fun movePanel(d: Int) {
+        ui.panelAlt.value = false
         val items = ui.panelItems.value
         val from = items.getOrNull(ui.panelIndex.value)
-        // The row of action buttons is one line: down leaves it, up from below returns to the last button used
+        // The row of action buttons is one line: up or down leaves it, and coming back returns to the last button used
         if (from.isAction()) {
-            if (d < 0) return
             lastChip = ui.panelIndex.value
-            ui.panelIndex.value = items.indices.firstOrNull { it > ui.panelIndex.value && selectable(it) && !items[it].isAction() } ?: return
+            val at = ui.panelIndex.value
+            ui.panelIndex.value = (if (d > 0) items.indices.firstOrNull { it > at && selectable(it) && !items[it].isAction() }
+                else items.indices.lastOrNull { it < at && selectable(it) && !items[it].isAction() }) ?: return
             return
         }
         var i = ui.panelIndex.value + d
@@ -1681,6 +1752,15 @@ class PlayerActivity : ComponentActivity() {
     }
 
     private fun PanelItem?.isAction() = this is PanelItem.Choice && action
+
+    /** ←/→ between a row and its second button, in screen order; false past them. */
+    private fun moveAlt(code: Int): Boolean {
+        val rtl = resources.configuration.layoutDirection == android.view.View.LAYOUT_DIRECTION_RTL
+        val fwd = (code == KeyEvent.KEYCODE_DPAD_RIGHT) != rtl
+        if (fwd == ui.panelAlt.value) return false
+        ui.panelAlt.value = fwd
+        return true
+    }
     private var lastChip = -1
 
     /** ←/→ along the action buttons, in screen order; false at the row's end. */
@@ -1696,7 +1776,7 @@ class PlayerActivity : ComponentActivity() {
 
     private fun activatePanel() {
         when (val it = ui.panelItems.value.getOrNull(ui.panelIndex.value)) {
-            is PanelItem.Choice -> it.run()
+            is PanelItem.Choice -> if (ui.panelAlt.value && it.altRun != null) it.altRun.invoke() else it.run()
             is PanelItem.Episode -> if (!it.current) { ui.panel.value = null; switchTo(it.m) }
             else -> {}
         }
@@ -2003,6 +2083,8 @@ class PlayerActivity : ComponentActivity() {
                 ui.panel.value == "subdelay" && code == KeyEvent.KEYCODE_BACK -> closePanel()
                 // On the action buttons ←/→ move along them; past the row's end, the next language as elsewhere
                 cur.isAction() && (code == KeyEvent.KEYCODE_DPAD_LEFT || code == KeyEvent.KEYCODE_DPAD_RIGHT) && moveChip(code) -> {}
+                // A row with a second button: → reaches it, ← returns; past it, the next page
+                cur is PanelItem.Choice && cur.alt != null && (code == KeyEvent.KEYCODE_DPAD_LEFT || code == KeyEvent.KEYCODE_DPAD_RIGHT) && moveAlt(code) -> {}
                 ui.panel.value == "subsearch" && !subBusy && code == KeyEvent.KEYCODE_DPAD_LEFT -> stepSubLang(-1)
                 ui.panel.value == "subsearch" && !subBusy && code == KeyEvent.KEYCODE_DPAD_RIGHT -> stepSubLang(1)
                 cur is PanelItem.Stepper && code == KeyEvent.KEYCODE_DPAD_LEFT -> cur.step(-1)
@@ -2263,6 +2345,8 @@ class PlayerUi {
     val panelTitle = mutableStateOf("")
     val panelItems = mutableStateOf<List<PanelItem>>(emptyList())
     val panelIndex = mutableStateOf(0)
+    /** The focused row's second button ([PanelItem.Choice.alt]) has the focus. */
+    val panelAlt = mutableStateOf(false)
     /** Seek preview while the remote is moving; null when not scrubbing. */
     val scrubMs = mutableStateOf<Long?>(null)
     /** Preview image for [scrubMs], when there is one. */

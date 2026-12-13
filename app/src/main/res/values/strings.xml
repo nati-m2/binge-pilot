@@ -355,8 +355,6 @@
     <string name="report_presses">Press %1$d more times</string>
     <string name="report_open">Show in folder</string>
     <string name="pilot_card_none">No subtitle in %1$s for this episode</string>
-    <string name="pilot_card_will_mt">SubPilot looks for one in %1$s; if there is none, it translates from English:</string>
-    <string name="pilot_card_will">SubPilot looks for a subtitle in %1$s that fits this episode</string>
     <string name="pilot_card_saved">A translation is saved for this episode</string>
     <string name="pilot_card_inside">A subtitle in %1$s is inside the file</string>
     <string name="pilot_card_mt">On screen: AI translation into %1$s</string>
@@ -366,7 +364,6 @@
     <string name="chip_name_fit">Name fits the episode: %1$d%%</string>
     <string name="chip_timing_ok">✓ Timing checked</string>
     <string name="chip_timing_no">! Timing not checked</string>
-    <string name="chip_timing_later">Timing: checked when it runs</string>
     <string name="btn_run">Run SubPilot</string>
     <string name="btn_show">Show</string>
     <string name="btn_find_human">Look for a human one</string>
@@ -376,4 +373,30 @@
     <string name="subs_results_for">Subtitles in %1$s to download</string>
     <string name="sub_hidden_other">%1$d of other shows hidden</string>
     <string name="subs_legend">Name fit: a guess from the file name, before download · Timing: ✓ checked against the film, ! not checked</string>
+    <string name="pilot_page_title">SubPilot: %1$s</string>
+    <string name="pilot_list">What SubPilot will try, in order</string>
+    <string name="mark_first">Tries this first</string>
+    <string name="mark_queue">Queued</string>
+    <string name="mark_queue_en">Queued: only if no %1$s subtitle fits</string>
+    <string name="mark_trying">Trying now: downloading and checking timing…</string>
+    <string name="mark_refused">! The server did not download it (daily limit)</string>
+    <string name="mark_bad">✗ Timing does not fit the video</string>
+    <string name="mark_unconfirmed">! Downloaded, timing not confirmed</string>
+    <string name="mark_skipped">Not tried: the name is not sure for this episode</string>
+    <string name="mark_chosen">✓ Chosen</string>
+    <string name="mark_chosen_mt">✓ Chosen to translate from</string>
+    <string name="mark_chosen_unchecked">✓ Chosen · ! timing not confirmed</string>
+    <string name="mark_chosen_mt_unchecked">✓ Chosen to translate from · ! timing not confirmed</string>
+    <string name="mark_not_tried">Not tried</string>
+    <string name="mark_ready">✓ Ready, no download needed</string>
+    <string name="use_human">human subtitle</string>
+    <string name="use_mt">for AI translation</string>
+    <string name="pilot_no_human">No %1$s subtitle for this episode was found</string>
+    <string name="pilot_no_human_others">No %1$s subtitle fits this episode: the %2$d results are for other titles, and SubPilot will not try them. They are on the %1$s page</string>
+    <string name="pilot_legend">%% · how well the file name fits the episode (the order) · %1$s before English: translation only when no good %1$s one fits</string>
+    <string name="pilot_card_trying">Trying number %1$d</string>
+    <string name="pilot_card_failed">SubPilot did not succeed</string>
+    <string name="pilot_card_order">SubPilot will try the list below, in order</string>
+    <string name="btn_retry">Try again</string>
+    <string name="btn_translate_this">Translate from this</string>
 </resources>
