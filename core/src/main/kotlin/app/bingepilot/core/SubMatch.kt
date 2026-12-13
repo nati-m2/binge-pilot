@@ -49,7 +49,8 @@ object SubMatch {
             (RefPick.episode(parts.last()) ?: PATH_NUMBERS.find(parts.takeLast(2).joinToString(" "))
                 ?.let { it.groupValues[1].toInt() to it.groupValues[2].toInt() })?.let { numbers += it }
         }
-        val ts = titles.filterNotNull().filter { it.isNotBlank() }.distinct().ifEmpty { listOf(null) }
+        // A title with no word to tell by ("TV", "x") would let everything through
+        val ts = titles.filterNotNull().filter { words(it).isNotEmpty() }.distinct().ifEmpty { listOf(null) }
         return ts.flatMap { t -> numbers.distinct().map { (s, e) -> Name(t, s, e) } }
     }
 
@@ -60,13 +61,14 @@ object SubMatch {
     }
 
     /**
-     * The results of another title. None when every result would be: then it is the server's names that are
-     * off, not the results (the order and the audio referee decide).
+     * The results of another title or episode. When every result would be, the server's numbers may be what is
+     * off: then only those naming another show or movie are ([anotherTitle]; the order and the audio referee
+     * decide the rest). A lone result of another show stays out (Time 2021 for Slime S2E3).
      */
     fun others(item: Item, results: List<SubtitleResult>, file: String? = fileOf(item)): Set<SubtitleResult> {
         val n = names(item, file)
         val other = results.filter { fit(it.name, n, it.perfectMatch) == Fit.Other }.toSet()
-        return if (other.size == results.size) emptySet() else other
+        return if (other.size < results.size) other else other.filter { anotherTitle(it.name, n, it.perfectMatch) }.toSet()
     }
 
     /** Results per the setting: "hide" drops other titles' results, "dim" moves them to the end. */
@@ -82,6 +84,34 @@ object SubMatch {
     private val FOLDER_EXTRA = Regex("""\(\d{4}\)|\[[^\]]*]|\{[^}]*\}""")
     private val PATH_NUMBERS = Regex("""(?i)\bseason\s*(\d{1,2})\b.*?\b(?:episode|ep)\.?\s*(\d{1,3})\b""")
 
+    /**
+     * The words of [part] (a release name before its episode mark) are the title's: mostly the title's words,
+     * and covering enough of it. Null: no words to tell.
+     */
+    private fun namesTitle(part: String, title: String): Boolean? {
+        val t = words(title).toSet()
+        val p = words(part).filter { it !in STOP && !YEAR.matches(it) }
+        if (p.isEmpty()) return null
+        // Both ways: "Time.2021.S02E03" is all title words of "That Time I Got Reincarnated as a Slime",
+        // but names one of them (a Hebrew subtitle of Time was taken for Slime S2E3, 2026-12-13)
+        val want = t.filter { it !in STOP && !YEAR.matches(it) }.toSet().ifEmpty { t }
+        val covered = want.count { it in p }
+        val enough = covered >= minOf(2, want.size) || covered * 2 >= want.size
+        return p.count { it in t } * 10 >= p.size * 6 && enough
+    }
+
+    /** [name] does not name [title], whatever its numbers say (another show or movie). */
+    private fun anotherTitle(name: String, title: String?): Boolean {
+        if (title == null) return false
+        val mark = RefPick.EPISODE.find(name)?.range?.first
+        return if (mark != null) namesTitle(name.substring(0, mark), title) == false
+        else mentionsTitle(name, title) == false && (RefPick.episode(name) != null || YEAR.containsMatchIn(name))
+    }
+
+    /** Another title by every one of [names]. */
+    fun anotherTitle(name: String, names: List<Name>, perfectMatch: Boolean = false) =
+        !perfectMatch && names.isNotEmpty() && names.all { anotherTitle(name, it.title) }
+
     fun fit(name: String, title: String?, season: Int?, episode: Int?, perfectMatch: Boolean = false): Fit {
         if (perfectMatch) return Fit.Yes
         val ep = RefPick.episode(name)
@@ -92,10 +122,7 @@ object SubMatch {
         // ("Killing.Eve.S01E04" is no "I've Been Killing Slimes...", "Secret.Level" no "Solo Leveling")
         val mark = ep?.let { RefPick.EPISODE.find(name)?.range?.first }
         if (mark != null && title != null) {
-            val t = words(title).toSet()
-            val p = words(name.substring(0, mark)).filter { it !in STOP && !YEAR.matches(it) }
-            if (p.isEmpty()) return Fit.Unknown
-            return if (p.count { it in t } * 10 >= p.size * 6) Fit.Yes else Fit.Other
+            return when (namesTitle(name.substring(0, mark), title)) { true -> Fit.Yes; false -> Fit.Other; null -> Fit.Unknown }
         }
         val mentions = title?.let { mentionsTitle(name, it) }
         val releaseName = ep != null || YEAR.containsMatchIn(name)

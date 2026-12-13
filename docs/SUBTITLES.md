@@ -182,10 +182,11 @@ The choice is kept in `enref` and tried first next time. It does not count as ch
 - `fit` returns Yes, Other or Unknown from the release name.
   - Other: another episode, a series for a movie, or a name with an episode mark or year and no word of the title.
   - The words before the episode mark must be mostly the title's: "Killing.Eve.S01E04" is not "I've Been Killing Slimes".
+  - **And cover enough of the title** (at least 2 of its words, or half): "Time.2021.S02E03" is one word of "That Time I Got Reincarnated as a Slime", and a Hebrew subtitle of Time was taken for Slime S2E3 (2026-12-13).
   - A hash match is always Yes. A name that says nothing (often Hebrew with no mark) is Unknown and never hidden.
 - `arrange` hides or dims Other results, per `otherSubs`. **[decided]**
 - **Generic names (`SubMatch.names`, 2026-12-13):** a result is matched against every name of the title, and fits if it fits any: the server's show title and numbers, the show's folder in the file's path (the first folder above the file that is not a season folder; "(2019)", "[tvdb-1]" dropped), and the season and episode the path says ("S02E01", or "Season 02 ... Episode 01"). Known case: a friend's Slime S2E1 got 1% for every English result, because his server numbered or named the show unlike the subtitles.
-- **All Other means the server is off (`SubMatch.others`):** when every result would be Other, none is: nothing is hidden, the score adds no penalty, `RefPick.rank` keeps them even if all name another episode, and SubPilot tries them. The order and the audio referee decide, and the English stays unchecked unless something confirms it.
+- **All Other may mean the server's numbers are off (`SubMatch.others`):** when every result would be Other, those that still name the show (by any generic name) are let in: not hidden, no score penalty, `RefPick.rank` keeps them even if all name another episode, and SubPilot tries them. The order and the audio referee decide, and the English stays unchecked unless something confirms it. **Results naming another show stay Other** (`anotherTitle`): 0.3.8 let a lone "Time.2021" result in. Generic names with no word to tell by (a folder "TV") are dropped.
 - Automatic download: the name must mention the title (`mentionsTitle`). Known case: The 8th Son got a Hebrew subtitle of "tell.me.you.love.me".
 
 ---

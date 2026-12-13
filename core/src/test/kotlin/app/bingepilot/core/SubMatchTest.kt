@@ -40,4 +40,13 @@ class SubMatchTest {
 
     @Test fun xNotation() =
         assertEquals(Fit.Other, SubMatch.fit("The.Ark.3x02.HDTV", "The Ark", 3, 1))
+
+    /** A Hebrew subtitle of "Time" (2021) was taken for Slime S2E3: one word of a long title is not the title. */
+    @Test fun oneWordOfALongTitle() {
+        val slime = "That Time I Got Reincarnated as a Slime"
+        assertEquals(SubMatch.Fit.Other, SubMatch.fit("Time.2021.S02E03.1080p.iP.WEB-DL.AAC2.0.H.264-playWEB", slime, 2, 3))
+        assertEquals(SubMatch.Fit.Yes, SubMatch.fit("That.Time.I.Got.Reincarnated.as.a.Slime.S02E03.JAPANESE.WEBRip.NF.en", slime, 2, 3))
+        assertEquals(SubMatch.Fit.Yes, SubMatch.fit("Dune.2021.1080p.WEB", "Dune", null, null))
+        assertEquals(SubMatch.Fit.Yes, SubMatch.fit("Solo.Leveling.S01E08.1080p", "Solo Leveling", 1, 8))
+    }
 }

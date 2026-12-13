@@ -55,7 +55,7 @@ object SubScore {
     /** [names]: the title's generic names ([SubMatch.names]); a result fits if it fits any. */
     fun score(results: List<SubtitleResult>, file: String?, names: List<SubMatch.Name>, family: String? = null): List<Scored> {
         val fits = results.associateWith { SubMatch.fit(it.name, names, it.perfectMatch) }
-        // All of another title: the server's names are off, not the results (SubMatch.others)
+        // All of another title or episode: the server's numbers may be off (SubMatch.others); another show is still other
         val allOther = fits.isNotEmpty() && fits.values.all { it == SubMatch.Fit.Other }
         val season = names.firstOrNull()?.season
         val episode = names.firstOrNull()?.episode
@@ -69,7 +69,7 @@ object SubScore {
             if (r.perfectMatch) add(HASH, "hash")
             when (fits[r]) {
                 SubMatch.Fit.Yes -> add(FIT_YES, "title")
-                SubMatch.Fit.Other -> if (!allOther) add(FIT_OTHER, "other")
+                SubMatch.Fit.Other -> if (!allOther || SubMatch.anotherTitle(r.name, names, r.perfectMatch)) add(FIT_OTHER, "other")
                 else -> {}
             }
             RefPick.nameScore(r.name, file, season, episode).takeIf { it > 0 }?.let { add(it * NAME_POINT, "name+$it") }

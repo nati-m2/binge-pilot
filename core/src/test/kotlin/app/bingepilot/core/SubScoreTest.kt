@@ -79,13 +79,22 @@ class SubScoreTest {
 
     @Test fun allOtherIsTheServer() {
         // Nothing fits by any name: not 1% each, and none hidden
+        // Only the numbers are off (the show's folder names it): none is other
         val m = ep("転生したらスライムだった件", 1, 25)
-        assertEquals(emptySet<SubtitleResult>(), SubMatch.others(m, s2e1, "/x/ep25.mkv"))
-        val s = SubScore.score(s2e1, "/x/ep25.mkv", SubMatch.names(m, "/x/ep25.mkv"))
+        val f = "/tv/That Time I Got Reincarnated as a Slime/ep25.mkv"
+        assertEquals(emptySet<SubtitleResult>(), SubMatch.others(m, s2e1, f))
+        val s = SubScore.score(s2e1, f, SubMatch.names(m, f))
         assertTrue(s.none { "other" in it.why })
-        assertEquals(2, RefPick.rank(s2e1, "/x/ep25.mkv", SubMatch.names(m, "/x/ep25.mkv")).size)
+        assertEquals(2, RefPick.rank(s2e1, f, SubMatch.names(m, f)).size)
+        // Nothing names the show: all stay other
+        assertEquals(s2e1.toSet(), SubMatch.others(m, s2e1, "/x/ep25.mkv"))
+        // A lone result of another show stays out, and low
+        val time = listOf(r("Time.2021.S02E03.1080p.iP.WEB-DL.AAC2.0.H.264-playWEB", 159))
+        val s23 = ep("That Time I Got Reincarnated as a Slime", 2, 3)
+        assertEquals(time.toSet(), SubMatch.others(s23, time, friendFile))
+        assertTrue(SubScore.percent(SubScore.score(time, friendFile, SubMatch.names(s23, friendFile))[0].p) < 10)
         // One that fits: the rest stay another title's
-        val mixed = s2e1 + r("Slime.S01E25.WEB", 10)
+        val mixed = s2e1 + r("That.Time.I.Got.Reincarnated.as.a.Slime.S01E25.WEB", 10)
         assertEquals(s2e1.toSet(), SubMatch.others(ep("That Time I Got Reincarnated as a Slime", 1, 25), mixed, "/x/ep25.mkv"))
     }
 }
