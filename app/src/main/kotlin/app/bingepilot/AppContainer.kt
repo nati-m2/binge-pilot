@@ -8,6 +8,7 @@ import app.bingepilot.data.TokenStore
 import app.bingepilot.core.Library
 import app.bingepilot.core.LibraryType
 import app.bingepilot.core.MediaServer
+import app.bingepilot.core.SubtitleIndex
 import app.bingepilot.plex.ClientInfo
 import app.bingepilot.plex.ConnectionPicker
 import app.bingepilot.plex.PlexAccount
@@ -48,6 +49,9 @@ class AppContainer(context: Context) {
     /** Personal list (Watchlist / favorites) of the connected server, cached for bookmark icons. */
     val watchlist = WatchlistRepo { server?.personalList }
 
+    /** OpenSubtitles' list by IMDb id: which subtitle results belong to the title (off without the app's key). */
+    private val subtitleIndex = SubtitleIndex(BuildConfig.OS_API_KEY, "BingePilot v${BuildConfig.VERSION_NAME}").takeIf { it.enabled }
+
     /** The one connected server; screens assume it's non-null past login. Only this file knows its type. */
     @Volatile var server: MediaServer? = null
         private set
@@ -56,7 +60,7 @@ class AppContainer(context: Context) {
         val api = PlexServer(http, clientInfo, uri, serverToken)
         // The Watchlist lives on plex.tv and uses the account token, not the server's
         val wl = tokens.accountToken?.let { PlexWatchlist(http, clientInfo, it) }
-        return PlexMediaServer(api, prefs.serverId ?: uri, prefs.serverName ?: "", wl).also {
+        return PlexMediaServer(api, prefs.serverId ?: uri, prefs.serverName ?: "", wl, subtitleIndex).also {
             server = it
             watchlist.reset()
         }

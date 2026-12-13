@@ -66,6 +66,7 @@ OK: מציג את הפקדים כשהם מוסתרים; OK נוסף (על Play) 
 ## חתימה, עדכונים ו-release
 - **מפתח חתימה קבוע** (נוצר 2026-12-11): `/srv/dev/keys/binge-pilot-release.jks` ב-VM, alias ‏`bingepilot`, הסיסמה ב-`binge-pilot-release-key.txt` שלידו ובשורות `bp.*` ב-`~/.gradle/gradle.properties`. בלי המפתח ה-build נחתם במפתח debug ולא יותקן מעל גרסה שפורסמה. אין להחליף מפתח: זה מחייב הסרה (התנתקות ואיפוס הגדרות) בכל טלוויזיה. במחשב Windows צריך להעתיק את המפתח ואת שורות `bp.*`.
 - **עדכון באפליקציה:** `data/Updater.kt` + `ui/UpdateDialog.kt`. בדיקה ב-`releases/latest` של הריפו הציבורי (בלי טוקן) פעם אחת בהפעלה (רק ב-release), וכפתור "בדיקת עדכונים" בהגדרות › אבחון. ה-versionCode נקרא מהשם `binge-pilot-<version>-<code>.apk`. ההתקנה דרך `PackageInstaller`; ב-Android 12+ בלי שאלה, ב-Shield (Android 11) עם אישור. "אחר כך" מדלג על אותה גרסה (`Prefs.updateSkipped`).
+- **מפתח OpenSubtitles (הוחלט 2026-12-13):** מפתח API של האפליקציה (לא של משתמש), לחיפוש כתוביות לפי מזהה IMDb בלבד, בלי הורדות. ב-VM בשורה `bp.osApiKey` ב-`~/.gradle/gradle.properties`, וב-GitHub בסוד `OS_API_KEY`. לא בגיט ולא להדפיס. ראו `docs/SUBTITLES.md` סעיף 4.
 - **release:** תגית `v<version>` ← GitHub Actions (`.github/workflows/release.yml`) בונה, חותם ומפרסם כ-Latest (לא Pre-release, כי `latest` מתעלם מהן). הערות הגרסה מ-`docs/release-notes/v<version>.md`. סודות ב-GitHub: `BP_KEYSTORE_B64`, ‏`BP_KEY_PASS`.
 
 ## שלבים הבאים

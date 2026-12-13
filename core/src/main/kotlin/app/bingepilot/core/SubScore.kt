@@ -14,6 +14,9 @@ object SubScore {
 
     // Log-odds of each feature
     const val HASH = 3.0
+    /** Listed under the title's IMDb id at OpenSubtitles ([SubtitleIndex]), or not when the list is known. */
+    const val LISTED = 1.5
+    const val NOT_LISTED = -1.5
     const val FIT_YES = 0.5
     const val FIT_OTHER = -4.0
     const val NAME_POINT = 0.6
@@ -54,7 +57,7 @@ object SubScore {
 
     /** [names]: the title's generic names ([SubMatch.names]); a result fits if it fits any. */
     fun score(results: List<SubtitleResult>, file: String?, names: List<SubMatch.Name>, family: String? = null): List<Scored> {
-        val fits = results.associateWith { SubMatch.fit(it.name, names, it.perfectMatch) }
+        val fits = results.associateWith { SubMatch.fit(it, names) }
         // All of another title or episode: the server's numbers may be off (SubMatch.others); another show is still other
         val allOther = fits.isNotEmpty() && fits.values.all { it == SubMatch.Fit.Other }
         val season = names.firstOrNull()?.season
@@ -67,6 +70,7 @@ object SubScore {
             val why = mutableListOf<String>()
             fun add(w: Double, tag: String) { x += w; why += tag }
             if (r.perfectMatch) add(HASH, "hash")
+            when (r.listed) { true -> add(LISTED, "listed"); false -> add(NOT_LISTED, "unlisted"); null -> {} }
             when (fits[r]) {
                 SubMatch.Fit.Yes -> add(FIT_YES, "title")
                 SubMatch.Fit.Other -> if (!allOther || SubMatch.anotherTitle(r.name, names, r.perfectMatch)) add(FIT_OTHER, "other")

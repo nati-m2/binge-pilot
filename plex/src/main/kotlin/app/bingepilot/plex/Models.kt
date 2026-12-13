@@ -113,11 +113,16 @@ data class Hub(
 )
 
 @Serializable
+data class GuidRef(val id: String = "")
+
+@Serializable
 data class Metadata(
     val ratingKey: String,
     val key: String = "",
     /** plex://movie/<id> for the new agents; links a local item to the Watchlist. */
     val guid: String? = null,
+    /** imdb://tt..., tmdb://..., tvdb://... */
+    @SerialName("Guid") val guids: List<GuidRef>? = null,
     val type: String = "",
     val title: String = "",
     val titleSort: String? = null,

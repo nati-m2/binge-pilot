@@ -5,7 +5,7 @@ import java.io.File
 
 /**
  * Our name check and score over real search results, when SUBS_CORPUS is set (a .tsv from the server:
- * "E id show season episode file" lines, each followed by "R lang score perfect sdh name" lines).
+ * "E id show season episode file" lines, each followed by "R lang score perfect sdh name [listed 1/0]" lines).
  * Writes a report next to it (.report.txt): every result's fit, score and reasons, what SubPilot would try,
  * and lines marked "!" to look at. Nothing is asserted: it is for finding where the matching is wrong.
  */
@@ -22,7 +22,8 @@ class SubCorpusTest {
             when (c[0]) {
                 "E" -> eps += Ep(c[1], c[2], c[3].toIntOrNull(), c[4].toIntOrNull(), c.getOrNull(5)?.ifEmpty { null })
                 "R" -> eps.last().results += SubtitleResult(c[5] + "#" + eps.last().results.size, c[5], c[1], score = c[2].toInt(),
-                    perfectMatch = c[3] == "1", hearingImpaired = c[4] == "1")
+                    perfectMatch = c[3] == "1", hearingImpaired = c[4] == "1",
+                    listed = when (c.getOrNull(6)) { "1" -> true; "0" -> false; else -> null })
             }
         }
         val out = StringBuilder()
@@ -45,8 +46,9 @@ class SubCorpusTest {
                     val odd = (fit == SubMatch.Fit.Yes && ep != null && names.none { it.season to it.episode == ep }) ||
                         (r in other && ep != null && names.any { it.season to it.episode == ep })
                     if (odd) flags++
-                    out.append("   [$lang] ${if (odd) "!" else " "} %3d%% %-7s %-6s %5d  %s  %s\n".format(SubScore.percent(s.p), fit,
-                        if (r in other) "hidden" else "", r.score, r.name, s.why))
+                    out.append("   [$lang] ${if (odd) "!" else " "} %3d%% %-7s %-6s %-8s %5d  %s  %s\n".format(SubScore.percent(s.p), fit,
+                        if (r in other) "hidden" else "", when (r.listed) { true -> "listed"; false -> "unlisted"; null -> "" },
+                        r.score, r.name, s.why))
                 }
                 if (lang == "en") {
                     val tries = RefPick.rank(rs.filter { it !in other && !SubScore.partial(it.name) }, e.file, names).take(RefPick.MAX_TRIES)

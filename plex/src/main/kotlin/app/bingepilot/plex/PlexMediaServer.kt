@@ -8,6 +8,8 @@ class PlexMediaServer(
     override val id: String,
     override val name: String,
     watchlist: PlexWatchlist?,
+    /** OpenSubtitles' list by IMDb id, to tell which results belong to the title; null: off. */
+    private val index: SubtitleIndex? = null,
 ) : MediaServer {
     override val kind = ServerKind.Plex
     override val features = Features(
@@ -56,12 +58,18 @@ class PlexMediaServer(
     override suspend fun rememberSubtitle(version: MediaVersion, track: Track?) =
         api.selectStreams(version.id.toLong(), subtitleStreamId = track?.id?.toLong() ?: 0L)
 
-    override suspend fun searchSubtitles(item: Item, language: String) =
-        api.searchSubtitles(item.id, language).mapNotNull { s ->
+    override suspend fun searchSubtitles(item: Item, language: String): List<SubtitleResult> {
+        val results = api.searchSubtitles(item.id, language).mapNotNull { s ->
             val key = s.key ?: return@mapNotNull null
             SubtitleResult(key, s.title ?: s.displayTitle.orEmpty(), s.languageCode, s.providerTitle,
                 s.score?.toIntOrNull() ?: 0, s.hearingImpaired, s.sourceKey, s.perfectMatch == "1")
         }.sortedByDescending { it.score }
+        // Which belong to this title for sure: OpenSubtitles' own list for its IMDb id (Plex's are OpenSubtitles files)
+        val imdb = item.imdbId ?: item(item.id)?.imdbId
+        val listed = index?.takeIf { results.isNotEmpty() }?.let { i ->
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { i.fileIds(imdb, language) } } ?: return results
+        return results.map { r -> SubtitleIndex.fileId(r.sourceKey)?.let { r.copy(listed = it in listed) } ?: r }
+    }
 
     override suspend fun downloadSubtitle(item: Item, result: SubtitleResult): Track? {
         val before = item(item.id)?.version?.subtitles.orEmpty().map { it.id }.toSet()
@@ -164,6 +172,7 @@ internal fun Metadata.toItem() = Item(
     },
     title = title,
     externalId = guid,
+    imdbId = guids?.firstOrNull { it.id.startsWith("imdb://") }?.id?.removePrefix("imdb://"),
     originalTitle = originalTitle, summary = summary, tagline = tagline, year = year,
     thumb = thumb, art = art,
     parentId = parentRatingKey, parentTitle = parentTitle, parentThumb = parentThumb, parentIndex = parentIndex,

@@ -123,6 +123,8 @@ data class SubtitleResult(
     val sourceKey: String? = null,
     /** The provider has this subtitle timed to a file with this one's hash (OpenSubtitles moviehash). */
     val perfectMatch: Boolean = false,
+    /** Listed under this title's IMDb id ([SubtitleIndex]): true, false, or null when unknown. */
+    val listed: Boolean? = null,
 )
 
 /** A search, by kind. [people] ids filter a library ([Filter.Person]). */

@@ -30,7 +30,18 @@ object SubMatch {
      * year) without a word of the title. A file-hash match is always Yes. Names that say little (often
      * Hebrew titles with no mark) are Unknown and are never hidden.
      */
-    fun fit(item: Item, r: SubtitleResult, file: String? = fileOf(item)): Fit = fit(r.name, names(item, file), r.perfectMatch)
+    fun fit(item: Item, r: SubtitleResult, file: String? = fileOf(item)): Fit = fit(r, names(item, file))
+
+    /**
+     * [r] by [names], and by OpenSubtitles' list for the title ([SubtitleResult.listed]): listed is Yes unless
+     * its name is another show's (uploaders tag by hand: "The.Last.of.Us.S01E05" was listed under Our Last
+     * Crusade S1E5), then Unknown; not listed is at most Unknown ("Time.2021" for Slime).
+     */
+    fun fit(r: SubtitleResult, names: List<Name>): Fit = when (r.listed) {
+        true -> if (anotherTitle(r.name, names, r.perfectMatch)) Fit.Unknown else Fit.Yes
+        false -> fit(r.name, names, r.perfectMatch).let { if (it == Fit.Yes && !r.perfectMatch) Fit.Unknown else it }
+        null -> fit(r.name, names, r.perfectMatch)
+    }
 
     /** One way to name the title: the show or movie, and an episode's numbers. */
     data class Name(val title: String?, val season: Int?, val episode: Int?)
@@ -70,8 +81,8 @@ object SubMatch {
      */
     fun others(item: Item, results: List<SubtitleResult>, file: String? = fileOf(item)): Set<SubtitleResult> {
         val n = names(item, file)
-        val other = results.filter { fit(it.name, n, it.perfectMatch) == Fit.Other }.toSet()
-        return if (other.size < results.size) other else other.filter { anotherTitle(it.name, n, it.perfectMatch) }.toSet()
+        val other = results.filter { fit(it, n) == Fit.Other }.toSet()
+        return if (other.size < results.size) other else other.filter { it.listed != true && anotherTitle(it.name, n, it.perfectMatch) }.toSet()
     }
 
     /** Results per the setting: "hide" drops other titles' results, "dim" moves them to the end. */

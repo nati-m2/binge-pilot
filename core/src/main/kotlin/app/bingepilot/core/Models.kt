@@ -20,6 +20,8 @@ data class Item(
     /** Id on the server's metadata provider; links a local item to the personal list. */
     val externalId: String? = null,
     val originalTitle: String? = null,
+    /** IMDb id of this movie or episode ("tt13932680"), when the server has one. */
+    val imdbId: String? = null,
     val summary: String? = null,
     val tagline: String? = null,
     val year: Int? = null,

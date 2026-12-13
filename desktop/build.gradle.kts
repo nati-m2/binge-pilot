@@ -103,6 +103,8 @@ tasks.processResources {
 }
 
 val verName = providers.gradleProperty("versionName").orNull ?: "0.1.0"
+/** OpenSubtitles API key (search by IMDb id), as in app/build.gradle.kts; none: off. */
+val osKey = providers.gradleProperty("bp.osApiKey").orNull ?: System.getenv("OS_API_KEY") ?: ""
 
 dependencies {
     implementation(project(":plex"))
@@ -127,6 +129,7 @@ compose.desktop {
     application {
         mainClass = "app.bingepilot.desktop.MainKt"
         jvmArgs += listOf("-Xmx512m", "-Dbp.version=$verName")
+        if (osKey.isNotBlank()) jvmArgs += "-Dbp.osKey=$osKey"
         // Local runs and tests: -PbpArgs="-Dbp.shot=a.png -Dbp.configDir=..."
         providers.gradleProperty("bpArgs").orNull?.let { jvmArgs += it.split(" ").filter(String::isNotBlank) }
         nativeDistributions {

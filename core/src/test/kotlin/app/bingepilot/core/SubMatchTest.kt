@@ -71,4 +71,28 @@ class SubMatchTest {
         val frame = "Failure Frame: I Became the Strongest and Annihilated Everything with Low-Level Spells"
         assertEquals(SubMatch.Fit.Yes, SubMatch.fit("Failure.Frame.S01E01.1080p.AMZN.WEB-DL", frame, 1, 1))
     }
+
+    /** OpenSubtitles' list by IMDb id decides when known (2026-12-13). */
+    @Test fun listedByImdb() {
+        val slime = SubMatch.names(Item("1", ItemType.Episode, "", showTitle = "That Time I Got Reincarnated as a Slime", parentIndex = 2, index = 3), null)
+        val romaji = SubtitleResult("a", "[Judas] Tensei Shitara Slime Datta Ken - S02E03", "en", listed = true)
+        // A romaji name of this show, listed: the name says another title, so Unknown (tried, scored up, never taken unchecked)
+        assertEquals(SubMatch.Fit.Unknown, SubMatch.fit(romaji, slime))
+        assertEquals(SubMatch.Fit.Yes, SubMatch.fit(romaji.copy(name = "That.Time.I.Got.Reincarnated.as.a.Slime.S02E03"), slime))
+        val nf = SubtitleResult("b", "That.Time.I.Got.Reincarnated.as.a.Slime.S02E03.WEBRip.NF", "en", listed = false)
+        assertEquals(SubMatch.Fit.Unknown, SubMatch.fit(nf, slime))
+        assertEquals(SubMatch.Fit.Yes, SubMatch.fit(nf.copy(listed = null), slime))
+        assertEquals("8502623", SubtitleIndex.fileId("/library/streams/8502623"))
+        // Listed by hand under the wrong show: the name wins, not taken unchecked
+        val crusade = SubMatch.names(Item("2", ItemType.Episode, "", showTitle = "Our Last Crusade or the Rise of a New World", parentIndex = 1, index = 5), null)
+        assertEquals(SubMatch.Fit.Unknown, SubMatch.fit(SubtitleResult("c", "The.Last.of.Us.S01E05.Endure.and.Survive.1080p.AMZN.WEB-DL", "he", listed = true), crusade))
+    }
+
+    /** The real API when OS_API_KEY is set: Slime S2E3 lists its three English files and no Hebrew. */
+    @Test fun indexLive() {
+        val key = System.getenv("OS_API_KEY") ?: return
+        val i = SubtitleIndex(key, "BingePilot test")
+        assertEquals(setOf("8502623", "8502620", "7792395"), i.fileIds("tt13932680", "en"))
+        assertEquals(emptySet<String>(), i.fileIds("tt13932680", "he"))
+    }
 }
