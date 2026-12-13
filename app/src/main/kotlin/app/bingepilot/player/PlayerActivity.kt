@@ -1244,18 +1244,49 @@ class PlayerActivity : ComponentActivity() {
         ui.panelItems.value = buildList {
             val m = item
             val forBase = pickBaseFor?.takeIf { want == "eng" }
-            // ---- What the app does: one row of buttons on top; detail = the line under it ----
-            // SubPilot works in the subtitle language: on its page only
-            if (server.features.subtitleSearch && forBase == null && subLang == app.prefs.subLang)
-                add(PanelItem.Choice(getString(R.string.subpilot), false, getString(R.string.subpilot) + " · " + pilotStatus(),
-                    icon = Ic.Pilot, action = true) { pilotPress() })
+            // ---- On top: SubPilot's card, on the subtitle language's page (what is on screen, or what a run will do) ----
+            if (server.features.subtitleSearch && forBase == null && subLang == app.prefs.subLang) add(pilotCard())
+            if (m != null && subsMuted(m)) add(PanelItem.Note(getString(R.string.subs_muted_note)))
+            else if (m != null && mtOff(m)) add(PanelItem.Note(getString(R.string.mt_off_note)))
+            if (forBase != null) add(PanelItem.Note(getString(R.string.mt_base_for, SubLangs.name(forBase))))
+            // ---- Files: the name first, where it comes from as a tag ----
+            if (active != null) add(PanelItem.Header(getString(R.string.subs_on_screen)))
+            // The ✓ row again: subtitles off
+            active?.let { add(PanelItem.Choice(it.name, true, if (it.signs) getString(R.string.signs_only) else machineFrom(it), tag = getString(it.src)) {
+                selectSub(PlaybackEngine.NONE); closePanel() }) }
+            val files = rows.filter { it.id != activeId && TrackMatcher.language(it.lang) == want }
+            if (files.isNotEmpty()) add(PanelItem.Header(getString(R.string.subs_in_player)))
+            files.forEach { r ->
+                add(PanelItem.Choice(r.name, false, if (r.signs) getString(R.string.signs_only) else null, tag = getString(r.src)) {
+                    // Chosen by hand: a translation kept for this language no longer comes back on its own
+                    if (m != null && r.src != R.string.src_device && !r.signs) pilot.dropMachine(m, subLang)
+                    selectSub(r.id); closePanel()
+                })
+            }
+            val base = m?.let { pilot.englishName(it) }.takeIf { want == "eng" }
+            add(PanelItem.Header(getString(R.string.subs_results_for, SubLangs.name(subLang))))
+            // Plex keeps one download per item: a new one replaces it
+            part?.subtitles?.firstOrNull { it.external && it.temporary }?.let { add(PanelItem.Note(getString(R.string.sub_replaces, streamLabel(it)))) }
+            subStatus?.let { add(PanelItem.Note(it)) }
+            // Our score first (SubScore), the most likely on top; other titles hidden (a count says so) or last
+            val scored = subResults?.let { rs -> m?.let { scoreSubs(it, rs) } }.orEmpty().associateBy { it.result }
+            val shown = subResults?.let { rs -> if (m == null) rs.map { it to false } else SubMatch.arrange(m, scored.keys.toList(), app.prefs.otherSubs) }
+            shown?.forEach { (r, other) ->
+                val head = listOfNotNull(scored[r]?.let { getString(R.string.chip_name_fit, SubScore.percent(it.p)) },
+                    if (r.hearingImpaired) "SDH" else null, if (other) getString(R.string.sub_other_title) else null,
+                    if (base != null && r.name == base) getString(R.string.en_base) else null).joinToString(" · ")
+                add(PanelItem.Choice(r.name, false, head, dim = other, tag = "↓") { downloadSub(r) })
+            }
+            val hidden = (subResults?.size ?: 0) - (shown?.size ?: 0)
+            if (hidden > 0 && shown?.isNotEmpty() == true) add(PanelItem.Note(getString(R.string.sub_hidden_other, hidden)))
+            // ---- At the bottom: the other actions in one row (Off, translation, the English it comes from) ----
             add(PanelItem.Choice(getString(R.string.chip_off), activeId == PlaybackEngine.NONE, getString(R.string.subs_disable),
                 icon = Ic.Off, action = true) {
                 selectSub(PlaybackEngine.NONE); closePanel() })
             // A language the device translates into: machine translation, and the English it is made from (› to choose)
             if (m != null && app.translator.supports(subLang) && want != "eng") {
                 val from = pilot.englishName(m)
-                // The translation the player already has is a file below: no second one
+                // The translation the player already has is a file above: no second one
                 if (rows.none { it.src == R.string.src_device && TrackMatcher.language(it.lang) == want }) {
                     val note = if (pilot.savedMachine(m, subLang) != null) getString(R.string.mt_option_saved) else getString(R.string.mt_option_detail)
                     add(PanelItem.Choice(getString(R.string.chip_mt), false, getString(R.string.mt_option) + " · " + note,
@@ -1267,38 +1298,77 @@ class PlayerActivity : ComponentActivity() {
                     openSubSearch("en")
                 })
             }
-            if (m != null && subsMuted(m)) add(PanelItem.Note(getString(R.string.subs_muted_note)))
-            else if (m != null && mtOff(m)) add(PanelItem.Note(getString(R.string.mt_off_note)))
-            if (forBase != null) add(PanelItem.Note(getString(R.string.mt_base_for, SubLangs.name(forBase))))
-            // ---- Files: the name first, where it comes from as a tag ----
-            val files = rows.filter { it.id != activeId && TrackMatcher.language(it.lang) == want }
-            if (active != null || files.isNotEmpty()) add(PanelItem.Header(getString(R.string.subs_in_player)))
-            // The ✓ row again: unchecked, subtitles off
-            active?.let { add(PanelItem.Choice(it.name, true, if (it.signs) getString(R.string.signs_only) else machineFrom(it), tag = getString(it.src)) {
-                selectSub(PlaybackEngine.NONE); closePanel() }) }
-            files.forEach { r ->
-                add(PanelItem.Choice(r.name, false, if (r.signs) getString(R.string.signs_only) else null, tag = getString(r.src)) {
-                    // Chosen by hand: a translation kept for this language no longer comes back on its own
-                    if (m != null && r.src != R.string.src_device && !r.signs) pilot.dropMachine(m, subLang)
-                    selectSub(r.id); closePanel()
-                })
-            }
-            val base = m?.let { pilot.englishName(it) }.takeIf { want == "eng" }
-            add(PanelItem.Header(getString(R.string.subs_online)))
-            // Plex keeps one download per item: a new one replaces it
-            part?.subtitles?.firstOrNull { it.external && it.temporary }?.let { add(PanelItem.Note(getString(R.string.sub_replaces, streamLabel(it)))) }
-            subStatus?.let { add(PanelItem.Note(it)) }
-            // Our score first (SubScore), the most likely on top; other titles still hidden or last
-            val scored = subResults?.let { rs -> m?.let { scoreSubs(it, rs) } }.orEmpty().associateBy { it.result }
-            subResults?.let { rs -> if (m == null) rs.map { it to false } else SubMatch.arrange(m, scored.keys.toList(), app.prefs.otherSubs) }
-                ?.forEach { (r, other) ->
-                    val head = listOfNotNull(scored[r]?.let { getString(R.string.sub_fit, SubScore.percent(it.p)) },
-                        getString(R.string.sub_score, r.provider ?: "", r.score),
-                        if (r.hearingImpaired) "SDH" else null, if (other) getString(R.string.sub_other_title) else null,
-                        if (base != null && r.name == base) getString(R.string.en_base) else null).joinToString(" · ")
-                    add(PanelItem.Choice(r.name, false, head, dim = other, tag = "↓") { downloadSub(r) })
-                }
+            add(PanelItem.Note(getString(R.string.subs_legend)))
         }
+    }
+
+    /** The English SubPilot would translate from, per item (null: none; not in the map: not looked up yet). */
+    private val enPlans = mutableMapOf<String, SubPilot.Plan?>()
+    private val planning = mutableSetOf<String>()
+
+    /** SubPilot's card: what is on screen and whether its timing was checked, or what a run will do and from what. */
+    private fun pilotCard(): PanelItem.Choice {
+        val lang = app.prefs.subLang
+        val name = SubLangs.name(lang)
+        val m = item
+        fun card(title: String, detail: String?, extra: String?, chips: List<String>, button: String?, tone: Int = 0) =
+            PanelItem.Choice(title, false, detail, card = true, extra = extra, chips = chips, button = button, tone = tone) { pilotPress() }
+        fun fit(pct: Int?) = pct?.let { getString(R.string.chip_name_fit, it) }
+        val ok = getString(R.string.chip_timing_ok); val no = getString(R.string.chip_timing_no)
+        return when (val st = pilotState()) {
+            PilotState.Busy -> card(getString(R.string.pilot_card_busy), ui.syncStatus.value, null, emptyList(), getString(R.string.btn_stop))
+            is PilotState.Missing -> {
+                val saved = m?.let { pilot.savedMachine(it, lang) }?.takeIf { m != null && !mtOff(m) }
+                when {
+                    st.inside != null -> card(getString(R.string.pilot_card_inside, name), null, streamLabel(st.inside), listOf(ok), getString(R.string.btn_show))
+                    saved != null -> card(getString(R.string.pilot_card_saved), getString(R.string.pilot_card_mt_from), saved.from,
+                        listOf(if (saved.checked) ok else no), getString(R.string.btn_show), if (saved.checked) 0 else 1)
+                    m == null || mtOff(m) || !app.translator.supports(lang) ->
+                        card(getString(R.string.pilot_card_none, name), getString(R.string.pilot_card_will, name), null, emptyList(), getString(R.string.btn_run))
+                    else -> {
+                        val plan = enPlans[m.id]
+                        if (m.id !in enPlans) loadPlan(m)
+                        card(getString(R.string.pilot_card_none, name), getString(R.string.pilot_card_will_mt, name),
+                            if (m.id in enPlans) plan?.name else "…",
+                            listOfNotNull(fit(plan?.pct), if (plan?.checked == true) ok else getString(R.string.chip_timing_later)),
+                            getString(R.string.btn_run))
+                    }
+                }
+            }
+            PilotState.Machine -> {
+                val saved = m?.let { pilot.savedMachine(it, mtLang) }
+                val pct = m?.let { pilot.englishScore(it)?.takeIf { _ -> saved?.from == pilot.englishScoreName(it) } }
+                val checked = saved?.checked != false
+                card(getString(R.string.pilot_card_mt, SubLangs.name(mtLang)), getString(R.string.pilot_card_mt_from), saved?.from,
+                    listOfNotNull(fit(pct), if (checked) ok else no), getString(R.string.btn_find_human), if (checked) 0 else 1)
+            }
+            is PilotState.Unchecked -> card(getString(R.string.pilot_card_on, onScreenName()), null, null, listOf(no),
+                getString(R.string.btn_check_sync), 1)
+            is PilotState.Good -> card(getString(R.string.pilot_card_on, st.name), null, null, listOf(ok), null)
+        }
+    }
+
+    /** The name of the subtitle on screen. */
+    private fun onScreenName(): String = engine?.subtitleTrack?.let { id -> ui.subTracks.value.firstOrNull { it.first == id }?.second } ?: ""
+
+    /** Looks up [SubPilot.englishPlan] once per item (a search, no download), then redraws the window. */
+    private fun loadPlan(m: Item) {
+        val p = part ?: return
+        if (!planning.add(m.id)) return
+        lifecycleScope.launch {
+            val plan = attempt { pilot.englishPlan(m, p) }
+            enPlans[m.id] = plan
+            planning.remove(m.id)
+            if (item?.id == m.id) refreshSubPanel()
+        }
+    }
+
+    /** Redraws the subtitle window if it is open, keeping the focused row. */
+    private fun refreshSubPanel() {
+        if (ui.panel.value != "subsearch") return
+        val at = ui.panelIndex.value
+        buildSubPanel()
+        ui.panelIndex.value = if (selectable(at)) at else firstSelectable()
     }
 
         // ---- Subtitle autopilot and machine translation (SubPilot) ----
@@ -1393,6 +1463,8 @@ class PlayerActivity : ComponentActivity() {
                 val onScreen = engine?.selectedSubtitleUrl
                 if (item?.id == m.id && onScreen != null && (onScreen == previewUrl || onScreen == badUrl)) showServerChoice(m)
                 previewUrl = null
+                // The window, if open, shows the run's end on its card
+                refreshSubPanel()
             }
         }
     }
@@ -1444,6 +1516,7 @@ class PlayerActivity : ComponentActivity() {
             SubPilot.Outcome.NoHuman -> if (quiet) clearSyncRing()
                 else syncNotice(getString(if (item?.let { mtOff(it) } == true) R.string.pilot_none_mt_off else R.string.pilot_none), failed = true)
             SubPilot.Outcome.NoEnglish -> syncNotice(getString(R.string.mt_no_source), failed = true)
+            SubPilot.Outcome.Refused -> syncNotice(getString(R.string.pilot_refused), failed = true)
             null -> syncNotice(getString(R.string.mt_error), failed = true)
         }
     }

@@ -263,6 +263,7 @@
     <string name="mt_running">Translating… %d%%</string>
     <string name="mt_done">Translated from English: %s</string>
     <string name="mt_no_source">No English subtitle that fits the film, nothing to translate</string>
+    <string name="pilot_refused">The server downloaded no subtitle: OpenSubtitles\' daily download limit may be used up. Try again tomorrow</string>
     <string name="mt_error">Translation failed</string>
     <string name="sub_langs_none">None</string>
     <string name="pilot_ref">Reading the subtitle times in the file…</string>
@@ -353,4 +354,26 @@
     <string name="report_unlocked">Diagnostics report is on</string>
     <string name="report_presses">Press %1$d more times</string>
     <string name="report_open">Show in folder</string>
+    <string name="pilot_card_none">No subtitle in %1$s for this episode</string>
+    <string name="pilot_card_will_mt">SubPilot looks for one in %1$s; if there is none, it translates from English:</string>
+    <string name="pilot_card_will">SubPilot looks for a subtitle in %1$s that fits this episode</string>
+    <string name="pilot_card_saved">A translation is saved for this episode</string>
+    <string name="pilot_card_inside">A subtitle in %1$s is inside the file</string>
+    <string name="pilot_card_mt">On screen: AI translation into %1$s</string>
+    <string name="pilot_card_mt_from">Translated from English:</string>
+    <string name="pilot_card_on">On screen: %1$s</string>
+    <string name="pilot_card_busy">SubPilot is working</string>
+    <string name="chip_name_fit">Name fits the episode: %1$d%%</string>
+    <string name="chip_timing_ok">✓ Timing checked</string>
+    <string name="chip_timing_no">! Timing not checked</string>
+    <string name="chip_timing_later">Timing: checked when it runs</string>
+    <string name="btn_run">Run SubPilot</string>
+    <string name="btn_show">Show</string>
+    <string name="btn_find_human">Look for a human one</string>
+    <string name="btn_check_sync">Check the sync</string>
+    <string name="btn_stop">Stop</string>
+    <string name="subs_on_screen">On screen now</string>
+    <string name="subs_results_for">Subtitles in %1$s to download</string>
+    <string name="sub_hidden_other">%1$d of other shows hidden</string>
+    <string name="subs_legend">Name fit: a guess from the file name, before download · Timing: ✓ checked against the film, ! not checked</string>
 </resources>

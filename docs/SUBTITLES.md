@@ -268,7 +268,7 @@ Only when the setting is on, the server can search, and once per item (`autoSubT
      - When in doubt (two releases or more, our score of the first under `SubScore.SURE`): the audio referee.
    - Nothing confirms: the best ranked, **unchecked**. The translation shows a yellow ring with "!" (no text, the user 2026-12-13). **[decided]**
      - Not kept, and Smart sync does not touch a translation from it. Checked again next time.
-   - No English at all: `NoEnglish`. Looked for already in step 5 and none: not searched again.
+   - No English at all: `NoEnglish`. Looked for already in step 5 and none: not searched again. **Every download refused and none made** (`refused`/`downloaded` in `Run`): `Refused`, "the server downloaded no subtitle; OpenSubtitles' daily limit may be used up" (2026-12-14, Seirei Gensouki S1E1: the 92% English was never downloaded, and "no English fits" sent the user looking for a matching problem).
 9. **Translation** (section 10). Kept in `mt`, returned as `Machine`.
 10. **`ready(outcome)` is called before the server is put back**, so a translation shows at once instead of waiting for server calls.
 11. **Putting the server back** (`restore`, in `finally`, not cancellable): the server holds what is on screen (section 1). Only if a download happened (`touched`) or the user's download is `wrong`, and no human subtitle was chosen (`keepServer`).
@@ -282,7 +282,7 @@ Only when the setting is on, the server can search, and once per item (`autoSubT
 - **Preview** (`showPreview`): a local copy in `cache/preview` (the next tries replace it on the server), selected; the ring keeps running. Not over a translation being upgraded (`upgrade`): that stays until something better is sure. **When the run ends with no human subtitle on screen** (none found, an error, or stopped) and the preview is still the selected one, it goes (`showServerChoice`): the server's selection again (it was put back), or off. The same for a `wrong` download still on screen.
 - **Human:** the server's file is added and selected (it replaces the preview); offsets applied as sections. Checked: green ✓, counts as checked (SubPilot button "fine"). Unchecked: yellow ring with "!", and with Smart sync it is synced by English.
 - **Machine:** `showMachine` writes to `cache/mt`, adds and selects it. Unchecked: yellow ring with "!", no text.
-- **NoHuman:** nothing when quiet, else a message. **NoEnglish** or an error: a failure message.
+- **NoHuman:** nothing when quiet, else a message. **NoEnglish**, **Refused** or an error: a failure message.
 
 ---
 
@@ -378,29 +378,26 @@ Only when the setting is on, the server can search, and once per item (`autoSubT
   - **Never by order:** Media3 does not know a side file's language. Known cases: Leverage S1E3, and `X-MEDIA3-CUES` in the list.
 - **Names:** a translation has its own ("עברית (תרגום מכונה)", the language isolated for line direction). A file the server no longer knows: "Subtitle file".
 
-### Subtitle window (💬 button: `openSubs` → `buildSubPanel`) **[decided 2026-12-11]**
+### Subtitle window (💬 button: `openSubs` → `buildSubPanel`) **[decided 2026-12-11; layout 2026-12-14]**
+The user, 2026-12-14: "I no longer know what I am looking at" (a result's name score next to the English one SubPilot would use, with nothing saying which is chosen and why). The layout follows the canvas "חלון כתוביות: הצעה ברורה יותר" (https://claude.ai/artifact/4MHpMzYy6MRjmub6jiMWoB), artboard Main.
 - **Pages:**
   - One per language. ‹ › move **only between the languages in `subLangs`**.
-  - Opens on the subtitle language's page, focus on the subtitle on screen (or on SubPilot).
-- **Actions look different from files:** actions are a row of round icon buttons at the top; files are a list of names with a source tag.
-- **Navigating the button row:**
-  - ←/→ between buttons (display order, also in RTL). At the end, to the next language.
-  - ↓ to the first file. ↑ from the first file returns to the button it came from.
-  - An accent-colored line below explains the focused button; on a file it shows SubPilot's state.
-- **The buttons:**
-  1. **SubPilot** (only on the subtitle language's page): runs again. Below: what will happen (`pilotStatus`), or "✓ The subtitle on screen is fine".
-  2. **Off**, with ✓ when off.
-  3. **Machine translation** (in a language with translation, when it is not already in the player), with "saved" when there is one.
-  4. **"English ›":** below, what is translated from. Opens the English page in base-choosing mode: a download there becomes the base, and **translation runs at once**. Back returns.
-- **"In the player":**
-  - First the subtitle on screen: ✓, and pressing it turns subtitles off.
-  - Then the other subtitles in the language.
-  - A subtitle in a language not in the list, or with none, is on the first page.
-  - A synced copy replaces its source.
-  - Signs-only is marked and comes last.
-- **"To download":**
+  - Opens on the subtitle language's page, focus on the subtitle on screen (or on SubPilot's card).
+- **Order, top to bottom:**
+  1. **SubPilot's card** (`pilotCard`, only on the subtitle language's page): one line of what is on screen or what a run will do, from what, and two chips: the name's fit for the episode (`chip_name_fit`, a guess from the name, before any download) and the timing (✓ checked against the film, ! not confirmed, or "checked when you run it"). OK on it is `pilotPress` (the button on the card says what that does). Yellow when the timing is not confirmed.
+     - Nothing in the language: "No Hebrew subtitle for this episode", and the English it would translate from (`SubPilot.englishPlan`: kept English, English inside the file, an English file next to the video, else the ranked results with English sync's choice first; a search, no download; looked up once per item, `enPlans`, and the window is redrawn when it arrives).
+     - A kept translation: from what, and whether its timing was checked. Inside the file: its name.
+     - Translation on screen: from what (with its fit when the score is of that file), "look for a human one".
+     - A human one not checked: "check sync". Checked: ✓ only.
+     - SubPilot working: its step, and "stop". The window is redrawn when the run ends (`refreshSubPanel`).
+  2. **"On screen now":** the subtitle on screen (✓; pressing it turns subtitles off).
+  3. **"In the player":** the other subtitles in the language. A subtitle in a language not in the list, or with none, is on the first page. A synced copy replaces its source. Signs-only is marked and comes last.
+  4. **"<language> subtitles to download":** the results, each with its name fit only (the score number is gone: it said nothing to the user). Another title's results are hidden (a note counts them, `sub_hidden_other`) or dimmed. **[decided]** Results not listed under the IMDb id are not hidden: Hebrew results are almost never listed (1 of 1922).
+  5. **The other actions in one row:** Off (✓ when off), Machine translation (in a language with translation, when it is not already in the player; "saved" when there is one), **"English ›"** (below, what is translated from; opens the English page in base-choosing mode: a download there becomes the base, and **translation runs at once**; Back returns).
+  6. **A legend** (`subs_legend`): what the fit and the timing mean.
+- **Navigating a row of buttons:** ←/→ between buttons (display order, also in RTL); at the end, to the next language. An accent-colored line below explains the focused button.
+- **"To download" details:**
   - A note when the server already has a download ("A new download will replace: …").
-  - Then the results. Another title's results are hidden or dimmed. **[decided]**
   - In English, "✓ translated from this" marks the base.
   - When results arrive, rows and focus stay in place.
 - **Tags:** "embedded", "on the server", "on the device", ↓.
@@ -500,7 +497,7 @@ Only when the setting is on, the server can search, and once per item (`autoSubT
 ---
 
 **Desktop:** `gradlew -Pdesktop :desktop:test`
-- `SubPilotTest` (no window, no mpv; runs on Linux too): the chain against a made-up server whose downloads replace each other. With a reference: the one that aligns, shifted; none fits: `NoHuman` and the server put back. Without: a hash match ends at once; English with the same times confirms the preview (downloaded again after the English replaced it); nothing confirms: the sure name, unchecked; another human release confirms; confirmed English is the reference; a name that says nothing is not taken unchecked; English is looked for once; the same outcome without a player; a wrong download is not put back; the user's download comes back when nothing better was found.
+- `SubPilotTest` (no window, no mpv; runs on Linux too): the chain against a made-up server whose downloads replace each other. With a reference: the one that aligns, shifted; none fits: `NoHuman` and the server put back. Without: a hash match ends at once; English with the same times confirms the preview (downloaded again after the English replaced it); nothing confirms: the sure name, unchecked; another human release confirms; confirmed English is the reference; a name that says nothing is not taken unchecked; English is looked for once; the same outcome without a player; a wrong download is not put back; the user's download comes back when nothing better was found; every download refused is `Refused`, not `NoEnglish`.
 - `PlayerTest` (real mpv, made-up server): a late subtitle is synced without touching the server; SubPilot skips a subtitle that does not fit and takes the one that does; left-to-right marks; a subtitle turned off while it loads stays off; the delay outlives a retry.
 - `JudgeAudioTest` (with `JUDGE_FIXTURE`: `url.txt`, `expect.txt`, `*.srt`): the desktop referee against a real server.
 - `OpusTest`: ONNX Runtime loads; translates two lines if the Hebrew model is installed (nothing is downloaded).

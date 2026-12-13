@@ -261,6 +261,7 @@
     <string name="mt_running">Перевод… %d%%</string>
     <string name="mt_done">Переведено с английского: %s</string>
     <string name="mt_no_source">Нет английских субтитров, подходящих к фильму, переводить нечего</string>
+    <string name="pilot_refused">Сервер не скачал ни одних субтитров: вероятно, исчерпан дневной лимит OpenSubtitles. Попробуйте завтра</string>
     <string name="mt_error">Перевод не удался</string>
     <string name="sub_langs_none">Нет</string>
     <string name="pilot_ref">Читаем тайминг субтитров из файла…</string>
@@ -350,4 +351,26 @@
     <string name="report_unlocked">Диагностический отчёт включён</string>
     <string name="report_presses">Нажмите ещё %1$d раз</string>
     <string name="report_open">Показать в папке</string>
+    <string name="pilot_card_none">Нет субтитров (%1$s) для этой серии</string>
+    <string name="pilot_card_will_mt">SubPilot ищет субтитры (%1$s); если их нет, переводит с английского:</string>
+    <string name="pilot_card_will">SubPilot ищет субтитры (%1$s), подходящие к этой серии</string>
+    <string name="pilot_card_saved">Для этой серии сохранён перевод</string>
+    <string name="pilot_card_inside">В файле есть субтитры (%1$s)</string>
+    <string name="pilot_card_mt">На экране: ИИ-перевод (%1$s)</string>
+    <string name="pilot_card_mt_from">Переведено с английского:</string>
+    <string name="pilot_card_on">На экране: %1$s</string>
+    <string name="pilot_card_busy">SubPilot работает</string>
+    <string name="chip_name_fit">Название подходит к серии: %1$d%%</string>
+    <string name="chip_timing_ok">✓ Синхронность проверена</string>
+    <string name="chip_timing_no">! Синхронность не проверена</string>
+    <string name="chip_timing_later">Синхронность: проверится при запуске</string>
+    <string name="btn_run">Запустить SubPilot</string>
+    <string name="btn_show">Показать</string>
+    <string name="btn_find_human">Искать сделанные людьми</string>
+    <string name="btn_check_sync">Проверить синхронность</string>
+    <string name="btn_stop">Остановить</string>
+    <string name="subs_on_screen">Сейчас на экране</string>
+    <string name="subs_results_for">Субтитры (%1$s) для загрузки</string>
+    <string name="sub_hidden_other">Скрыто от других сериалов: %1$d</string>
+    <string name="subs_legend">Название: оценка по имени файла, до загрузки · Синхронность: ✓ проверена по фильму, ! не проверена</string>
 </resources>

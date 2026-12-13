@@ -261,6 +261,7 @@
     <string name="mt_running">מתרגם… %d%%</string>
     <string name="mt_done">תורגם מאנגלית: %s</string>
     <string name="mt_no_source">לא נמצאה כתובית באנגלית שמתאימה לסרט, אין מה לתרגם</string>
+    <string name="pilot_refused">השרת לא הוריד אף כתובית: כנראה נגמרה המכסה היומית של OpenSubtitles. אפשר לנסות שוב מחר</string>
     <string name="mt_error">התרגום נכשל</string>
     <string name="sub_langs_none">אין</string>
     <string name="pilot_ref">קורא את זמני הכתוביות שבקובץ…</string>
@@ -351,4 +352,26 @@
     <string name="report_unlocked">דוח האבחון הופעל</string>
     <string name="report_presses">עוד %1$d לחיצות</string>
     <string name="report_open">הצגה בתיקייה</string>
+    <string name="pilot_card_none">אין כתובית ב%1$s לפרק הזה</string>
+    <string name="pilot_card_will_mt">SubPilot יחפש כתובית ב%1$s, ואם אין יתרגם מאנגלית:</string>
+    <string name="pilot_card_will">SubPilot יחפש כתובית ב%1$s שמתאימה לפרק</string>
+    <string name="pilot_card_saved">יש תרגום שמור לפרק הזה</string>
+    <string name="pilot_card_inside">יש כתובית ב%1$s בתוך הקובץ</string>
+    <string name="pilot_card_mt">על המסך: תרגום AI ל%1$s</string>
+    <string name="pilot_card_mt_from">תורגם מהכתובית באנגלית:</string>
+    <string name="pilot_card_on">על המסך: %1$s</string>
+    <string name="pilot_card_busy">SubPilot עובד</string>
+    <string name="chip_name_fit">שם מתאים לפרק: %1$d%%</string>
+    <string name="chip_timing_ok">✓ התזמון נבדק</string>
+    <string name="chip_timing_no">! התזמון לא אומת</string>
+    <string name="chip_timing_later">תזמון: ייבדק כשתפעיל</string>
+    <string name="btn_run">הפעל SubPilot</string>
+    <string name="btn_show">להציג</string>
+    <string name="btn_find_human">לחפש כתובית אנושית</string>
+    <string name="btn_check_sync">לבדוק סנכרון</string>
+    <string name="btn_stop">לעצור</string>
+    <string name="subs_on_screen">על המסך עכשיו</string>
+    <string name="subs_results_for">כתוביות ב%1$s להורדה</string>
+    <string name="sub_hidden_other">%1$d של סדרות אחרות הוסתרו</string>
+    <string name="subs_legend">שם מתאים לפרק: ניחוש לפי שם הקובץ, לפני הורדה · תזמון: ✓ נבדק מול הסרט, ! לא אומת</string>
 </resources>

@@ -66,8 +66,12 @@ class SubPilotTest {
         override suspend fun item(id: String) = item()
         override suspend fun searchSubtitles(item: Item, language: String) =
             online.filter { it.first.languageCode == language }.map { it.first }.also { calls += "search $language" }
-        override suspend fun downloadSubtitle(item: Item, result: SubtitleResult): Track {
+        /** OpenSubtitles' daily limit spent: every download fails. */
+        var refuse = false
+
+        override suspend fun downloadSubtitle(item: Item, result: SubtitleResult): Track? {
             calls += "download ${result.id}"
+            if (refuse) return null
             val times = online.first { it.first.id == result.id }.second
             files[result.id] = File(dir, "${result.id}.srt").apply {
                 writeText(SubText.toSrt(times.mapIndexed { i, t -> SubText.Cue(t.first, t.last, "line $i") }))
@@ -212,6 +216,13 @@ class SubPilotTest {
         assertEquals(Outcome.NoHuman, out)
         assertEquals(emptyList<String>(), shown)
         assertFalse(s.calls.any { it == "download h1" })
+    }
+
+    @Test fun refusedDownloadsAreNotNoEnglish() {
+        val s = Server().apply { refuse = true }
+        s.add("en", "e1", name("WEB.NF"), film)
+        val (out, _) = run(s, mt = true)
+        assertEquals(Outcome.Refused, out)
     }
 
     @Test fun englishIsLookedForOnce() {

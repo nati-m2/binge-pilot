@@ -261,6 +261,7 @@
     <string name="mt_running">Traduciendo… %d%%</string>
     <string name="mt_done">Traducido del inglés: %s</string>
     <string name="mt_no_source">No hay un subtítulo en inglés que encaje con la película, nada que traducir</string>
+    <string name="pilot_refused">El servidor no descargó ningún subtítulo: puede que se haya agotado el límite diario de OpenSubtitles. Inténtalo mañana</string>
     <string name="mt_error">Falló la traducción</string>
     <string name="sub_langs_none">Ninguno</string>
     <string name="pilot_ref">Leyendo los tiempos de los subtítulos del archivo…</string>
@@ -350,4 +351,26 @@
     <string name="report_unlocked">Informe de diagnóstico activado</string>
     <string name="report_presses">Pulsa %1$d veces más</string>
     <string name="report_open">Mostrar en la carpeta</string>
+    <string name="pilot_card_none">No hay subtítulos en %1$s para este episodio</string>
+    <string name="pilot_card_will_mt">SubPilot busca uno en %1$s; si no hay, traduce del inglés:</string>
+    <string name="pilot_card_will">SubPilot busca un subtítulo en %1$s que encaje con este episodio</string>
+    <string name="pilot_card_saved">Hay una traducción guardada para este episodio</string>
+    <string name="pilot_card_inside">Hay un subtítulo en %1$s dentro del archivo</string>
+    <string name="pilot_card_mt">En pantalla: traducción IA al %1$s</string>
+    <string name="pilot_card_mt_from">Traducido del inglés:</string>
+    <string name="pilot_card_on">En pantalla: %1$s</string>
+    <string name="pilot_card_busy">SubPilot está trabajando</string>
+    <string name="chip_name_fit">El nombre encaja con el episodio: %1$d%%</string>
+    <string name="chip_timing_ok">✓ Sincronía comprobada</string>
+    <string name="chip_timing_no">! Sincronía sin comprobar</string>
+    <string name="chip_timing_later">Sincronía: se comprueba al ejecutarlo</string>
+    <string name="btn_run">Ejecutar SubPilot</string>
+    <string name="btn_show">Mostrar</string>
+    <string name="btn_find_human">Buscar uno humano</string>
+    <string name="btn_check_sync">Comprobar la sincronía</string>
+    <string name="btn_stop">Detener</string>
+    <string name="subs_on_screen">En pantalla ahora</string>
+    <string name="subs_results_for">Subtítulos en %1$s para descargar</string>
+    <string name="sub_hidden_other">%1$d de otras series ocultos</string>
+    <string name="subs_legend">Nombre: una estimación por el nombre del archivo, antes de descargar · Sincronía: ✓ comprobada con la película, ! sin comprobar</string>
 </resources>

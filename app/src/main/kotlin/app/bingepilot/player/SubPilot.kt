@@ -62,6 +62,8 @@ class SubPilot(private val server: MediaServer, private val store: LocalStore, p
         data object NoHuman : Outcome
         /** No English that fits the film: nothing to translate. */
         data object NoEnglish : Outcome
+        /** The server downloaded none of the tries (OpenSubtitles' daily limit, through Plex): nothing was judged. */
+        data object Refused : Outcome
     }
 
     fun interface Step { fun on(stage: Stage, f: Float, i: Int, n: Int) }
@@ -190,6 +192,36 @@ class SubPilot(private val server: MediaServer, private val store: LocalStore, p
         if (ref.image) RefSync.align(RefSync.starts(cues), RefSync.starts(ref.times))?.offsets
         else RefSync.align(cues, ref.times)?.offsets
 
+    // ---- English to translate from ----
+
+    /** Our ranking of [m]'s English results (no download), and our score (percent) of each by name. */
+    private suspend fun rankedEnglish(m: Item, p: MediaVersion): Pair<List<SubtitleResult>, Map<String, Int>> {
+        // The generic names: the server's, and what the file's path says (SubMatch.names)
+        val names = SubMatch.names(m, p.file)
+        val family = showFamily(m)
+        val ranked = attempt { server.searchSubtitles(m, "en") }
+            ?.let { rs -> SubMatch.others(m, rs, p.file).let { o -> rs.filter { it !in o && !SubScore.partial(it.name) } } }
+            ?.let { RefPick.rank(it, p.file, names, family) }.orEmpty()
+        val scored = SubScore.score(ranked, p.file, names, family)
+        if (DEBUG) scored.forEach { log("english score ${SubScore.percent(it.p)}% ${it.result.name} ${it.why}") }
+        return ranked to scored.associate { it.result.name to SubScore.percent(it.p) }
+    }
+
+    /** The English a translation would come from; [pct] our score of a download; [checked] its times are known good. */
+    class Plan(val name: String, val pct: Int?, val checked: Boolean)
+
+    /** What [Run.english] would take first, without downloading (the subtitle window says it before a run). */
+    suspend fun englishPlan(m: Item, p: MediaVersion): Plan? {
+        keptEnglish(m)?.let { e -> return Plan(e.name, englishScore(m)?.takeIf { englishScoreName(m) == e.name }, true) }
+        embeddedEnglish(p)?.let { return Plan(it.title ?: it.label ?: "English", null, true) }
+        p.subtitles.firstOrNull { it.external && !it.temporary && TrackMatcher.language(it.languageCode ?: it.language) == "eng" }
+            ?.let { return Plan(it.title ?: it.label ?: "English", null, false) }
+        val (ranked, pct) = rankedEnglish(m, p)
+        val saved = store.read("enref", m.id)?.substringBefore('\n')
+        val first = ranked.firstOrNull { it.name == saved } ?: ranked.firstOrNull() ?: return null
+        return Plan(first.name, pct[first.name], false)
+    }
+
     // ---- The audio referee ----
 
     /** [Run.judge] on texts by name (also the debug hook test_judge); the name it picked, or null. */
@@ -307,18 +339,23 @@ class SubPilot(private val server: MediaServer, private val store: LocalStore, p
             if (!canMt) return Outcome.NoHuman
             if (useSaved) savedMachine(m, lang)?.let { return it.outcome() }
             // Looked for already and none: the same search again would find none
-            val source = en ?: (if (looked) null else english(ref)) ?: return Outcome.NoEnglish
+            val source = en ?: (if (looked) null else english(ref))
+                ?: return if (refused > 0 && downloaded == 0) Outcome.Refused else Outcome.NoEnglish
             return translate(source)
         }
 
         // ---- Server ----
 
         /** Downloads [r] (it replaces what the server held) and reads it; null: failed, or under 20 lines. */
+        /** Downloads the server refused, and ones it made. */
+        var refused = 0
+        var downloaded = 0
+
         suspend fun download(r: SubtitleResult, stage: Stage, i: Int, n: Int): Sub? {
             step.on(stage, i.toFloat() / n, i + 1, n)
             touched = true
-            val t = attempt { server.downloadSubtitle(m, r) } ?: return null
-            onServer = r
+            val t = attempt { server.downloadSubtitle(m, r) } ?: run { refused++; return null }
+            onServer = r; downloaded++
             val text = server.subtitleUrl(t)?.let { u -> withContext(Dispatchers.IO) { readUrl(u) } } ?: return null
             val cues = RefSync.cueTimes(text)
             return if (cues.size >= 20) Sub(r, t, text, cues) else null
@@ -436,15 +473,7 @@ class SubPilot(private val server: MediaServer, private val store: LocalStore, p
                     match(cues, ref)?.let { return keepEnglish(m, name, text, it) }
                 }
             }
-            // The generic names: the server's, and what the file's path says (SubMatch.names)
-            val names = SubMatch.names(m, p.file)
-            val family = showFamily(m)
-            val ranked = attempt { server.searchSubtitles(m, "en") }
-                ?.let { rs -> SubMatch.others(m, rs, p.file).let { o -> rs.filter { it !in o && !SubScore.partial(it.name) } } }
-                ?.let { RefPick.rank(it, p.file, names, family) }.orEmpty()
-            val scored = SubScore.score(ranked, p.file, names, family)
-            if (DEBUG) scored.forEach { log("english score ${SubScore.percent(it.p)}% ${it.result.name} ${it.why}") }
-            val pct = scored.associate { it.result.name to SubScore.percent(it.p) }
+            val (ranked, pct) = rankedEnglish(m, p)
             fun keep(s: Sub, offs: LongArray?): English {
                 pct[s.name]?.let { store.write("enscore", m.id, oneLine(s.name) + "\t" + it) }
                 return keepEnglish(m, s.name, s.text, offs)
