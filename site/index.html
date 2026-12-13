@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Binge Pilot · A light Plex client for Android TV</title>
-<meta name="description" content="Binge Pilot is a light Plex client for Android TV: only your library, plays almost anything, and finds, syncs and translates subtitles by itself.">
+<title>Binge Pilot · A light Plex client for Android TV and Windows</title>
+<meta name="description" content="Binge Pilot is a light Plex client for Android TV and Windows: only your library, plays almost anything, and finds, syncs and translates subtitles by itself.">
 <meta name="theme-color" content="#0F1115">
 <meta property="og:title" content="Binge Pilot">
-<meta property="og:description" content="A light Plex client for Android TV. Only your library, plays almost anything, subtitles that sort themselves out.">
+<meta property="og:description" content="A light Plex client for Android TV and Windows. Only your library, plays almost anything, subtitles that sort themselves out.">
 <meta property="og:image" content="img/home.jpg">
 <link rel="icon" href="img/icon-fg.png">
 <style>
@@ -253,14 +253,15 @@
   <div class="hero">
     <div class="wrap hero-grid">
       <div>
-        <div class="eyebrow">A Plex client for Android TV</div>
+        <div class="eyebrow">A Plex client for Android TV and Windows</div>
         <h1>Your library.<br><em>Nothing else.</em></h1>
         <p class="lead">Binge Pilot is a light, fast Plex player for the TV. No ads, no free movies, no streaming offers: just your server, playing almost anything, with subtitles that find, sync and translate themselves.</p>
         <div class="actions">
           <a class="pill primary" href="#download"><svg><use href="#i-down"/></svg>Download for Android TV</a>
+          <a class="pill" href="#download"><svg><use href="#i-win"/></svg>Download for Windows</a>
           <a class="pill" href="https://github.com/nati-m2/binge-pilot"><svg><use href="#i-gh"/></svg>Source on GitHub</a>
         </div>
-        <div class="meta" data-latest-line>Free and open source · Android TV 11 and later</div>
+        <div class="meta" data-latest-line>Free and open source · Android TV 11 and later · Windows 10 and 11</div>
       </div>
       <div class="tv">
         <div class="screen"><img src="img/home.jpg" alt="The Binge Pilot home screen: library tiles, continue watching and recently added" width="1600" height="900"></div>
@@ -380,10 +381,10 @@
           <p>NVIDIA Shield, Google TV and any Android TV 11 or later.</p>
           <a class="pill primary" data-apk href="https://github.com/nati-m2/binge-pilot/releases/latest"><svg><use href="#i-down"/></svg>Download APK</a>
         </div>
-        <div class="plat">
-          <div class="head"><div class="ico"><svg><use href="#i-win"/></svg></div><div><h3>Windows</h3><div class="ver"><span class="badge soon">COMING SOON</span></div></div></div>
-          <p>The same library and subtitle engine on your PC, with mpv for playback.</p>
-          <a class="pill" aria-disabled="true">In the works</a>
+        <div class="plat live">
+          <div class="head"><div class="ico"><svg><use href="#i-win"/></svg></div><div><h3>Windows</h3><div class="ver" data-ver-win><span class="badge new">NEW</span></div></div></div>
+          <p>The same screens, library and subtitle engine on your PC, full screen, with mpv for playback. Windows 10 or 11, 64-bit.</p>
+          <a class="pill primary" data-exe href="https://github.com/nati-m2/binge-pilot/releases/latest"><svg><use href="#i-down"/></svg>Download for Windows</a>
         </div>
         <div class="plat">
           <div class="head"><div class="ico"><svg><use href="#i-linux"/></svg></div><div><h3>Linux</h3><div class="ver"><span class="badge soon">COMING SOON</span></div></div></div>
@@ -422,7 +423,8 @@
           </dl>
         </div>
       </div>
-      <p class="install">Installing for the first time: download the APK and install it with a file manager on the TV, or from a computer with <code>adb install binge-pilot.apk</code>. Allow "Install unknown apps" for Binge Pilot so it can install its own updates.</p>
+      <p class="install">Installing for the first time: download the APK and install it with a file manager on the TV, or from a computer with <code>adb install binge-pilot.apk</code>. Allow "Install unknown apps" for Binge Pilot so it can install its own updates.<br>
+        On Windows: run the setup. It installs for your user only, no administrator needed, with everything it needs inside. Keyboard, mouse or remote: arrows and Enter like on the TV, Esc to go back, F11 for full screen.</p>
     </div>
   </section>
 </main>
@@ -451,11 +453,20 @@
     const apk = latest.assets.find(a => a.name.endsWith('.apk'));
     const v = latest.tag_name.replace(/^v/, '');
     document.querySelector('[data-ver]').innerHTML = `Version ${v} · ${fmt(latest.published_at)} <span class="badge new">LATEST</span>`;
-    document.querySelector('[data-latest-line]').textContent = `Version ${v} · Free and open source · Android TV 11 and later`;
+    document.querySelector('[data-latest-line]').textContent = `Version ${v} · Free and open source · Android TV 11 and later · Windows 10 and 11`;
     if (apk) {
       const a = document.querySelector('[data-apk]');
       a.href = apk.browser_download_url;
       a.lastChild.textContent = `Download APK · ${(apk.size / 1048576).toFixed(0)} MB`;
+    }
+    // Windows: the newest release that has the setup (it joins the release a few minutes after the APK)
+    const win = all.find(x => x.assets.some(a => /\.exe$/i.test(a.name)));
+    const exe = win && win.assets.find(a => /\.exe$/i.test(a.name));
+    if (exe) {
+      document.querySelector('[data-ver-win]').innerHTML = `Version ${win.tag_name.replace(/^v/, '')} · ${fmt(win.published_at)} <span class="badge new">NEW</span>`;
+      const a = document.querySelector('[data-exe]');
+      a.href = exe.browser_download_url;
+      a.lastChild.textContent = `Download setup · ${(exe.size / 1048576).toFixed(0)} MB`;
     }
     const list = document.querySelector('[data-history]');
     const esc = s => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
