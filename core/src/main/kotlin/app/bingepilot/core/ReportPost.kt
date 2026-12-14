@@ -14,6 +14,7 @@ object ReportPost {
      * to the script's output (its "ok", or an error page when the script failed), read here with a GET. Blocking.
      */
     fun send(url: String, text: String): Boolean = runCatching {
+        lastError = null
         val c = URL(url).openConnection() as HttpURLConnection
         val answer = try {
             c.requestMethod = "POST"

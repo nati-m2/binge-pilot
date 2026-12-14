@@ -71,6 +71,8 @@ class PlayerActivity : ComponentActivity() {
     private var retried = false
     /** The device failed on this item: the server converts it (video and audio) from now on. */
     private var forceConvert = false
+    /** What this player told [Crumbs] it plays. */
+    private var crumb: String? = null
     /** Debug: fail once after playback starts, to test the fallback. */
     private var failOnce = false
     private var videoConvert = false
@@ -148,8 +150,9 @@ class PlayerActivity : ComponentActivity() {
         item = m
         val p = m.version ?: run { ui.error.value = true; return }
         part = p
-        Crumbs.set("play", listOfNotNull(m.showTitle, m.title).joinToString(" · ") + " · " + Crumbs.describe(p) +
-            (if (forceConvert) " · server fallback" else ""))
+        crumb = listOfNotNull(m.showTitle, m.title).joinToString(" · ") + " · " + Crumbs.describe(p) +
+            (if (forceConvert) " · server fallback" else "")
+        Crumbs.set("play", crumb)
         val audio = p.audio.firstOrNull { it.selected } ?: p.audio.firstOrNull()
         val canConvert = server.features.serverConversion
         route = AudioPolicy.route(audio, Caps.bitstreams(this, app.prefs.audioMode),
@@ -1072,7 +1075,8 @@ class PlayerActivity : ComponentActivity() {
         dropPreviews()
         releasePlayer()
         DisplayMode.reset(this)
-        Crumbs.set("play", null)
+        // A new player may already be playing: only this one's line goes
+        Crumbs.clear("play", crumb)
         super.onDestroy()
     }
 

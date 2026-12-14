@@ -53,6 +53,7 @@ object Reports {
             prefs.lastExitSeen = System.currentTimeMillis()
             crashFile(ctx).delete()
             PlaybackIssues.clear()
+            crumbsBefore = null
             ReportOutcome.Sent(code)
         }.onFailure { android.util.Log.w("BP-Report", "report failed", it) }
             .onSuccess { android.util.Log.i("BP-Report", "report sent: $it") }

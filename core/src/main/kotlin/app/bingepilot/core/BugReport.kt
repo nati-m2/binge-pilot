@@ -16,6 +16,8 @@ object BugReport {
         Regex("""\b(\d{1,3}-\d{1,3}-\d{1,3}-\d{1,3})\.[0-9a-f]{32}\.plex\.direct"""),
     )
     private val EMAIL = Regex("""[\w.+-]+@[\w-]+\.[\w.-]+""")
+    /** IPv4 addresses (the server's, in network errors): the report promises the server address stays out. */
+    private val IPV4 = Regex("""(?<![\w.])(?:\d{1,3}\.){3}\d{1,3}(?![\w.])""")
 
     /** [text] without tokens, account e-mails and plex.direct ids. */
     fun scrub(text: String): String {
@@ -23,7 +25,8 @@ object BugReport {
         s = SECRETS[0].replace(s) { it.groupValues[1] + "<token>" }
         s = SECRETS[1].replace(s) { it.groupValues[1] + "<hidden>" }
         s = SECRETS[2].replace(s) { it.groupValues[1] + ".<id>.plex.direct" }
-        return EMAIL.replace(s, "<email>")
+        s = EMAIL.replace(s, "<email>")
+        return IPV4.replace(s, "<ip>")
     }
 
     /** Short code to tell reports apart ("BP-7K3Q"): no 0/O or 1/I. */

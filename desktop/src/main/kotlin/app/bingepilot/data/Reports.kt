@@ -89,16 +89,15 @@ object Reports {
                 "Before the last start, the app was" to crumbsBefore,
                 "Log of the run that crashed" to crashLog.takeIf { it.exists() }?.readText()?.let { BugReport.dedupe(it).takeLast(100_000) },
             ))
-            val out: ReportOutcome = if (sends) {
-                check(ReportPost.send(BuildConfig.REPORT_URL, body)) { "not sent: ${ReportPost.lastError}" }
-                ReportOutcome.Sent(code)
-            } else {
+            // Not sent (offline, the script failed): a file to send by hand, as without an address
+            val out: ReportOutcome = if (sends && ReportPost.send(BuildConfig.REPORT_URL, body)) ReportOutcome.Sent(code) else {
+                if (sends) System.err.println("BP-Report: not sent (${ReportPost.lastError}), saved instead")
                 val downloads = File(System.getProperty("user.home"), "Downloads").takeIf { it.isDirectory } ?: ctx.filesDir
                 val stamp = java.time.LocalDateTime.now().format(java.time.format.DateTimeFormatter.ofPattern("yyyyMMdd-HHmm"))
                 ReportOutcome.Saved(File(downloads, "BingePilot-report-$stamp-$code.txt").apply { writeText(body) })
             }
             // In the report now: the next one starts clean
-            crashFile.delete(); crashLog.delete(); PlaybackIssues.clear()
+            crashFile.delete(); crashLog.delete(); PlaybackIssues.clear(); crumbsBefore = null
             out
         }
     }

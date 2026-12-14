@@ -25,6 +25,11 @@ object Crumbs {
         write()
     }
 
+    /** Drops [key] only while it still holds [value] (another screen may have set it since). */
+    fun clear(key: String, value: String?) = synchronized(now) {
+        if (value != null && now[key] == value) { now.remove(key); write() }
+    }
+
     /** The current state, as the report shows it. */
     fun text(): String = synchronized(now) { lines() }
 
