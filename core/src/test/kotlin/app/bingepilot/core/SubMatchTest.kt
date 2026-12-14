@@ -38,6 +38,18 @@ class SubMatchTest {
         assertEquals(Fit.Yes, SubMatch.fit("Dark.Matter.2024.S01E02.WEB", "Dark Matter", 1, 2))
     }
 
+    @Test fun oneLongSharedWordBeforeAMark() {
+        // Seirei Gensouki S1E1, 2026-12-14: "Chronicles" alone made Arthdal Chronicles Unknown, and SubPilot listed it
+        val t = "Seirei Gensouki: Spirit Chronicles"
+        assertEquals(Fit.Other, SubMatch.fit("Arthdal.Chronicles.E01.2019.1080p.NF.WEB-DL.DDP2.0.x264-DEEP_heb", t, 1, 1))
+        org.junit.Assert.assertNotEquals(Fit.Other, SubMatch.fit("Seirei.Gensouki.Spirit.Chronicles.E01.2021.1080p.WEB", t, 1, 1))
+        assertEquals(Fit.Yes, SubMatch.fit("[SubsPlease] Seirei Gensouki - 01v2 (720p) [BA0D4E5E]_track3_eng", t, 1, 1))
+        // A season mark is not a word of the title
+        org.junit.Assert.assertNotEquals(Fit.Other, SubMatch.fit("Overlord.S3.E02.BDRIP.FR", "Overlord", 3, 2))
+        // Another show by its name: hidden even when every result is another one's (SubPilot does not try it)
+        assertEquals(true, SubMatch.anotherTitle("Arthdal.Chronicles.E01.2019.1080p.NF.WEB-DL.DDP2.0.x264-DEEP_heb", listOf(SubMatch.Name(t, 1, 1))))
+    }
+
     @Test fun xNotation() =
         assertEquals(Fit.Other, SubMatch.fit("The.Ark.3x02.HDTV", "The Ark", 3, 1))
 

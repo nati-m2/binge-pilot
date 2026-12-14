@@ -98,6 +98,10 @@ object SubMatch {
     private fun releaseName(name: String) = RefPick.episode(name) != null || YEAR.containsMatchIn(name) ||
         ANIME_NUMBER.containsMatchIn(name) || CODE.containsMatchIn(name) || PATH_NUMBERS.containsMatchIn(name)
 
+    /** Where a release name's title ends when it has no S01E01 mark: a bare episode ("E01") or a year. */
+    private val LEAD_END = Regex("""(?i)(?<=[ ._\-])(?:E\d{1,3}|(?:19|20)\d{2})(?=[ ._\-)\]]|$)""")
+    /** "S3", "Season 3": the season, not the title ("Overlord.S3.E02"). */
+    private val SEASON_WORD = Regex("""(?i)\b(?:s\d{1,2}|season[ ._]?\d{1,2})\b""")
     private val ANIME_NUMBER = Regex("""\s-\s(\d{1,3})(v\d)?\b""")
     private fun animeNumber(name: String) = ANIME_NUMBER.find(name)?.groupValues?.get(1)?.toInt()
     /** "409" for S4E9, but not a resolution or codec. */
@@ -133,7 +137,14 @@ object SubMatch {
         if (title == null) return false
         val mark = RefPick.EPISODE.find(name)?.range?.first
         return if (mark != null) namesTitle(name.substring(0, mark), title) == false
-        else mentionsTitle(name, title) == false && releaseName(name)
+        else (mentionsTitle(name, title) == false && releaseName(name)) || leadIsAnother(name, title)
+    }
+
+    /** The words before [name]'s first bare episode or year (a season mark left out) are another title's. */
+    private fun leadIsAnother(name: String, title: String): Boolean {
+        val end = LEAD_END.find(name)?.range?.first?.takeIf { it > 0 } ?: return false
+        val lead = SEASON_WORD.replace(name.substring(0, end), " ")
+        return namesTitle(lead, title) == false
     }
 
     /** Another title by every one of [names]. */
@@ -154,7 +165,10 @@ object SubMatch {
         }
         val mentions = title?.let { mentionsTitle(name, it) }
         val releaseName = releaseName(name)
+        // One shared word is not the title when the words before the name's first mark ("E01", a year) are
+        // another show's: "Arthdal.Chronicles.E01.2019" is not "Seirei Gensouki: Spirit Chronicles" (2026-12-14)
         return when {
+            mentions == true && title != null && leadIsAnother(name, title) -> Fit.Other
             mentions == true -> if (ep != null || !isEpisode || animeNumber(name) == episode) Fit.Yes else Fit.Unknown
             mentions == false && releaseName -> Fit.Other
             else -> Fit.Unknown
