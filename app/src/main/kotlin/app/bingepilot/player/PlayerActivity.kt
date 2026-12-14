@@ -1334,8 +1334,11 @@ class PlayerActivity : ComponentActivity() {
             add(PanelItem.Header(getString(R.string.pilot_list)))
             if (plan == null) { add(PanelItem.Note(getString(R.string.sub_searching))); return@buildList }
             val anyHuman = plan.cands.any { it.human }
+            // A kept translation (no run this session) was made from one of these
+            val saved = m?.let { pilot.savedMachine(it, lang) }
             plan.cands.forEachIndexed { i, c ->
-                val mk = marks[c.result.id]
+                val mk = marks[c.result.id] ?: saved?.takeIf { !c.human && it.from == c.result.name }
+                    ?.let { if (it.checked) SubPilot.Mark.Chosen else SubPilot.Mark.ChosenUnchecked }
                 val status = when (mk) {
                     SubPilot.Mark.Trying -> getString(R.string.mark_trying)
                     SubPilot.Mark.Refused -> getString(R.string.mark_refused)
@@ -1526,8 +1529,11 @@ class PlayerActivity : ComponentActivity() {
                 val onScreen = engine?.selectedSubtitleUrl
                 if (item?.id == m.id && onScreen != null && (onScreen == previewUrl || onScreen == badUrl)) showServerChoice(m)
                 previewUrl = null
-                // The window, if open, shows the run's end on its card (posted: this job is still running here)
+                // The window, if open, shows the run's end on its card (posted: this job is still running here), and
+                // again once the engine has switched to the new file (it selects a side file when it appears)
                 window.decorView.post { refreshSubPanel() }
+                window.decorView.postDelayed({ refreshSubPanel() }, 1500)
+                window.decorView.postDelayed({ refreshSubPanel() }, 4000)
             }
         }
     }
