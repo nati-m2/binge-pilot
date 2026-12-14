@@ -284,12 +284,9 @@
     <string name="pilot_st_check">Vérifiera sa synchro avec le film</string>
     <string name="pilot_st_good">✓ %s</string>
     <string name="pilot_st_ok">✓ Le sous-titre à l’écran est bon</string>
-    <string name="pilot_stopped">SubPilot arrêté</string>
-    <string name="pilot_keep_mt">Aucun sous-titre humain ne correspond : la traduction reste</string>
     <string name="subs_disable">Désactiver les sous-titres</string>
     <string name="mt_option_from">Depuis : %s</string>
     <string name="en_base">✓ les traductions partent de celui-ci</string>
-    <string name="en_base_set">Les traductions partiront de : %s</string>
     <string name="sub_forget">Réinitialiser les sous-titres de cet épisode</string>
     <string name="sub_forget_has">Traduction, son anglais et le décalage gardés sur cet appareil</string>
     <string name="sub_forget_server">Supprime aussi le téléchargement sur le serveur : %1$s</string>
@@ -388,4 +385,7 @@
     <string name="pilot_card_failed">SubPilot n\'a pas réussi</string>
     <string name="btn_retry">Réessayer</string>
     <string name="btn_translate_this">Traduire</string>
+    <string name="pilot_nothing">Rien trouvé</string>
+    <string name="pct">%1$d %%</string>
+    <string name="pilot_card_from">Source : %1$s</string>
 </resources>

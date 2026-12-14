@@ -284,12 +284,9 @@
     <string name="pilot_st_check">سيتحقق من توقيتها مقابل الفيلم</string>
     <string name="pilot_st_good">✓ %s</string>
     <string name="pilot_st_ok">✓ الترجمة على الشاشة جيدة</string>
-    <string name="pilot_stopped">توقف SubPilot</string>
-    <string name="pilot_keep_mt">لا توجد ترجمة بشرية مناسبة: تبقى الترجمة الآلية</string>
     <string name="subs_disable">إيقاف الترجمة</string>
     <string name="mt_option_from">من: %s</string>
     <string name="en_base">✓ تُصنع الترجمات من هذه</string>
-    <string name="en_base_set">ستُصنع الترجمات من: %s</string>
     <string name="sub_forget">إعادة ضبط ترجمات هذه الحلقة</string>
     <string name="sub_forget_has">الترجمة وإنجليزيتها والتأخير محفوظة على هذا الجهاز</string>
     <string name="sub_forget_server">يحذف أيضًا التنزيل من الخادم: %1$s</string>
@@ -388,4 +385,7 @@
     <string name="pilot_card_failed">لم ينجح SubPilot</string>
     <string name="btn_retry">أعد المحاولة</string>
     <string name="btn_translate_this">ترجمة</string>
+    <string name="pilot_nothing">لم يُعثر على شيء</string>
+    <string name="pct">%1$d٪</string>
+    <string name="pilot_card_from">المصدر: %1$s</string>
 </resources>

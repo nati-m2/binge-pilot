@@ -287,12 +287,9 @@
     <string name="pilot_st_check">Will check its timing against the film</string>
     <string name="pilot_st_good">✓ %s</string>
     <string name="pilot_st_ok">✓ The subtitle on screen is fine</string>
-    <string name="pilot_stopped">SubPilot stopped</string>
-    <string name="pilot_keep_mt">No human subtitle fits: the translation stays</string>
     <string name="subs_disable">Turn subtitles off</string>
     <string name="mt_option_from">From: %s</string>
     <string name="en_base">✓ translations are made from this</string>
-    <string name="en_base_set">Translations will be made from: %s</string>
     <string name="sub_forget">Reset this episode\'s subtitles</string>
     <string name="sub_forget_has">Translation, its English and the delay kept on this device</string>
     <string name="sub_forget_server">Also removes the download on the server: %1$s</string>
@@ -391,4 +388,7 @@
     <string name="pilot_card_failed">SubPilot did not succeed</string>
     <string name="btn_retry">Try again</string>
     <string name="btn_translate_this">Translate</string>
+    <string name="pilot_nothing">Nothing found</string>
+    <string name="pct">%1$d%%</string>
+    <string name="pilot_card_from">Source: %1$s</string>
 </resources>

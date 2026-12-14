@@ -284,12 +284,9 @@
     <string name="pilot_st_check">Проверим их тайминг по фильму</string>
     <string name="pilot_st_good">✓ %s</string>
     <string name="pilot_st_ok">✓ Субтитры на экране в порядке</string>
-    <string name="pilot_stopped">SubPilot остановлен</string>
-    <string name="pilot_keep_mt">Субтитры от людей не подошли: остаётся перевод</string>
     <string name="subs_disable">Выключить субтитры</string>
     <string name="mt_option_from">Из: %s</string>
     <string name="en_base">✓ переводы делаются из этих</string>
-    <string name="en_base_set">Переводы будут делаться из: %s</string>
     <string name="sub_forget">Сбросить субтитры этой серии</string>
     <string name="sub_forget_has">Перевод, его английский и задержка на этом устройстве</string>
     <string name="sub_forget_server">Также удаляет загрузку на сервере: %1$s</string>
@@ -388,4 +385,7 @@
     <string name="pilot_card_failed">SubPilot не удалось</string>
     <string name="btn_retry">Повторить</string>
     <string name="btn_translate_this">Перевести</string>
+    <string name="pilot_nothing">Ничего не найдено</string>
+    <string name="pct">%1$d%%</string>
+    <string name="pilot_card_from">Источник: %1$s</string>
 </resources>

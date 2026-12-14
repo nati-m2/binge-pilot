@@ -560,7 +560,6 @@ class PlayerActivity : ComponentActivity() {
 
     private fun selectSub(id: Int) {
         val eng = engine ?: return
-        if (pilotBusy) ui.toast(getString(R.string.pilot_stopped))
         stopSync() // its offsets belong to the subtitle on screen now
         ui.syncBreaks.value = null; shiftedFrom = null
         eng.selectSubtitle(id)
@@ -774,22 +773,21 @@ class PlayerActivity : ComponentActivity() {
         val lang = app.prefs.subLang
         when (st) {
             // A second press stops the work; the server is put back as it ends
-            PilotState.Busy -> if (syncJob?.isActive == true) { stopSync(); ui.toast(getString(R.string.pilot_stopped)) }
-                else ui.toast(getString(R.string.pilot_st_busy))
+            // No words on the film: the ring going away says it (the user, 2026-12-14)
+            PilotState.Busy -> if (syncJob?.isActive == true) stopSync()
             is PilotState.Missing -> when {
                 st.inside != null -> subPairs().firstOrNull { it.first.id == st.inside.id }?.let {
-                    engine?.selectSubtitle(it.second.id); refreshTracks(); ui.toast(getString(R.string.pilot_st_good, streamLabel(st.inside)))
+                    engine?.selectSubtitle(it.second.id); refreshTracks()
                 } ?: runPilot(lang, human = true, quiet = false, force = true)
                 else -> pilot.savedMachine(m, lang)?.takeIf { !mtOff(m) }?.let { showMachine(it.outcome(), lang) }
                     ?: runPilot(lang, human = true, quiet = false, force = true)
             }
-            // A translation on screen: look for a human subtitle that fits (an upgrade); none keeps it
-            PilotState.Machine -> runPilot(lang, human = true, quiet = false, force = true, upgrade = true)
             // Checked against the film; one that does not fit the file's own subtitle is replaced
             is PilotState.Unchecked -> smartSync(st.url) { ok ->
                 if (!ok && syncRefs().isNotEmpty()) window.decorView.post { runPilot(lang, human = true, quiet = false, force = true, wrong = true) }
             }
-            is PilotState.Good -> ui.toast(getString(R.string.pilot_st_good, st.name))
+            // These cards have no button (pilotCard); the upgrade search runs on its own for old translations
+            PilotState.Machine, is PilotState.Good -> {}
         }
     }
 
@@ -1354,10 +1352,12 @@ class PlayerActivity : ComponentActivity() {
                         else -> getString(R.string.mark_queue)
                     }
                 }
-                val head = listOfNotNull(if (c.human) name else SubLangs.name("en"), c.pct?.let { "$it%" }, status).joinToString(" · ")
+                val head = listOfNotNull(if (c.human) name else SubLangs.name("en"), c.pct?.let { getString(R.string.pct, it) }, status).joinToString(" · ")
                 add(PanelItem.Choice(c.result.name, mk == SubPilot.Mark.Chosen || mk == SubPilot.Mark.ChosenUnchecked, head,
                     dim = mk == SubPilot.Mark.BadTiming || mk == SubPilot.Mark.Refused || mk == SubPilot.Mark.Skipped, tag = "${i + 1}") {})
             }
+            // Nothing to try (or the search failed): one short line, not an empty list
+            if (plan.cands.isEmpty() && plan.english == null) add(PanelItem.Note(getString(R.string.pilot_nothing)))
             plan.english?.let { e ->
                 add(PanelItem.Choice(e, false, listOf(SubLangs.name("en"), getString(R.string.mark_ready)).joinToString(" · "),
                     tag = "${plan.cands.size + 1}") {})
@@ -1385,7 +1385,7 @@ class PlayerActivity : ComponentActivity() {
                 val fail = m?.let { lastFail[it.id] }
                 when {
                     st.inside != null -> card(getString(R.string.pilot_card_inside, name), null, streamLabel(st.inside), listOf(ok), getString(R.string.btn_show))
-                    saved != null -> card(getString(R.string.pilot_card_saved), null, saved.from,
+                    saved != null -> card(getString(R.string.pilot_card_saved), null, getString(R.string.pilot_card_from, "\u2068${saved.from}\u2069"),
                         listOf(if (saved.checked) ok else no), getString(R.string.btn_show), if (saved.checked) 0 else 1)
                     fail != null -> card(getString(R.string.pilot_card_failed), fail, null, emptyList(), getString(R.string.btn_retry), 2)
                     else -> card(getString(R.string.pilot_card_none, name), null, null, emptyList(), getString(R.string.btn_run))
@@ -1395,7 +1395,7 @@ class PlayerActivity : ComponentActivity() {
                 val saved = m?.let { pilot.savedMachine(it, mtLang) }
                 val pct = m?.let { pilot.englishScore(it)?.takeIf { _ -> saved?.from == pilot.englishScoreName(it) } }
                 val checked = saved?.checked != false
-                card(getString(R.string.pilot_card_mt, SubLangs.name(mtLang)), null, saved?.from,
+                card(getString(R.string.pilot_card_mt, SubLangs.name(mtLang)), null, saved?.from?.let { getString(R.string.pilot_card_from, "\u2068$it\u2069") },
                     listOfNotNull(pct?.let { getString(R.string.chip_name_fit, it) }, if (checked) ok else no), null, if (checked) 0 else 1)
             }
             is PilotState.Unchecked -> card(getString(R.string.pilot_card_on, onScreenName()), null, null, listOf(no),
@@ -1517,7 +1517,7 @@ class PlayerActivity : ComponentActivity() {
                 if (item?.id != m.id || engine == null || shown) return@launch
                 // No human one: the translation on screen stays
                 if (upgrade && (out is SubPilot.Outcome.Machine || out == SubPilot.Outcome.NoHuman) && mtUrl != null && engine?.selectedSubtitleUrl == mtUrl) {
-                    clearSyncRing(); if (!quiet) ui.toast(getString(R.string.pilot_keep_mt), 4000); return@launch
+                    clearSyncRing(); return@launch
                 }
                 applyOutcome(lang, out, quiet)
             } finally {
@@ -1667,7 +1667,6 @@ class PlayerActivity : ComponentActivity() {
     private fun downloadSub(r: SubtitleResult, quiet: Boolean = false) {
         val m = item ?: return
         if (subBusy) return
-        if (!quiet && pilotBusy) ui.toast(getString(R.string.pilot_stopped))
         subBusy = true
         val prev = syncJob
         stopSync(); ui.syncBreaks.value = null; shiftedFrom = null
@@ -1698,9 +1697,9 @@ class PlayerActivity : ComponentActivity() {
                 val text = withContext(Dispatchers.IO) { SubPilot.readUrl(url) }
                 val v = part
                 if (text != null && v != null && RefSync.cueTimes(text).size >= 20) {
-                    if (!pilot.useEnglish(m, v, r.name, text)) ui.toast(getString(R.string.en_base_bad, r.name), 5000)
+                    // Not usable as a base: the red ring; the reason is on SubPilot's card
+                    if (!pilot.useEnglish(m, v, r.name, text)) fail(getString(R.string.en_base_bad, r.name))
                     else if (target != null && item?.id == m.id) { runPilot(target, human = false, quiet = false); return@launch }
-                    else ui.toast(getString(R.string.en_base_set, r.name), 4000)
                 }
             }
             // Setting: check the new file against the built-in subtitle; it is synced only if it is off

@@ -317,7 +317,8 @@ Only when the setting is on, the server can search, and once per item (`autoSubT
   - Green with ✓: succeeded.
   - Violet (`#B388FF`): machine translation, while working and when done. Was blue until 2026-12-12; blue looked too much like the accent's "working".
   - Yellow with "!": unchecked (a human subtitle nothing confirmed, or a translation from unchecked English). No text.
-  - Red: nothing found.
+  - Red with "!": nothing found, or a step failed.
+  - **No words on the film, ever** (the user, 2026-12-14): no text next to the ring, no toast from SubPilot (stopped, translation kept, English base set). The color says it; why is on SubPilot's page in the subtitles window (`lastFail` on the card, a mark on each row). The delay bar may show the status (the user opened it).
 
 ---
 
@@ -335,7 +336,7 @@ Only when the setting is on, the server can search, and once per item (`autoSubT
   - int8 weights (`quantize_dynamic`, MatMul and Gather, subgraphs included); greedy pick (ArgMax, PAD masked) inside the decoder graph, so 4MB of scores do not cross to Kotlin every step; ORT format for ARM.
   - Files: `encoder_model.ort`, `decoder_model_merged.ort`, `src.vocab` ("piece, score, id"), `tgt.vocab` (a piece per id). Served from the public repo's release `opus-mt-1` as `<lang>-<file>`. **That release is never marked Latest** (a regular public release, `--latest=false`): `Updater` reads `releases/latest` and looks for the APK there. Each file's size and SHA-256 are in the app (`OpusModels`, made by `models/gen_kotlin.py`); a file that does not match is thrown away. New files go to a new release (`opus-mt-2`), never over old assets.
 - **Tokens:** `SentencePiece` (unigram, Viterbi; NFKC normalization). The same ids as Python's `MarianTokenizer` on all 3,500 pieces of 9 episodes (`SentencePieceTest`, data outside the repo: `OPUS_FIXTURE`).
-- **If opus fails** (a damaged model, no memory), the translation fails like any other SubPilot step: red ring and a note. Downloaded files are checked (size, SHA-256), so a damaged model is unlikely.
+- **If opus fails** (a damaged model, no memory), the translation fails like any other SubPilot step: red ring; the reason on SubPilot's card. Downloaded files are checked (size, SHA-256), so a damaged model is unlikely.
 - **Download:** lives as long as the app, not the Settings screen (leaving it does not stop it); one per language at a time; a failed one leaves no `.part` files. Progress in `OpusMt.downloading`.
 - **Run:** greedy, 16 pieces at a time sorted by length, 3 threads (a core left for playback). Nothing to translate: the model is not loaded. Weights read in place from a mapped file (`use_ort_model_bytes_directly`): clean pages the system can drop. The sessions live for one translation only.
 - **Measured on the bedroom TV** (CHiQ, 4× Cortex-A55, 32-bit, 1.8GB), the same 9 episodes (3,500 pieces): opus 505s (144ms a piece); ML Kit took 789s (225ms). Memory while translating: about 100MB that cannot be dropped, 250MB PSS with the mapped file. Load 1.5s. Not measured on the Shield yet.
@@ -384,9 +385,9 @@ Only when the setting is on, the server can search, and once per item (`autoSubT
 The user, 2026-12-14: "I no longer know what I am looking at", then: three pages, one automatic and the others by hand, "so if we look for something automatic we look only there; by hand, in the manual pages". Canvas "חלון כתוביות: הצעה ברורה יותר" (https://claude.ai/artifact/4MHpMzYy6MRjmub6jiMWoB), second row.
 - **Pages (‹ ›, `subPages`):** SubPilot's (only where the server searches subtitles; the window opens on it), then one per language in `subLangs`. ‹ › move between them in a loop.
 - **SubPilot's page (`buildPilotPanel`)**, for the subtitle language:
-  1. **The card (`pilotCard`):** what is on screen and whether its timing was checked (✓ / ! yellow), or what a run will do, or "trying number N" while it runs (stop), or **the last run's failure in red** with "try again" (`lastFail`, until the next run). OK on it is `pilotPress`, only when the card has a button (stop, try again, run); a translation on screen has none. **[2026-12-14]** The card has no detail lines.
+  1. **The card (`pilotCard`):** what is on screen and whether its timing was checked (✓ / ! yellow), or what a run will do, or "trying number N" while it runs (stop), or **the last run's failure in red** with "try again" (`lastFail`, until the next run). OK on it is `pilotPress`, only when the card has a button (stop, try again, run); a translation on screen has none. **[2026-12-14]** Its only detail line is the run's status while it works, or the failure's reason; a translation's English is shown as "Source: <name>" (`pilot_card_from`).
   2. **What SubPilot will try, in order (`SubPilot.plan`):** human results in the language (not another show's; the order of `Run.humanTries`), then English to translate (the order of `Run.english`, English sync's choice first), each numbered, with one line: language · name score · what the last run did with it: tries first, queued, queued only if no human one fits, trying now, not downloaded (limit), timing does not fit, downloaded but not confirmed, not tried (name not sure), chosen (✓, with "! not confirmed" when so), not tried. English it needs no download for (kept, inside the file, next to the video) is one row, "ready". Searches only, no download; looked up once per item and language (`plans`).
-  3. No notes and no legend on this page (the user: too many explanations). **[2026-12-14]**
+  3. No notes and no legend on this page (the user: too many explanations). **[2026-12-14]** One exception: an empty list says "Nothing found" (`pilot_nothing`), also when the search failed. The name score is `pct` (localized percent).
   - **Marks (`SubPilot.Mark`)** are set by `Run` as it goes (`mark`, `onMark` redraws the page), per item, this session only, keyed by the result's file number (`sourceKey`): Plex gives a result a new id on every search.
   - Nothing on this page is chosen by hand; rows do nothing on OK.
 - **A language page (by hand):** "On screen now" (✓; pressing turns subtitles off), "In the player" (the others in the language; a subtitle in no listed language is on the first language page; a synced copy replaces its source; signs-only last), "<language> subtitles to download" (each with its name fit only; another title's results hidden with a count, or dimmed **[decided]**; results not listed under the IMDb id are not hidden: Hebrew is almost never listed, 1 of 1922), then the Off button and a legend. No SubPilot card and no machine translation here.
@@ -399,20 +400,20 @@ The user, 2026-12-14: "I no longer know what I am looking at", then: three pages
 - **Tags:** "embedded", "on the server", "on the device", ↓.
 - **A manual English download becomes the translation base** (`useEnglish`):
   - Shifted to the film's times, replaces `entext`, deletes translations from another English.
-  - If the file has a subtitle to check by and the English does not fit it (another episode), it does not become the base (message).
+  - If the file has a subtitle to check by and the English does not fit it (another episode), it does not become the base (red ring; the reason on SubPilot's card, `fail`).
 - **The window stays open while SubPilot works** (`pilotBusy`, separate from `subBusy`):
-  - A choice in the window stops it, with a message.
+  - A choice in the window stops it (no message).
   - The new action waits until the server is put back (`prev.join()`).
   - A quiet run never stops another. **[2026-12-11]**
 
 ### What the SubPilot button does (`pilotState` → `pilotPress`)
 | On screen | What happens |
 |---|---|
-| SubPilot or sync working | Stops them (server put back). During a manual download: "working" |
-| Nothing, another language, or another title's download | A subtitle in the language in the file: switch to it. A kept translation: shown. Else: the chain with `force` |
+| SubPilot or sync working | Stops them (server put back), silently. During a manual download: nothing |
+| Nothing, another language, or another title's download | A subtitle in the language in the file: switch to it (no toast). A kept translation: shown. Else: the chain with `force` |
 | Machine translation | Nothing on the card (no "look for a human one" button, removed 2026-12-14); `upgrade` stays for other callers |
 | A file in the language, not checked | Smart sync. Does not fit the file's subtitle: the chain replaces it |
-| A subtitle in the language inside the file, or a checked file | "✓ name" only |
+| A subtitle in the language inside the file, or a checked file | Nothing: the card has no button |
 
 "Checked" (`checkedSubs`): a file a sync matched, or a human subtitle the chain checked against a base.
 
@@ -451,6 +452,7 @@ The user, 2026-12-14: "I no longer know what I am looking at", then: three pages
 18. opus runs only for a language whose four files are all there (`OpusMt.ready`); a part download (`.part`) or a file whose checksum does not match `OpusModels` is not a model.
 19. A preview is temporary: while it shows, the ring runs; a run that ends with no human subtitle takes it off the screen.
 20. No popularity in any choice or score (the user, 2026-12-14): the number of downloads never ranks a subtitle.
+21. SubPilot writes no words on the film (the user, 2026-12-14): only the ring's color. Words are on SubPilot's page, which the user opens.
 
 ---
 

@@ -284,12 +284,9 @@
     <string name="pilot_st_check">Prüft sein Timing gegen den Film</string>
     <string name="pilot_st_good">✓ %s</string>
     <string name="pilot_st_ok">✓ Der Untertitel auf dem Bildschirm passt</string>
-    <string name="pilot_stopped">SubPilot gestoppt</string>
-    <string name="pilot_keep_mt">Kein menschlicher Untertitel passt: die Übersetzung bleibt</string>
     <string name="subs_disable">Untertitel ausschalten</string>
     <string name="mt_option_from">Aus: %s</string>
     <string name="en_base">✓ Übersetzungen entstehen hieraus</string>
-    <string name="en_base_set">Übersetzungen entstehen aus: %s</string>
     <string name="sub_forget">Untertitel dieser Folge zurücksetzen</string>
     <string name="sub_forget_has">Übersetzung, ihr Englisch und die Verzögerung auf diesem Gerät</string>
     <string name="sub_forget_server">Entfernt auch den Download auf dem Server: %1$s</string>
@@ -388,4 +385,7 @@
     <string name="pilot_card_failed">SubPilot war nicht erfolgreich</string>
     <string name="btn_retry">Erneut versuchen</string>
     <string name="btn_translate_this">Übersetzen</string>
+    <string name="pilot_nothing">Nichts gefunden</string>
+    <string name="pct">%1$d %%</string>
+    <string name="pilot_card_from">Quelle: %1$s</string>
 </resources>

@@ -285,12 +285,9 @@
     <string name="pilot_st_check">יבדוק את התזמון מול הסרט</string>
     <string name="pilot_st_good">✓ %s</string>
     <string name="pilot_st_ok">✓ הכתובית שעל המסך תקינה</string>
-    <string name="pilot_stopped">SubPilot נעצר</string>
-    <string name="pilot_keep_mt">אין כתובית אנושית שמתאימה: התרגום נשאר</string>
     <string name="subs_disable">כיבוי כתוביות</string>
     <string name="mt_option_from">מתוך: %s</string>
     <string name="en_base">✓ ממנה מתרגמים</string>
-    <string name="en_base_set">התרגום ייעשה מתוך: %s</string>
     <string name="sub_forget">איפוס הכתוביות של הפרק</string>
     <string name="sub_forget_has">תרגום, האנגלית שלו וההשהיה שנשמרו במכשיר</string>
     <string name="sub_forget_server">מוחק גם את ההורדה בשרת: %1$s</string>
@@ -389,4 +386,7 @@
     <string name="pilot_card_failed">SubPilot לא הצליח</string>
     <string name="btn_retry">נסה שוב</string>
     <string name="btn_translate_this">לתרגם</string>
+    <string name="pilot_nothing">לא נמצא כלום</string>
+    <string name="pct">%1$d%%</string>
+    <string name="pilot_card_from">מקור: %1$s</string>
 </resources>

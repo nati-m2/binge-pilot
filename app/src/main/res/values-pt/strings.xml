@@ -284,12 +284,9 @@
     <string name="pilot_st_check">Vai conferir o tempo dela com o filme</string>
     <string name="pilot_st_good">✓ %s</string>
     <string name="pilot_st_ok">✓ A legenda na tela está boa</string>
-    <string name="pilot_stopped">SubPilot parado</string>
-    <string name="pilot_keep_mt">Nenhuma legenda humana combina: a tradução fica</string>
     <string name="subs_disable">Desativar legendas</string>
     <string name="mt_option_from">De: %s</string>
     <string name="en_base">✓ as traduções são feitas a partir desta</string>
-    <string name="en_base_set">As traduções serão feitas a partir de: %s</string>
     <string name="sub_forget">Redefinir as legendas deste episódio</string>
     <string name="sub_forget_has">Tradução, o inglês dela e o atraso salvos neste aparelho</string>
     <string name="sub_forget_server">Também remove o download do servidor: %1$s</string>
@@ -388,4 +385,7 @@
     <string name="pilot_card_failed">O SubPilot não conseguiu</string>
     <string name="btn_retry">Tentar de novo</string>
     <string name="btn_translate_this">Traduzir</string>
+    <string name="pilot_nothing">Nada encontrado</string>
+    <string name="pct">%1$d%%</string>
+    <string name="pilot_card_from">Origem: %1$s</string>
 </resources>

@@ -162,7 +162,7 @@ fun PlayerScreen(video: android.view.View, ui: PlayerUi) {
             "subdelay" -> DelayBar(ui, Modifier.align(Alignment.TopCenter))
         }
         // Sync: a small ring in the top-left corner fills with the percentage, turns green and goes.
-        // Only a failure says something in words. The delay bar shows the status itself.
+        // Never words; the delay bar shows the status itself.
         AnimatedVisibility(ui.syncProgress.value != null && panel != "subdelay",
             modifier = Modifier.align(androidx.compose.ui.AbsoluteAlignment.TopLeft).padding(start = 40.dp, top = 56.dp),
             enter = fadeIn(tween(250)) + scaleIn(tween(350), initialScale = 0.6f),
@@ -412,12 +412,7 @@ private fun SyncRing(ui: PlayerUi) {
                     color = Pal.Text, textDirection = TextDirection.Ltr))
             }
         }
-        // A failure is said in words, to be read; a warning is only the yellow ring with "!" (the user, 2026-12-13)
-        if (failed) ui.syncStatus.value?.let {
-            Text(it, style = TextStyle(shadow = BarShadow, fontSize = 14.sp, fontWeight = FontWeight.Medium, color = Pal.Text),
-                modifier = Modifier.padding(start = 12.dp).clip(RoundedCornerShape(6.dp))
-                    .background(Color.Black.copy(alpha = 0.5f)).padding(horizontal = 12.dp, vertical = 6.dp))
-        }
+        // No words next to the ring, a failure neither: only its color; why is on SubPilot's card (the user, 2026-12-14)
     }
 }
 
