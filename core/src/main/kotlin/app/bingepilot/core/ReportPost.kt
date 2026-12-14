@@ -1,6 +1,5 @@
 package app.bingepilot.core
 
-import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
 
@@ -43,10 +42,4 @@ object ReportPost {
         val g = u.openConnection() as HttpURLConnection
         return try { g.connectTimeout = 15_000; g.readTimeout = 30_000; body(g) } finally { g.disconnect() }
     }
-}
-
-/** What a report became: sent (by its code), or saved to a file to send by hand. */
-sealed interface ReportOutcome {
-    data class Sent(val code: String) : ReportOutcome
-    data class Saved(val file: File) : ReportOutcome
 }

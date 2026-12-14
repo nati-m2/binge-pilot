@@ -338,16 +338,9 @@
     <string name="mt_off_note">התרגום האוטומטי כבוי כאן (ספרייה, סדרה או עונה). SubPilot מחפש רק כתובית אנושית; הכפתור \"תרגום AI\" למעלה עדיין עובד.</string>
     <string name="pilot_none_mt_off">לא נמצאה כתובית אנושית שמתאימה לסרט, והתרגום האוטומטי כבוי כאן</string>
     <string name="pilot_st_missing_no_mt">אין כתובית ב%s: ימצא אם יש (בלי תרגום כאן)</string>
-    <string name="report_button">שמירת דוח</string>
     <string name="report_title">דוח אבחון</string>
     <string name="report_what">מה קרה? (לא חובה)</string>
-    <string name="report_note">נשמר כקובץ טקסט לשליחה למפתח: גרסת האפליקציה, המחשב, ההגדרות, הקריסה האחרונה והלוג האחרון של האפליקציה. לא נכללים: הכניסה ל-Plex, כתובת השרת והחשבון.</string>
-    <string name="report_send">שמירה</string>
-    <string name="report_sending">שומר…</string>
-    <string name="report_sent">נשמר. שלחו את הקובץ הזה למפתח:</string>
-    <string name="report_failed">לא ניתן לשמור את הדוח.</string>
     <string name="close">סגירה</string>
-    <string name="report_open">הצגה בתיקייה</string>
     <string name="report_button_send">שליחת דוח</string>
     <string name="report_note_send">נשלח למפתח: גרסת האפליקציה, המכשיר, ההגדרות, קריסות אחרונות, קבצים שלא התנגנו (פורמט וקידוד) והלוג האחרון של האפליקציה. לא נכללים: הכניסה ל-Plex, כתובת השרת והחשבון.</string>
     <string name="report_send_go">שליחה</string>

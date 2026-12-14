@@ -318,10 +318,10 @@ fun SettingsScreen() {
             }
             item { Text(stringResource(R.string.version, "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})"), style = Type.Small) }
             item { UpdateCheckRow() }
-            // Reports (data/Reports): only by hand; sent to the developer when the build has an address (on the PC, else saved to a file)
+            // Reports (data/Reports): only by hand, and only in a build with the address they go to
             if (Reports.available) item {
                 var open by remember { mutableStateOf(false) }
-                PillButton(stringResource(if (Reports.sends) R.string.report_button_send else R.string.report_button), { open = true })
+                PillButton(stringResource(R.string.report_button_send), { open = true })
                 if (open) ReportDialog { open = false }
             }
                 }

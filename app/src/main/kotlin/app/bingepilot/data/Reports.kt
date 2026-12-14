@@ -8,7 +8,6 @@ import app.bingepilot.BuildConfig
 import app.bingepilot.core.BugReport
 import app.bingepilot.core.Crumbs
 import app.bingepilot.core.PlaybackIssues
-import app.bingepilot.core.ReportOutcome
 import app.bingepilot.core.ReportPost
 import app.bingepilot.diag.Mem
 import kotlinx.coroutines.Dispatchers
@@ -22,7 +21,6 @@ import java.io.File
  */
 object Reports {
     val available get() = BuildConfig.REPORT_URL.isNotBlank()
-    const val sends = true
 
     private var crumbsBefore: String? = null
 
@@ -38,7 +36,8 @@ object Reports {
     }
 
     /** "Send a report": what the user wrote, the device, crashes and playback problems since the last report, and the log. */
-    suspend fun send(ctx: Context, message: String?): Result<ReportOutcome> = withContext(Dispatchers.IO) {
+    /** Returns the report's code once the developer's script took it. */
+    suspend fun send(ctx: Context, message: String?): Result<String> = withContext(Dispatchers.IO) {
         runCatching {
             val prefs = Prefs(ctx)
             val code = BugReport.code()
@@ -54,12 +53,10 @@ object Reports {
             crashFile(ctx).delete()
             PlaybackIssues.clear()
             crumbsBefore = null
-            ReportOutcome.Sent(code)
+            code
         }.onFailure { android.util.Log.w("BP-Report", "report failed", it) }
             .onSuccess { android.util.Log.i("BP-Report", "report sent: $it") }
     }
-
-    fun show(file: File) {}
 
     private fun crashFile(ctx: Context) = File(ctx.filesDir, "last-crash.txt")
 

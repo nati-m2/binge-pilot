@@ -5,7 +5,6 @@ import app.bingepilot.BuildConfig
 import app.bingepilot.core.BugReport
 import app.bingepilot.core.Crumbs
 import app.bingepilot.core.PlaybackIssues
-import app.bingepilot.core.ReportOutcome
 import app.bingepilot.core.ReportPost
 import app.bingepilot.desktop.Config
 import app.bingepilot.desktop.SavedPrefs
@@ -16,17 +15,16 @@ import java.io.OutputStream
 import java.io.PrintStream
 
 /**
- * Diagnostics reports (only when the user asks): device, settings, last crash, playback problems and what this
- * process printed, without secrets. Sent to the developer when the build has [BuildConfig.REPORT_URL], else saved
- * as a file to send by hand.
+ * Diagnostics reports, sent to the developer only when the user presses "Send a report": device, settings, last crash,
+ * playback problems and what this process printed, without secrets.
  */
 object Reports {
     private val ring = ArrayDeque<String>()
     private const val LINES = 3000
     private val line = StringBuilder()
 
-    const val available = true
-    val sends get() = BuildConfig.REPORT_URL.isNotBlank()
+    /** Only in a build with the address reports go to (BuildConfig.REPORT_URL). */
+    val available get() = BuildConfig.REPORT_URL.isNotBlank()
 
     private var crumbsBefore: String? = null
 
@@ -77,8 +75,8 @@ object Reports {
         )
     }
 
-    /** Sent to the developer when this build can, else written to Downloads (or the settings folder) to send by hand. */
-    suspend fun send(ctx: Context, message: String?): Result<ReportOutcome> = withContext(Dispatchers.IO) {
+    /** "Send a report": returns its code once the developer's script took it; not sent, nothing is lost. */
+    suspend fun send(ctx: Context, message: String?): Result<String> = withContext(Dispatchers.IO) {
         runCatching {
             val code = BugReport.code()
             val crashFile = File(ctx.filesDir, "last-crash.txt")
@@ -89,24 +87,10 @@ object Reports {
                 "Before the last start, the app was" to crumbsBefore,
                 "Log of the run that crashed" to crashLog.takeIf { it.exists() }?.readText()?.let { BugReport.dedupe(it).takeLast(100_000) },
             ))
-            // Not sent (offline, the script failed): a file to send by hand, as without an address
-            val out: ReportOutcome = if (sends && ReportPost.send(BuildConfig.REPORT_URL, body)) ReportOutcome.Sent(code) else {
-                if (sends) System.err.println("BP-Report: not sent (${ReportPost.lastError}), saved instead")
-                val downloads = File(System.getProperty("user.home"), "Downloads").takeIf { it.isDirectory } ?: ctx.filesDir
-                val stamp = java.time.LocalDateTime.now().format(java.time.format.DateTimeFormatter.ofPattern("yyyyMMdd-HHmm"))
-                ReportOutcome.Saved(File(downloads, "BingePilot-report-$stamp-$code.txt").apply { writeText(body) })
-            }
-            // In the report now: the next one starts clean
+            check(ReportPost.send(BuildConfig.REPORT_URL, body)) { "not sent: ${ReportPost.lastError}" }
+            // Sent: the next report starts clean
             crashFile.delete(); crashLog.delete(); PlaybackIssues.clear(); crumbsBefore = null
-            out
-        }
-    }
-
-    /** The file selected in Explorer (elsewhere: its folder opened). */
-    fun show(file: File) {
-        runCatching {
-            if (System.getProperty("os.name").startsWith("Windows")) ProcessBuilder("explorer.exe", "/select,", file.absolutePath).start()
-            else java.awt.Desktop.getDesktop().open(file.parentFile)
-        }
+            code
+        }.onFailure { System.err.println("BP-Report: $it") }
     }
 }

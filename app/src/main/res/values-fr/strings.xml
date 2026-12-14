@@ -337,16 +337,9 @@
     <string name="mt_off_note">La traduction automatique est désactivée ici (bibliothèque, série ou saison). SubPilot ne cherche qu’un sous-titre humain ; le bouton Traduire ci-dessus fonctionne toujours.</string>
     <string name="pilot_none_mt_off">Aucun sous-titre humain adapté au film, et la traduction automatique est désactivée ici</string>
     <string name="pilot_st_missing_no_mt">Pas de sous-titre %s : en cherchera un (pas de traduction ici)</string>
-    <string name="report_button">Enregistrer un rapport</string>
     <string name="report_title">Rapport de diagnostic</string>
     <string name="report_what">Que s\'est-il passé ? (facultatif)</string>
-    <string name="report_note">Enregistré dans un fichier texte à envoyer au développeur : version de l\'app, ordinateur, réglages, le dernier plantage et le journal récent de l\'app. Exclus : votre connexion Plex, l\'adresse du serveur et le compte.</string>
-    <string name="report_send">Enregistrer</string>
-    <string name="report_sending">Enregistrement…</string>
-    <string name="report_sent">Enregistré. Envoyez ce fichier au développeur :</string>
-    <string name="report_failed">Impossible d\'enregistrer le rapport.</string>
     <string name="close">Fermer</string>
-    <string name="report_open">Afficher dans le dossier</string>
     <string name="report_button_send">Envoyer un rapport</string>
     <string name="report_note_send">Envoyé au développeur : version de l\'app, appareil, réglages, plantages récents, fichiers qui n\'ont pas pu être lus (format et codecs) et le journal récent de l\'app. Exclus : votre connexion Plex, l\'adresse du serveur et le compte.</string>
     <string name="report_send_go">Envoyer</string>

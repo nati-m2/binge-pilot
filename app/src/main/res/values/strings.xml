@@ -340,16 +340,9 @@
     <string name="mt_off_note">Automatic translation is off here (library, show or season). SubPilot only looks for a human subtitle; the Translate button above still works.</string>
     <string name="pilot_none_mt_off">No human subtitle that fits the film, and automatic translation is off here</string>
     <string name="pilot_st_missing_no_mt">No %s subtitle: will look for one (no translation here)</string>
-    <string name="report_button">Save a report</string>
     <string name="report_title">Diagnostics report</string>
     <string name="report_what">What happened? (optional)</string>
-    <string name="report_note">Saved as a text file to send to the developer: app version, computer, settings, the last crash and the app\'s recent log. Left out: your Plex sign-in, server address and account.</string>
-    <string name="report_send">Save</string>
-    <string name="report_sending">Saving…</string>
-    <string name="report_sent">Saved. Send this file to the developer:</string>
-    <string name="report_failed">Could not save the report.</string>
     <string name="close">Close</string>
-    <string name="report_open">Show in folder</string>
     <string name="report_button_send">Send a report</string>
     <string name="report_note_send">Sent to the developer: app version, device, settings, recent crashes, files that failed to play (format and codecs) and the app\'s recent log. Left out: your Plex sign-in, server address and account.</string>
     <string name="report_send_go">Send</string>
