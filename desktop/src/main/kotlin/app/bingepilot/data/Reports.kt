@@ -4,8 +4,9 @@ import android.content.Context
 import app.bingepilot.BuildConfig
 import app.bingepilot.core.BugReport
 import app.bingepilot.core.Crumbs
+import app.bingepilot.core.PlaybackIssues
 import app.bingepilot.core.ReportOutcome
-import app.bingepilot.core.ReportQueue
+import app.bingepilot.core.ReportPost
 import app.bingepilot.desktop.Config
 import app.bingepilot.desktop.SavedPrefs
 import kotlinx.coroutines.Dispatchers
@@ -15,9 +16,9 @@ import java.io.OutputStream
 import java.io.PrintStream
 
 /**
- * Diagnostics reports: device, settings, last crash and what this process printed, without secrets.
- * Sent to the developer when the build has [BuildConfig.REPORT_URL] (and after a crash, by themselves),
- * else saved as a file to send by hand.
+ * Diagnostics reports (only when the user asks): device, settings, last crash, playback problems and what this
+ * process printed, without secrets. Sent to the developer when the build has [BuildConfig.REPORT_URL], else saved
+ * as a file to send by hand.
  */
 object Reports {
     private val ring = ArrayDeque<String>()
@@ -29,14 +30,12 @@ object Reports {
 
     private var crumbsBefore: String? = null
 
-    /**
-     * Copies stdout/stderr into a ring of the last lines, and keeps the last crash (with that log) in [dir].
-     * A crash left by the previous run is reported now, unless the user turned that off.
-     */
+    /** Copies stdout/stderr into a ring of the last lines, and keeps the last crash (with that log) for the next report. */
     fun catchCrashes(config: Config) {
         this.config = config
         val dir = config.dir
         crumbsBefore = Crumbs.start(dir)
+        PlaybackIssues.start(dir)
         fun tee(to: PrintStream) = PrintStream(object : OutputStream() {
             override fun write(b: Int) {
                 to.write(b)
@@ -55,25 +54,10 @@ object Reports {
             }
             if (before != null) before.uncaughtException(t, e) else e.printStackTrace()
         }
-        val crash = File(dir, "last-crash.txt")
-        if (!crash.exists()) return
-        if (SavedPrefs(config).getBoolean("crashReports", true).not() || !sends) return
-        Thread {
-            runCatching {
-                val code = BugReport.code()
-                val logFile = File(dir, "last-crash-log.txt")
-                val summary = summary() + listOfNotNull(crumbsBefore?.let { "Doing" to it.replace("\n", " | ") })
-                queue(dir).add(code, BugReport.build(code, summary, "(sent automatically after a crash)", crash.readText(),
-                    logFile.takeIf { it.exists() }?.readText()))
-                crash.delete(); logFile.delete()
-            }
-            runCatching { queue(dir).flush() }
-        }.apply { isDaemon = true; name = "reports" }.start()
     }
 
     private val PRIVATE = setOf("clientId", "serverId", "serverName", "serverUri", "profileName", "accountToken", "serverToken")
 
-    private fun queue(dir: File) = ReportQueue(File(dir, "reports"), BuildConfig.REPORT_URL)
     private fun log() = synchronized(ring) { ring.joinToString("\n") }
 
     private lateinit var config: Config
@@ -98,12 +82,15 @@ object Reports {
         runCatching {
             val code = BugReport.code()
             val crashFile = File(ctx.filesDir, "last-crash.txt")
+            val crashLog = File(ctx.filesDir, "last-crash-log.txt")
             val summary = summary() + listOfNotNull(Crumbs.text().takeIf { it.isNotBlank() }?.let { "Doing" to it.replace("\n", " | ") })
-            val body = BugReport.build(code, summary, message, crashFile.takeIf { it.exists() }?.readText(), log())
+            val body = BugReport.build(code, summary, message, crashFile.takeIf { it.exists() }?.readText(), log(), listOf(
+                "Playback problems" to PlaybackIssues.text(),
+                "Before the last start, the app was" to crumbsBefore,
+                "Log of the run that crashed" to crashLog.takeIf { it.exists() }?.readText()?.let { BugReport.dedupe(it).takeLast(100_000) },
+            ))
             val out: ReportOutcome = if (sends) {
-                val q = queue(ctx.filesDir)
-                q.add(code, body)
-                check(q.flush() > 0) { "not sent" }
+                check(ReportPost.send(BuildConfig.REPORT_URL, body)) { "not sent: ${ReportPost.lastError}" }
                 ReportOutcome.Sent(code)
             } else {
                 val downloads = File(System.getProperty("user.home"), "Downloads").takeIf { it.isDirectory } ?: ctx.filesDir
@@ -111,7 +98,7 @@ object Reports {
                 ReportOutcome.Saved(File(downloads, "BingePilot-report-$stamp-$code.txt").apply { writeText(body) })
             }
             // In the report now: the next one starts clean
-            crashFile.delete(); File(ctx.filesDir, "last-crash-log.txt").delete()
+            crashFile.delete(); crashLog.delete(); PlaybackIssues.clear()
             out
         }
     }

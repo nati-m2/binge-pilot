@@ -7,16 +7,18 @@ import android.os.Build
 import app.bingepilot.BuildConfig
 import app.bingepilot.core.BugReport
 import app.bingepilot.core.Crumbs
+import app.bingepilot.core.PlaybackIssues
 import app.bingepilot.core.ReportOutcome
-import app.bingepilot.core.ReportQueue
+import app.bingepilot.core.ReportPost
 import app.bingepilot.diag.Mem
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
 
 /**
- * Diagnostics reports, sent to the developer ([BuildConfig.REPORT_URL]): by hand from Settings › Diagnostics,
- * and by themselves after a crash (Android's ApplicationExitInfo tells the next start why the last one ended).
+ * Diagnostics reports, sent to the developer ([BuildConfig.REPORT_URL]) only when the user presses "Send a report"
+ * (Settings › Diagnostics). Nothing goes out by itself: the app only keeps, on the device, what the report needs
+ * (the last crash's stack, what it was doing, files that failed to play); Android keeps why the app last ended.
  */
 object Reports {
     val available get() = BuildConfig.REPORT_URL.isNotBlank()
@@ -24,32 +26,33 @@ object Reports {
 
     private var crumbsBefore: String? = null
 
-    /** Early in Application.onCreate: keeps Java crashes and what was going on, then reports the last exit if it was a crash. */
-    fun start(ctx: Context, prefs: Prefs) {
+    /** Early in Application.onCreate: what the last run was doing, and a Java crash's stack from now on. */
+    fun start(ctx: Context) {
         crumbsBefore = Crumbs.start(ctx.filesDir)
+        PlaybackIssues.start(ctx.filesDir)
         val before = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { t, e ->
             runCatching { crashFile(ctx).writeText("${java.util.Date()} · ${BuildConfig.VERSION_NAME} · thread ${t.name}\n${e.stackTraceToString()}") }
             before?.uncaughtException(t, e)
         }
-        Thread {
-            runCatching { checkLastExit(ctx, prefs) }
-            if (prefs.crashReports) runCatching { queue(ctx).flush() }
-                .onSuccess { n -> android.util.Log.i("BP-Report", "waiting reports sent: $n ${ReportQueue.lastError ?: ""}") }
-                .onFailure { android.util.Log.w("BP-Report", "waiting reports", it) }
-        }.apply { isDaemon = true; name = "reports" }.start()
     }
 
-    /** "Send a report": what the user wrote, the device, the last crash if any, and the log. */
+    /** "Send a report": what the user wrote, the device, crashes and playback problems since the last report, and the log. */
     suspend fun send(ctx: Context, message: String?): Result<ReportOutcome> = withContext(Dispatchers.IO) {
         runCatching {
+            val prefs = Prefs(ctx)
             val code = BugReport.code()
             val crash = crashFile(ctx).takeIf { it.exists() }?.readText()
-            val body = BugReport.build(code, summary(ctx, now = true), message, crash, log())
-            val q = queue(ctx)
-            q.add(code, body)
-            check(q.flush() > 0) { "not sent: ${ReportQueue.lastError}" }
+            val body = BugReport.build(code, summary(ctx), message, crash, log(), listOf(
+                "Crashes since the last report" to exits(ctx, prefs.lastExitSeen),
+                "Playback problems" to PlaybackIssues.text(),
+                "Before the last start, the app was" to crumbsBefore,
+            ))
+            check(ReportPost.send(BuildConfig.REPORT_URL, body)) { "not sent: ${ReportPost.lastError}" }
+            // Sent: the next report starts from here
+            prefs.lastExitSeen = System.currentTimeMillis()
             crashFile(ctx).delete()
+            PlaybackIssues.clear()
             ReportOutcome.Sent(code)
         }.onFailure { android.util.Log.w("BP-Report", "report failed", it) }
             .onSuccess { android.util.Log.i("BP-Report", "report sent: $it") }
@@ -57,10 +60,9 @@ object Reports {
 
     fun show(file: File) {}
 
-    private fun queue(ctx: Context) = ReportQueue(File(ctx.filesDir, "reports"), BuildConfig.REPORT_URL)
     private fun crashFile(ctx: Context) = File(ctx.filesDir, "last-crash.txt")
 
-    /** Exits that are worth a report: the app was in front and it crashed, hung or was killed for memory. */
+    /** Exits worth reporting: the app was in front and it crashed, hung or was killed for memory. */
     private val REASONS = mapOf(
         ApplicationExitInfo.REASON_CRASH to "crash (Java/Kotlin)",
         ApplicationExitInfo.REASON_CRASH_NATIVE to "crash (native: FFmpeg, ONNX Runtime...)",
@@ -70,40 +72,30 @@ object Reports {
         ApplicationExitInfo.REASON_INITIALIZATION_FAILURE to "initialization failure",
     )
 
-    private fun checkLastExit(ctx: Context, prefs: Prefs) {
+    /** Android's record of how the app ended, newest first, after [since]; null when nothing went wrong. */
+    private fun exits(ctx: Context, since: Long): String? {
         val am = ctx.getSystemService(ActivityManager::class.java)
-        val exits = am.getHistoricalProcessExitReasons(ctx.packageName, 0, 5)
-        val seen = prefs.lastExitSeen
-        exits.maxOfOrNull { it.timestamp }?.let { prefs.lastExitSeen = it }
-        // The first start after an install has nothing seen yet: older exits are not news
-        if (seen == 0L) return
-        val e = exits.filter { it.timestamp > seen && it.reason in REASONS &&
-            it.importance <= ActivityManager.RunningAppProcessInfo.IMPORTANCE_VISIBLE }.maxByOrNull { it.timestamp } ?: run {
-            // A Java crash Android filed under another reason still left its stack behind
-            if (!crashFile(ctx).exists()) return
-            null
+        val bad = am.getHistoricalProcessExitReasons(ctx.packageName, 0, 16).filter {
+            it.timestamp > since && it.reason in REASONS && it.importance <= ActivityManager.RunningAppProcessInfo.IMPORTANCE_VISIBLE
         }
-        if (!prefs.crashReports) return
-        val code = BugReport.code()
-        val crash = buildString {
-            if (e != null) {
-                appendLine("Exit: ${REASONS[e.reason]} · ${java.util.Date(e.timestamp)}")
-                e.description?.let { appendLine("Description: $it") }
-                appendLine("Status: ${e.status} · PSS ${e.pss / 1024} MB · RSS ${e.rss / 1024} MB")
+        if (bad.isEmpty()) return null
+        return buildString {
+            bad.forEach { e ->
+                // Memory is 0 when Android did not measure it (a shell-made crash); "crash" says nothing more
+                appendLine(listOfNotNull(java.util.Date(e.timestamp).toString(), REASONS[e.reason],
+                    e.pss.takeIf { it > 0 }?.let { "PSS ${it / 1024} MB" }, e.rss.takeIf { it > 0 }?.let { "RSS ${it / 1024} MB" },
+                    e.description?.takeIf { it.isNotBlank() && it != "crash" }).joinToString(" · "))
             }
-            crashFile(ctx).takeIf { it.exists() }?.let { appendLine(); appendLine(it.readText().trim()) }
-            if (e?.reason == ApplicationExitInfo.REASON_ANR) runCatching {
-                e.traceInputStream?.bufferedReader()?.use { r -> appendLine(); appendLine(r.readText().take(60_000)) }
+            // The newest hang's thread dump says where it was stuck
+            bad.firstOrNull { it.reason == ApplicationExitInfo.REASON_ANR }?.let { e ->
+                runCatching { e.traceInputStream?.bufferedReader()?.use { r -> appendLine(); appendLine("ANR trace:"); appendLine(r.readText().take(60_000)) } }
             }
-        }
-        val summary = summary(ctx, now = false) + listOfNotNull(crumbsBefore?.let { "Doing" to it.replace("\n", " | ") })
-        queue(ctx).add(code, BugReport.build(code, summary, "(sent automatically after a crash)", crash, log()))
-        crashFile(ctx).delete()
+        }.trimEnd()
     }
 
     private val PRIVATE = setOf("clientId", "serverId", "serverName", "serverUri", "profileName", "accountToken", "serverToken")
 
-    private fun summary(ctx: Context, now: Boolean): List<Pair<String, String>> {
+    private fun summary(ctx: Context): List<Pair<String, String>> {
         val prefs = ctx.getSharedPreferences("bingepilot", 0).all
             .filterKeys { k -> k !in PRIVATE && !k.contains("token", ignoreCase = true) }.toSortedMap()
             .entries.joinToString(", ") { "${it.key}=${it.value}" }
@@ -112,13 +104,13 @@ object Reports {
             "Platform" to "Android TV",
             "Device" to "${Build.MANUFACTURER} ${Build.MODEL} · Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT}) · ${Build.SUPPORTED_ABIS.joinToString()}",
             "Memory" to Mem.report(ctx).joinToString(" · "),
-            ("Doing" to Crumbs.text().replace("\n", " | ")).takeIf { now && Crumbs.text().isNotBlank() },
+            Crumbs.text().takeIf { it.isNotBlank() }?.let { "Doing" to it.replace("\n", " | ") },
             "Time" to java.time.ZonedDateTime.now().toString(),
             "Settings" to prefs,
         )
     }
 
-    /** This app's own lines in the system log (an app reads only its own), including the previous process's if still there. */
+    /** This app's own lines in the system log (an app reads only its own), including the previous run's if still there. */
     private fun log(): String? = runCatching {
         val p = ProcessBuilder("logcat", "-d", "-v", "threadtime", "-t", "4000").redirectErrorStream(true).start()
         p.inputStream.bufferedReader().use { r -> r.lineSequence().filterNot { l -> NOISE.any { it in l } }.joinToString("\n") }

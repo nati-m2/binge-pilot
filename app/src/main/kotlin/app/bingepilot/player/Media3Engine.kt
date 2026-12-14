@@ -77,6 +77,8 @@ class Media3Engine(
         .setUserAgent("BingePilot")
         .setAllowCrossProtocolRedirects(true)
     private var player: ExoPlayer? = null
+    override var lastError: String? = null
+        private set
     private var item: MediaItem? = null
     private var knownLength = 0L
     private val sideSubs = mutableListOf<MediaItem.SubtitleConfiguration>()
@@ -260,6 +262,8 @@ class Media3Engine(
         }
         override fun onPlayerError(error: PlaybackException) {
             Log.w(TAG, "playback error ${error.errorCodeName}", error)
+            val cause = generateSequence(error.cause) { it.cause }.lastOrNull()
+            lastError = error.errorCodeName + (cause?.let { " · ${it.javaClass.simpleName}: ${it.message.orEmpty().take(160)}" } ?: "")
             onEvent(EngineEvent.Error)
         }
     }

@@ -32,15 +32,40 @@ object BugReport {
         return "BP-" + (1..4).map { abc[random.nextInt(abc.length)] }.joinToString("")
     }
 
-    /** One plain-text report: summary lines, the user's words, the last crash, then the log (its end). */
-    fun build(code: String, summary: List<Pair<String, String>>, message: String?, crash: String?, log: String?): String = scrub(buildString {
+    /**
+     * One plain-text report: summary lines, the user's words, the last crash, more [sections] (title to text),
+     * then the log (its end, repeated lines folded: [dedupe]).
+     */
+    fun build(code: String, summary: List<Pair<String, String>>, message: String?, crash: String?, log: String?,
+              sections: List<Pair<String, String?>> = emptyList()): String = scrub(buildString {
         appendLine("Binge Pilot report $code")
         summary.forEach { (k, v) -> appendLine("$k: $v") }
         if (!message.isNullOrBlank()) { appendLine(); appendLine("== What happened =="); appendLine(message.trim()) }
         if (!crash.isNullOrBlank()) { appendLine(); appendLine("== Last crash =="); appendLine(crash.trim()) }
+        sections.forEach { (title, text) -> if (!text.isNullOrBlank()) { appendLine(); appendLine("== $title =="); appendLine(text.trim()) } }
         if (!log.isNullOrBlank()) {
+            val l = dedupe(log)
             appendLine(); appendLine("== Log ==")
-            appendLine(if (log.length > MAX_LOG) "…" + log.takeLast(MAX_LOG) else log)
+            appendLine(if (l.length > MAX_LOG) "…" + l.takeLast(MAX_LOG) else l)
         }
     })
+
+    private val STAMP = Regex("""^\d\d-\d\d \d\d:\d\d:\d\d\.\d+\s+\d+\s+\d+\s+""")
+
+    /**
+     * A line that says what one of the last [WINDOW] kept lines said (time and thread ids aside) is dropped,
+     * and that line gets "[×n]": runs and small repeating groups fold into their first line.
+     */
+    fun dedupe(log: String, window: Int = WINDOW): String {
+        val kept = ArrayList<String>(); val count = ArrayList<Int>(); val keys = ArrayList<String>()
+        log.lineSequence().forEach { line ->
+            val key = line.replace(STAMP, "")
+            val from = (keys.size - window).coerceAtLeast(0)
+            val i = (keys.size - 1 downTo from).firstOrNull { keys[it] == key }
+            if (i != null && key.isNotBlank()) count[i]++ else { kept += line; keys += key; count += 1 }
+        }
+        return kept.indices.joinToString("\n") { if (count[it] > 1) "${kept[it]} [×${count[it]}]" else kept[it] }
+    }
+
+    private const val WINDOW = 8
 }

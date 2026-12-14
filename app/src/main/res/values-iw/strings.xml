@@ -349,13 +349,11 @@
     <string name="close">סגירה</string>
     <string name="report_open">הצגה בתיקייה</string>
     <string name="report_button_send">שליחת דוח</string>
-    <string name="report_note_send">נשלח למפתח: גרסת האפליקציה, המכשיר, ההגדרות, מה הופעל, הקריסה האחרונה והלוג האחרון של האפליקציה. לא נכללים: הכניסה ל-Plex, כתובת השרת והחשבון.</string>
+    <string name="report_note_send">נשלח למפתח: גרסת האפליקציה, המכשיר, ההגדרות, קריסות אחרונות, קבצים שלא התנגנו (פורמט וקידוד) והלוג האחרון של האפליקציה. לא נכללים: הכניסה ל-Plex, כתובת השרת והחשבון.</string>
     <string name="report_send_go">שליחה</string>
     <string name="report_sending_net">שולח…</string>
     <string name="report_done">נשלח. קוד הדוח: %1$s</string>
     <string name="report_send_failed">לא ניתן לשלוח את הדוח. בדקו את החיבור לאינטרנט ונסו שוב.</string>
-    <string name="crash_auto">שליחה אוטומטית של דוחות קריסה</string>
-    <string name="crash_auto_note">אם האפליקציה נסגרת בלי סיבה, דוח נשלח למפתח בפעם הבאה שהיא נפתחת.</string>
     <string name="pilot_card_none">אין כתובית ב%1$s לפרק הזה</string>
     <string name="pilot_card_saved">יש תרגום שמור לפרק הזה</string>
     <string name="pilot_card_inside">יש כתובית ב%1$s בתוך הקובץ</string>

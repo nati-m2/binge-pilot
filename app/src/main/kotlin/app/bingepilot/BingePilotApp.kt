@@ -23,8 +23,8 @@ class BingePilotApp : Application(), SingletonImageLoader.Factory {
     override fun onCreate() {
         super.onCreate()
         container = AppContainer(this)
-        // First: what the last run was doing, and why it ended (a crash is reported now)
-        Reports.start(this, container.prefs)
+        // First: what the last run was doing; a crash's stack is kept for the next report
+        Reports.start(this)
         Accents.current = Accents.byId(container.prefs.accent)
         // ML Kit's models (~40 MB a language) from before 0.3.0, when opus-mt replaced it
         noBackupFilesDir.listFiles { f -> f.name.startsWith("com.google.mlkit") }?.takeIf { it.isNotEmpty() }?.let { old ->

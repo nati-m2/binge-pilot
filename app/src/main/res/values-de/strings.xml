@@ -348,13 +348,11 @@
     <string name="close">Schließen</string>
     <string name="report_open">Im Ordner zeigen</string>
     <string name="report_button_send">Bericht senden</string>
-    <string name="report_note_send">Wird an den Entwickler gesendet: App-Version, Gerät, Einstellungen, was gerade lief, der letzte Absturz und das aktuelle Protokoll der App. Nicht enthalten: deine Plex-Anmeldung, Serveradresse und dein Konto.</string>
+    <string name="report_note_send">Wird an den Entwickler gesendet: App-Version, Gerät, Einstellungen, letzte Abstürze, Dateien, die nicht abgespielt werden konnten (Format und Codecs), und das aktuelle Protokoll der App. Nicht enthalten: deine Plex-Anmeldung, Serveradresse und dein Konto.</string>
     <string name="report_send_go">Senden</string>
     <string name="report_sending_net">Wird gesendet…</string>
     <string name="report_done">Gesendet. Berichtscode: %1$s</string>
     <string name="report_send_failed">Der Bericht konnte nicht gesendet werden. Prüfe die Internetverbindung und versuche es erneut.</string>
-    <string name="crash_auto">Absturzberichte automatisch senden</string>
-    <string name="crash_auto_note">Wenn die App unerwartet schließt, geht beim nächsten Öffnen ein Bericht an den Entwickler.</string>
     <string name="pilot_card_none">Kein Untertitel auf %1$s für diese Folge</string>
     <string name="pilot_card_saved">Für diese Folge ist eine Übersetzung gespeichert</string>
     <string name="pilot_card_inside">Ein Untertitel auf %1$s ist in der Datei</string>

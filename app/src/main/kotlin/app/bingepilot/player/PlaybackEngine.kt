@@ -11,6 +11,8 @@ import app.bingepilot.core.StreamSource
  * All calls on the main thread.
  */
 interface PlaybackEngine {
+    /** The engine's words for its last playback error (for reports), or null. */
+    val lastError: String? get() = null
     /**
      * Starts loading [source] at [startMs]. Server-converted HLS has the whole item's timeline too.
      * [durationMs] is the server's length, for streams whose container has none (MPEG-TS over HTTP).

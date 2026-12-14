@@ -318,20 +318,11 @@ fun SettingsScreen() {
             }
             item { Text(stringResource(R.string.version, "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})"), style = Type.Small) }
             item { UpdateCheckRow() }
-            // Reports (data/Reports): sent to the developer when the build has an address (on the PC, else saved to a file)
-            if (Reports.available) {
-                item {
-                    var open by remember { mutableStateOf(false) }
-                    PillButton(stringResource(if (Reports.sends) R.string.report_button_send else R.string.report_button), { open = true })
-                    if (open) ReportDialog { open = false }
-                }
-                if (Reports.sends) {
-                    item {
-                        var v by remember { mutableStateOf(app.prefs.crashReports) }
-                        OnOffRow(stringResource(R.string.crash_auto), v) { v = it; app.prefs.crashReports = it }
-                    }
-                    item { Text(stringResource(R.string.crash_auto_note), style = Type.Meta) }
-                }
+            // Reports (data/Reports): only by hand; sent to the developer when the build has an address (on the PC, else saved to a file)
+            if (Reports.available) item {
+                var open by remember { mutableStateOf(false) }
+                PillButton(stringResource(if (Reports.sends) R.string.report_button_send else R.string.report_button), { open = true })
+                if (open) ReportDialog { open = false }
             }
                 }
             }

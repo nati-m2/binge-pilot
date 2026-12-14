@@ -95,12 +95,7 @@ class Prefs(context: Context) {
         get() = sp.getInt("skipCountdown", 5)
         set(v) = sp.edit().putInt("skipCountdown", v).apply()
 
-    /** After a crash, the next start sends a report by itself (Settings › Diagnostics). */
-    var crashReports: Boolean
-        get() = sp.getBoolean("crashReports", true)
-        set(v) = sp.edit().putBoolean("crashReports", v).apply()
-
-    /** Time of the newest process exit already looked at (Android's ApplicationExitInfo), so each is reported once. */
+    /** When the last report was sent: it lists the crashes (Android's ApplicationExitInfo) after this time. */
     var lastExitSeen: Long
         get() = sp.getLong("lastExitSeen", 0L)
         set(v) = sp.edit().putLong("lastExitSeen", v).apply()

@@ -348,13 +348,11 @@
     <string name="close">Закрыть</string>
     <string name="report_open">Показать в папке</string>
     <string name="report_button_send">Отправить отчёт</string>
-    <string name="report_note_send">Отправляется разработчику: версия приложения, устройство, настройки, что воспроизводилось, последний сбой и недавний журнал приложения. Не входят: вход в Plex, адрес сервера и учётная запись.</string>
+    <string name="report_note_send">Отправляется разработчику: версия приложения, устройство, настройки, недавние сбои, файлы, которые не удалось воспроизвести (формат и кодеки), и недавний журнал приложения. Не входят: вход в Plex, адрес сервера и учётная запись.</string>
     <string name="report_send_go">Отправить</string>
     <string name="report_sending_net">Отправка…</string>
     <string name="report_done">Отправлено. Код отчёта: %1$s</string>
     <string name="report_send_failed">Не удалось отправить отчёт. Проверьте подключение к интернету и попробуйте снова.</string>
-    <string name="crash_auto">Автоматически отправлять отчёты о сбоях</string>
-    <string name="crash_auto_note">Если приложение неожиданно закроется, при следующем запуске разработчику уйдёт отчёт.</string>
     <string name="pilot_card_none">Нет субтитров (%1$s) для этой серии</string>
     <string name="pilot_card_saved">Для этой серии сохранён перевод</string>
     <string name="pilot_card_inside">В файле есть субтитры (%1$s)</string>

@@ -21,6 +21,7 @@ import app.bingepilot.data.Locales
 import app.bingepilot.diag.Caps
 import app.bingepilot.diag.Mem
 import app.bingepilot.core.Crumbs
+import app.bingepilot.core.PlaybackIssues
 import app.bingepilot.core.AudioPolicy
 import app.bingepilot.core.AudioRoute
 import app.bingepilot.core.Bitstream
@@ -314,6 +315,7 @@ class PlayerActivity : ComponentActivity() {
         forceConvert = true
         val at = posMs.takeIf { it > 0 } ?: startOffsetMs
         android.util.Log.w("BingePilot", "device playback failed at ${at}ms: server converts it")
+        issue("device failed, server converts")
         dropPreviews(); releasePlayer()
         tracksApplied = false; fpsMatched = false
         ui.buffering.value = true
@@ -372,8 +374,17 @@ class PlayerActivity : ComponentActivity() {
                 val n = nextEp
                 if (n != null && app.prefs.autoNext && sleepMinutes != SLEEP_END) switchTo(n) else leave()
             }
-            EngineEvent.Error -> { ui.buffering.value = false; if (!retryTranscode() && !fallbackToServer()) ui.error.value = true }
+            EngineEvent.Error -> {
+                ui.buffering.value = false
+                if (!retryTranscode() && !fallbackToServer()) { issue(if (transcoding) "could not play (server conversion)" else "could not play"); ui.error.value = true }
+            }
         }
+    }
+
+    /** A playback problem, kept for the next report ([PlaybackIssues]): grouped there by format. */
+    private fun issue(what: String) {
+        val m = item ?: return; val p = part ?: return
+        PlaybackIssues.record(what, listOfNotNull(m.showTitle, m.title).joinToString(" · "), p, engine?.lastError)
     }
 
     /** Select the server's chosen tracks in the engine. */

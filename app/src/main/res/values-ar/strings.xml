@@ -348,13 +348,11 @@
     <string name="close">إغلاق</string>
     <string name="report_open">عرض في المجلد</string>
     <string name="report_button_send">إرسال تقرير</string>
-    <string name="report_note_send">يُرسل إلى المطوّر: إصدار التطبيق والجهاز والإعدادات وما كان قيد التشغيل وآخر تعطّل وسجل التطبيق الأخير. لا يتضمن: تسجيل دخولك إلى Plex أو عنوان الخادم أو الحساب.</string>
+    <string name="report_note_send">يُرسل إلى المطوّر: إصدار التطبيق والجهاز والإعدادات والأعطال الأخيرة والملفات التي تعذّر تشغيلها (الصيغة والترميز) وسجل التطبيق الأخير. لا يتضمن: تسجيل دخولك إلى Plex أو عنوان الخادم أو الحساب.</string>
     <string name="report_send_go">إرسال</string>
     <string name="report_sending_net">جارٍ الإرسال…</string>
     <string name="report_done">تم الإرسال. رمز التقرير: %1$s</string>
     <string name="report_send_failed">تعذّر إرسال التقرير. تحقّق من الاتصال بالإنترنت وحاول مرة أخرى.</string>
-    <string name="crash_auto">إرسال تقارير الأعطال تلقائيًا</string>
-    <string name="crash_auto_note">إذا أُغلق التطبيق بشكل غير متوقع، يُرسل تقرير إلى المطوّر في المرة التالية التي يُفتح فيها.</string>
     <string name="pilot_card_none">لا توجد ترجمة بـ%1$s لهذه الحلقة</string>
     <string name="pilot_card_saved">توجد ترجمة محفوظة لهذه الحلقة</string>
     <string name="pilot_card_inside">توجد ترجمة بـ%1$s داخل الملف</string>
