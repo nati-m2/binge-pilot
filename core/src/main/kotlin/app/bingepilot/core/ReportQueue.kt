@@ -32,6 +32,9 @@ class ReportQueue(private val dir: File, private val url: String) {
     companion object {
         private const val KEEP = 5
 
+        /** Why the last [post] failed, for the log. */
+        @Volatile var lastError: String? = null
+
         /**
          * POSTs [text] to [url]. Apps Script answers a POST with a redirect to its result, after the script ran,
          * so a redirect counts as sent (not followed: that would be a second, empty request).
@@ -45,9 +48,11 @@ class ReportQueue(private val dir: File, private val url: String) {
                 c.connectTimeout = 15_000; c.readTimeout = 30_000
                 c.setRequestProperty("Content-Type", "text/plain; charset=utf-8")
                 c.outputStream.use { it.write(text.toByteArray(Charsets.UTF_8)) }
-                c.responseCode in 200..399
+                val code = c.responseCode
+                if (code !in 200..399) lastError = "HTTP $code"
+                code in 200..399
             } finally { c.disconnect() }
-        }.getOrDefault(false)
+        }.getOrElse { lastError = it.toString(); false }
     }
 }
 

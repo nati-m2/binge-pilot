@@ -35,6 +35,8 @@ object Reports {
         Thread {
             runCatching { checkLastExit(ctx, prefs) }
             if (prefs.crashReports) runCatching { queue(ctx).flush() }
+                .onSuccess { n -> android.util.Log.i("BP-Report", "waiting reports sent: $n ${ReportQueue.lastError ?: ""}") }
+                .onFailure { android.util.Log.w("BP-Report", "waiting reports", it) }
         }.apply { isDaemon = true; name = "reports" }.start()
     }
 
@@ -46,10 +48,11 @@ object Reports {
             val body = BugReport.build(code, summary(ctx, now = true), message, crash, log())
             val q = queue(ctx)
             q.add(code, body)
-            check(q.flush() > 0) { "not sent" }
+            check(q.flush() > 0) { "not sent: ${ReportQueue.lastError}" }
             crashFile(ctx).delete()
             ReportOutcome.Sent(code)
-        }
+        }.onFailure { android.util.Log.w("BP-Report", "report failed", it) }
+            .onSuccess { android.util.Log.i("BP-Report", "report sent: $it") }
     }
 
     fun show(file: File) {}
@@ -118,6 +121,10 @@ object Reports {
     /** This app's own lines in the system log (an app reads only its own), including the previous process's if still there. */
     private fun log(): String? = runCatching {
         val p = ProcessBuilder("logcat", "-d", "-v", "threadtime", "-t", "4000").redirectErrorStream(true).start()
-        p.inputStream.bufferedReader().use { it.readText() }.also { p.waitFor() }
+        p.inputStream.bufferedReader().use { r -> r.lineSequence().filterNot { l -> NOISE.any { it in l } }.joinToString("\n") }
+            .also { p.waitFor() }
     }.getOrNull()
+
+    /** System lines that say nothing about the app (the Shield's GPU driver asks for ~90 hidden properties on start). */
+    private val NOISE = listOf("Access denied finding property", "Autofill Status")
 }
