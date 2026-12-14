@@ -355,7 +355,6 @@
     <string name="pilot_card_saved">Hay una traducción guardada para este episodio</string>
     <string name="pilot_card_inside">Hay un subtítulo en %1$s dentro del archivo</string>
     <string name="pilot_card_mt">En pantalla: traducción IA al %1$s</string>
-    <string name="pilot_card_mt_from">Traducido del inglés:</string>
     <string name="pilot_card_on">En pantalla: %1$s</string>
     <string name="pilot_card_busy">SubPilot está trabajando</string>
     <string name="chip_name_fit">El nombre encaja con el episodio: %1$d%%</string>
@@ -363,7 +362,6 @@
     <string name="chip_timing_no">! Sincronía sin comprobar</string>
     <string name="btn_run">Ejecutar SubPilot</string>
     <string name="btn_show">Mostrar</string>
-    <string name="btn_find_human">Buscar uno humano</string>
     <string name="btn_check_sync">Comprobar la sincronía</string>
     <string name="btn_stop">Detener</string>
     <string name="subs_on_screen">En pantalla ahora</string>
@@ -386,14 +384,8 @@
     <string name="mark_chosen_mt_unchecked">✓ Elegido para traducir · ! tiempo sin confirmar</string>
     <string name="mark_not_tried">No probado</string>
     <string name="mark_ready">✓ Listo, sin descarga</string>
-    <string name="use_human">subtítulo humano</string>
-    <string name="use_mt">para traducción IA</string>
-    <string name="pilot_no_human">No se encontró ningún subtítulo en %1$s para este episodio</string>
-    <string name="pilot_no_human_others">Ningún subtítulo en %1$s encaja con el episodio: los %2$d resultados son de otros títulos y SubPilot no los probará. Están en la página %1$s</string>
-    <string name="pilot_legend">%% · cuánto encaja el nombre del archivo (el orden) · %1$s antes que inglés: se traduce solo si no hay uno bueno en %1$s</string>
     <string name="pilot_card_trying">Probando el número %1$d</string>
     <string name="pilot_card_failed">SubPilot no lo logró</string>
-    <string name="pilot_card_order">SubPilot probará la lista de abajo, en orden</string>
     <string name="btn_retry">Reintentar</string>
-    <string name="btn_translate_this">Traducir de este</string>
+    <string name="btn_translate_this">Traducir</string>
 </resources>

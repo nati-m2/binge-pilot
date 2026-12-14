@@ -355,7 +355,6 @@
     <string name="pilot_card_saved">Há uma tradução salva para este episódio</string>
     <string name="pilot_card_inside">Há uma legenda em %1$s dentro do arquivo</string>
     <string name="pilot_card_mt">Na tela: tradução por IA para %1$s</string>
-    <string name="pilot_card_mt_from">Traduzido do inglês:</string>
     <string name="pilot_card_on">Na tela: %1$s</string>
     <string name="pilot_card_busy">O SubPilot está trabalhando</string>
     <string name="chip_name_fit">Nome combina com o episódio: %1$d%%</string>
@@ -363,7 +362,6 @@
     <string name="chip_timing_no">! Sincronia não conferida</string>
     <string name="btn_run">Executar o SubPilot</string>
     <string name="btn_show">Mostrar</string>
-    <string name="btn_find_human">Procurar uma humana</string>
     <string name="btn_check_sync">Conferir a sincronia</string>
     <string name="btn_stop">Parar</string>
     <string name="subs_on_screen">Na tela agora</string>
@@ -386,14 +384,8 @@
     <string name="mark_chosen_mt_unchecked">✓ Escolhida para traduzir · ! tempo não confirmado</string>
     <string name="mark_not_tried">Não tentada</string>
     <string name="mark_ready">✓ Pronta, sem download</string>
-    <string name="use_human">legenda humana</string>
-    <string name="use_mt">para tradução IA</string>
-    <string name="pilot_no_human">Nenhuma legenda em %1$s encontrada para este episódio</string>
-    <string name="pilot_no_human_others">Nenhuma legenda em %1$s serve para o episódio: os %2$d resultados são de outros títulos e o SubPilot não vai tentá-los. Estão na página %1$s</string>
-    <string name="pilot_legend">%% · quanto o nome do arquivo combina (a ordem) · %1$s antes do inglês: tradução só sem uma boa em %1$s</string>
     <string name="pilot_card_trying">Tentando o número %1$d</string>
     <string name="pilot_card_failed">O SubPilot não conseguiu</string>
-    <string name="pilot_card_order">O SubPilot vai tentar a lista abaixo, em ordem</string>
     <string name="btn_retry">Tentar de novo</string>
-    <string name="btn_translate_this">Traduzir desta</string>
+    <string name="btn_translate_this">Traduzir</string>
 </resources>

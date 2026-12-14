@@ -355,7 +355,6 @@
     <string name="pilot_card_saved">Для этой серии сохранён перевод</string>
     <string name="pilot_card_inside">В файле есть субтитры (%1$s)</string>
     <string name="pilot_card_mt">На экране: ИИ-перевод (%1$s)</string>
-    <string name="pilot_card_mt_from">Переведено с английского:</string>
     <string name="pilot_card_on">На экране: %1$s</string>
     <string name="pilot_card_busy">SubPilot работает</string>
     <string name="chip_name_fit">Название подходит к серии: %1$d%%</string>
@@ -363,7 +362,6 @@
     <string name="chip_timing_no">! Синхронность не проверена</string>
     <string name="btn_run">Запустить SubPilot</string>
     <string name="btn_show">Показать</string>
-    <string name="btn_find_human">Искать сделанные людьми</string>
     <string name="btn_check_sync">Проверить синхронность</string>
     <string name="btn_stop">Остановить</string>
     <string name="subs_on_screen">Сейчас на экране</string>
@@ -386,14 +384,8 @@
     <string name="mark_chosen_mt_unchecked">✓ Выбрано для перевода · ! тайминг не подтверждён</string>
     <string name="mark_not_tried">Не пробовал</string>
     <string name="mark_ready">✓ Готово, без скачивания</string>
-    <string name="use_human">субтитры от людей</string>
-    <string name="use_mt">для ИИ-перевода</string>
-    <string name="pilot_no_human">Субтитры (%1$s) для этой серии не найдены</string>
-    <string name="pilot_no_human_others">Субтитры (%1$s) не подходят к серии: %2$d результатов от других названий, SubPilot их не попробует. Они на странице %1$s</string>
-    <string name="pilot_legend">%% · насколько имя файла подходит (порядок) · %1$s раньше английского: перевод, только если нет хороших (%1$s)</string>
     <string name="pilot_card_trying">Пробует номер %1$d</string>
     <string name="pilot_card_failed">SubPilot не удалось</string>
-    <string name="pilot_card_order">SubPilot попробует список ниже по порядку</string>
     <string name="btn_retry">Повторить</string>
-    <string name="btn_translate_this">Перевести с этих</string>
+    <string name="btn_translate_this">Перевести</string>
 </resources>

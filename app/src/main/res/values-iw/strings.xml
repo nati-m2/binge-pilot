@@ -356,7 +356,6 @@
     <string name="pilot_card_saved">יש תרגום שמור לפרק הזה</string>
     <string name="pilot_card_inside">יש כתובית ב%1$s בתוך הקובץ</string>
     <string name="pilot_card_mt">על המסך: תרגום AI ל%1$s</string>
-    <string name="pilot_card_mt_from">תורגם מהכתובית באנגלית:</string>
     <string name="pilot_card_on">על המסך: %1$s</string>
     <string name="pilot_card_busy">SubPilot עובד</string>
     <string name="chip_name_fit">שם מתאים לפרק: %1$d%%</string>
@@ -364,7 +363,6 @@
     <string name="chip_timing_no">! התזמון לא אומת</string>
     <string name="btn_run">הפעל SubPilot</string>
     <string name="btn_show">להציג</string>
-    <string name="btn_find_human">לחפש כתובית אנושית</string>
     <string name="btn_check_sync">לבדוק סנכרון</string>
     <string name="btn_stop">לעצור</string>
     <string name="subs_on_screen">על המסך עכשיו</string>
@@ -387,14 +385,8 @@
     <string name="mark_chosen_mt_unchecked">✓ נבחרה לתרגום · ! תזמון לא אומת</string>
     <string name="mark_not_tried">לא נוסתה</string>
     <string name="mark_ready">✓ מוכנה, בלי הורדה</string>
-    <string name="use_human">כתובית אנושית</string>
-    <string name="use_mt">לתרגום AI</string>
-    <string name="pilot_no_human">לא נמצאה כתובית ב%1$s לפרק הזה</string>
-    <string name="pilot_no_human_others">ב%1$s אין כתובית שמתאימה לפרק: %2$d התוצאות הן של סדרות אחרות, ו-SubPilot לא ינסה אותן. הן בדף \"%1$s\"</string>
-    <string name="pilot_legend">%% · כמה שם הקובץ מתאים לפרק (לפי זה הסדר) · %1$s לפני אנגלית: מתרגמים רק אם אין כתובית טובה ב%1$s</string>
     <string name="pilot_card_trying">מנסה עכשיו את מספר %1$d</string>
     <string name="pilot_card_failed">SubPilot לא הצליח</string>
-    <string name="pilot_card_order">SubPilot ינסה לפי הסדר שלמטה</string>
     <string name="btn_retry">נסה שוב</string>
-    <string name="btn_translate_this">תרגם מזו</string>
+    <string name="btn_translate_this">לתרגם</string>
 </resources>

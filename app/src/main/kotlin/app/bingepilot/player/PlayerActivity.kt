@@ -1354,19 +1354,14 @@ class PlayerActivity : ComponentActivity() {
                         else -> getString(R.string.mark_queue)
                     }
                 }
-                val head = listOfNotNull(if (c.human) name else SubLangs.name("en"),
-                    getString(if (c.human) R.string.use_human else R.string.use_mt),
-                    c.pct?.let { getString(R.string.chip_name_fit, it) }, status).joinToString(" · ")
+                val head = listOfNotNull(if (c.human) name else SubLangs.name("en"), c.pct?.let { "$it%" }, status).joinToString(" · ")
                 add(PanelItem.Choice(c.result.name, mk == SubPilot.Mark.Chosen || mk == SubPilot.Mark.ChosenUnchecked, head,
                     dim = mk == SubPilot.Mark.BadTiming || mk == SubPilot.Mark.Refused || mk == SubPilot.Mark.Skipped, tag = "${i + 1}") {})
             }
             plan.english?.let { e ->
-                add(PanelItem.Choice(e, false, listOf(SubLangs.name("en"), getString(R.string.use_mt), getString(R.string.mark_ready)).joinToString(" · "),
+                add(PanelItem.Choice(e, false, listOf(SubLangs.name("en"), getString(R.string.mark_ready)).joinToString(" · "),
                     tag = "${plan.cands.size + 1}") {})
             }
-            if (!anyHuman) add(PanelItem.Note(if (plan.others > 0) getString(R.string.pilot_no_human_others, name, plan.others)
-                else getString(R.string.pilot_no_human, name)))
-            add(PanelItem.Note(getString(R.string.pilot_legend, name)))
         }
     }
 
@@ -1376,7 +1371,8 @@ class PlayerActivity : ComponentActivity() {
         val name = SubLangs.name(lang)
         val m = item
         fun card(title: String, detail: String?, extra: String?, chips: List<String>, button: String?, tone: Int = 0) =
-            PanelItem.Choice(title, false, detail, card = true, extra = extra, chips = chips, button = button, tone = tone) { pilotPress() }
+            PanelItem.Choice(title, false, detail, card = true, extra = extra, chips = chips, button = button, tone = tone) {
+                if (button != null) pilotPress() }
         val ok = getString(R.string.chip_timing_ok); val no = getString(R.string.chip_timing_no)
         return when (val st = pilotState()) {
             PilotState.Busy -> {
@@ -1389,18 +1385,18 @@ class PlayerActivity : ComponentActivity() {
                 val fail = m?.let { lastFail[it.id] }
                 when {
                     st.inside != null -> card(getString(R.string.pilot_card_inside, name), null, streamLabel(st.inside), listOf(ok), getString(R.string.btn_show))
-                    saved != null -> card(getString(R.string.pilot_card_saved), getString(R.string.pilot_card_mt_from), saved.from,
+                    saved != null -> card(getString(R.string.pilot_card_saved), null, saved.from,
                         listOf(if (saved.checked) ok else no), getString(R.string.btn_show), if (saved.checked) 0 else 1)
                     fail != null -> card(getString(R.string.pilot_card_failed), fail, null, emptyList(), getString(R.string.btn_retry), 2)
-                    else -> card(getString(R.string.pilot_card_none, name), getString(R.string.pilot_card_order), null, emptyList(), getString(R.string.btn_run))
+                    else -> card(getString(R.string.pilot_card_none, name), null, null, emptyList(), getString(R.string.btn_run))
                 }
             }
             PilotState.Machine -> {
                 val saved = m?.let { pilot.savedMachine(it, mtLang) }
                 val pct = m?.let { pilot.englishScore(it)?.takeIf { _ -> saved?.from == pilot.englishScoreName(it) } }
                 val checked = saved?.checked != false
-                card(getString(R.string.pilot_card_mt, SubLangs.name(mtLang)), getString(R.string.pilot_card_mt_from), saved?.from,
-                    listOfNotNull(pct?.let { getString(R.string.chip_name_fit, it) }, if (checked) ok else no), getString(R.string.btn_find_human), if (checked) 0 else 1)
+                card(getString(R.string.pilot_card_mt, SubLangs.name(mtLang)), null, saved?.from,
+                    listOfNotNull(pct?.let { getString(R.string.chip_name_fit, it) }, if (checked) ok else no), null, if (checked) 0 else 1)
             }
             is PilotState.Unchecked -> card(getString(R.string.pilot_card_on, onScreenName()), null, null, listOf(no),
                 getString(R.string.btn_check_sync), 1)

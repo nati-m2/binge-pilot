@@ -355,7 +355,6 @@
     <string name="pilot_card_saved">توجد ترجمة محفوظة لهذه الحلقة</string>
     <string name="pilot_card_inside">توجد ترجمة بـ%1$s داخل الملف</string>
     <string name="pilot_card_mt">على الشاشة: ترجمة بالذكاء الاصطناعي إلى %1$s</string>
-    <string name="pilot_card_mt_from">مترجمة من الإنجليزية:</string>
     <string name="pilot_card_on">على الشاشة: %1$s</string>
     <string name="pilot_card_busy">SubPilot يعمل</string>
     <string name="chip_name_fit">الاسم يناسب الحلقة: %1$d%%</string>
@@ -363,7 +362,6 @@
     <string name="chip_timing_no">! التوقيت غير متحقق منه</string>
     <string name="btn_run">تشغيل SubPilot</string>
     <string name="btn_show">عرض</string>
-    <string name="btn_find_human">البحث عن ترجمة بشرية</string>
     <string name="btn_check_sync">التحقق من التزامن</string>
     <string name="btn_stop">إيقاف</string>
     <string name="subs_on_screen">على الشاشة الآن</string>
@@ -386,14 +384,8 @@
     <string name="mark_chosen_mt_unchecked">✓ اختيرت للترجمة · ! التوقيت غير مؤكد</string>
     <string name="mark_not_tried">لم تُجرَّب</string>
     <string name="mark_ready">✓ جاهزة، بلا تنزيل</string>
-    <string name="use_human">ترجمة بشرية</string>
-    <string name="use_mt">لترجمة الذكاء الاصطناعي</string>
-    <string name="pilot_no_human">لم يُعثر على ترجمة بـ%1$s لهذه الحلقة</string>
-    <string name="pilot_no_human_others">لا توجد ترجمة بـ%1$s تناسب الحلقة: النتائج الـ%2$d لعناوين أخرى ولن يجربها SubPilot. هي في صفحة %1$s</string>
-    <string name="pilot_legend">%% · مدى مطابقة اسم الملف للحلقة (الترتيب) · %1$s قبل الإنجليزية: الترجمة الآلية فقط إن لم تتوفر ترجمة جيدة بـ%1$s</string>
     <string name="pilot_card_trying">يجرب الرقم %1$d</string>
     <string name="pilot_card_failed">لم ينجح SubPilot</string>
-    <string name="pilot_card_order">سيجرب SubPilot القائمة أدناه بالترتيب</string>
     <string name="btn_retry">أعد المحاولة</string>
-    <string name="btn_translate_this">ترجم من هذه</string>
+    <string name="btn_translate_this">ترجمة</string>
 </resources>
