@@ -158,7 +158,8 @@ class Media3Engine(
             .build()
         // Files without a seek index (MPEG-TS, some AVI/MP3) still seek
         val extractors = DefaultExtractorsFactory().setConstantBitrateSeekingEnabled(true)
-        val sources = DefaultMediaSourceFactory(DefaultDataSource.Factory(ctx.applicationContext, http), extractors)
+        // .ts files: continuity counters fixed on the way in (TsFixDataSource)
+        val sources = DefaultMediaSourceFactory(TsFixDataSource.Factory(DefaultDataSource.Factory(ctx.applicationContext, http)), extractors)
             .setSubtitleParserFactory(shifted)
 
         // Application context: Media3 1.11's StuckPlayerDetector keeps a message holding the player after
