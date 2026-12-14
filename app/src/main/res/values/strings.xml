@@ -349,9 +349,15 @@
     <string name="report_sent">Saved. Send this file to the developer:</string>
     <string name="report_failed">Could not save the report.</string>
     <string name="close">Close</string>
-    <string name="report_unlocked">Diagnostics report is on</string>
-    <string name="report_presses">Press %1$d more times</string>
     <string name="report_open">Show in folder</string>
+    <string name="report_button_send">Send a report</string>
+    <string name="report_note_send">Sent to the developer: app version, device, settings, what was playing, the last crash and the app\'s recent log. Left out: your Plex sign-in, server address and account.</string>
+    <string name="report_send_go">Send</string>
+    <string name="report_sending_net">Sending…</string>
+    <string name="report_done">Sent. Report code: %1$s</string>
+    <string name="report_send_failed">Could not send the report. Check the internet connection and try again.</string>
+    <string name="crash_auto">Send crash reports automatically</string>
+    <string name="crash_auto_note">If the app closes unexpectedly, a report goes to the developer the next time it opens.</string>
     <string name="pilot_card_none">No subtitle in %1$s for this episode</string>
     <string name="pilot_card_saved">A translation is saved for this episode</string>
     <string name="pilot_card_inside">A subtitle in %1$s is inside the file</string>

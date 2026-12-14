@@ -48,7 +48,6 @@ fun SettingsScreen() {
     var audioMode by remember { mutableStateOf(app.prefs.audioMode) }
     var speakers by remember { mutableIntStateOf(app.prefs.speakers) }
     var mem by remember { mutableStateOf(Mem.report(ctx)) }
-    var unlocked by remember { mutableStateOf(app.prefs.reportUnlocked) }
     var cat by remember { mutableStateOf(Cat.General) }
     val firstCat = remember { FocusRequester() }
     LaunchedEffect(Unit) { runCatching { firstCat.requestFocus() } }
@@ -317,48 +316,25 @@ fun SettingsScreen() {
                     (mem + Caps.audioReport(ctx) + Caps.hdrReport(ctx) + Caps.videoReport()).forEach { Text(it, style = Type.Small) }
                 }
             }
-            // Reports: on the PC only (data/Reports), behind 7 presses on the version
-            item { if (Reports.available) VersionRow(unlocked) { unlocked = true } else Text(stringResource(R.string.version, "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})"), style = Type.Small) }
+            item { Text(stringResource(R.string.version, "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})"), style = Type.Small) }
             item { UpdateCheckRow() }
-            if (unlocked && Reports.available) item {
-                var open by remember { mutableStateOf(false) }
-                PillButton(stringResource(R.string.report_button), { open = true })
-                if (open) ReportDialog { open = false }
+            // Reports (data/Reports): sent to the developer when the build has an address (on the PC, else saved to a file)
+            if (Reports.available) {
+                item {
+                    var open by remember { mutableStateOf(false) }
+                    PillButton(stringResource(if (Reports.sends) R.string.report_button_send else R.string.report_button), { open = true })
+                    if (open) ReportDialog { open = false }
+                }
+                if (Reports.sends) {
+                    item {
+                        var v by remember { mutableStateOf(app.prefs.crashReports) }
+                        OnOffRow(stringResource(R.string.crash_auto), v) { v = it; app.prefs.crashReports = it }
+                    }
+                    item { Text(stringResource(R.string.crash_auto_note), style = Type.Meta) }
+                }
             }
                 }
             }
-        }
-    }
-}
-
-/**
- * The version line; pressed 7 times it unlocks "Send a report" (kept), like Android's developer options:
- * friends who were told can send, and nobody else stumbles on it.
- */
-@Composable
-private fun VersionRow(unlocked: Boolean, unlock: () -> Unit) {
-    val app = LocalContextApp()
-    var presses by remember { mutableIntStateOf(0) }
-    Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
-        androidx.tv.material3.Surface(
-            onClick = {
-                if (unlocked) return@Surface
-                presses++
-                if (presses >= 7) { app.prefs.reportUnlocked = true; unlock() }
-            },
-            shape = androidx.tv.material3.ClickableSurfaceDefaults.shape(androidx.compose.foundation.shape.RoundedCornerShape(6.dp)),
-            colors = androidx.tv.material3.ClickableSurfaceDefaults.colors(
-                containerColor = androidx.compose.ui.graphics.Color.Transparent, focusedContainerColor = Pal.Accent,
-                contentColor = Pal.Text, focusedContentColor = Pal.OnAccent),
-            scale = androidx.tv.material3.ClickableSurfaceDefaults.scale(focusedScale = 1f),
-        ) {
-            Text(stringResource(R.string.version, "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})"),
-                Modifier.padding(horizontal = 10.dp, vertical = 6.dp), style = Type.Small.copy(color = androidx.compose.ui.graphics.Color.Unspecified))
-        }
-        // Counting down from the 3rd press, then a word that it worked
-        when {
-            unlocked && presses >= 7 -> Text(stringResource(R.string.report_unlocked), style = Type.Meta)
-            !unlocked && presses >= 3 -> Text(stringResource(R.string.report_presses, 7 - presses), style = Type.Meta)
         }
     }
 }

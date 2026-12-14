@@ -3,6 +3,7 @@ package app.bingepilot
 import android.app.Application
 import android.content.ComponentCallbacks2
 import android.graphics.Bitmap
+import app.bingepilot.data.Reports
 import app.bingepilot.ui.Accents
 import coil3.ImageLoader
 import coil3.PlatformContext
@@ -22,6 +23,8 @@ class BingePilotApp : Application(), SingletonImageLoader.Factory {
     override fun onCreate() {
         super.onCreate()
         container = AppContainer(this)
+        // First: what the last run was doing, and why it ended (a crash is reported now)
+        Reports.start(this, container.prefs)
         Accents.current = Accents.byId(container.prefs.accent)
         // ML Kit's models (~40 MB a language) from before 0.3.0, when opus-mt replaced it
         noBackupFilesDir.listFiles { f -> f.name.startsWith("com.google.mlkit") }?.takeIf { it.isNotEmpty() }?.let { old ->

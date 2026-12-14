@@ -1,5 +1,6 @@
 package app.bingepilot.data
 
+import app.bingepilot.core.Crumbs
 import app.bingepilot.core.MtBuffer
 import app.bingepilot.core.SubText
 import kotlinx.coroutines.Dispatchers
@@ -39,6 +40,16 @@ class MachineTranslator(val opus: OpusMt) {
 
     /** Each cue's text in [lang], times kept; [progress] 0..1. The model must be [ready]. */
     suspend fun translate(cues: List<SubText.Cue>, lang: String, progress: (Float) -> Unit = {}): List<SubText.Cue> = busy.withLock {
+        crumb(lang, cues.size) { translateNow(cues, lang, progress) }
+    }
+
+    /** Marks a translation as running, for a crash report ([Crumbs]). */
+    private inline fun <T> crumb(lang: String, lines: Int, run: () -> T): T {
+        Crumbs.set("translate", "opus $lang, $lines lines, batch ${OpusMt.BATCH}")
+        try { return run() } finally { Crumbs.set("translate", null) }
+    }
+
+    private suspend fun translateNow(cues: List<SubText.Cue>, lang: String, progress: (Float) -> Unit): List<SubText.Cue> {
         // Speakers apart, a sentence cut over cues whole (SubText.pieces), then back onto the cues
         val pieces = SubText.pieces(cues)
         // A credit or web address is kept as is: opus makes up credits for them
@@ -47,7 +58,7 @@ class MachineTranslator(val opus: OpusMt) {
         val got = opus.translate(todo.map { pieces[it].text }, lang, progress)
         val out = pieces.map { it.text }.toMutableList()
         todo.forEachIndexed { k, i -> out[i] = got[k] }
-        onto(cues, pieces, out, lang)
+        return onto(cues, pieces, out, lang)
     }
 
     /**
@@ -59,7 +70,12 @@ class MachineTranslator(val opus: OpusMt) {
     suspend fun stream(
         cues: List<SubText.Cue>, lang: String, posMs: () -> Long, english: Boolean,
         update: suspend (ready: List<SubText.Cue>, done: Int, total: Int) -> Unit,
-    ): List<SubText.Cue> = busy.withLock {
+    ): List<SubText.Cue> = busy.withLock { crumb(lang, cues.size) { streamNow(cues, lang, posMs, english, update) } }
+
+    private suspend fun streamNow(
+        cues: List<SubText.Cue>, lang: String, posMs: () -> Long, english: Boolean,
+        update: suspend (ready: List<SubText.Cue>, done: Int, total: Int) -> Unit,
+    ): List<SubText.Cue> {
         val pieces = SubText.pieces(cues)
         val keep = pieces.map { SubText.isCredit(it.text) }
         val buf = MtBuffer(cues, pieces, keep)
@@ -77,7 +93,7 @@ class MachineTranslator(val opus: OpusMt) {
                 show()
             }
         }
-        onto(cues, pieces, buf.out.map { it ?: "" }, lang)
+        return onto(cues, pieces, buf.out.map { it ?: "" }, lang)
     }
 
     /** The pieces' texts back onto [cues]; right-to-left lines in the order their subtitle files use. */

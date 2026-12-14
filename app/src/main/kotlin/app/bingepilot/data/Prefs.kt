@@ -95,10 +95,15 @@ class Prefs(context: Context) {
         get() = sp.getInt("skipCountdown", 5)
         set(v) = sp.edit().putInt("skipCountdown", v).apply()
 
-    /** "Send a report" is shown: unlocked by pressing the version 7 times (Settings › Diagnostics). */
-    var reportUnlocked: Boolean
-        get() = sp.getBoolean("reportUnlocked", false)
-        set(v) = sp.edit().putBoolean("reportUnlocked", v).apply()
+    /** After a crash, the next start sends a report by itself (Settings › Diagnostics). */
+    var crashReports: Boolean
+        get() = sp.getBoolean("crashReports", true)
+        set(v) = sp.edit().putBoolean("crashReports", v).apply()
+
+    /** Time of the newest process exit already looked at (Android's ApplicationExitInfo), so each is reported once. */
+    var lastExitSeen: Long
+        get() = sp.getLong("lastExitSeen", 0L)
+        set(v) = sp.edit().putLong("lastExitSeen", v).apply()
 
     /** Show the skip button 2 seconds before the intro/credits start. */
     var skipEarly: Boolean

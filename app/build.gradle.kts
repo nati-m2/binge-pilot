@@ -26,6 +26,9 @@ android {
         // OpenSubtitles API key (search by IMDb id): bp.osApiKey in ~/.gradle/gradle.properties, or OS_API_KEY in CI; none: off
         val osKey = providers.gradleProperty("bp.osApiKey").orNull ?: System.getenv("OS_API_KEY") ?: ""
         buildConfigField("String", "OS_API_KEY", "\"$osKey\"")
+        // Crash/diagnostics reports go here (Apps Script web app): bp.reportUrl in ~/.gradle/gradle.properties, or REPORT_URL in CI; none: off
+        val reportUrl = providers.gradleProperty("bp.reportUrl").orNull ?: System.getenv("REPORT_URL") ?: ""
+        buildConfigField("String", "REPORT_URL", "\"$reportUrl\"")
         // The Shield (Android 11) runs 32-bit apps only (abilist: armeabi-v7a): arm64 libs (FFmpeg) were dead weight
         ndk { abiFilters += listOf("armeabi-v7a") }
         resourceConfigurations += listOf("en", "iw", "es", "fr", "de", "pt", "ru", "ar")

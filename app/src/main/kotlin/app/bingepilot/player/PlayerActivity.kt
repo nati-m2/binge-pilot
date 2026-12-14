@@ -20,6 +20,7 @@ import app.bingepilot.app
 import app.bingepilot.data.Locales
 import app.bingepilot.diag.Caps
 import app.bingepilot.diag.Mem
+import app.bingepilot.core.Crumbs
 import app.bingepilot.core.AudioPolicy
 import app.bingepilot.core.AudioRoute
 import app.bingepilot.core.Bitstream
@@ -146,6 +147,8 @@ class PlayerActivity : ComponentActivity() {
         item = m
         val p = m.version ?: run { ui.error.value = true; return }
         part = p
+        Crumbs.set("play", listOfNotNull(m.showTitle, m.title).joinToString(" · ") + " · " + Crumbs.describe(p) +
+            (if (forceConvert) " · server fallback" else ""))
         val audio = p.audio.firstOrNull { it.selected } ?: p.audio.firstOrNull()
         val canConvert = server.features.serverConversion
         route = AudioPolicy.route(audio, Caps.bitstreams(this, app.prefs.audioMode),
@@ -1058,6 +1061,7 @@ class PlayerActivity : ComponentActivity() {
         dropPreviews()
         releasePlayer()
         DisplayMode.reset(this)
+        Crumbs.set("play", null)
         super.onDestroy()
     }
 

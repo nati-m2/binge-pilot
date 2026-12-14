@@ -20,7 +20,7 @@ class BingePilotApp(val config: Config = Config()) : Context() {
 
     /** Set by the window: the player opens over the screens. */
     var open: (Intent) -> Unit = {}
-    init { Reports.catchCrashes(config.dir) }
+    init { Reports.catchCrashes(config) }
     val container = AppContainer(this)
 }
 

@@ -346,9 +346,15 @@
     <string name="report_sent">Guardado. Envía este archivo al desarrollador:</string>
     <string name="report_failed">No se pudo guardar el informe.</string>
     <string name="close">Cerrar</string>
-    <string name="report_unlocked">Informe de diagnóstico activado</string>
-    <string name="report_presses">Pulsa %1$d veces más</string>
     <string name="report_open">Mostrar en la carpeta</string>
+    <string name="report_button_send">Enviar un informe</string>
+    <string name="report_note_send">Se envía al desarrollador: versión de la app, dispositivo, ajustes, lo que se estaba reproduciendo, el último cierre inesperado y el registro reciente de la app. No incluye: tu inicio de sesión de Plex, la dirección del servidor ni la cuenta.</string>
+    <string name="report_send_go">Enviar</string>
+    <string name="report_sending_net">Enviando…</string>
+    <string name="report_done">Enviado. Código del informe: %1$s</string>
+    <string name="report_send_failed">No se pudo enviar el informe. Comprueba la conexión a internet e inténtalo de nuevo.</string>
+    <string name="crash_auto">Enviar informes de cierres automáticamente</string>
+    <string name="crash_auto_note">Si la app se cierra de forma inesperada, se envía un informe al desarrollador la próxima vez que se abra.</string>
     <string name="pilot_card_none">No hay subtítulos en %1$s para este episodio</string>
     <string name="pilot_card_saved">Hay una traducción guardada para este episodio</string>
     <string name="pilot_card_inside">Hay un subtítulo en %1$s dentro del archivo</string>

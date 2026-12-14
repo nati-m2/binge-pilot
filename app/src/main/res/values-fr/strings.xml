@@ -346,9 +346,15 @@
     <string name="report_sent">Enregistré. Envoyez ce fichier au développeur :</string>
     <string name="report_failed">Impossible d\'enregistrer le rapport.</string>
     <string name="close">Fermer</string>
-    <string name="report_unlocked">Rapport de diagnostic activé</string>
-    <string name="report_presses">Encore %1$d appuis</string>
     <string name="report_open">Afficher dans le dossier</string>
+    <string name="report_button_send">Envoyer un rapport</string>
+    <string name="report_note_send">Envoyé au développeur : version de l\'app, appareil, réglages, ce qui était en lecture, le dernier plantage et le journal récent de l\'app. Exclus : votre connexion Plex, l\'adresse du serveur et le compte.</string>
+    <string name="report_send_go">Envoyer</string>
+    <string name="report_sending_net">Envoi…</string>
+    <string name="report_done">Envoyé. Code du rapport : %1$s</string>
+    <string name="report_send_failed">Impossible d\'envoyer le rapport. Vérifiez la connexion Internet et réessayez.</string>
+    <string name="crash_auto">Envoyer automatiquement les rapports de plantage</string>
+    <string name="crash_auto_note">Si l\'app se ferme de façon inattendue, un rapport est envoyé au développeur à la prochaine ouverture.</string>
     <string name="pilot_card_none">Aucun sous-titre en %1$s pour cet épisode</string>
     <string name="pilot_card_saved">Une traduction est enregistrée pour cet épisode</string>
     <string name="pilot_card_inside">Un sous-titre en %1$s est dans le fichier</string>

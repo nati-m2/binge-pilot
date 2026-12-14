@@ -31,6 +31,7 @@ jobs:
         env:
           BP_KEY_PASS: ${{ secrets.BP_KEY_PASS }}
           OS_API_KEY: ${{ secrets.OS_API_KEY }}
+          REPORT_URL: ${{ secrets.REPORT_URL }}
         run: |
           V="${GITHUB_REF_NAME#v}"
           CODE=$(( $(date +%s) / 60 ))
