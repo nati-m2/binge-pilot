@@ -1,6 +1,12 @@
 package app.bingepilot.data
 
+import app.bingepilot.core.MtBuffer
 import app.bingepilot.core.SubText
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withContext
+import kotlin.coroutines.coroutineContext
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -41,10 +47,44 @@ class MachineTranslator(val opus: OpusMt) {
         val got = opus.translate(todo.map { pieces[it].text }, lang, progress)
         val out = pieces.map { it.text }.toMutableList()
         todo.forEachIndexed { k, i -> out[i] = got[k] }
+        onto(cues, pieces, out, lang)
+    }
+
+    /**
+     * [translate] filled like a player's buffer ([MtBuffer]): from [posMs] (the viewer, English times)
+     * forward. After each batch [update] gets the cues ready so far (the others: English when [english],
+     * else left out) and how many of all are ready. Returns the whole translation, as [translate] does.
+     * Stopped half way, nothing is kept.
+     */
+    suspend fun stream(
+        cues: List<SubText.Cue>, lang: String, posMs: () -> Long, english: Boolean,
+        update: suspend (ready: List<SubText.Cue>, done: Int, total: Int) -> Unit,
+    ): List<SubText.Cue> = busy.withLock {
+        val pieces = SubText.pieces(cues)
+        val keep = pieces.map { SubText.isCredit(it.text) }
+        val buf = MtBuffer(cues, pieces, keep)
+        suspend fun show() {
+            val texts = onto(cues, pieces, buf.out.map { it ?: "" }, lang)
+            update(cues.indices.mapNotNull { i -> if (buf.ready(i)) texts[i] else cues[i].takeIf { english } }, buf.done, buf.total)
+        }
+        // Not cancellable while it opens: a session dropped at that moment would keep ~100MB until the process ends
+        if (!buf.complete) withContext(Dispatchers.Default + NonCancellable) { opus.open(lang) }.use { s ->
+            while (true) {
+                coroutineContext.ensureActive()
+                val batch = buf.next(posMs())
+                if (batch.isEmpty()) break
+                withContext(Dispatchers.Default) { s.run(batch.map { pieces[it].text }) }.forEachIndexed { k, r -> buf.put(batch[k], r) }
+                show()
+            }
+        }
+        onto(cues, pieces, buf.out.map { it ?: "" }, lang)
+    }
+
+    /** The pieces' texts back onto [cues]; right-to-left lines in the order their subtitle files use. */
+    private fun onto(cues: List<SubText.Cue>, pieces: List<SubText.Piece>, out: List<String>, lang: String): List<SubText.Cue> {
         val texts = SubText.assemble(cues, pieces, out)
-        // Hebrew (and other right-to-left) lines go in the order their subtitle files use
         val rtl = lang in setOf("he", "iw", "ar", "fa", "ur")
-        cues.mapIndexed { i, c ->
+        return cues.mapIndexed { i, c ->
             c.copy(text = if (rtl) texts[i].lines().joinToString("\n") { SubText.ltrOrder(it) } else texts[i])
         }
     }

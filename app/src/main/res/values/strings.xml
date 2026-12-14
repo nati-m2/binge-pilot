@@ -212,6 +212,7 @@
     <string name="sub_other_title">another show or episode</string>
     <string name="sub_only_other">All %d results are of another show or episode (hidden in Settings)</string>
     <string name="smart_sync">Smart sync: subtitles line up with the video on their own</string>
+    <string name="mt_show_english">While AI translation runs: English lines until each one is translated</string>
     <string name="sync_en_searching">Looking for English subtitles…</string>
     <string name="sync_en_running">Trying English subtitles (%1$d of %2$d)…</string>
     <string name="sync_en_restoring">Putting your subtitle back on the server…</string>

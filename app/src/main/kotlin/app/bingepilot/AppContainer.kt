@@ -5,6 +5,7 @@ import android.os.Build
 import app.bingepilot.data.Prefs
 import app.bingepilot.media.ThemeMusic
 import app.bingepilot.data.TokenStore
+import app.bingepilot.core.QuietServer
 import app.bingepilot.core.Library
 import app.bingepilot.core.LibraryType
 import app.bingepilot.core.MediaServer
@@ -60,7 +61,10 @@ class AppContainer(context: Context) {
         val api = PlexServer(http, clientInfo, uri, serverToken)
         // The Watchlist lives on plex.tv and uses the account token, not the server's
         val wl = tokens.accountToken?.let { PlexWatchlist(http, clientInfo, it) }
-        return PlexMediaServer(api, prefs.serverId ?: uri, prefs.serverName ?: "", wl, subtitleIndex).also {
+        val plex = PlexMediaServer(api, prefs.serverId ?: uri, prefs.serverName ?: "", wl, subtitleIndex)
+        // Debug tests on the user's own server: their positions and watched marks stay as they are
+        val s = if (BuildConfig.DEBUG && prefs.testQuiet) QuietServer(plex) { android.util.Log.i("BingePilot", "quiet: $it") } else plex
+        return s.also {
             server = it
             watchlist.reset()
         }

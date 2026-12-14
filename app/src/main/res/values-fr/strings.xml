@@ -210,6 +210,7 @@
     <string name="sub_other_title">autre série ou épisode</string>
     <string name="sub_only_other">Les %d résultats concernent une autre série ou un autre épisode (masqués dans les Paramètres)</string>
     <string name="smart_sync">Synchro intelligente : les sous-titres s’alignent seuls sur la vidéo</string>
+    <string name="mt_show_english">Pendant la traduction IA : lignes en anglais jusqu\'à leur traduction</string>
     <string name="sync_en_searching">Recherche de sous-titres anglais…</string>
     <string name="sync_en_running">Essai des sous-titres anglais (%1$d sur %2$d)…</string>
     <string name="sync_en_restoring">Remise de votre sous-titre sur le serveur…</string>

@@ -16,8 +16,11 @@ import app.bingepilot.core.TrackMatcher
 import app.bingepilot.data.LocalStore
 import app.bingepilot.data.MachineTranslator
 import app.bingepilot.data.SubLangs
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 
 /**
@@ -315,6 +318,12 @@ class SubPilot(private val server: MediaServer, private val store: LocalStore, p
         return levels to skip
     }
 
+    /**
+     * A translation shown while it is made (the user, 2026-12-14): [posMs] is where the viewer is (any
+     * thread), [english] shows the English of lines not ready yet, [show] gets the lines so far.
+     */
+    class Live(val posMs: () -> Long, val english: Boolean, val show: suspend (List<SubText.Cue>) -> Unit)
+
     // ---- The chain ----
 
     /**
@@ -326,13 +335,14 @@ class SubPilot(private val server: MediaServer, private val store: LocalStore, p
      * [preview] (a player): without a reference in the file, a human subtitle to show while it is checked.
      * [wrong]: the download the server holds is wrong (another title, or it does not fit the file): it is
      * not put back, whatever the outcome (the user, 2026-12-14: no download spent to bring a mistake back).
+     * [live] (a player): a translation is shown while it is made, from where the viewer is ([Live]).
      */
     suspend fun run(
         m: Item, p: MediaVersion, lang: String, step: Step, human: Boolean = true, useSaved: Boolean = true,
         force: Boolean = false, mt: Boolean = true, ready: suspend (Outcome) -> Unit = {},
-        preview: (suspend (Outcome.Human) -> Unit)? = null, wrong: Boolean = false,
+        preview: (suspend (Outcome.Human) -> Unit)? = null, wrong: Boolean = false, live: Live? = null,
     ): Outcome {
-        val run = Run(m, p, lang, step, wrong)
+        val run = Run(m, p, lang, step, wrong, live)
         var out: Outcome? = null
         try {
             out = run.chain(human, useSaved, force, mt, preview)
@@ -349,7 +359,11 @@ class SubPilot(private val server: MediaServer, private val store: LocalStore, p
     }
 
     /** One run of the chain on one item: what it downloaded, and what the server holds now. */
-    private inner class Run(val m: Item, val p: MediaVersion, val lang: String, val step: Step, wrong: Boolean) {
+    private inner class Run(val m: Item, val p: MediaVersion, val lang: String, outer: Step, wrong: Boolean, val live: Live?) {
+        /** A translation runs beside the human search: only it moves the ring (the window's card still shows the tries). */
+        var quiet = false
+        val step = Step { s, f, i, n -> if (!quiet || s == Stage.Model || s == Stage.Translate) outer.on(s, f, i, n) }
+
         /** The user's selection before, to put back (any kind: an embedded choice too); not a wrong download. */
         val orig: Track? = p.subtitles.firstOrNull { it.selected }?.takeUnless { wrong && it.temporary }
         /** A download happened: the server must be put back, unless [keepServer]. */
@@ -367,32 +381,54 @@ class SubPilot(private val server: MediaServer, private val store: LocalStore, p
         }
 
         suspend fun chain(human: Boolean, useSaved: Boolean, force: Boolean, mt: Boolean,
-                          preview: (suspend (Outcome.Human) -> Unit)?): Outcome {
+                          preview: (suspend (Outcome.Human) -> Unit)?): Outcome = coroutineScope {
             val canMt = mt && tr.supports(lang)
             val search = human && (force || !skipHuman(m, lang))
-            if (!search && canMt && useSaved) savedMachine(m, lang)?.let { return it.outcome() }
+            if (!search && canMt && useSaved) savedMachine(m, lang)?.let { return@coroutineScope it.outcome() }
             step.on(Stage.Reference, 0f, 0, 0)
-            var ref = reference(p)
-            val humans = if (search) humanTries() else emptyList()
-            // No reference in the file: the checks take a while, so a human one is on screen meanwhile
-            val shown = if (ref == null && preview != null) preview(humans, preview) else null
-            // A hash match is timed to this very file: nothing more to check
-            if (shown?.result?.perfectMatch == true) found(shown, null, true)?.let { return it }
-            var en: English? = null
-            var looked = false
-            if (ref == null && (search || canMt)) {
-                en = english(null); looked = true
-                // Confirmed English is the reference; unchecked English only takes part in the checks below
-                en?.takeIf { it.checked }?.let { ref = Ref(RefSync.cueTimes(it.srt)) }
+            // In a player, English that needs no download (kept, or inside the file) is translated at once,
+            // beside the human search (the user, 2026-12-14): a human one that fits still wins, and replaces it.
+            // Only with the model on the device (no 95MB download for a run a human one may win), and its
+            // failure does not stop the search (it is tried again the usual way after)
+            val early = if (live != null && search && canMt && tr.ready(lang) && !(useSaved && savedMachine(m, lang) != null)) readyEnglish() else null
+            val mtJob = early?.let { e -> quiet = true; async { try { translate(e) } catch (c: CancellationException) { throw c } catch (x: Exception) { log("early translation failed: $x"); null } } }
+            try {
+                var ref = reference(p)
+                val humans = if (search) humanTries() else emptyList()
+                // No reference in the file: the checks take a while, so a human one is on screen meanwhile
+                val shown = if (ref == null && preview != null && mtJob == null) preview(humans, preview) else null
+                // A hash match is timed to this very file: nothing more to check
+                if (shown?.result?.perfectMatch == true) found(shown, null, true)?.let { return@coroutineScope it }
+                var en: English? = early
+                var looked = early != null
+                if (ref == null && en?.checked == true) ref = Ref(RefSync.cueTimes(en.srt))
+                if (ref == null && (search || canMt) && !looked) {
+                    en = english(null); looked = true
+                    // Confirmed English is the reference; unchecked English only takes part in the checks below
+                    en?.takeIf { it.checked }?.let { ref = Ref(RefSync.cueTimes(it.srt)) }
+                }
+                if (search) human(humans, ref, en?.tried.orEmpty(), shown)?.let { return@coroutineScope it }
+                if (human) noteHuman(m, lang, false)
+                quiet = false
+                mtJob?.await()?.let { return@coroutineScope it }
+                if (!canMt) return@coroutineScope Outcome.NoHuman
+                if (useSaved) savedMachine(m, lang)?.let { return@coroutineScope it.outcome() }
+                // Looked for already and none: the same search again would find none
+                val source = en ?: (if (looked) null else english(ref))
+                    ?: return@coroutineScope refused?.takeIf { downloaded == 0 }?.let { Outcome.Refused(it) } ?: Outcome.NoEnglish
+                translate(source)
+            } finally {
+                // A human one won (or the run stopped): the translation beside it stops; what it did is thrown away
+                mtJob?.cancel()
             }
-            if (search) human(humans, ref, en?.tried.orEmpty(), shown)?.let { return it }
-            if (human) noteHuman(m, lang, false)
-            if (!canMt) return Outcome.NoHuman
-            if (useSaved) savedMachine(m, lang)?.let { return it.outcome() }
-            // Looked for already and none: the same search again would find none
-            val source = en ?: (if (looked) null else english(ref))
-                ?: return refused?.takeIf { downloaded == 0 }?.let { Outcome.Refused(it) } ?: Outcome.NoEnglish
-            return translate(source)
+        }
+
+        /** English to translate from with no download: the kept one, or text inside the file. */
+        suspend fun readyEnglish(): English? {
+            keptEnglish(m)?.let { return it }
+            val t = embeddedEnglish(p) ?: return null
+            val text = attempt { server.subtitleText(p, t) } ?: return null
+            return if (RefSync.cueTimes(text).size >= 20) keepEnglish(m, t.title ?: t.label ?: "English", text, null) else null
         }
 
         // ---- Server ----
@@ -512,13 +548,9 @@ class SubPilot(private val server: MediaServer, private val store: LocalStore, p
          * audio referee when in doubt; else the best ranked, unchecked.
          */
         suspend fun english(ref: Ref?): English? {
-            // Only checked English is kept: an unchecked one is looked for again next time
-            keptEnglish(m)?.let { return it }
+            // Only checked English is kept: an unchecked one is looked for again next time.
             // English text inside the file first: the best-timed English there is, and no download (none left some days)
-            embeddedEnglish(p)?.let { t ->
-                val text = attempt { server.subtitleText(p, t) }
-                if (text != null && RefSync.cueTimes(text).size >= 20) return keepEnglish(m, t.title ?: t.label ?: "English", text, null)
-            }
+            readyEnglish()?.let { return it }
             p.subtitles.firstOrNull { it.external && !it.temporary && TrackMatcher.language(it.languageCode ?: it.language) == "eng" }?.let { t ->
                 val text = server.subtitleUrl(t)?.let { u -> withContext(Dispatchers.IO) { readUrl(u) } }
                 val cues = text?.let { RefSync.cueTimes(it) }.orEmpty()
@@ -565,11 +597,22 @@ class SubPilot(private val server: MediaServer, private val store: LocalStore, p
 
         /** [en] in [lang], kept per item. */
         suspend fun translate(en: English): Outcome.Machine {
+            val t0 = System.currentTimeMillis()
             if (!tr.ready(lang)) { step.on(Stage.Model, 0f, 0, 0); tr.download(lang) { f -> step.on(Stage.Model, f, 0, 0) } }
             // Sounds and speaker names (SDH, common in English inside the file) are not translated
             val cues = SubText.withoutSdh(SubText.parse(en.srt))
+            val t1 = System.currentTimeMillis()
+            var first = 0L
+            // A player: filled from where the viewer is, shown as it goes; the ring is lines done of all
+            val done = if (live != null) tr.stream(cues, lang, live.posMs, live.english) { ready, n, all ->
+                if (first == 0L) first = System.currentTimeMillis()
+                step.on(Stage.Translate, n.toFloat() / all.coerceAtLeast(1), n, all)
+                if (ready.isNotEmpty()) live.show(ready)
+            } else tr.translate(cues, lang) { f -> step.on(Stage.Translate, f, 0, 0) }
+            if (DEBUG) log("translate $lang: ${cues.size} lines, model ${t1 - t0}ms, " +
+                (if (first > 0) "first lines ${first - t1}ms, " else "") + "all ${System.currentTimeMillis() - t1}ms${if (live != null) " (live)" else ""}")
             // The credit is added here, after the translation (which keeps one text per English cue)
-            val out = SubText.withCredit(tr.translate(cues, lang) { f -> step.on(Stage.Translate, f, 0, 0) }, lang)
+            val out = SubText.withCredit(done, lang)
             val srt = SubText.toSrt(out)
             saveMachine(m, lang, en, srt)
             return Outcome.Machine(srt, en.name, en.checked)

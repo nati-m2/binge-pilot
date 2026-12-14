@@ -1,0 +1,434 @@
+package app.bingepilot.player
+
+import app.bingepilot.R
+import app.bingepilot.core.Item
+import app.bingepilot.core.MediaServer
+import app.bingepilot.core.MediaVersion
+import app.bingepilot.core.RefSync
+import app.bingepilot.core.SubMatch
+import app.bingepilot.core.SubScore
+import app.bingepilot.core.SubtitleResult
+import app.bingepilot.core.TrackMatcher
+import app.bingepilot.data.SubLangs
+import app.bingepilot.ui.Ic
+import app.bingepilot.ui.streamLabel
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+/**
+ * The subtitles window (the subtitles button): SubPilot's page with its card and plan, then a page per
+ * subtitle language with what the player has and what can be downloaded; choosing and downloading here.
+ */
+class SubWindow(private val s: PlayerSession, private val tracks: PlayerTracks, private val sync: SubSync,
+                private val runner: PilotRunner) {
+    // The player's state, by the names the code below has always used
+    private var item: Item? get() = s.item; set(v) { s.item = v }
+    private var part: MediaVersion? get() = s.part; set(v) { s.part = v }
+    private val engine get() = s.engine
+    private val server: MediaServer get() = s.server
+    private val ui get() = s.ui
+    private val app get() = s.app
+    private val pilot get() = s.pilot
+    private val lifecycleScope get() = s.scope
+    private var shiftedFrom: String? get() = s.sub.shiftedFrom; set(v) { s.sub.shiftedFrom = v }
+    private val mtUrl get() = s.sub.mtUrl
+    private val mtLang get() = s.sub.mtLang
+    private var subBusy: Boolean get() = s.sub.busy; set(v) { s.sub.busy = v }
+    private val pilotBusy get() = s.sub.pilotBusy
+    private fun getString(id: Int) = s.str(id)
+    private fun getString(id: Int, vararg a: Any) = s.str(id, *a)
+
+    // ---- Online subtitle search, in the side panel ----
+
+    private var subLang = ""
+    /** [subLang] of SubPilot's page. */
+    private val PILOT = "pilot"
+    private var subResults: List<SubtitleResult>? = null
+    private var subStatus: String? = null
+    private var subJob: Job? = null
+
+    /** The English page was opened to choose what [pickBaseFor] is translated from: a download there translates at once. */
+    var pickBaseFor: String? = null
+
+    /** Search results by our score, the most likely first; the show's confirmed family counts. */
+    private fun scoreSubs(m: Item, rs: List<SubtitleResult>): List<SubScore.Scored> =
+        SubScore.score(rs, part?.file, SubMatch.names(m, part?.file), pilot.showFamily(m))
+
+    fun openSubSearch(lang: String) {
+        val m = item ?: return
+        if (subBusy) return
+        ui.panelAlt.value = false
+        if (lang == PILOT) {
+            subJob?.cancel()
+            subLang = PILOT; subResults = null; subStatus = null
+            ui.panel.value = "subsearch"
+            buildSubPanel()
+            ui.panelIndex.value = ui.firstSelectable()
+            return
+        }
+        subLang = lang; subResults = null; subStatus = getString(R.string.sub_searching)
+        ui.panel.value = "subsearch"
+        buildSubPanel()
+        ui.lastChip = -1
+        // The subtitle on screen, else SubPilot
+        val on = engine?.subtitleTrack?.takeIf { it != PlaybackEngine.NONE } != null
+        ui.panelIndex.value = ui.panelItems.value.indexOfLast { on && it is PanelItem.Choice && it.selected }.takeIf { it >= 0 } ?: ui.firstSelectable()
+        subJob?.cancel()
+        subJob = lifecycleScope.launch {
+            val r = attempt { server.searchSubtitles(m, lang) }.orEmpty()
+            if (subLang != lang || ui.panel.value != "subsearch") return@launch
+            subResults = r
+            val shown = SubMatch.arrange(m, r, app.prefs.otherSubs)
+            subStatus = when {
+                r.isEmpty() -> getString(R.string.sub_none_found)
+                shown.isEmpty() -> getString(R.string.sub_only_other, r.size)
+                else -> null
+            }
+            // The rows already there (the player's own subtitles) keep their place; the highlight stays, but not on
+            // the buttons at the bottom (they were first only while the list was empty)
+            val at = ui.panelIndex.value
+            buildSubPanel()
+            val items = ui.panelItems.value
+            ui.panelIndex.value = if (ui.selectable(at) && !items[at].isAction()) at
+                else items.indices.firstOrNull { ui.selectable(it) && !items[it].isAction() } ?: ui.firstSelectable()
+        }
+    }
+
+    /** For a translation on screen: the English it was made from, with our score of it. */
+    private fun machineFrom(r: SubRow): String? {
+        val m = item ?: return null
+        if (r.src != R.string.src_device) return null
+        val from = pilot.savedMachine(m, mtLang)?.from ?: return null
+        val pct = pilot.englishScore(m)?.takeIf { from == pilot.englishScoreName(m) }
+        return getString(R.string.mt_option_from, from) + (pct?.let { " · " + getString(R.string.sub_fit, it) } ?: "") +
+            (if (from == pilot.judgedName(m)) " · " + getString(R.string.judge_chosen) else "")
+    }
+
+    /** A subtitle the engine has: [src] says where it comes from (inside the file, a file on the server, this device). */
+    private class SubRow(val id: Int, val name: String, val lang: String?, val src: Int, val signs: Boolean = false)
+
+    private fun subRows(): List<SubRow> {
+        val eng = engine ?: return emptyList()
+        tracks.refresh()
+        val names = ui.subTracks.value.toMap()
+        val server = tracks.subPairs().associate { (s, e) -> e.id to s }
+        // A synced copy on screen stands for the file it was made from
+        val syncedFrom = eng.subtitleUrl(eng.subtitleTrack)?.takeIf { "/synced/" in it }?.let { shiftedFrom?.substringBefore('?') }
+        return eng.subtitleTracks.mapNotNull { t ->
+            val u = eng.subtitleUrl(t.id)
+            val active = t.id == eng.subtitleTrack
+            // Older synced copies of a file: the original is listed
+            if (u != null && "/synced/" in u && !active) return@mapNotNull null
+            if (!active && syncedFrom != null && u?.substringBefore('?') == syncedFrom) return@mapNotNull null
+            val s = server[t.id]
+            val name = names[t.id] ?: t.name
+            when {
+                u != null && u == mtUrl -> SubRow(t.id, name, mtLang, R.string.src_device)
+                s != null -> SubRow(t.id, name, s.languageCode ?: s.language, if (s.external) R.string.src_server else R.string.src_inside, runner.signsOnly(s))
+                u == null -> SubRow(t.id, name, t.info.language, R.string.src_inside, t.info.forced == true)
+                active -> SubRow(t.id, name, null, R.string.src_server)
+                else -> null // a file the server no longer has
+            }
+        }.sortedBy { it.signs }
+    }
+
+    /**
+     * The subtitles window, one page per language of [Prefs.subLangs] (‹ ›): SubPilot and Off, the subtitle on
+     * screen with ✓, the others the player has in that language (signs only last), machine translation and the
+     * English it is made from, then what can be downloaded. Where it comes from is said on each row.
+     */
+    private fun buildSubPanel() {
+        if (subLang == PILOT) { buildPilotPanel(); return }
+        // Language in the title; ‹ › anywhere in the dialog changes it
+        ui.panelTitle.value = getString(R.string.subs_download_title, SubLangs.name(subLang))
+        val want = TrackMatcher.language(subLang)
+        val langs = app.prefs.subLangs
+        val known = langs.map { TrackMatcher.language(it) }
+        val rows = subRows()
+        val activeId = engine?.subtitleTrack ?: PlaybackEngine.NONE
+        // The subtitle on screen: on its language's page; one in no listed language on the first page
+        val active = rows.firstOrNull { it.id == activeId }?.takeIf { r ->
+            val l = TrackMatcher.language(r.lang)
+            l == want || (subLang == langs.first() && l !in known)
+        }
+        ui.panelItems.value = buildList {
+            val m = item
+            val forBase = pickBaseFor?.takeIf { want == "eng" }
+            if (m != null && runner.subsMuted(m)) add(PanelItem.Note(getString(R.string.subs_muted_note)))
+            else if (m != null && runner.mtOff(m)) add(PanelItem.Note(getString(R.string.mt_off_note)))
+            if (forBase != null) add(PanelItem.Note(getString(R.string.mt_base_for, SubLangs.name(forBase))))
+            // ---- Files: the name first, where it comes from as a tag ----
+            if (active != null) add(PanelItem.Header(getString(R.string.subs_on_screen)))
+            // The ✓ row again: subtitles off
+            active?.let { add(PanelItem.Choice(it.name, true, if (it.signs) getString(R.string.signs_only) else machineFrom(it), tag = getString(it.src)) {
+                selectSub(PlaybackEngine.NONE); s.closePanel() }) }
+            val files = rows.filter { it.id != activeId && TrackMatcher.language(it.lang) == want }
+            if (files.isNotEmpty()) add(PanelItem.Header(getString(R.string.subs_in_player)))
+            files.forEach { r ->
+                add(PanelItem.Choice(r.name, false, if (r.signs) getString(R.string.signs_only) else null, tag = getString(r.src)) {
+                    // Chosen by hand: a translation kept for this language no longer comes back on its own
+                    if (m != null && r.src != R.string.src_device && !r.signs) pilot.dropMachine(m, subLang)
+                    selectSub(r.id); s.closePanel()
+                })
+            }
+            val base = m?.let { pilot.englishName(it) }.takeIf { want == "eng" }
+            add(PanelItem.Header(getString(R.string.subs_results_for, SubLangs.name(subLang))))
+            // Plex keeps one download per item: a new one replaces it
+            part?.subtitles?.firstOrNull { it.external && it.temporary }?.let { add(PanelItem.Note(getString(R.string.sub_replaces, streamLabel(it)))) }
+            subStatus?.let { add(PanelItem.Note(it)) }
+            // Our score first (SubScore), the most likely on top; other titles hidden (a count says so) or last
+            val scored = subResults?.let { rs -> m?.let { scoreSubs(it, rs) } }.orEmpty().associateBy { it.result }
+            val shown = subResults?.let { rs -> if (m == null) rs.map { it to false } else SubMatch.arrange(m, scored.keys.toList(), app.prefs.otherSubs) }
+            shown?.forEach { (r, other) ->
+                val head = listOfNotNull(scored[r]?.let { getString(R.string.chip_name_fit, SubScore.percent(it.p)) },
+                    if (r.hearingImpaired) "SDH" else null, if (other) getString(R.string.sub_other_title) else null,
+                    if (base != null && r.name == base) getString(R.string.en_base) else null).joinToString(" · ")
+                // English: "translate from this" too (SubPilot's language), the user's own choice of what it translates
+                val alt = m?.takeIf { want == "eng" && server.features.subtitleSearch && app.translator.supports(app.prefs.subLang) && !runner.mtOff(it) }
+                add(PanelItem.Choice(r.name, false, head, dim = other, tag = "↓",
+                    alt = alt?.let { getString(R.string.btn_translate_this) },
+                    altRun = alt?.let { { pickBaseFor = app.prefs.subLang; downloadSub(r) } }) { downloadSub(r) })
+            }
+            val hidden = (subResults?.size ?: 0) - (shown?.size ?: 0)
+            if (hidden > 0 && shown?.isNotEmpty() == true) add(PanelItem.Note(getString(R.string.sub_hidden_other, hidden)))
+            // ---- At the bottom: the other actions in one row (Off, translation, the English it comes from) ----
+            add(PanelItem.Choice(getString(R.string.chip_off), activeId == PlaybackEngine.NONE, getString(R.string.subs_disable),
+                icon = Ic.Off, action = true) {
+                selectSub(PlaybackEngine.NONE); s.closePanel() })
+            add(PanelItem.Note(getString(R.string.subs_legend)))
+        }
+    }
+
+    /** SubPilot's page: what it will try for the subtitle language (its plan, by item and language). */
+    private val plans = mutableMapOf<String, SubPilot.Plan>()
+    private val planning = mutableSetOf<String>()
+
+    /**
+     * SubPilot's page (the first): its card (what is on screen, or what it will do or is doing), then what it
+     * will try in its order, each with our name score and what the last run did with it. Nothing here is
+     * chosen by hand: that is the language pages (the user, 2026-12-14).
+     */
+    private fun buildPilotPanel() {
+        val lang = app.prefs.subLang
+        val name = SubLangs.name(lang)
+        ui.panelTitle.value = getString(R.string.pilot_page_title, name)
+        val m = item
+        val plan = m?.let { plans["${it.id}-$lang"] }
+        if (m != null && plan == null) loadPilotPlan(m, lang)
+        val marks = plan?.cands.orEmpty().mapNotNull { c -> m?.let { pilot.mark(it, c.result) }?.let { c.result.id to it } }.toMap()
+        val busy = pilotBusy
+        ui.panelItems.value = buildList {
+            add(pilotCard(plan, marks))
+            if (m != null && runner.subsMuted(m)) add(PanelItem.Note(getString(R.string.subs_muted_note)))
+            else if (m != null && runner.mtOff(m)) add(PanelItem.Note(getString(R.string.mt_off_note)))
+            add(PanelItem.Header(getString(R.string.pilot_list)))
+            if (plan == null) { add(PanelItem.Note(getString(R.string.sub_searching))); return@buildList }
+            val anyHuman = plan.cands.any { it.human }
+            // A kept translation (no run this session) was made from one of these
+            val saved = m?.let { pilot.savedMachine(it, lang) }
+            plan.cands.forEachIndexed { i, c ->
+                val mk = marks[c.result.id] ?: saved?.takeIf { !c.human && it.from == c.result.name }
+                    ?.let { if (it.checked) SubPilot.Mark.Chosen else SubPilot.Mark.ChosenUnchecked }
+                val status = when (mk) {
+                    SubPilot.Mark.Trying -> getString(R.string.mark_trying)
+                    SubPilot.Mark.Refused -> getString(R.string.mark_refused)
+                    SubPilot.Mark.BadTiming -> getString(R.string.mark_bad)
+                    SubPilot.Mark.Unconfirmed -> getString(R.string.mark_unconfirmed)
+                    SubPilot.Mark.Skipped -> getString(R.string.mark_skipped)
+                    SubPilot.Mark.Chosen -> getString(if (c.human) R.string.mark_chosen else R.string.mark_chosen_mt)
+                    SubPilot.Mark.ChosenUnchecked -> getString(if (c.human) R.string.mark_chosen_unchecked else R.string.mark_chosen_mt_unchecked)
+                    null -> when {
+                        m?.let { pilot.ran(it) } == true && !busy -> getString(R.string.mark_not_tried)
+                        !c.human && anyHuman -> getString(R.string.mark_queue_en, name)
+                        i == 0 && !busy -> getString(R.string.mark_first)
+                        else -> getString(R.string.mark_queue)
+                    }
+                }
+                val head = listOfNotNull(if (c.human) name else SubLangs.name("en"), c.pct?.let { getString(R.string.pct, it) }, status).joinToString(" · ")
+                add(PanelItem.Choice(c.result.name, mk == SubPilot.Mark.Chosen || mk == SubPilot.Mark.ChosenUnchecked, head,
+                    dim = mk == SubPilot.Mark.BadTiming || mk == SubPilot.Mark.Refused || mk == SubPilot.Mark.Skipped, tag = "${i + 1}") {})
+            }
+            // Nothing to try (or the search failed): one short line, not an empty list
+            if (plan.cands.isEmpty() && plan.english == null) add(PanelItem.Note(getString(R.string.pilot_nothing)))
+            plan.english?.let { e ->
+                add(PanelItem.Choice(e, false, listOf(SubLangs.name("en"), getString(R.string.mark_ready)).joinToString(" · "),
+                    tag = "${plan.cands.size + 1}") {})
+            }
+        }
+    }
+
+    /** SubPilot's card: what is on screen and whether its timing was checked, or what it will do or is doing. */
+    private fun pilotCard(plan: SubPilot.Plan?, marks: Map<String, SubPilot.Mark>): PanelItem.Choice {
+        val lang = app.prefs.subLang
+        val name = SubLangs.name(lang)
+        val m = item
+        fun card(title: String, detail: String?, extra: String?, chips: List<String>, button: String?, tone: Int = 0) =
+            PanelItem.Choice(title, false, detail, card = true, extra = extra, chips = chips, button = button, tone = tone) {
+                if (button != null) pilotPress() }
+        val ok = getString(R.string.chip_timing_ok); val no = getString(R.string.chip_timing_no)
+        return when (val st = runner.pilotState()) {
+            PilotState.Busy -> {
+                val n = plan?.cands?.indexOfFirst { marks[it.result.id] == SubPilot.Mark.Trying }?.takeIf { it >= 0 }
+                card(n?.let { getString(R.string.pilot_card_trying, it + 1) } ?: getString(R.string.pilot_card_busy),
+                    ui.syncStatus.value, null, emptyList(), getString(R.string.btn_stop))
+            }
+            is PilotState.Missing -> {
+                val saved = m?.let { pilot.savedMachine(it, lang) }?.takeIf { m != null && !runner.mtOff(m) }
+                val fail = m?.let { runner.lastFail[it.id] }
+                when {
+                    st.inside != null -> card(getString(R.string.pilot_card_inside, name), null, streamLabel(st.inside), listOf(ok), getString(R.string.btn_show))
+                    saved != null -> card(getString(R.string.pilot_card_saved), null, getString(R.string.pilot_card_from, "\u2068${saved.from}\u2069"),
+                        listOf(if (saved.checked) ok else no), getString(R.string.btn_show), if (saved.checked) 0 else 1)
+                    fail != null -> card(getString(R.string.pilot_card_failed), fail, null, emptyList(), getString(R.string.btn_retry), 2)
+                    else -> card(getString(R.string.pilot_card_none, name), null, null, emptyList(), getString(R.string.btn_run))
+                }
+            }
+            PilotState.Machine -> {
+                val saved = m?.let { pilot.savedMachine(it, mtLang) }
+                val pct = m?.let { pilot.englishScore(it)?.takeIf { _ -> saved?.from == pilot.englishScoreName(it) } }
+                val checked = saved?.checked != false
+                card(getString(R.string.pilot_card_mt, SubLangs.name(mtLang)), null, saved?.from?.let { getString(R.string.pilot_card_from, "\u2068$it\u2069") },
+                    listOfNotNull(pct?.let { getString(R.string.chip_name_fit, it) }, if (checked) ok else no), null, if (checked) 0 else 1)
+            }
+            is PilotState.Unchecked -> card(getString(R.string.pilot_card_on, onScreenName()), null, null, listOf(no),
+                getString(R.string.btn_check_sync), 1)
+            is PilotState.Good -> card(getString(R.string.pilot_card_on, st.name), null, null, listOf(ok), null)
+        }
+    }
+
+    /** The name of the subtitle on screen. */
+    private fun onScreenName(): String = engine?.subtitleTrack?.let { id -> ui.subTracks.value.firstOrNull { it.first == id }?.second } ?: ""
+
+    /** Looks up [SubPilot.plan] once per item and language (searches, no download), then redraws the window. */
+    private fun loadPilotPlan(m: Item, lang: String) {
+        val p = part ?: return
+        val key = "${m.id}-$lang"
+        if (!planning.add(key)) return
+        lifecycleScope.launch {
+            plans[key] = attempt { pilot.plan(m, p, lang, mt = !runner.mtOff(m)) } ?: SubPilot.Plan(emptyList(), null, 0, 0)
+            planning.remove(key)
+            if (item?.id == m.id) refreshSubPanel()
+        }
+    }
+
+    /** A try's mark changed: SubPilot's page, if shown, follows it. */
+    fun onPilotMark() { if (subLang == PILOT) refreshSubPanel() }
+
+    /** Redraws the subtitle window if it is open, keeping the focused row. */
+    fun refreshSubPanel() {
+        if (ui.panel.value != "subsearch") return
+        val at = ui.panelIndex.value
+        buildSubPanel()
+        ui.panelIndex.value = if (ui.selectable(at)) at else ui.firstSelectable()
+    }
+
+    /** The window on its first page. */
+    fun open() {
+        pickBaseFor = null
+        openSubSearch(subPages().first())
+    }
+
+    /** The window's pages (‹ ›): SubPilot's (where search exists), then one per subtitle language, chosen by hand. */
+    private fun subPages() = (if (server.features.subtitleSearch) listOf(PILOT) else emptyList()) + app.prefs.subLangs
+
+    private fun pilotPress() {
+        val st = runner.pilotState()
+        s.closePanel()
+        val m = item ?: return
+        val lang = app.prefs.subLang
+        when (st) {
+            // A second press stops the work; the server is put back as it ends
+            // No words on the film: the ring going away says it (the user, 2026-12-14)
+            PilotState.Busy -> if (sync.syncJob?.isActive == true) sync.stopSync()
+            is PilotState.Missing -> when {
+                st.inside != null -> tracks.subPairs().firstOrNull { it.first.id == st.inside.id }?.let {
+                    engine?.selectSubtitle(it.second.id); tracks.refresh()
+                } ?: runner.runPilot(lang, human = true, quiet = false, force = true)
+                else -> pilot.savedMachine(m, lang)?.takeIf { !runner.mtOff(m) }?.let { runner.showMachine(it.outcome(), lang) }
+                    ?: runner.runPilot(lang, human = true, quiet = false, force = true)
+            }
+            // Checked against the film; one that does not fit the file's own subtitle is replaced
+            is PilotState.Unchecked -> sync.smartSync(st.url) { ok ->
+                if (!ok && sync.syncRefs().isNotEmpty()) s.post { runner.runPilot(lang, human = true, quiet = false, force = true, wrong = true) }
+            }
+            // These cards have no button (pilotCard); the upgrade search runs on its own for old translations
+            PilotState.Machine, is PilotState.Good -> {}
+        }
+    }
+
+    private fun selectSub(id: Int) {
+        val eng = engine ?: return
+        sync.stopSync() // its offsets belong to the subtitle on screen now
+        ui.syncBreaks.value = null; shiftedFrom = null
+        eng.selectSubtitle(id)
+        ui.subId.value = id
+        val p = part ?: return
+        if (!server.features.rememberTracks) return
+        // The server holds what is watched (the user, 2026-12-14), even when that deletes a download on it
+        // (Plex keeps one only while selected); a translation is not on the server, so nothing changes for it
+        val s = if (id == PlaybackEngine.NONE) null
+            else tracks.subPairs().firstOrNull { it.second.id == id }?.first ?: return
+        if (s?.selected == true) return
+        val m = item ?: return
+        lifecycleScope.launch {
+            attempt { server.rememberSubtitle(p, s) }
+            // A download it deleted is gone from the lists too
+            attempt { server.item(m.id) }?.let { fresh -> if (item?.id == m.id) { item = fresh; part = fresh.version } }
+        }
+    }
+
+    fun stepSubLang(d: Int) {
+        pickBaseFor = null
+        val all = subPages()
+        val i = all.indexOf(subLang).coerceAtLeast(0)
+        openSubSearch(all[(i + d + all.size) % all.size])
+    }
+
+    /** Saves the subtitle on the server, adds it to the engine and selects it. */
+    /** [quiet]: the automatic download; no dialog to update. */
+    private fun downloadSub(r: SubtitleResult, quiet: Boolean = false) {
+        val m = item ?: return
+        if (subBusy) return
+        subBusy = true
+        val prev = sync.syncJob
+        sync.stopSync(); ui.syncBreaks.value = null; shiftedFrom = null
+        if (!quiet) { subStatus = getString(R.string.sub_downloading); buildSubPanel() }
+        lifecycleScope.launch {
+            // A stopped SubPilot puts the server back first; after that the download is ours
+            prev?.join()
+            val t = attempt { server.downloadSubtitle(m, r) }
+            subBusy = false
+            val eng = engine
+            if (t == null || eng == null || item?.id != m.id) {
+                if (!quiet && ui.panel.value == "subsearch") { subStatus = getString(R.string.sub_failed); buildSubPanel() }
+                return@launch
+            }
+            // Fresh tracks, so the panel's names line up with the engine again
+            attempt { server.item(m.id) }?.let { fresh -> if (item?.id == m.id) { item = fresh; part = fresh.version } }
+            // The server deletes the subtitle this one replaces: keep only files it still has
+            val keep = part?.subtitles.orEmpty().filter { it.external }.mapNotNull { server.subtitleUrl(it) }.toSet()
+            val url = server.subtitleUrl(t)
+            url?.let { eng.addSubtitle(it, select = true, codec = t.codec, keep = keep + it) }
+            if (!quiet && ui.panel.value == "subsearch") s.closePanel()
+            tracks.refresh()
+            // Picked by hand: a translation kept for this language no longer comes back on its own
+            if (!quiet) pilot.dropMachine(m, subLang)
+            // English picked by hand: what translations are made from from now on (the user's fix for a wrong pick)
+            val target = pickBaseFor.also { pickBaseFor = null }
+            if (!quiet && TrackMatcher.language(subLang) == "eng" && url != null) {
+                val text = withContext(Dispatchers.IO) { SubPilot.readUrl(url) }
+                val v = part
+                if (text != null && v != null && RefSync.cueTimes(text).size >= 20) {
+                    // Not usable as a base: the red ring; the reason is on SubPilot's card
+                    if (!pilot.useEnglish(m, v, r.name, text)) runner.fail(getString(R.string.en_base_bad, r.name))
+                    else if (target != null && item?.id == m.id) { runner.runPilot(target, human = false, quiet = false); return@launch }
+                }
+            }
+            // Setting: check the new file against the built-in subtitle; it is synced only if it is off
+            // Smart sync: the new file is checked and synced if it is off
+            if (url != null && app.prefs.smartSync && eng.canDelaySubtitles) sync.smartSync(url)
+        }
+    }
+}

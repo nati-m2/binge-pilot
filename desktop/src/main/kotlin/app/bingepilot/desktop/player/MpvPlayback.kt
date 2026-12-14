@@ -47,6 +47,12 @@ class MpvPlayback(ctx: Context, host: FrameLayout, private val config: EngineCon
         var direct = false
         var breaks: List<Pair<Long, Long>>? = null
         var drawn: String? = null
+        /** Changed on the device while it was being read: read again. */
+        var stale = false
+        /** Lines given from memory (liveSubtitle): a read of the file still under way is older. */
+        var memory = false
+        /** The temp file mpv draws this side from: removed when another takes its place. */
+        var tempFile: String? = null
     }
     private val sides = mutableListOf<Side>()
     private var nextSide = SIDE
@@ -151,6 +157,24 @@ class MpvPlayback(ctx: Context, host: FrameLayout, private val config: EngineCon
         else if (side == null && subId >= SIDE) selectSubtitle(PlaybackEngine.NONE)
     }
 
+    override fun liveSubtitle(url: String, cues: List<app.bingepilot.core.SubText.Cue>?): Boolean {
+        val s = sides.firstOrNull { it.url == url } ?: return false
+        if (s.direct) return false
+        s.drawn = null
+        s.memory = cues != null
+        if (cues != null) {
+            // From memory; mpv takes files only, so it is drawn as one (draw removes the one before it)
+            s.text = app.bingepilot.core.SubText.toSrt(cues)
+            if (side === s) draw(s)
+            return true
+        }
+        // The file again: read anew (the lines drawn stay meanwhile)
+        if (s.loading) { s.stale = true; return true }
+        s.text = null
+        if (side === s) load(s)
+        return true
+    }
+
     override val selectedSubtitleUrl get() = side?.url
     override fun subtitleUrl(id: Int) = sides.firstOrNull { it.id == id }?.url
     override fun setSubtitleDelay(ms: Long) { delayMs = ms; mpv { it.subtitleDelay(ms) } }
@@ -175,6 +199,8 @@ class MpvPlayback(ctx: Context, host: FrameLayout, private val config: EngineCon
                 val ext = when { moved.trimStart('﻿', ' ', '\n', '\r').startsWith("WEBVTT") -> "vtt"; s.ass || "\nDialogue:" in moved -> "ass"; else -> "srt" }
                 val f = File(temp, "sub-${System.nanoTime()}.$ext").apply { writeText(if (ext == "ass") moved else leftToRight(moved)); deleteOnExit() }
                 show(s, f.absolutePath)
+                s.tempFile?.let { old -> tracks.firstOrNull { it.url == old }?.let { o -> mpv { it.removeSubtitle(o.id) } }; File(old).delete() }
+                s.tempFile = f.absolutePath
             }
         }
     }
@@ -197,6 +223,8 @@ class MpvPlayback(ctx: Context, host: FrameLayout, private val config: EngineCon
             SwingUtilities.invokeLater {
                 s.loading = false
                 if (released || s !in sides) return@invokeLater
+                if (s.memory) return@invokeLater
+                if (s.stale) { s.stale = false; load(s); return@invokeLater }
                 if (gone) { sides -= s; onEvent(EngineEvent.SubtitleGone(s.url)); return@invokeLater }
                 if (text.isNullOrBlank()) s.direct = true else s.text = text
                 if (side === s) draw(s)

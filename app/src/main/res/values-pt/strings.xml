@@ -210,6 +210,7 @@
     <string name="sub_other_title">outra série ou episódio</string>
     <string name="sub_only_other">Todos os %d resultados são de outra série ou episódio (ocultos nas Configurações)</string>
     <string name="smart_sync">Sincronia inteligente: as legendas se alinham ao vídeo sozinhas</string>
+    <string name="mt_show_english">Durante a tradução por IA: linhas em inglês até serem traduzidas</string>
     <string name="sync_en_searching">Procurando legendas em inglês…</string>
     <string name="sync_en_running">Testando legendas em inglês (%1$d de %2$d)…</string>
     <string name="sync_en_restoring">Devolvendo sua legenda ao servidor…</string>

@@ -238,6 +238,10 @@ fun SettingsScreen() {
                 }
             }
             item {
+                var v by remember { mutableStateOf(app.prefs.mtShowEnglish) }
+                OnOffRow(stringResource(R.string.mt_show_english), v) { v = it; app.prefs.mtShowEnglish = it }
+            }
+            item {
                 var v by remember { mutableStateOf(app.prefs.smartSync) }
                 OnOffRow(stringResource(R.string.smart_sync), v) { v = it; app.prefs.smartSync = it }
             }

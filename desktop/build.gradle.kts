@@ -40,7 +40,7 @@ val rewrites: Map<String, List<(String) -> String>> = mapOf(
     "PlayerActivity.kt" to listOf(
         once("private fun seekTo(", "internal fun seekTo("), once("private fun showOverlay(", "internal fun showOverlay("),
         once("private fun stepSubLang(", "internal fun stepSubLang("),
-        once("private var subBusy = false", "internal var subBusy = false"),
+        once("private var subBusy: Boolean get()", "internal var subBusy: Boolean get()"),
         // mpv doesn't count the frames it showed
         once("Frames: shown \${st.shownFrames} · dropped", "Frames: dropped")),
     // The video is a window under this one; and the mouse (player/PlayerMouse.kt)
@@ -67,7 +67,7 @@ val sharedSources = tasks.register("sharedSources") {
     val out = layout.buildDirectory.dir("shared")
     val files = fileTree(src) {
         include("app/bingepilot/AppContainer.kt", "app/bingepilot/ui/**")
-        listOf("PlayerScreen", "PlayerActivity", "PlaybackEngine", "SubPilot").forEach { include("app/bingepilot/player/$it.kt") }
+        listOf("PlayerScreen", "PlayerActivity", "PlaybackEngine", "SubPilot", "PlayerSession", "PlayerTracks", "SubSync", "PilotRunner", "SubWindow").forEach { include("app/bingepilot/player/$it.kt") }
         listOf("Prefs", "WatchlistRepo", "LocalStore", "MachineTranslator", "OpusModels", "OpusMt", "SubLangs", "Languages")
             .forEach { include("app/bingepilot/data/$it.kt") }
         exclude("app/bingepilot/ui/Sounds.kt")

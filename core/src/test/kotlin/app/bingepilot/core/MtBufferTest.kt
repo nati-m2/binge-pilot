@@ -1,0 +1,52 @@
+package app.bingepilot.core
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class MtBufferTest {
+    /** [n] one-line cues, one every 5 s, 3 s long. */
+    private fun buffer(n: Int, keep: Set<Int> = emptySet()): MtBuffer {
+        val cues = List(n) { SubText.Cue(it * 5_000L, it * 5_000L + 3_000, "Line number $it" + ".".repeat(it % 7)) }
+        val pieces = SubText.pieces(cues)
+        return MtBuffer(cues, pieces, pieces.indices.map { it in keep })
+    }
+
+    private fun MtBuffer.fill(pos: Long): List<Int> = next(pos).also { b -> b.forEach { put(it, "t$it") } }
+
+    @Test fun startsWhereTheViewerIsWithAFewLines() {
+        val b = buffer(100)
+        assertEquals(listOf(0, 1, 2, 3), b.fill(0))
+        // A seek to 4:02 (cue 48 starts at 4:00; 47 ended at 3:58): from 48, a few
+        assertEquals(listOf(48, 49, 50, 51), b.fill(242_000))
+    }
+
+    @Test fun keepsTheLeadInOrderThenSortsByLength() {
+        val b = buffer(100)
+        b.fill(0)
+        // Lead not covered: a batch in time order
+        assertEquals((4 until 4 + MtBuffer.BATCH).toList(), b.fill(0))
+        // 20 lines are 100 s: 60 s ahead are ready: the most alike in length among the next window, not in order
+        val far = b.next(0)
+        val window = (20 until 20 + MtBuffer.WINDOW).toList()
+        assertEquals(MtBuffer.BATCH, far.size)
+        assertTrue(window.containsAll(far))
+        assertTrue(far.toSet() != window.take(MtBuffer.BATCH).toSet())
+        assertEquals(window.sortedBy { b.pieces[it].text.length }.take(MtBuffer.BATCH), far)
+    }
+
+    @Test fun afterTheEndGoesBackForWhatWasSkipped() {
+        val b = buffer(40)
+        while (b.next(150_000).isNotEmpty()) b.fill(150_000)
+        assertTrue(b.complete)
+        assertEquals(40, b.done)
+    }
+
+    @Test fun countsLinesAndKeepsCredits() {
+        val b = buffer(10, keep = setOf(0))
+        assertEquals(10, b.total)
+        // The credit counts as ready from the start
+        assertEquals(1, b.done)
+        assertTrue(0 !in b.next(0))
+    }
+}

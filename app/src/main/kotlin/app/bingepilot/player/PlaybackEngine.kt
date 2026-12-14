@@ -39,6 +39,15 @@ interface PlaybackEngine {
     /** Side-loaded subtitle; [codec] is the server's name for it (srt, ass, vtt...).
      *  [keep]: when given, earlier side-loaded files not in it are dropped (deleted on the server). */
     fun addSubtitle(url: String, select: Boolean, codec: String? = null, keep: Set<String>? = null)
+
+    /**
+     * The lines of side file [url] (added with [addSubtitle]) from memory, drawn in its place: a translation
+     * shown while it is made, its buffer in RAM; each call replaces the last, without reloading the video.
+     * Null: the file again (read anew). Times are the file's; delay and sync sections still apply.
+     * False: this engine can't.
+     */
+    fun liveSubtitle(url: String, cues: List<app.bingepilot.core.SubText.Cue>?): Boolean = false
+
     fun setSubtitleDelay(ms: Long)
     /** Raise subtitles by [fraction] of the height (above the OSD bar); 0 puts them back. */
     fun liftSubtitles(fraction: Float) {}

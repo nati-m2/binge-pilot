@@ -143,6 +143,11 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("autoDownloadSub", false)
         set(v) = sp.edit().putBoolean("autoDownloadSub", v).apply()
 
+    /** While an AI translation is made and shown (SubPilot): lines not ready yet in English, not missing. Off by default. */
+    var mtShowEnglish: Boolean
+        get() = sp.getBoolean("mtShowEnglish", false)
+        set(v) = sp.edit().putBoolean("mtShowEnglish", v).apply()
+
     /** Subtitle results whose name says another show or episode: "hide" (default) or "dim" (grey, at the end). */
     var otherSubs: String
         get() = sp.getString("otherSubs", "hide") ?: "hide"
@@ -242,6 +247,9 @@ class Prefs(context: Context) {
         if (off) all += "$serverId:$id" else all -= "$serverId:$id"
         sp.edit().putStringSet("mtOff", all).apply()
     }
+
+    /** Debug only: the server gets no positions or watched marks (test_prefs testQuiet=true; core/QuietServer). */
+    val testQuiet get() = sp.getBoolean("testQuiet", false)
 
     /** Debug test hook (docs/TESTPLAN.md): sets a stored value by its key, typed like the value already there. */
     fun debugSet(key: String, value: String) {

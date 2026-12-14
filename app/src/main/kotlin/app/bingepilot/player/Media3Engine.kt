@@ -230,6 +230,7 @@ class Media3Engine(
         }
         override fun onCues(cueGroup: CueGroup) { if (manualId == null) show(cueGroup.cues) }
         override fun onTracksChanged(tracks: Tracks) {
+            asked.clear()
             if (BuildConfig.DEBUG) tracks.groups.filter { it.type == C.TRACK_TYPE_VIDEO }.forEach { g ->
                 for (i in 0 until g.length) Log.d(TAG, "video track ${g.getTrackFormat(i).sampleMimeType} ${g.getTrackFormat(i).codecs} " +
                     "${g.getTrackFormat(i).width}x${g.getTrackFormat(i).height} support=${g.getTrackSupport(i)} selected=${g.isTrackSelected(i)}")
@@ -300,7 +301,10 @@ class Media3Engine(
             forced = (f.selectionFlags and C.SELECTION_FLAG_FORCED) != 0))
     }
 
-    private fun selected(type: Int) = tracksOf(type).indexOfFirst { (g, t) -> g.isTrackSelected(t) }
+    /** A choice Media3 has not applied yet: its track list changes later, and "what is on" must not lag. */
+    private val asked = mutableMapOf<Int, Int>()
+
+    private fun selected(type: Int) = asked[type] ?: tracksOf(type).indexOfFirst { (g, t) -> g.isTrackSelected(t) }
         .takeIf { it >= 0 } ?: PlaybackEngine.NONE
 
     private fun select(type: Int, id: Int) {
@@ -312,6 +316,7 @@ class Media3Engine(
         if (pick == null) b.setTrackTypeDisabled(type, true)
         else b.setTrackTypeDisabled(type, false).setOverrideForType(TrackSelectionOverride(pick.first.mediaTrackGroup, pick.second))
         p.trackSelectionParameters = b.build()
+        asked[type] = if (pick == null) PlaybackEngine.NONE else id
         // A text track enabled mid-play may have had its cues dropped while off: re-read from here
         if (type == C.TRACK_TYPE_TEXT && pick != null) p.seekTo(p.currentPosition)
         if (BuildConfig.DEBUG) Log.d(TAG, "select type=$type id=$id group=${pick?.first?.mediaTrackGroup?.id}")
@@ -345,9 +350,39 @@ class Media3Engine(
         if (select) p.trackSelectionParameters = p.trackSelectionParameters.buildUpon()
             .clearOverridesOfType(C.TRACK_TYPE_TEXT).setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false).build()
         wantSide = if (select) id else null
+        asked.remove(C.TRACK_TYPE_TEXT)
         val at = p.currentPosition
         p.setMediaItem(it, at)
         p.prepare()
+    }
+
+    /** Side files whose lines come from memory for now (liveSubtitle), by url. */
+    private val live = mutableMapOf<String, List<Timed>>()
+    private var readSeq = 0
+
+    override fun liveSubtitle(url: String, cues: List<app.bingepilot.core.SubText.Cue>?): Boolean {
+        val id = sideFiles.entries.firstOrNull { it.value.first == url }?.key ?: return false
+        if (cues != null) {
+            val timed = cues.map { Timed(it.startMs * 1000, it.endMs * 1000, listOf(Cue.Builder().setText(it.text).build())) }
+            live[url] = timed
+            // Not drawn yet: these are used when it is selected (followTextTrack)
+            if (id == manualId) { readSeq++; manual = timed; view = null; shown = emptyList(); renderManual() }
+            return true
+        }
+        live.remove(url)
+        if (id != manualId || !url.startsWith("file:")) return true
+        // The file again; what is drawn stays until it is read
+        val mime = sideFiles.getValue(id).second
+        val seq = ++readSeq
+        kotlin.concurrent.thread(name = "subs-reread") {
+            val parsed = runCatching { parseSubtitle(java.io.File(Uri.parse(url).path!!).readBytes(), mime) }.getOrNull()
+            main.post {
+                if (parsed == null || seq != readSeq || manualId != id || url in live) return@post
+                manual = parsed; view = null; shown = emptyList()
+                renderManual()
+            }
+        }
+        return true
     }
 
     /** Media3 has no cue offset: cues are re-parsed shifted, after the user stops adjusting. */
@@ -423,6 +458,8 @@ class Media3Engine(
             return
         }
         val (url, mime) = sideFiles.getValue(id)
+        // Lines in memory (a translation being made): no file to read
+        live[url]?.let { manual = it; main.post(manualTick); return }
         kotlin.concurrent.thread(name = "subs-load") {
             var gone = false
             val parsed = runCatching {
@@ -437,7 +474,7 @@ class Media3Engine(
                 } finally { c.disconnect() }
             }.onFailure { Log.w(TAG, "side subtitle load failed: " + it.toString().replace(Regex("""(?i)(token=)[^&\s]+"""), "$1…")) }.getOrNull()
             main.post {
-                if (manualId != id) return@post
+                if (manualId != id || url in live) return@post
                 if (parsed == null) {
                     manualId = null
                     // Deleted on the server: drop it, so a delay reload does not fetch it again; the app re-adds the current one

@@ -123,42 +123,60 @@ class OpusMt(private val dir: File, private val http: OkHttpClient, private val 
     suspend fun translate(texts: List<String>, lang: String, progress: (Float) -> Unit = {}): List<String> = withContext(Dispatchers.Default) {
         // Nothing to say: no model load (seconds and ~100 MB)
         if (texts.all { it.isBlank() }) return@withContext texts.map { "" }
-        val d = langDir(lang)
-        val sp = File(d, "src.vocab").useLines { SentencePiece.load(it, UNK.toInt()) }
-        val prefix = File(d, "src.vocab").useLines { SentencePiece.prefix(it) } // e.g. >>pt_BR<< for en-ROMANCE
-        val tgt = File(d, "tgt.vocab").readLines()
-        val env = OrtEnvironment.getEnvironment().apply { setTelemetry(false) }
-        val maps = ArrayList<MappedByteBuffer>() // ORT reads weights from these for the sessions' lifetime
-        val opts = OrtSession.SessionOptions().apply {
+        open(lang).use { s ->
+            val out = arrayOfNulls<String>(texts.size)
+            // Similar lengths together: less padding
+            val order = texts.indices.filter { texts[it].isNotBlank() }.sortedBy { s.size(texts[it]) }
+            texts.indices.filter { texts[it].isBlank() }.forEach { out[it] = "" }
+            var done = 0
+            for (chunk in order.chunked(BATCH)) {
+                coroutineContext.ensureActive()
+                s.run(chunk.map { texts[it] }).forEachIndexed { k, r -> out[chunk[k]] = r }
+                done += chunk.size
+                progress(done.toFloat() / order.size.coerceAtLeast(1))
+            }
+            out.map { it ?: "" }
+        }
+    }
+
+    /** The model of [lang], loaded for batches one after another (a buffer filled while it plays). */
+    fun open(lang: String): Session = Session(langDir(lang))
+
+    inner class Session internal constructor(private val d: File) : AutoCloseable {
+        private val sp = File(d, "src.vocab").useLines { SentencePiece.load(it, UNK.toInt()) }
+        private val prefix = File(d, "src.vocab").useLines { SentencePiece.prefix(it) } // e.g. >>pt_BR<< for en-ROMANCE
+        private val tgt = File(d, "tgt.vocab").readLines()
+        private val env = OrtEnvironment.getEnvironment().apply { setTelemetry(false) }
+        private val maps = ArrayList<MappedByteBuffer>() // ORT reads weights from these for the sessions' lifetime
+        private val opts = OrtSession.SessionOptions().apply {
             setIntraOpNumThreads(THREADS)
             // Weights used in place from the mapped file: clean pages the system can drop
             addConfigEntry("session.use_ort_model_bytes_directly", "1")
             addConfigEntry("session.use_ort_model_bytes_for_initializers", "1")
         }
-        fun load(name: String): OrtSession = RandomAccessFile(File(d, name), "r").use { f ->
+        private fun load(name: String): OrtSession = RandomAccessFile(File(d, name), "r").use { f ->
             val buf = f.channel.map(FileChannel.MapMode.READ_ONLY, 0, f.length()); maps += buf
             env.createSession(buf, opts)
         }
-        val enc = load("encoder_model.ort")
-        val dec = load("decoder_model_merged.ort")
-        try {
-            val ids = texts.map { listOfNotNull(prefix) + sp.encode(it).take(MAX_IN - 2) + EOS.toInt() }
-            val out = arrayOfNulls<String>(texts.size)
-            // Similar lengths together: less padding
-            val order = texts.indices.filter { texts[it].isNotBlank() }.sortedBy { ids[it].size }
-            texts.indices.filter { texts[it].isBlank() }.forEach { out[it] = "" }
-            var done = 0
-            for (chunk in order.chunked(BATCH)) {
-                coroutineContext.ensureActive()
-                val res = greedy(env, enc, dec, chunk.map { ids[it] })
-                chunk.forEachIndexed { k, i ->
-                    out[i] = SentencePiece.decode(res[k].filter { it > PAD }.map { tgt[it.toInt()] })
-                }
-                done += chunk.size
-                progress(done.toFloat() / order.size.coerceAtLeast(1))
-            }
-            out.map { it ?: "" }
-        } finally {
+        private val enc = load("encoder_model.ort")
+        private val dec = load("decoder_model_merged.ort")
+
+        private fun ids(text: String) = listOfNotNull(prefix) + sp.encode(text).take(MAX_IN - 2) + EOS.toInt()
+
+        /** Tokens of [text]: batches of alike sizes pad less. */
+        fun size(text: String) = ids(text).size
+
+        /** One batch ([BATCH] at most is what was measured); blank texts give "". */
+        fun run(texts: List<String>): List<String> {
+            val live = texts.indices.filter { texts[it].isNotBlank() }
+            val out = MutableList(texts.size) { "" }
+            if (live.isEmpty()) return out
+            val res = greedy(env, enc, dec, live.map { ids(texts[it]) })
+            live.forEachIndexed { k, i -> out[i] = SentencePiece.decode(res[k].filter { it > PAD }.map { tgt[it.toInt()] }) }
+            return out
+        }
+
+        override fun close() {
             enc.close(); dec.close(); opts.close()
             maps.clear()
         }
@@ -222,7 +240,7 @@ class OpusMt(private val dir: File, private val http: OkHttpClient, private val 
         private const val UNK = 1L
         private const val PAD = 2L // also the decoder's start
         private const val THREADS = 3 // one core left for playback
-        private const val BATCH = 16 // measured: same quality as 1, 2.8x faster
+        const val BATCH = 16 // measured: same quality as 1, 2.8x faster
         private const val MAX_IN = 256
         private const val MAX_OUT = 256
     }
