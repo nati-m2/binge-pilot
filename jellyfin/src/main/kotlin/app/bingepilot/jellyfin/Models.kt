@@ -41,6 +41,8 @@ data class User(
 data class Policy(
     @SerialName("IsAdministrator") val isAdministrator: Boolean = false,
     @SerialName("EnableContentDeletion") val enableContentDeletion: Boolean = false,
+    /** Search, download and delete subtitles (RemoteSearch); admins always may. */
+    @SerialName("EnableSubtitleManagement") val enableSubtitleManagement: Boolean = false,
 )
 
 @Serializable
@@ -198,3 +200,23 @@ internal data class SecretBody(@SerialName("Secret") val secret: String)
 
 /** 100 ns units, as Jellyfin keeps every time. */
 internal const val TICKS_PER_MS = 10_000L
+
+/** One subtitle a server plugin (OpenSubtitles) found. */
+@Serializable
+data class RemoteSubtitle(
+    @SerialName("Id") val id: String? = null,
+    @SerialName("ProviderName") val providerName: String? = null,
+    @SerialName("Name") val name: String? = null,
+    @SerialName("ThreeLetterISOLanguageName") val language: String? = null,
+    @SerialName("DownloadCount") val downloadCount: Int? = null,
+    @SerialName("IsHashMatch") val isHashMatch: Boolean? = null,
+    @SerialName("HearingImpaired") val hearingImpaired: Boolean? = null,
+    @SerialName("AiTranslated") val aiTranslated: Boolean? = null,
+    @SerialName("MachineTranslated") val machineTranslated: Boolean? = null,
+)
+
+@Serializable
+data class LibraryOptionsInfo(@SerialName("SubtitleFetchers") val subtitleFetchers: List<NamedOption> = emptyList())
+
+@Serializable
+data class NamedOption(@SerialName("Name") val name: String? = null)

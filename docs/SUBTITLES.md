@@ -40,6 +40,12 @@ How a subtitle is chosen, what is shown, what is kept, and how the engine (refer
   - Sync by English uses English kept on the device first, so the user's subtitle is not replaced at all.
   - A subtitle chosen in the player is saved on the server, even when Plex then deletes a download.
 
+### Where downloads come from (2026-12-15)
+- **The user's own OpenSubtitles account, when signed in on this device** (Settings › Subtitles › Downloads), on every server: `core/DeviceSubtitles` around the server. It follows the Plex rules above (one download per item, `temporary`, kept while selected), with the files on the device (`noBackupFilesDir/subs`, by file id, so a download again is free). Track ids `os:<item>:<file id>`, `sourceKey` `opensubtitles/<file id>` (so `SubtitleIndex.fileId` reads it), URL `file:`.
+- **Else, or when the account finds nothing or its day is used up:** the server's search (Plex's agreement; Jellyfin's plugin, which follows the same rules, see `docs/JELLYFIN.md`).
+- **Neither:** `Features.subtitleIssue` says why, and the subtitle window's download page shows it instead of searching.
+- The "daily limit" messages (`pilot_refused`, `mark_refused`) no longer say "the server", since the download may be the account's.
+
 ### What is kept on the device (`LocalStore`, `files/store`)
 Survives updates, removed with the app. One size cap for all of it (a setting); past it, the least recently used files go first.
 | Key | Content | Written by |
@@ -531,5 +537,6 @@ The desktop compiles the TV's own `PlayerActivity` (and its parts), `PlayerScree
 - **Sections:** mpv has one delay and no sections, so `setSubtitleSections` writes a shifted copy (`RefSync.shift`). The delay set by hand is mpv's own, on top.
 - **Punctuation:** mpv lays a line out by its first letter, so Hebrew files in the `ltrOrder` convention showed the "?" at the wrong end. Each Hebrew or Arabic line in the copy starts with a left-to-right mark (`MpvPlayback.leftToRight`). ASS files are left as they are. A Hebrew text subtitle **inside** the video is drawn by mpv directly, without the mark.
 - **Storage:** `%APPDATA%\BingePilot\store`; models in `%LOCALAPPDATA%\BingePilot\opus`.
+- **OpenSubtitles sign-in:** in the settings file, encrypted for the Windows user (DPAPI, `Crypt32Util`).
 - **Translation speed:** the ARM-built models run on x64 as they are: 600 short lines (10 different ones, repeated) in 3 seconds, sensible Hebrew (measured 2026-12-12, the developer's PC).
 - **Tests:** `PlayerTest` in `desktop/src/test` (real mpv, made-up server).

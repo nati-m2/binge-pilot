@@ -13,5 +13,6 @@ kotlin { compilerOptions { jvmTarget.set(JvmTarget.JVM_17) } }
 
 dependencies {
     api(libs.coroutines.core)
+    implementation(libs.serialization.json)
     testImplementation(libs.junit)
 }

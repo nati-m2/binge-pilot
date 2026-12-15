@@ -161,6 +161,8 @@
     <string name="sub_more_langs">Autres langues de sous-titres (‹ › dans la liste de téléchargement)</string>
     <string name="search_subs">Rechercher des sous-titres…</string>
     <string name="sub_searching">Recherche…</string>
+    <string name="sub_issue_no_provider">Jellyfin ne renvoie aucun sous-titre : le serveur n\'a pas de plugin de sous-titres. L\'administrateur peut installer OpenSubtitles dans Plugins.</string>
+    <string name="sub_issue_not_allowed">Jellyfin ne renvoie aucun sous-titre à cet utilisateur : la gestion des sous-titres ne lui est pas permise. L\'administrateur peut l\'autoriser dans ses paramètres.</string>
     <string name="sub_none_found">Aucun sous-titre dans cette langue</string>
     <string name="sub_downloading">Téléchargement…</string>
     <string name="sub_failed">Échec du téléchargement</string>
@@ -247,6 +249,15 @@
     <string name="fallback_server">Cet appareil ne peut pas lire le fichier, le serveur le convertit…</string>
     <string name="sub_group_look">Apparence</string>
     <string name="sub_group_langs">Langues</string>
+    <string name="sub_group_downloads">Téléchargements</string>
+    <string name="os_account">Compte OpenSubtitles</string>
+    <string name="os_unavailable">Non disponible dans cette version</string>
+    <string name="os_signed_out">Non connecté : les sous-titres passent par le serveur. Connectez-vous avec votre compte (VIP compris) pour télécharger d\'abord depuis celui-ci, sur tout serveur</string>
+    <string name="os_signed_in">Connecté en tant que %1$s : les téléchargements viennent d\'abord de ce compte</string>
+    <string name="os_signed_in_vip">Connecté en tant que %1$s (VIP) : les téléchargements viennent d\'abord de ce compte</string>
+    <string name="os_left">%1$d téléchargements restants aujourd\'hui</string>
+    <string name="os_sign_in_hint">Votre identifiant et mot de passe opensubtitles.com. Ils sont enregistrés uniquement sur cet appareil, chiffrés.</string>
+    <string name="os_signing_in">Connexion…</string>
     <string name="sub_group_auto">Automatique (SubPilot)</string>
     <string name="mt_models">Modèles de traduction par IA (sur l\'appareil)</string>
     <string name="mt_opus_note">Environ 95 Mo par langue, téléchargés une fois. La traduction se fait sur le téléviseur, rien n\'est envoyé. opus-mt © Helsinki-NLP (Université d\'Helsinki), Apache-2.0 / CC-BY 4.0.</string>
@@ -261,7 +272,7 @@
     <string name="mt_running">Traduction… %d%%</string>
     <string name="mt_done">Traduit de l’anglais : %s</string>
     <string name="mt_no_source">Aucun sous-titre anglais adapté au film, rien à traduire</string>
-    <string name="pilot_refused">SubPilot a essayé de télécharger « %1$s », mais le serveur n\'a rien téléchargé : la limite quotidienne d\'OpenSubtitles est sans doute atteinte. Réessayez demain</string>
+    <string name="pilot_refused">SubPilot a essayé de télécharger « %1$s », mais rien n\'a été téléchargé : la limite quotidienne d\'OpenSubtitles est sans doute atteinte. Réessayez demain</string>
     <string name="mt_error">Échec de la traduction</string>
     <string name="sub_langs_none">Aucune</string>
     <string name="pilot_ref">Lecture des temps des sous-titres du fichier…</string>
@@ -368,7 +379,7 @@
     <string name="mark_queue">En attente</string>
     <string name="mark_queue_en">En attente : seulement si aucun sous-titre en %1$s ne convient</string>
     <string name="mark_trying">Essai en cours : téléchargement et vérification du timing…</string>
-    <string name="mark_refused">! Le serveur ne l\'a pas téléchargé (limite quotidienne)</string>
+    <string name="mark_refused">! Non téléchargé (limite quotidienne)</string>
     <string name="mark_bad">✗ Le timing ne correspond pas à la vidéo</string>
     <string name="mark_unconfirmed">! Téléchargé, timing non confirmé</string>
     <string name="mark_skipped">Non essayé : le nom n\'est pas sûr pour cet épisode</string>

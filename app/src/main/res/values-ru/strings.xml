@@ -161,6 +161,8 @@
     <string name="sub_more_langs">Ещё языки субтитров (‹ › в списке загрузки)</string>
     <string name="search_subs">Искать субтитры…</string>
     <string name="sub_searching">Поиск…</string>
+    <string name="sub_issue_no_provider">Jellyfin не возвращает субтитры: на сервере нет плагина субтитров. Администратор может установить OpenSubtitles в разделе «Плагины».</string>
+    <string name="sub_issue_not_allowed">Jellyfin не возвращает субтитры этому пользователю: ему не разрешено управлять субтитрами. Администратор может разрешить это в настройках пользователя.</string>
     <string name="sub_none_found">Субтитров на этом языке не найдено</string>
     <string name="sub_downloading">Загрузка…</string>
     <string name="sub_failed">Ошибка загрузки</string>
@@ -247,6 +249,15 @@
     <string name="fallback_server">Устройство не может воспроизвести файл, поэтому сервер его конвертирует…</string>
     <string name="sub_group_look">Вид</string>
     <string name="sub_group_langs">Языки</string>
+    <string name="sub_group_downloads">Загрузки</string>
+    <string name="os_account">Аккаунт OpenSubtitles</string>
+    <string name="os_unavailable">Недоступно в этой версии</string>
+    <string name="os_signed_out">Вход не выполнен: субтитры скачиваются через сервер. Войдите со своим аккаунтом (в том числе VIP), чтобы сначала скачивать с него, на любом сервере</string>
+    <string name="os_signed_in">Вход как %1$s: загрузки сначала с этого аккаунта</string>
+    <string name="os_signed_in_vip">Вход как %1$s (VIP): загрузки сначала с этого аккаунта</string>
+    <string name="os_left">Сегодня осталось загрузок: %1$d</string>
+    <string name="os_sign_in_hint">Имя пользователя и пароль opensubtitles.com. Хранятся только на этом устройстве, в зашифрованном виде.</string>
+    <string name="os_signing_in">Вход…</string>
     <string name="sub_group_auto">Автоматически (SubPilot)</string>
     <string name="mt_models">Модели ИИ-перевода (на устройстве)</string>
     <string name="mt_opus_note">Около 95 МБ на язык, загружается один раз. Перевод выполняется на телевизоре, ничего никуда не отправляется. opus-mt © Helsinki-NLP (Хельсинкский университет), Apache-2.0 / CC-BY 4.0.</string>
@@ -261,7 +272,7 @@
     <string name="mt_running">Перевод… %d%%</string>
     <string name="mt_done">Переведено с английского: %s</string>
     <string name="mt_no_source">Нет английских субтитров, подходящих к фильму, переводить нечего</string>
-    <string name="pilot_refused">SubPilot пытался скачать «%1$s», но сервер ничего не скачал: вероятно, исчерпан дневной лимит OpenSubtitles. Попробуйте завтра</string>
+    <string name="pilot_refused">SubPilot пытался скачать «%1$s», но ничего не скачалось: вероятно, исчерпан дневной лимит OpenSubtitles. Попробуйте завтра</string>
     <string name="mt_error">Перевод не удался</string>
     <string name="sub_langs_none">Нет</string>
     <string name="pilot_ref">Читаем тайминг субтитров из файла…</string>
@@ -368,7 +379,7 @@
     <string name="mark_queue">В очереди</string>
     <string name="mark_queue_en">В очереди: только если не подойдут субтитры (%1$s)</string>
     <string name="mark_trying">Пробует сейчас: скачивает и проверяет тайминг…</string>
-    <string name="mark_refused">! Сервер не скачал (дневной лимит)</string>
+    <string name="mark_refused">! Не скачано (дневной лимит)</string>
     <string name="mark_bad">✗ Тайминг не совпадает с видео</string>
     <string name="mark_unconfirmed">! Скачано, тайминг не подтверждён</string>
     <string name="mark_skipped">Не пробовал: имя не точно для этой серии</string>

@@ -103,7 +103,12 @@ class JellyfinMediaServerTest {
         // The TS fix keys off the path's extension
         assertTrue(TsContinuity.applies(s.url.toHttpUrl().encodedPath))
         assertTrue(s.headers["Authorization"]!!.contains("Token=\"tok\""))
-        assertTrue(s.subtitleUrls["3"]!!.contains("/Videos/e1/ms1/Subtitles/3/0/Stream.srt"))
+        // A file beside the video carries where it lives, so it can be fetched (and deleted) alone
+        assertTrue(s.subtitleUrls["x:e1:ms1:3"]!!.contains("/Videos/e1/ms1/Subtitles/3/0/Stream.srt"))
+        assertEquals(s.subtitleUrls["x:e1:ms1:3"], server.subtitleUrl(v.subtitles.first { it.external }))
+        // No subtitle plugin on the server: no downloads, and the reason for the subtitle window
+        assertEquals(SubtitleIssue.NoProvider, server.features.subtitleIssue)
+        assertFalse(server.features.subtitleSearch)
     }
 
     @Test fun reportStartsThenProgressesThenStops() = runTest {

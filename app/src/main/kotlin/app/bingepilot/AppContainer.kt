@@ -5,6 +5,8 @@ import android.os.Build
 import app.bingepilot.data.Prefs
 import app.bingepilot.media.ThemeMusic
 import app.bingepilot.data.TokenStore
+import app.bingepilot.core.DeviceSubtitles
+import app.bingepilot.core.OpenSubtitles
 import app.bingepilot.core.QuietServer
 import app.bingepilot.core.Library
 import app.bingepilot.core.LibraryType
@@ -66,6 +68,13 @@ class AppContainer(context: Context) {
     /** OpenSubtitles' list by IMDb id: which subtitle results belong to the title (off without the app's key). */
     private val subtitleIndex = SubtitleIndex(BuildConfig.OS_API_KEY, "BingePilot v${BuildConfig.VERSION_NAME}").takeIf { it.enabled }
 
+    /** The user's own OpenSubtitles account on this device: when signed in, subtitles come from it before the server. */
+    val openSubtitles = OpenSubtitles(BuildConfig.OS_API_KEY, "BingePilot v${BuildConfig.VERSION_NAME}", tokens)
+    private val ownSubs = java.io.File(context.noBackupFilesDir, "subs")
+
+    /** The server as connected, before [DeviceSubtitles] and [QuietServer] go around it. */
+    @Volatile private var base: MediaServer? = null
+
     /** The one connected server; screens assume it's non-null past login. Only this file knows its type. */
     @Volatile var server: MediaServer? = null
         private set
@@ -80,13 +89,24 @@ class AppContainer(context: Context) {
     }
 
     private fun use(real: MediaServer): MediaServer {
-        // Debug tests on the user's own server: their positions and watched marks stay as they are
-        val s = if (BuildConfig.DEBUG && prefs.testQuiet) QuietServer(real) { android.util.Log.i("BingePilot", "quiet: $it") } else real
-        return s.also {
+        base = real
+        return wrap(real).also {
             server = it
             watchlist.reset()
             rememberActive()
         }
+    }
+
+    private fun wrap(real: MediaServer): MediaServer {
+        // Signed in to OpenSubtitles on this device: its downloads come first, on any server
+        val subs = if (openSubtitles.signedIn) DeviceSubtitles(real, openSubtitles, ownSubs) else real
+        // Debug tests on the user's own server: their positions and watched marks stay as they are
+        return if (BuildConfig.DEBUG && prefs.testQuiet) QuietServer(subs) { android.util.Log.i("BingePilot", "quiet: $it") } else subs
+    }
+
+    /** After signing in or out of OpenSubtitles: the same server, with or without the account's subtitles. */
+    fun subtitleAccountChanged() {
+        base?.let { server = wrap(it) }
     }
 
     // Profiles and the connections they come from. The user picks a profile, never a server: a Plex Home member
@@ -265,8 +285,12 @@ class AppContainer(context: Context) {
         val api = JellyfinApi(http, jellyfinClient, uri, token, user)
         val me = runCatching { api.me() }.getOrNull() ?: return false
         val p = me.policy
+        val admin = p?.isAdministrator == true
+        // Subtitle downloads exist only with a server plugin: asked once per connection, not per episode
+        val providers = runCatching { api.subtitleProviders() }.getOrDefault(emptyList())
         use(JellyfinMediaServer(api, prefs.serverId ?: uri, prefs.serverName ?: "",
-            admin = p?.isAdministrator == true, canDelete = p?.isAdministrator == true || p?.enableContentDeletion == true))
+            admin = admin, canDelete = admin || p?.enableContentDeletion == true,
+            subtitleProviders = providers, canManageSubtitles = admin || p?.enableSubtitleManagement == true))
         return true
     }
 
@@ -324,7 +348,7 @@ class AppContainer(context: Context) {
 
     /** Drop the connection (sign out); the next screen picks a server again. */
     fun disconnect() {
-        server = null
+        server = null; base = null
         watchlist.reset()
     }
 

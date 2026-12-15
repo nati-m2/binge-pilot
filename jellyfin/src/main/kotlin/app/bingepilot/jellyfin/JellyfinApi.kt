@@ -201,6 +201,23 @@ class JellyfinApi(
     fun subtitleUrl(itemId: String, mediaSourceId: String, index: Int, format: String): String =
         authedUrl("/Videos/$itemId/$mediaSourceId/Subtitles/$index/0/Stream.$format").toString()
 
+    // Subtitles through a server plugin (OpenSubtitles): Jellyfin itself has no subtitle service
+
+    /** Names of the subtitle providers (plugins) installed on the server; readable by every user. */
+    suspend fun subtitleProviders(): List<String> =
+        get(LibraryOptionsInfo.serializer(), url("/Libraries/AvailableOptions", "libraryContentType" to "tvshows"))
+            .subtitleFetchers.mapNotNull { it.name }
+
+    /** [language]: ISO 639-2 ("eng"). Needs subtitle management (HTTP 403 without it). */
+    suspend fun remoteSubtitles(itemId: String, language: String): List<RemoteSubtitle> =
+        get(ListSerializer(RemoteSubtitle.serializer()), url("/Items/$itemId/RemoteSearch/Subtitles/$language"))
+
+    /** The server downloads it and saves it beside the video, as a new external stream. */
+    suspend fun downloadRemoteSubtitle(itemId: String, subtitleId: String) =
+        send("POST", url("/Items/$itemId/RemoteSearch/Subtitles/$subtitleId"))
+
+    suspend fun deleteSubtitle(itemId: String, index: Int) = send("DELETE", url("/Videos/$itemId/Subtitles/$index"))
+
     fun audioUrl(itemId: String): String = authedUrl("/Audio/$itemId/stream", "static" to true).toString()
 
     /** Subtitle line times of Matroska track [trackNumber], by Range requests on the file. */

@@ -161,6 +161,8 @@
     <string name="sub_more_langs">שפות כתוביות נוספות (‹ › ברשימת ההורדה)</string>
     <string name="search_subs">חיפוש כתוביות…</string>
     <string name="sub_searching">מחפש…</string>
+    <string name="sub_issue_no_provider">ג\'ליפין לא מחזיר כתוביות: אין בשרת פלאגין כתוביות. מנהל השרת יכול להתקין את OpenSubtitles בתוספים.</string>
+    <string name="sub_issue_not_allowed">ג\'ליפין לא מחזיר כתוביות למשתמש הזה: אין לו הרשאה לנהל כתוביות. מנהל השרת יכול לאפשר את זה בהגדרות המשתמש.</string>
     <string name="sub_none_found">לא נמצאו כתוביות בשפה הזו</string>
     <string name="sub_downloading">מוריד…</string>
     <string name="sub_failed">ההורדה נכשלה</string>
@@ -247,6 +249,15 @@
     <string name="fallback_server">המכשיר לא מצליח לנגן את הקובץ, אז השרת ממיר אותו…</string>
     <string name="sub_group_look">מראה</string>
     <string name="sub_group_langs">שפות</string>
+    <string name="sub_group_downloads">הורדות</string>
+    <string name="os_account">חשבון OpenSubtitles</string>
+    <string name="os_unavailable">לא זמין בגרסה הזו</string>
+    <string name="os_signed_out">לא מחובר: הכתוביות יורדות דרך השרת. אפשר להתחבר עם חשבון משלך (גם VIP) ולהוריד ממנו קודם, בכל שרת</string>
+    <string name="os_signed_in">מחובר בתור %1$s: ההורדות מהחשבון הזה קודם</string>
+    <string name="os_signed_in_vip">מחובר בתור %1$s (VIP): ההורדות מהחשבון הזה קודם</string>
+    <string name="os_left">נשארו %1$d הורדות להיום</string>
+    <string name="os_sign_in_hint">שם המשתמש והסיסמה שלך ב-opensubtitles.com. הם נשמרים במכשיר הזה בלבד, מוצפנים.</string>
+    <string name="os_signing_in">מתחבר…</string>
     <string name="sub_group_auto">אוטומטי (SubPilot)</string>
     <string name="mt_models">מודלים לתרגום AI (במכשיר)</string>
     <string name="mt_opus_note">כ-95MB לכל שפה, הורדה חד-פעמית. התרגום נעשה בטלוויזיה, ושום דבר לא נשלח החוצה. opus-mt © Helsinki-NLP (אוניברסיטת הלסינקי), Apache-2.0 / CC-BY 4.0.</string>
@@ -261,7 +272,7 @@
     <string name="mt_running">מתרגם… %d%%</string>
     <string name="mt_done">תורגם מאנגלית: %s</string>
     <string name="mt_no_source">לא נמצאה כתובית באנגלית שמתאימה לסרט, אין מה לתרגם</string>
-    <string name="pilot_refused">SubPilot ניסה להוריד את \"%1$s\", אבל השרת לא הוריד אותה: כנראה נגמרה המכסה היומית של OpenSubtitles. אפשר לנסות שוב מחר</string>
+    <string name="pilot_refused">SubPilot ניסה להוריד את \"%1$s\", אבל שום דבר לא ירד: כנראה נגמרה המכסה היומית של OpenSubtitles. אפשר לנסות שוב מחר</string>
     <string name="mt_error">התרגום נכשל</string>
     <string name="sub_langs_none">אין</string>
     <string name="pilot_ref">קורא את זמני הכתוביות שבקובץ…</string>
@@ -369,7 +380,7 @@
     <string name="mark_queue">בתור</string>
     <string name="mark_queue_en">בתור: רק אם אף כתובית ב%1$s לא מתאימה</string>
     <string name="mark_trying">מנסה עכשיו: מוריד ובודק תזמון…</string>
-    <string name="mark_refused">! השרת לא הוריד אותה (מכסה יומית)</string>
+    <string name="mark_refused">! לא ירדה (מכסה יומית)</string>
     <string name="mark_bad">✗ התזמון לא מתאים לסרט</string>
     <string name="mark_unconfirmed">! ירדה, התזמון לא אומת</string>
     <string name="mark_skipped">לא נוסתה: השם לא בטוח לפרק</string>

@@ -109,7 +109,12 @@ data class Features(
     val serverConversion: Boolean = false,
     /** Can search and download subtitles. */
     val subtitleSearch: Boolean = false,
+    /** Why this server can't search subtitles, when it could with a setup change (shown where downloads are). */
+    val subtitleIssue: SubtitleIssue? = null,
 )
+
+/** Jellyfin downloads subtitles only through a plugin set up by its admin, for users allowed to manage them. */
+enum class SubtitleIssue { NoProvider, NotAllowed }
 
 /** One online subtitle; [name] is the original release name, so the user can judge the match. */
 data class SubtitleResult(

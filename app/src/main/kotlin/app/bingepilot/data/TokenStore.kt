@@ -4,14 +4,15 @@ import android.content.Context
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
+import app.bingepilot.core.OpenSubtitles
 import java.security.KeyStore
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
-/** Plex tokens encrypted with an Android Keystore AES key. */
-class TokenStore(context: Context) {
+/** Server tokens and the OpenSubtitles sign-in, encrypted with an Android Keystore AES key. */
+class TokenStore(context: Context) : OpenSubtitles.Saved {
     private val sp = context.getSharedPreferences("bingepilot_secure", Context.MODE_PRIVATE)
 
     var accountToken: String?
@@ -26,6 +27,11 @@ class TokenStore(context: Context) {
     var connections: String?
         get() = read("logins")
         set(v) = write("logins", v)
+
+    override var osUser: String? get() = read("osUser"); set(v) = write("osUser", v)
+    override var osPassword: String? get() = read("osPassword"); set(v) = write("osPassword", v)
+    override var osToken: String? get() = read("osToken"); set(v) = write("osToken", v)
+    override var osHost: String? get() = read("osHost"); set(v) = write("osHost", v)
 
     fun clear() = sp.edit().clear().apply()
 

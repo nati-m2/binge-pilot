@@ -161,6 +161,8 @@
     <string name="sub_more_langs">لغات ترجمة إضافية (‹ › في قائمة التنزيل)</string>
     <string name="search_subs">البحث عن ترجمات…</string>
     <string name="sub_searching">جارٍ البحث…</string>
+    <string name="sub_issue_no_provider">لا يُرجع Jellyfin ترجمات: لا توجد إضافة ترجمات على الخادم. يمكن لمدير الخادم تثبيت OpenSubtitles من الإضافات.</string>
+    <string name="sub_issue_not_allowed">لا يُرجع Jellyfin ترجمات لهذا المستخدم: ليس لديه إذن بإدارة الترجمات. يمكن لمدير الخادم السماح بذلك في إعدادات المستخدم.</string>
     <string name="sub_none_found">لا توجد ترجمات بهذه اللغة</string>
     <string name="sub_downloading">جارٍ التنزيل…</string>
     <string name="sub_failed">فشل التنزيل</string>
@@ -247,6 +249,15 @@
     <string name="fallback_server">لا يستطيع هذا الجهاز تشغيل الملف، لذا يحوّله الخادم…</string>
     <string name="sub_group_look">المظهر</string>
     <string name="sub_group_langs">اللغات</string>
+    <string name="sub_group_downloads">التنزيلات</string>
+    <string name="os_account">حساب OpenSubtitles</string>
+    <string name="os_unavailable">غير متاح في هذا الإصدار</string>
+    <string name="os_signed_out">غير مسجّل الدخول: تُنزَّل الترجمات عبر الخادم. سجّل الدخول بحسابك (بما في ذلك VIP) للتنزيل منه أولًا، على أي خادم</string>
+    <string name="os_signed_in">مسجّل الدخول باسم %1$s: التنزيلات من هذا الحساب أولًا</string>
+    <string name="os_signed_in_vip">مسجّل الدخول باسم %1$s (VIP): التنزيلات من هذا الحساب أولًا</string>
+    <string name="os_left">تبقّى %1$d تنزيلًا اليوم</string>
+    <string name="os_sign_in_hint">اسم المستخدم وكلمة المرور في opensubtitles.com. يُحفظان على هذا الجهاز فقط، مشفّرين.</string>
+    <string name="os_signing_in">جارٍ تسجيل الدخول…</string>
     <string name="sub_group_auto">تلقائي (SubPilot)</string>
     <string name="mt_models">نماذج الترجمة بالذكاء الاصطناعي (على الجهاز)</string>
     <string name="mt_opus_note">نحو 95 ميغابايت لكل لغة، تُنزَّل مرة واحدة. تتم الترجمة على التلفاز دون إرسال أي شيء. opus-mt © Helsinki-NLP (جامعة هلسنكي)، Apache-2.0 / CC-BY 4.0.</string>
@@ -261,7 +272,7 @@
     <string name="mt_running">جارٍ الترجمة… %d%%</string>
     <string name="mt_done">مترجمة من الإنجليزية: %s</string>
     <string name="mt_no_source">لا توجد ترجمة إنجليزية تناسب الفيلم، لا شيء للترجمة</string>
-    <string name="pilot_refused">حاول SubPilot تنزيل «%1$s»، لكن الخادم لم ينزّل شيئًا: ربما نفد الحد اليومي لـ OpenSubtitles. حاول مجددًا غدًا</string>
+    <string name="pilot_refused">حاول SubPilot تنزيل «%1$s»، لكن لم يُنزَّل شيء: ربما نفد الحد اليومي لـ OpenSubtitles. حاول مجددًا غدًا</string>
     <string name="mt_error">فشلت الترجمة</string>
     <string name="sub_langs_none">لا شيء</string>
     <string name="pilot_ref">جارٍ قراءة توقيتات الترجمة في الملف…</string>
@@ -368,7 +379,7 @@
     <string name="mark_queue">في الانتظار</string>
     <string name="mark_queue_en">في الانتظار: فقط إن لم تناسب أي ترجمة بـ%1$s</string>
     <string name="mark_trying">يجرب الآن: تنزيل وفحص التوقيت…</string>
-    <string name="mark_refused">! لم ينزّلها الخادم (الحد اليومي)</string>
+    <string name="mark_refused">! لم تُنزَّل (الحد اليومي)</string>
     <string name="mark_bad">✗ التوقيت لا يناسب الفيديو</string>
     <string name="mark_unconfirmed">! نُزّلت، التوقيت غير مؤكد</string>
     <string name="mark_skipped">لم تُجرَّب: الاسم غير مؤكد لهذه الحلقة</string>

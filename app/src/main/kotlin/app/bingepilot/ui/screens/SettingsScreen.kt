@@ -220,6 +220,8 @@ fun SettingsScreen() {
                 ChoiceRow(stringResource(R.string.other_subs), listOf("dim" to stringResource(R.string.other_subs_dim),
                     "hide" to stringResource(R.string.other_subs_hide)), v) { v = it; app.prefs.otherSubs = it }
             }
+            item { SubSection(stringResource(R.string.sub_group_downloads)) }
+            item { SubtitleAccountRow() }
             item { SubSection(stringResource(R.string.sub_group_auto)) }
             item {
                 var v by remember { mutableStateOf(app.prefs.autoDownloadSub) }

@@ -96,43 +96,27 @@ Only the first step, search and download, depends on the server.
 - It saves the file next to the video and returns a new track.
 - SubPilot uses this heavily: it downloads several candidates, compares their sync and removes the losers.
 
-**On Jellyfin this can't be relied on:**
-- Subtitle search exists only if the admin installed the OpenSubtitles plugin and set it up with their own OpenSubtitles account.
-- Downloads count against that account's daily quota.
-- Saving needs subtitle-management rights and write access to the media folder.
+**On Jellyfin (built 2026-12-15):**
+- Subtitle search exists only if the admin installed a subtitle plugin (OpenSubtitles) and set it up with their own OpenSubtitles account.
+- Saving needs subtitle-management rights (`EnableSubtitleManagement`; admins always) and write access to the media folder.
+- **Decided (the user, 2026-12-15): through the server only, like Plex.** `connectJellyfin()` reads the plugins once per connection (`GET /Libraries/AvailableOptions` → `SubtitleFetchers`, readable by every user; `/Plugins` is admin-only), not per episode. With no plugin `RemoteSearch` answers `[]`, the same as "nothing found", so this is the only way to tell.
+  - No plugin: `Features.subtitleIssue = NoProvider`; not allowed: `NotAllowed`. The subtitle window's download page says so instead of searching (like the quota message), with what the admin can do.
+  - Search `GET /Items/{id}/RemoteSearch/Subtitles/{lang3}`, download `POST /Items/{id}/RemoteSearch/Subtitles/{subtitleId}` (the item lists the file after a rescan: polled up to 15 s), delete `DELETE /Videos/{item}/Subtitles/{index}`.
+  - A file beside the video has the track id `x:<item>:<media source>:<stream index>`, so its URL and delete need nothing else.
+  - **Acts like a Plex download:** one per item (the previous one is deleted first, since deleting after would renumber the new file), marked `temporary` and selected, deleted when another subtitle is chosen. Remembered in memory for the session only.
 
-**So SubPilot talks to OpenSubtitles directly from the device:**
-- It searches with the app's API key, as today (search only).
-- It downloads **only with the user's own OpenSubtitles account** (decided 2026-12-15). The app key never downloads; the `CLAUDE.md` rule from 2026-12-13 stands.
-- It keeps the files in a local subtitle cache.
-- It side-loads them into the player (Media3 `SubtitleConfiguration`, mpv `sub-add`).
-- It still uses subtitles that already sit next to the file on the server, and embedded ones, before downloading anything.
-- The same piece serves the planned local-folder source ([LOCAL_SERVER.md](LOCAL_SERVER.md)) and SMB, so it pays off for every source without a subtitle service of its own.
+**The user's own OpenSubtitles account, on every server (decided and built 2026-12-15):**
+- Settings › Subtitles › Downloads: "OpenSubtitles account". Username and password, per device, as in Kodi. It is meant for VIP users who download a lot, and for servers with no subtitle service.
+- **Order:** the account first; with no result (or today's downloads used up) the server's own search (Plex's agreement, the Jellyfin plugin); with neither, the message above.
+- `core/OpenSubtitles` (REST: `/login`, `/subtitles`, `/download`, `/infos/user`, `/logout`; the `base_url` from login is used after it, VIP accounts get their own host). The password is kept so an expired token (401) is renewed without asking; 406 is the daily limit, after which the account is skipped for an hour.
+- `core/DeviceSubtitles` goes around the server (in `AppContainer.wrap`, inside `QuietServer`) only while signed in, and acts like a Plex download (one per item, `temporary`, selected, gone when another subtitle is chosen), so the player and SubPilot need no change. Files are kept by OpenSubtitles file id in `noBackupFilesDir/subs` (300 newest), so the same subtitle again costs no download. The file hash (moviehash) is read from the server with two 64 KB range requests.
+- Kept in `TokenStore`: encrypted on the TV (Keystore); on Windows with DPAPI; on other desktops only until the app closes.
 
 **Quotas are not a reason to drop any of this.**
 - Sync against embedded subtitles or the audio costs no downloads.
 - Translation usually needs one English subtitle per episode.
-- To save downloads:
-  - Prefer hash matches (`perfectMatch`), which are usually right the first time.
-  - Cache what was downloaded.
-  - Try fewer candidates when the quota runs low.
+- Hash matches (`perfectMatch`) go first, and downloads are cached.
 - The quota is the user's own account's. Someone who binges past the free limit buys VIP; there is nothing for us to do about it.
-- **Verify:** the daily download limit of a free account, and how long a login token lasts.
-
-**OpenSubtitles sign-in (new):**
-- Settings › Subtitles gets an "OpenSubtitles account" row: username and password, sign in, signed-in name, sign out.
-- The app calls `/login` with the app key and the user's credentials and keeps the token in `TokenStore` (Keystore AES-GCM on the TV).
-  - The password is kept only if the token expires and must be renewed without asking again. **Decide** after checking the token's lifetime; if kept, encrypted like the token.
-  - On the desktop, `SavedPrefs` is plain text today (TODO: DPAPI). That TODO has to be done before a password is stored there.
-- Typing with the TV remote is slow. Keep it to one screen with two fields. The desktop has a keyboard.
-- Show what is left of today's quota (the API returns it with each download), so a user knows why SubPilot stopped downloading.
-- **Without an account on Jellyfin**, SubPilot still:
-  - Uses subtitles already next to the file or inside it.
-  - Syncs them.
-  - Translates from an English text subtitle inside the file.
-
-  It only can't download. The subtitle window says so once, with a pointer to the account row.
-- **On Plex nothing changes:** Plex keeps downloading through its own agreement. The account matters only for sources without a subtitle service: Jellyfin, local folders, SMB.
 
 ## Not doing
 - **The official Jellyfin Kotlin SDK.** It brings Ktor and more weight. A hand-written module in the style of `plex/` (about 1,200 lines there) stays light on a 2GB Shield and uses the OkHttp + kotlinx.serialization we already ship.
@@ -141,7 +125,7 @@ Only the first step, search and download, depends on the server.
 
 ## Order
 1. **`jellyfin/` module.** Quick Connect and password sign-in, discovery, browse, direct play, progress reporting, favorites. This alone is a usable product.
-2. **SubPilot on the device.** OpenSubtitles direct, a local subtitle cache, side-loading, and the OpenSubtitles account sign-in that downloads need. This is the feature that sets us apart, and it is reused by local folders and SMB.
+2. **Subtitles (done 2026-12-15).** Through the server plugin, and the user's own OpenSubtitles account first on any server (above). It is reused by local folders and SMB.
 3. **Then:** server conversion, trickplay, Media Segments, and remembered tracks kept on the device.
 4. **Emby.** Its API is close to Jellyfin's (Jellyfin started as its fork), so much of the module carries over.
 

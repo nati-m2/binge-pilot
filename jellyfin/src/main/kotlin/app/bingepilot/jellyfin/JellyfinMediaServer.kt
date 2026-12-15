@@ -9,7 +9,8 @@ import java.util.concurrent.ConcurrentHashMap
 /**
  * Jellyfin behind the neutral [MediaServer]. The only place Jellyfin JSON meets the app's model.
  * Phase 1 (docs/JELLYFIN.md): browse, direct play, progress, favorites, theme music, media segments.
- * Not yet: server conversion, subtitle search, seek previews, remembered tracks.
+ * Subtitle search and download only through a server plugin ([subtitleProviders]), like Plex does it on its side.
+ * Not yet: server conversion, seek previews, remembered tracks.
  */
 class JellyfinMediaServer(
     val api: JellyfinApi,
@@ -18,11 +19,21 @@ class JellyfinMediaServer(
     /** The signed-in user may delete and refresh items (an administrator, or deletion allowed). */
     admin: Boolean = false,
     canDelete: Boolean = admin,
+    /** Subtitle plugins on the server (read once per connection); none: no downloads. */
+    subtitleProviders: List<String> = emptyList(),
+    /** The user may search and download subtitles (policy "subtitle management"; admins always). */
+    canManageSubtitles: Boolean = admin,
 ) : MediaServer {
     override val kind = ServerKind.Jellyfin
+    private val subtitleIssue = when {
+        subtitleProviders.isEmpty() -> SubtitleIssue.NoProvider
+        !canManageSubtitles -> SubtitleIssue.NotAllowed
+        else -> null
+    }
     override val features = Features(
         themeMusic = true, markers = true, delete = canDelete, refresh = admin,
-        rememberTracks = false, serverConversion = false, subtitleSearch = false,
+        rememberTracks = false, serverConversion = false,
+        subtitleSearch = subtitleIssue == null, subtitleIssue = subtitleIssue,
     )
     override val personalList: PersonalList = Favorites(api)
 
@@ -67,7 +78,28 @@ class JellyfinMediaServer(
         val markers = if (b.type == "Episode" || b.type == "Movie") api.segments(id).mapNotNull { it.toMarker() } else emptyList()
         val theme = if (b.type == "Series" || b.type == "Movie" || b.type == "Season" || b.type == "Episode")
             runCatching { api.themeSongs(id).firstOrNull()?.id }.getOrNull() else null
-        return item.copy(markers = markers, theme = theme)
+        return markDownload(item.copy(markers = markers, theme = theme))
+    }
+
+    /**
+     * The subtitle downloaded for each item, by item id. Jellyfin keeps a download as an ordinary file beside the
+     * video; marked [Track.temporary] here, it acts like Plex's: one per item, gone once another subtitle is chosen
+     * (SubPilot tries several and cleans up after itself through that).
+     */
+    private val downloads = ConcurrentHashMap<String, String>()
+
+    private fun markDownload(item: Item): Item {
+        val d = downloads[item.id] ?: return item
+        val v = item.version ?: return item
+        if (v.tracks.none { it.id == d }) { downloads.remove(item.id, d); return item }
+        val tracks = v.tracks.map { t ->
+            when {
+                t.id == d -> t.copy(temporary = true, selected = true)
+                t.type == TrackType.Subtitle -> t.copy(selected = false)
+                else -> t
+            }
+        }
+        return item.copy(versions = listOf(v.copy(tracks = tracks)) + item.versions.drop(1))
     }
 
     override suspend fun children(id: String) = api.children(id).filter { it.type != "Folder" }.map { it.toItem() }
@@ -91,7 +123,12 @@ class JellyfinMediaServer(
     override suspend fun delete(id: String) = api.delete(id)
     // Jellyfin keeps no track choice per item; the player still matches by language (TrackMatcher)
     override suspend fun rememberAudio(version: MediaVersion, track: Track) {}
-    override suspend fun rememberSubtitle(version: MediaVersion, track: Track?) {}
+    override suspend fun rememberSubtitle(version: MediaVersion, track: Track?) {
+        // Another subtitle chosen: the download goes, as on Plex (Jellyfin remembers no choice itself)
+        val d = version.tracks.firstOrNull { it.temporary && it.id != track?.id } ?: return
+        val (itemId, _, index) = externalSub(d.id) ?: return
+        if (runCatching { api.deleteSubtitle(itemId, index) }.isSuccess) downloads.remove(itemId, d.id)
+    }
 
     override suspend fun subtitleTimes(version: MediaVersion, track: Track): List<LongRange>? {
         if (track.external || version.container?.lowercase()?.contains("mkv") != true) return null
@@ -103,6 +140,49 @@ class JellyfinMediaServer(
         if (track.external || version.container?.lowercase()?.contains("mkv") != true) return null
         val number = (track.streamIndex ?: return null) + 1
         return api.fileText(fileUrl(version) ?: return null, number)
+    }
+
+    // Subtitles, through the server's plugin
+
+    override suspend fun searchSubtitles(item: Item, language: String): List<SubtitleResult> {
+        if (!features.subtitleSearch) return emptyList()
+        val lang3 = runCatching { Locale(language).isO3Language }.getOrNull()?.takeIf { it.isNotEmpty() } ?: language
+        val found = api.remoteSubtitles(item.id, lang3)
+        // Human subtitles only: SubPilot makes its own translation when none fits
+        return found.filter { it.id != null && it.aiTranslated != true && it.machineTranslated != true }
+            .mapIndexed { i, s ->
+                SubtitleResult(s.id!!, s.name ?: s.id, language, s.providerName,
+                    // The plugin's order is its ranking; a file-hash match goes first
+                    score = (if (s.isHashMatch == true) 1000 else 0) + (found.size - i),
+                    hearingImpaired = s.hearingImpaired == true, sourceKey = s.id, perfectMatch = s.isHashMatch == true)
+            }.sortedByDescending { it.score }
+    }
+
+    override suspend fun downloadSubtitle(item: Item, result: SubtitleResult): Track? {
+        // One download per item: the one this replaces goes first (deleting after would renumber the new file)
+        downloads.remove(item.id)?.let { old -> externalSub(old)?.let { (id, _, i) -> runCatching { api.deleteSubtitle(id, i) } } }
+        val before = item(item.id)?.version?.subtitles.orEmpty().map { it.id }.toSet()
+        api.downloadRemoteSubtitle(item.id, result.id)
+        // Saved beside the video; the item lists it once the server has scanned it again
+        repeat(15) {
+            val fresh = item(item.id)?.version?.subtitles?.lastOrNull { it.external && it.id !in before }
+            if (fresh != null) {
+                downloads[item.id] = fresh.id
+                return fresh.copy(sourceKey = result.sourceKey, temporary = true, selected = true)
+            }
+            kotlinx.coroutines.delay(1000)
+        }
+        return null
+    }
+
+    override suspend fun removeSubtitle(item: Item, track: Track): Boolean {
+        val (itemId, _, index) = externalSub(track.id) ?: return false
+        return runCatching { api.deleteSubtitle(itemId, index) }.isSuccess.also { if (it) downloads.remove(item.id, track.id) }
+    }
+
+    override fun subtitleUrl(track: Track): String? {
+        val (itemId, sourceId, index) = externalSub(track.id) ?: return null
+        return api.subtitleUrl(itemId, sourceId, index, subtitleFormat(track.codec))
     }
 
     override fun fileUrl(version: MediaVersion): String? =
@@ -123,10 +203,7 @@ class JellyfinMediaServer(
         val v = request.version
         val itemId = v.ref ?: error("No file for ${item.id}")
         val url = api.fileUrl(itemId, v.id, extension(v.file))
-        // Track id is Jellyfin's stream index (streamIndex stays null for files beside the video)
-        val subs = v.subtitles.filter { it.external }.mapNotNull { t ->
-            t.id.toIntOrNull()?.let { t.id to api.subtitleUrl(itemId, v.id, it, subtitleFormat(t.codec)) }
-        }.toMap()
+        val subs = v.subtitles.filter { it.external }.mapNotNull { t -> subtitleUrl(t)?.let { t.id to it } }.toMap()
         return StreamSource(url, headers = mapOf("Authorization" to api.authorizationHeader()), subtitleUrls = subs)
     }
 
@@ -196,6 +273,13 @@ class JellyfinMediaServer(
             if (itemId.isNullOrEmpty() || tag.isNullOrEmpty()) null else "$itemId:$type:${index ?: ""}:$tag"
 
         internal data class Ref(val itemId: String, val type: String, val index: Int?, val tag: String)
+
+        /** A file beside the video is "x:<item>:<media source>:<stream index>", so it can be fetched alone. */
+        internal fun externalSub(id: String): Triple<String, String, Int>? {
+            val p = id.split(':')
+            if (p.size != 4 || p[0] != "x") return null
+            return Triple(p[1], p[2], p[3].toIntOrNull() ?: return null)
+        }
 
         internal fun parseRef(ref: String?): Ref? {
             val p = ref?.split(':') ?: return null
@@ -293,7 +377,7 @@ private fun MediaSource.toVersion(itemId: String, itemDuration: Long?): MediaVer
         container = container, videoCodec = video?.codec, videoResolution = resolution(video?.width, video?.height),
         audioCodec = audio?.codec, audioChannels = audio?.channels,
         file = path, sizeBytes = size,
-        tracks = mediaStreams.mapNotNull { it.toTrack() },
+        tracks = mediaStreams.mapNotNull { it.toTrack(itemId, id) },
     )
 }
 
@@ -309,7 +393,7 @@ internal fun resolution(width: Int?, height: Int?): String? {
     }
 }
 
-private fun MediaStream.toTrack(): Track? {
+private fun MediaStream.toTrack(itemId: String, sourceId: String): Track? {
     val kind = when (type) {
         "Video" -> TrackType.Video
         "Audio" -> TrackType.Audio
@@ -319,7 +403,8 @@ private fun MediaStream.toTrack(): Track? {
     val range = videoRangeType.orEmpty()
     val dv = range.startsWith("DOVI") || dvProfile != null
     return Track(
-        id = index.toString(), type = kind,
+        // Jellyfin's stream index; a file beside the video also carries where it lives ([externalSub])
+        id = if (isExternal) "x:$itemId:$sourceId:$index" else index.toString(), type = kind,
         codec = codec, language = languageName(language), languageCode = language?.takeIf { it != "und" },
         title = title, label = displayTitle, channels = channels, profile = profile,
         // Jellyfin remembers no choice per item: the file's default stands in for it

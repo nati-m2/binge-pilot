@@ -4,6 +4,7 @@ import app.bingepilot.R
 import app.bingepilot.core.Item
 import app.bingepilot.core.MediaServer
 import app.bingepilot.core.MediaVersion
+import app.bingepilot.core.SubtitleIssue
 import app.bingepilot.core.RefSync
 import app.bingepilot.core.SubMatch
 import app.bingepilot.core.SubScore
@@ -68,7 +69,14 @@ class SubWindow(private val s: PlayerSession, private val tracks: PlayerTracks, 
             ui.panelIndex.value = ui.firstSelectable()
             return
         }
-        subLang = lang; subResults = null; subStatus = getString(R.string.sub_searching)
+        // A server that can't download (Jellyfin with no subtitle plugin, or a user not allowed): say so instead
+        val issue = server.features.subtitleIssue
+        subLang = lang; subResults = null
+        subStatus = when (issue) {
+            SubtitleIssue.NoProvider -> getString(R.string.sub_issue_no_provider)
+            SubtitleIssue.NotAllowed -> getString(R.string.sub_issue_not_allowed)
+            null -> getString(R.string.sub_searching)
+        }
         ui.panel.value = "subsearch"
         buildSubPanel()
         ui.lastChip = -1
@@ -76,6 +84,7 @@ class SubWindow(private val s: PlayerSession, private val tracks: PlayerTracks, 
         val on = engine?.subtitleTrack?.takeIf { it != PlaybackEngine.NONE } != null
         ui.panelIndex.value = ui.panelItems.value.indexOfLast { on && it is PanelItem.Choice && it.selected }.takeIf { it >= 0 } ?: ui.firstSelectable()
         subJob?.cancel()
+        if (issue != null) return
         subJob = lifecycleScope.launch {
             val r = attempt { server.searchSubtitles(m, lang) }.orEmpty()
             if (subLang != lang || ui.panel.value != "subsearch") return@launch

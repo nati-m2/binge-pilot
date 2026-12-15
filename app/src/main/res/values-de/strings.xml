@@ -161,6 +161,8 @@
     <string name="sub_more_langs">Weitere Untertitelsprachen (‹ › in der Downloadliste)</string>
     <string name="search_subs">Untertitel suchen…</string>
     <string name="sub_searching">Suche…</string>
+    <string name="sub_issue_no_provider">Jellyfin liefert keine Untertitel: Der Server hat kein Untertitel-Plugin. Der Administrator kann OpenSubtitles unter Plugins installieren.</string>
+    <string name="sub_issue_not_allowed">Jellyfin liefert diesem Benutzer keine Untertitel: Er darf keine Untertitel verwalten. Der Administrator kann das in den Benutzereinstellungen erlauben.</string>
     <string name="sub_none_found">Keine Untertitel in dieser Sprache gefunden</string>
     <string name="sub_downloading">Wird geladen…</string>
     <string name="sub_failed">Download fehlgeschlagen</string>
@@ -247,6 +249,15 @@
     <string name="fallback_server">Dieses Gerät kann die Datei nicht abspielen, der Server wandelt sie um…</string>
     <string name="sub_group_look">Aussehen</string>
     <string name="sub_group_langs">Sprachen</string>
+    <string name="sub_group_downloads">Downloads</string>
+    <string name="os_account">OpenSubtitles-Konto</string>
+    <string name="os_unavailable">In dieser Version nicht verfügbar</string>
+    <string name="os_signed_out">Nicht angemeldet: Untertitel werden über den Server geladen. Mit dem eigenen Konto (auch VIP) anmelden, um zuerst von dort zu laden, auf jedem Server</string>
+    <string name="os_signed_in">Angemeldet als %1$s: Downloads zuerst von diesem Konto</string>
+    <string name="os_signed_in_vip">Angemeldet als %1$s (VIP): Downloads zuerst von diesem Konto</string>
+    <string name="os_left">Heute noch %1$d Downloads</string>
+    <string name="os_sign_in_hint">Benutzername und Passwort von opensubtitles.com. Sie werden nur auf diesem Gerät gespeichert, verschlüsselt.</string>
+    <string name="os_signing_in">Anmeldung…</string>
     <string name="sub_group_auto">Automatisch (SubPilot)</string>
     <string name="mt_models">Modelle für KI-Übersetzung (auf dem Gerät)</string>
     <string name="mt_opus_note">Etwa 95 MB pro Sprache, einmal heruntergeladen. Übersetzt wird auf dem Fernseher, nichts wird gesendet. opus-mt © Helsinki-NLP (Universität Helsinki), Apache-2.0 / CC-BY 4.0.</string>
@@ -261,7 +272,7 @@
     <string name="mt_running">Übersetze… %d%%</string>
     <string name="mt_done">Aus dem Englischen übersetzt: %s</string>
     <string name="mt_no_source">Kein englischer Untertitel passt zum Film, nichts zu übersetzen</string>
-    <string name="pilot_refused">SubPilot wollte „%1$s“ laden, aber der Server hat nichts geladen: Das tägliche Limit von OpenSubtitles ist wohl erreicht. Morgen erneut versuchen</string>
+    <string name="pilot_refused">SubPilot wollte „%1$s“ laden, aber es wurde nichts geladen: Das tägliche Limit von OpenSubtitles ist wohl erreicht. Morgen erneut versuchen</string>
     <string name="mt_error">Übersetzung fehlgeschlagen</string>
     <string name="sub_langs_none">Keine</string>
     <string name="pilot_ref">Lese die Untertitelzeiten aus der Datei…</string>
@@ -368,7 +379,7 @@
     <string name="mark_queue">In der Warteschlange</string>
     <string name="mark_queue_en">Wartet: nur wenn kein %1$s-Untertitel passt</string>
     <string name="mark_trying">Wird gerade versucht: Laden und Timing prüfen…</string>
-    <string name="mark_refused">! Der Server hat ihn nicht geladen (Tageslimit)</string>
+    <string name="mark_refused">! Nicht geladen (Tageslimit)</string>
     <string name="mark_bad">✗ Timing passt nicht zum Video</string>
     <string name="mark_unconfirmed">! Geladen, Timing nicht bestätigt</string>
     <string name="mark_skipped">Nicht versucht: Name passt nicht sicher zur Folge</string>
