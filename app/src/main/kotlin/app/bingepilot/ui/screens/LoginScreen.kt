@@ -21,6 +21,8 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -72,18 +74,18 @@ fun LoginScreen() {
     error?.let { ErrorView(it) { attempt++ }; return }
     Centered {
         Text(stringResource(R.string.login_title), style = Type.H1)
-        Spacer(Modifier.height(20.dp))
+        Spacer(Modifier.height(12.dp))
         // QR first: on the start side (left in English, right in Hebrew)
         Row(verticalAlignment = Alignment.CenterVertically) {
             qr?.let { url ->
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    QrCode(url, Modifier.size(330.dp))
+                    QrCode(url, Modifier.size(280.dp))
                     Spacer(Modifier.height(12.dp))
                     Text(stringResource(R.string.login_qr), style = Type.Body)
                     Text(stringResource(R.string.login_qr_note), style = Type.Meta)
                 }
                 Spacer(Modifier.width(56.dp))
-                Box(Modifier.width(1.dp).height(330.dp).background(Pal.TextDim.copy(alpha = 0.4f)))
+                Box(Modifier.width(1.dp).height(280.dp).background(Pal.TextDim.copy(alpha = 0.4f)))
                 Spacer(Modifier.width(56.dp))
             }
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -95,11 +97,13 @@ fun LoginScreen() {
                 Text(code ?: "····", style = TextStyle(fontSize = 64.sp, fontWeight = FontWeight.Bold, color = Pal.Text, letterSpacing = 12.sp))
             }
         }
-        Spacer(Modifier.height(24.dp))
+        Spacer(Modifier.height(14.dp))
         Text(stringResource(status), style = Type.Meta)
-        Spacer(Modifier.height(20.dp))
-        // The other way in: a Jellyfin server (its own sign-in, no plex.tv)
-        PillButton(stringResource(R.string.jf_use), { nav.replaceAll(Screen.Jellyfin) })
+        Spacer(Modifier.height(14.dp))
+        // The other way in: a Jellyfin server (its own sign-in, no plex.tv). The only button, so it has focus.
+        val jellyfin = remember { FocusRequester() }
+        PillButton(stringResource(R.string.jf_use), { nav.replaceAll(Screen.Jellyfin) }, Modifier.focusRequester(jellyfin))
+        LaunchedEffect(Unit) { delay(100); runCatching { jellyfin.requestFocus() } }
     }
 }
 
