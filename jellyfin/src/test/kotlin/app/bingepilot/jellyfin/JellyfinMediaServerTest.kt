@@ -164,6 +164,20 @@ class JellyfinMediaServerTest {
         assertNull(JellyfinDiscovery.parse("garbage", "1.2.3.4"))
     }
 
+    @Test fun discoveryReplacesLoopbackAddressWithSender() {
+        fun addr(a: String, from: String = "192.168.0.7") =
+            JellyfinDiscovery.parse("""{"Address":"$a","Id":"abc","Name":"vault"}""", from)!!.address
+        assertEquals("http://192.168.0.7:8096", addr("http://[::1]:8096"))
+        assertEquals("http://192.168.0.7:8096", addr("http://127.0.0.1:8096/"))
+        assertEquals("http://192.168.0.7:8096", addr("http://localhost:8096"))
+        assertEquals("http://192.168.0.7:8096/jf", addr("http://0.0.0.0:8096/jf"))
+        assertEquals("https://192.168.0.7:8920", addr("https://[fe80::1]:8920"))
+        assertEquals("http://[fd00::7]:8096", addr("http://[::1]:8096", from = "fd00::7"))
+        // A real address or a host name is kept as the server gave it
+        assertEquals("http://192.168.0.8:8096", addr("http://192.168.0.8:8096"))
+        assertEquals("https://jf.example.com", addr("https://jf.example.com/"))
+    }
+
     @Test fun quickConnectFlow() = runTest {
         val auth = JellyfinAuth(OkHttpClient(), client, web.url("/").toString())
         json("true")

@@ -57,8 +57,7 @@
     <string name="audio_ac3">Dolby Digital only</string>
     <string name="audio_passthrough">Passthrough</string>
     <string name="audio_pcm">No passthrough (PCM)</string>
-    <string name="settings_server">Server</string>
-    <string name="change_server">Change server</string>
+    <string name="settings_connections">Connections</string>
     <string name="sign_out">Sign out</string>
     <string name="diagnostics">Diagnostics</string>
     <string name="version">Version %1$s</string>
@@ -72,8 +71,9 @@
     <string name="libraries_hint">Only these will appear on Home, in this order. OK shows or hides one. To reorder, go right to ⋮⋮ and press OK.</string>
     <string name="libraries_moving">Move with ↑ ↓, then press OK to drop.</string>
     <string name="libraries_continue">Continue</string>
-    <string name="libraries_pick_one">Pick at least one library</string>
     <string name="choose_libraries">Libraries</string>
+    <string name="libraries_profile_note">Saved for %1$s. Every profile has its own libraries and order.</string>
+    <string name="libraries_pick_one">Pick at least one library</string>
     <string name="save">Save</string>
     <string name="lib_type_movie">Movies</string>
     <string name="lib_type_show">TV shows</string>
@@ -171,7 +171,6 @@
     <string name="chapters">Chapters</string>
     <string name="chapter_n">Chapter %d</string>
     <string name="similar">More like this</string>
-    <string name="sign_out_confirm">Sign out of this server? You will sign in and choose a server again. Library order is kept.</string>
     <string name="add_by_address">Connect by address</string>
     <string name="address_hint">Server address on your home network, e.g. 192.168.0.7:32400</string>
     <string name="connect">Connect</string>
@@ -389,8 +388,6 @@
     <string name="pilot_nothing">Nothing found</string>
     <string name="pct">%1$d%%</string>
     <string name="pilot_card_from">Source: %1$s</string>
-    <string name="jf_use">Use a Jellyfin server</string>
-    <string name="jf_use_plex">Use Plex instead</string>
     <string name="jf_find">Choose your Jellyfin server</string>
     <string name="jf_title">Sign in to Jellyfin</string>
     <string name="jf_address_hint">Or type the server\'s address, e.g. 192.168.0.7:8096</string>
@@ -409,5 +406,13 @@
     <string name="favorites_remove">Remove from Favorites</string>
     <string name="favorites_empty">You have no favorites yet.</string>
     <string name="profile_add">Add a server</string>
+    <string name="back">Back</string>
+    <string name="welcome_tagline">Your library. Nothing else.</string>
+    <string name="welcome_pick">Where is your library?</string>
+    <string name="welcome_pick_note">Choose your media server. You can add more later.</string>
+    <string name="welcome_plex">Sign in with your Plex account</string>
+    <string name="welcome_jellyfin">A server on your home network</string>
+    <string name="server_connected">In use</string>
+    <string name="server_forget_confirm">Sign out of this server on this device? The other servers stay, and its library order is kept.</string>
     <string name="profile_unreachable">Could not connect: this server didn\'t answer on the home network</string>
 </resources>

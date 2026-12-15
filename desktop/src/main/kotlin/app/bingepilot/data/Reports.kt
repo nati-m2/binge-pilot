@@ -54,7 +54,7 @@ object Reports {
         }
     }
 
-    private val PRIVATE = setOf("clientId", "serverId", "serverName", "serverUri", "profileName", "accountToken", "serverToken", "logins", "jellyfinUser")
+    private val PRIVATE = setOf("clientId", "serverId", "serverName", "serverUri", "profileName", "profileThumb", "profileId", "accountToken", "serverToken", "logins", "jellyfinUser")
 
     private fun log() = synchronized(ring) { ring.joinToString("\n") }
 

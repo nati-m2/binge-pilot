@@ -57,13 +57,15 @@ fun JellyfinScreen() {
     }
 
     val p = picked
-    // Back to where this was opened from (the Plex sign-in, or the profiles screen through it)
-    if (p == null) FindServer(checking, failed, ::tryServer) { if (!nav.pop()) nav.replaceAll(Screen.Login) }
-    else SignIn(p, onBack = { picked = null }) { done(p, it) }
+    // Back to where this was opened from (the welcome screen)
+    AmbientPage {
+        if (p == null) FindServer(checking, failed, ::tryServer) { if (!nav.pop()) nav.replaceAll(Screen.Welcome()) }
+        else SignIn(p, onBack = { picked = null }) { done(p, it) }
+    }
 }
 
 @Composable
-private fun FindServer(checking: Boolean, failed: Boolean, onPick: (String) -> Unit, onPlex: () -> Unit) {
+private fun FindServer(checking: Boolean, failed: Boolean, onPick: (String) -> Unit, onBack: () -> Unit) {
     val app = LocalContextApp()
     var reload by remember { mutableIntStateOf(0) }
     val found by load(reload) { JellyfinDiscovery.discover() }
@@ -103,7 +105,7 @@ private fun FindServer(checking: Boolean, failed: Boolean, onPick: (String) -> U
         Spacer(Modifier.height(18.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             PillButton(stringResource(R.string.retry), { reload++ })
-            PillButton(stringResource(R.string.jf_use_plex), onPlex)
+            PillButton(stringResource(R.string.back), onBack)
         }
     }
     LaunchedEffect(found) { delay(50); runCatching { first.requestFocus() } }

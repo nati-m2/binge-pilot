@@ -55,8 +55,7 @@
     <string name="audio_ac3">Только Dolby Digital</string>
     <string name="audio_passthrough">Passthrough</string>
     <string name="audio_pcm">Без passthrough (PCM)</string>
-    <string name="settings_server">Сервер</string>
-    <string name="change_server">Сменить сервер</string>
+    <string name="settings_connections">Подключения</string>
     <string name="sign_out">Выйти</string>
     <string name="diagnostics">Диагностика</string>
     <string name="version">Версия %1$s</string>
@@ -70,8 +69,9 @@
     <string name="libraries_hint">Только они будут на главной, в этом порядке. OK показывает или скрывает. Чтобы изменить порядок, перейдите вправо на ⋮⋮ и нажмите OK.</string>
     <string name="libraries_moving">Двигайте ↑ ↓, затем OK, чтобы отпустить.</string>
     <string name="libraries_continue">Продолжить</string>
-    <string name="libraries_pick_one">Выберите хотя бы одну медиатеку</string>
     <string name="choose_libraries">Медиатеки</string>
+    <string name="libraries_profile_note">Сохранено для %1$s. У каждого профиля свои медиатеки и порядок.</string>
+    <string name="libraries_pick_one">Выберите хотя бы одну медиатеку</string>
     <string name="save">Сохранить</string>
     <string name="lib_type_movie">Фильмы</string>
     <string name="lib_type_show">Сериалы</string>
@@ -169,7 +169,6 @@
     <string name="chapters">Главы</string>
     <string name="chapter_n">Глава %d</string>
     <string name="similar">Похожее</string>
-    <string name="sign_out_confirm">Выйти с этого сервера? Нужно будет снова войти и выбрать сервер. Порядок медиатек сохранится.</string>
     <string name="add_by_address">Подключиться по адресу</string>
     <string name="address_hint">Адрес сервера в домашней сети, напр. 192.168.0.7:32400</string>
     <string name="connect">Подключиться</string>
@@ -386,8 +385,6 @@
     <string name="pilot_nothing">Ничего не найдено</string>
     <string name="pct">%1$d%%</string>
     <string name="pilot_card_from">Источник: %1$s</string>
-    <string name="jf_use">Сервер Jellyfin</string>
-    <string name="jf_use_plex">Вернуться к Plex</string>
     <string name="jf_find">Выберите сервер Jellyfin</string>
     <string name="jf_title">Вход в Jellyfin</string>
     <string name="jf_address_hint">Или введите адрес сервера, например 192.168.0.7:8096</string>
@@ -406,5 +403,13 @@
     <string name="favorites_remove">Убрать из избранного</string>
     <string name="favorites_empty">В избранном пока пусто.</string>
     <string name="profile_add">Добавить сервер</string>
+    <string name="back">Назад</string>
+    <string name="welcome_tagline">Ваша медиатека. И ничего лишнего.</string>
+    <string name="welcome_pick">Где ваша медиатека?</string>
+    <string name="welcome_pick_note">Выберите медиасервер. Другие можно добавить позже.</string>
+    <string name="welcome_plex">Вход с аккаунтом Plex</string>
+    <string name="welcome_jellyfin">Сервер в домашней сети</string>
+    <string name="server_connected">Используется</string>
+    <string name="server_forget_confirm">Выйти из этого сервера на этом устройстве? Остальные серверы останутся, порядок его медиатек сохранится.</string>
     <string name="profile_unreachable">Не удалось подключиться: сервер не ответил в домашней сети</string>
 </resources>

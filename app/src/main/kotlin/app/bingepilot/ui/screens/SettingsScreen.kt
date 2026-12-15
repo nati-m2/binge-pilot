@@ -29,6 +29,7 @@ import app.bingepilot.diag.Mem
 import app.bingepilot.ui.*
 import app.bingepilot.ui.setUiSounds
 import app.bingepilot.data.Updater
+import app.bingepilot.data.WatchNext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -36,8 +37,8 @@ import kotlinx.coroutines.withContext
 /** Settings groups, shown as a list on the side; the focused one fills the pane next to it. */
 private enum class Cat(val title: Int) {
     General(R.string.settings_general), Playback(R.string.settings_player), Skip(R.string.settings_skip),
-    Subtitles(R.string.subtitles), Audio(R.string.settings_audio), Server(R.string.settings_server),
-    Diagnostics(R.string.diagnostics),
+    Subtitles(R.string.subtitles), Audio(R.string.settings_audio), Libraries(R.string.choose_libraries),
+    Connections(R.string.settings_connections), Diagnostics(R.string.diagnostics),
 }
 
 @Composable
@@ -60,6 +61,11 @@ fun SettingsScreen() {
                 CatRow(stringResource(c.title), c == cat, if (i == 0) Modifier.focusRequester(firstCat) else Modifier) { cat = c }
             }
         }
+        var libsReload by remember { mutableIntStateOf(0) }
+        val libs = rememberLibraryEdit(libsReload, active = cat == Cat.Libraries) // loads on first visit
+        // The TV's Play Next row filters by the shown libraries: refresh it once, on leaving, if they changed
+        var libsChanged by remember { mutableStateOf(false) }
+        DisposableEffect(Unit) { onDispose { if (libsChanged) WatchNext.refresh(app, ctx) } }
         LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(top = 64.dp, bottom = 48.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp)) {
             item(key = cat) { Section(stringResource(cat.title)) }
@@ -293,22 +299,30 @@ fun SettingsScreen() {
                 ).map { it.first to stringResource(it.second) }, audioMode) { audioMode = it; app.prefs.audioMode = it }
             }
                 }
-                Cat.Server -> {
-            item { Text("${app.prefs.serverName ?: "-"}  ·  ${app.prefs.serverUri ?: ""}", style = Type.Meta) }
+                Cat.Libraries -> {
+            // The profile's own choices, saved as they change; Home reads them when it opens again
+            val ed = libs
+            val r = ed.result
+            item { Text(stringResource(R.string.libraries_profile_note, app.prefs.profileName ?: app.prefs.serverName ?: ""), style = Type.Meta) }
+            item { LibraryHint(ed) }
+            when {
+                r == null -> item { Text(stringResource(R.string.loading), style = Type.Meta) }
+                r.isFailure -> item {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text(r.exceptionOrNull()?.message ?: stringResource(R.string.profile_unreachable), style = Type.Meta.copy(color = Pal.Danger))
+                        PillButton(stringResource(R.string.retry), { libsReload++ })
+                    }
+                }
+                else -> libraryItems(ed, null, fill = true) { app.save(ed); libsChanged = true }
+            }
+                }
+                Cat.Connections -> {
+            item { ServerManager() }
             item {
                 var v by remember { mutableStateOf(app.prefs.autoProfile) }
                 OnOffRow(stringResource(R.string.auto_profile), v) { v = it; app.prefs.autoProfile = it }
             }
             item { Text(stringResource(R.string.auto_profile_note), style = Type.Meta) }
-            item {
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    PillButton(stringResource(R.string.choose_libraries), { nav.push(Screen.Libraries(firstRun = false)) })
-                    PillButton(stringResource(R.string.change_server), { app.prefs.clearServer(); nav.replaceAll(Screen.Servers) })
-                    var ask by remember { mutableStateOf(false) }
-                    PillButton(stringResource(R.string.sign_out), { ask = true }, danger = true)
-                    if (ask) ServerDialog { ask = false }
-                }
-            }
                 }
                 Cat.Diagnostics -> {
             item {

@@ -32,46 +32,16 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
- * Sign out of this server: its sign-in and the image cache go; library order per server stays.
- * Other saved sign-ins stay, and the profiles screen offers them; with none left, sign-in starts over.
+ * Sign out of the active connection: it and the image cache go; library order per server stays.
+ * The other connections stay, and the profiles screen offers their profiles; with none left, sign-in starts over.
  */
 fun signOut(ctx: Context, nav: Nav) {
     val app = ctx.app
     app.theme.stop()
     WatchNext.clear(ctx)
-    app.forgetActive()
+    app.removeActiveConnection()
     SingletonImageLoader.get(ctx).memoryCache?.clear()
-    nav.replaceAll(if (app.logins().isNotEmpty()) Screen.Profiles() else Screen.Login)
-}
-
-/** Header server button: name, type and address, Plex Home profiles, and sign out (with a confirm step). */
-@Composable
-fun ServerDialog(onDismiss: () -> Unit) {
-    val ctx = LocalContext.current
-    val app = ctx.app
-    val nav = LocalNav.current
-    var confirm by remember { mutableStateOf(false) }
-    Dialog(onDismissRequest = onDismiss) {
-        val first = remember { FocusRequester() }
-        val profileBtn = remember { FocusRequester() }
-        Column(Modifier.width(440.dp).background(Pal.Surface, RoundedCornerShape(10.dp)).padding(22.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(app.prefs.serverName ?: "-", style = Type.H2.copy(textDirection = TextDirection.Content))
-            Text(listOfNotNull(app.server?.kind?.name, app.prefs.serverUri).joinToString(" · "), style = Type.Meta)
-            // Everyone on this device: Plex Home profiles, Jellyfin users, other servers, and "Add a server"
-            PillButton(stringResource(R.string.profile_switch) + (app.prefs.profileName?.let { "  ·  $it" } ?: ""),
-                { onDismiss(); nav.push(Screen.Profiles(fromMenu = true)) }, Modifier.padding(top = 6.dp).focusRequester(profileBtn))
-            if (confirm) Text(stringResource(R.string.sign_out_confirm), style = Type.Body, modifier = Modifier.padding(top = 8.dp))
-            Spacer(Modifier.height(8.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                PillButton(stringResource(R.string.sign_out), { if (confirm) { onDismiss(); signOut(ctx, nav) } else confirm = true },
-                    Modifier.focusRequester(first), danger = true)
-                PillButton(stringResource(R.string.cancel), onDismiss)
-            }
-        }
-        // Start on the harmless button; Sign out only once it asks to confirm
-        LaunchedEffect(confirm) { delay(50); runCatching { (if (confirm) first else profileBtn).requestFocus() } }
-    }
+    nav.replaceAll(if (app.connections().isNotEmpty()) Screen.Profiles() else Screen.Welcome())
 }
 
 /** Server address typed in: "192.168.0.7", "192.168.0.7:32400" or a full URL; [port] when none is given (Plex's by default). */

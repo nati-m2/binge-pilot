@@ -90,19 +90,21 @@ class MainActivity : ComponentActivity() {
             BingePilotTheme {
                 var start by remember { mutableStateOf<Screen?>(null) }
                 LaunchedEffect(Unit) {
-                    // Debug: "am start ... --es screen login" opens the login screen without signing out
-                    start = if (BuildConfig.DEBUG && intent.getStringExtra("screen") == "login") Screen.Login else Boot.decide(app)
+                    // Debug: "am start ... --es screen welcome|login" opens the way in without signing out
+                    start = when (intent.getStringExtra("screen").takeIf { BuildConfig.DEBUG }) {
+                        "welcome" -> Screen.Welcome(); "login" -> Screen.Login; else -> Boot.decide(app)
+                    }
                     // Debug: --es test_detail <item id> opens that item's page
-                    if (BuildConfig.DEBUG && start != Screen.Login) intent.getStringExtra("test_detail")?.let { start = Screen.Detail(it) }
-                    if (BuildConfig.DEBUG && start != Screen.Login && intent.getStringExtra("screen") == "settings") start = Screen.Settings
+                    if (BuildConfig.DEBUG && !start.signingIn) intent.getStringExtra("test_detail")?.let { start = Screen.Detail(it) }
+                    if (BuildConfig.DEBUG && !start.signingIn && intent.getStringExtra("screen") == "settings") start = Screen.Settings
                     // Debug test hook: --es test_play <item id> [--el test_offset <ms>] opens the player once signed in
-                    if (BuildConfig.DEBUG && start != Screen.Login) intent.getStringExtra("test_play")?.let {
+                    if (BuildConfig.DEBUG && !start.signingIn) intent.getStringExtra("test_play")?.let {
                         PlayerActivity.testFail = intent.getBooleanExtra("test_fail", false)
                         PlayerActivity.start(this@MainActivity, it, intent.getLongExtra("test_offset", 0))
                         intent.removeExtra("test_play")
                     }
                     // From the Play Next row on the TV's home screen
-                    if (start != Screen.Login) intent.getStringExtra(WatchNext.EXTRA_PLAY)?.let {
+                    if (!start.signingIn) intent.getStringExtra(WatchNext.EXTRA_PLAY)?.let {
                         PlayerActivity.start(this@MainActivity, it, intent.getLongExtra(WatchNext.EXTRA_OFFSET, 0))
                         intent.removeExtra(WatchNext.EXTRA_PLAY)
                     }
@@ -163,8 +165,13 @@ private fun AppNav(start: Screen) {
         val c = nav.current
         if (c !is Screen.Show && c !is Screen.Detail) app.theme.stop()
     }
+    // The last screen's focused item is gone: without this, the new screen's first requestFocus took
+    // focus but its Surface didn't draw as focused (the Plex sign-in's only button, seen on the Shield)
+    val focus = LocalFocusManager.current
+    LaunchedEffect(nav.current) { focus.clearFocus(force = true) }
     CompositionLocalProvider(LocalNav provides nav, LocalServer provides app.server) {
         when (val s = nav.current) {
+            is Screen.Welcome -> WelcomeScreen(s.firstRun)
             Screen.Login -> LoginScreen()
             Screen.Servers -> ServersScreen()
             Screen.Jellyfin -> JellyfinScreen()
@@ -179,7 +186,7 @@ private fun AppNav(start: Screen) {
             is Screen.Libraries -> LibrariesScreen(s.firstRun)
             is Screen.Person -> PersonScreen(s)
         }
-        if (start != Screen.Login) UpdateHost()
+        if (!start.signingIn) UpdateHost()
     }
 }
 

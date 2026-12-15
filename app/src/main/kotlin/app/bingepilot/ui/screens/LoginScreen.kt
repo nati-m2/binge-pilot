@@ -73,7 +73,7 @@ fun LoginScreen() {
     }
 
     error?.let { ErrorView(it) { attempt++ }; return }
-    Centered {
+    AmbientPage { Centered {
         Text(stringResource(R.string.login_title), style = Type.H1)
         Spacer(Modifier.height(12.dp))
         // QR first: on the start side (left in English, right in Hebrew)
@@ -101,11 +101,11 @@ fun LoginScreen() {
         Spacer(Modifier.height(14.dp))
         Text(stringResource(status), style = Type.Meta)
         Spacer(Modifier.height(14.dp))
-        // The other way in: a Jellyfin server (its own sign-in, no plex.tv). The only button, so it has focus.
-        val jellyfin = remember { FocusRequester() }
-        PillButton(stringResource(R.string.jf_use), { nav.push(Screen.Jellyfin) }, Modifier.focusRequester(jellyfin))
-        LaunchedEffect(Unit) { delay(100); runCatching { jellyfin.requestFocus() } }
-    }
+        // Back to the choice of server type. The only button, so it has focus.
+        val back = remember { FocusRequester() }
+        PillButton(stringResource(R.string.back), { if (!nav.pop()) nav.replaceAll(Screen.Welcome()) }, Modifier.focusRequester(back))
+        LaunchedEffect(Unit) { delay(100); runCatching { back.requestFocus() } }
+    } }
 }
 
 /**

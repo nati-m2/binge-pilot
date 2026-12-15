@@ -55,8 +55,7 @@
     <string name="audio_ac3">Dolby Digital בלבד</string>
     <string name="audio_passthrough">העברת שמע (passthrough)</string>
     <string name="audio_pcm">בלי passthrough (PCM)</string>
-    <string name="settings_server">שרת</string>
-    <string name="change_server">החלף שרת</string>
+    <string name="settings_connections">חיבורים</string>
     <string name="sign_out">התנתק</string>
     <string name="diagnostics">אבחון</string>
     <string name="version">גרסה %1$s</string>
@@ -70,8 +69,9 @@
     <string name="libraries_hint">רק אלה יופיעו במסך הבית, בסדר הזה. OK מציג או מסתיר. כדי לשנות סדר, זזים שמאלה ל-⋮⋮ ולוחצים OK.</string>
     <string name="libraries_moving">מזיזים עם ↑ ↓, ולוחצים OK כדי להניח.</string>
     <string name="libraries_continue">המשך</string>
-    <string name="libraries_pick_one">צריך לבחור לפחות ספרייה אחת</string>
     <string name="choose_libraries">ספריות</string>
+    <string name="libraries_profile_note">נשמר עבור %1$s. לכל פרופיל יש ספריות וסדר משלו.</string>
+    <string name="libraries_pick_one">צריך לבחור לפחות ספרייה אחת</string>
     <string name="save">שמירה</string>
     <string name="lib_type_movie">סרטים</string>
     <string name="lib_type_show">סדרות</string>
@@ -169,7 +169,6 @@
     <string name="chapters">קטעים</string>
     <string name="chapter_n">קטע %d</string>
     <string name="similar">כותרים דומים</string>
-    <string name="sign_out_confirm">להתנתק מהשרת? תצטרך להתחבר ולבחור שרת מחדש. סדר הספריות נשמר.</string>
     <string name="add_by_address">חיבור לפי כתובת</string>
     <string name="address_hint">כתובת השרת ברשת הביתית, למשל 192.168.0.7:32400</string>
     <string name="connect">התחבר</string>
@@ -387,8 +386,6 @@
     <string name="pilot_nothing">לא נמצא כלום</string>
     <string name="pct">%1$d%%</string>
     <string name="pilot_card_from">מקור: %1$s</string>
-    <string name="jf_use">שרת Jellyfin</string>
-    <string name="jf_use_plex">חזרה ל-Plex</string>
     <string name="jf_find">בחירת שרת Jellyfin</string>
     <string name="jf_title">כניסה ל-Jellyfin</string>
     <string name="jf_address_hint">או להקליד את כתובת השרת, למשל 192.168.0.7:8096</string>
@@ -407,5 +404,13 @@
     <string name="favorites_remove">הסרה מהמועדפים</string>
     <string name="favorites_empty">אין עדיין מועדפים.</string>
     <string name="profile_add">הוספת שרת</string>
+    <string name="back">חזרה</string>
+    <string name="welcome_tagline">הספרייה שלך. בלי שום דבר אחר.</string>
+    <string name="welcome_pick">איפה הספרייה שלך?</string>
+    <string name="welcome_pick_note">בחרו את שרת המדיה. אפשר להוסיף עוד אחר כך.</string>
+    <string name="welcome_plex">כניסה עם חשבון Plex</string>
+    <string name="welcome_jellyfin">שרת ברשת הביתית</string>
+    <string name="server_connected">בשימוש</string>
+    <string name="server_forget_confirm">להתנתק מהשרת הזה במכשיר? שאר השרתים נשארים, וסדר הספריות שלו נשמר.</string>
     <string name="profile_unreachable">לא ניתן להתחבר: השרת הזה לא ענה ברשת הביתית</string>
 </resources>

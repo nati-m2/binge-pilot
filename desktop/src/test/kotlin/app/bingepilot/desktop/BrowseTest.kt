@@ -156,7 +156,7 @@ class BrowseTest {
     @Test fun allSettings() = screen(Screen.Settings) { _, nav, app ->
         waitForFocus()
         for ((i, id) in listOf(R.string.settings_general, R.string.settings_player, R.string.settings_skip, R.string.subtitles,
-            R.string.settings_audio, R.string.settings_server, R.string.diagnostics).withIndex()) {
+            R.string.settings_audio, R.string.choose_libraries, R.string.settings_connections, R.string.diagnostics).withIndex()) {
             click(Strings.get(id)); shot("settings-$i")
         }
         click(Strings.get(R.string.subtitles))

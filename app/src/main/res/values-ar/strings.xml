@@ -55,8 +55,7 @@
     <string name="audio_ac3">Dolby Digital فقط</string>
     <string name="audio_passthrough">تمرير الصوت (Passthrough)</string>
     <string name="audio_pcm">بدون تمرير (PCM)</string>
-    <string name="settings_server">الخادم</string>
-    <string name="change_server">تغيير الخادم</string>
+    <string name="settings_connections">الاتصالات</string>
     <string name="sign_out">تسجيل الخروج</string>
     <string name="diagnostics">التشخيص</string>
     <string name="version">الإصدار %1$s</string>
@@ -70,8 +69,9 @@
     <string name="libraries_hint">ستظهر هذه فقط في الرئيسية، بهذا الترتيب. ‏OK يُظهر المكتبة أو يُخفيها. لإعادة الترتيب، انتقل إلى ⋮⋮ واضغط OK.</string>
     <string name="libraries_moving">حرّك بـ ↑ ↓ ثم اضغط OK للإفلات.</string>
     <string name="libraries_continue">متابعة</string>
-    <string name="libraries_pick_one">اختر مكتبة واحدة على الأقل</string>
     <string name="choose_libraries">المكتبات</string>
+    <string name="libraries_profile_note">محفوظ لـ %1$s. لكل ملف شخصي مكتباته وترتيبه.</string>
+    <string name="libraries_pick_one">اختر مكتبة واحدة على الأقل</string>
     <string name="save">حفظ</string>
     <string name="lib_type_movie">أفلام</string>
     <string name="lib_type_show">مسلسلات</string>
@@ -169,7 +169,6 @@
     <string name="chapters">الفصول</string>
     <string name="chapter_n">الفصل %d</string>
     <string name="similar">عناوين مشابهة</string>
-    <string name="sign_out_confirm">تسجيل الخروج من هذا الخادم؟ ستسجّل الدخول وتختار خادمًا من جديد. يُحفظ ترتيب المكتبات.</string>
     <string name="add_by_address">الاتصال بالعنوان</string>
     <string name="address_hint">عنوان الخادم في شبكتك المنزلية، مثل 192.168.0.7:32400</string>
     <string name="connect">اتصال</string>
@@ -386,8 +385,6 @@
     <string name="pilot_nothing">لم يُعثر على شيء</string>
     <string name="pct">%1$d٪</string>
     <string name="pilot_card_from">المصدر: %1$s</string>
-    <string name="jf_use">استخدام خادم Jellyfin</string>
-    <string name="jf_use_plex">العودة إلى Plex</string>
     <string name="jf_find">اختر خادم Jellyfin</string>
     <string name="jf_title">تسجيل الدخول إلى Jellyfin</string>
     <string name="jf_address_hint">أو اكتب عنوان الخادم، مثل 192.168.0.7:8096</string>
@@ -406,5 +403,13 @@
     <string name="favorites_remove">إزالة من المفضلة</string>
     <string name="favorites_empty">لا توجد عناصر مفضلة بعد.</string>
     <string name="profile_add">إضافة خادم</string>
+    <string name="back">رجوع</string>
+    <string name="welcome_tagline">مكتبتك. ولا شيء غيرها.</string>
+    <string name="welcome_pick">أين مكتبتك؟</string>
+    <string name="welcome_pick_note">اختر خادم الوسائط. يمكنك إضافة المزيد لاحقًا.</string>
+    <string name="welcome_plex">تسجيل الدخول بحساب Plex</string>
+    <string name="welcome_jellyfin">خادم على شبكتك المنزلية</string>
+    <string name="server_connected">قيد الاستخدام</string>
+    <string name="server_forget_confirm">تسجيل الخروج من هذا الخادم على هذا الجهاز؟ تبقى الخوادم الأخرى، ويُحفظ ترتيب مكتباته.</string>
     <string name="profile_unreachable">تعذّر الاتصال: لم يستجب هذا الخادم على الشبكة المنزلية</string>
 </resources>

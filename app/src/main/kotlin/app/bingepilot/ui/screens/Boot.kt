@@ -1,19 +1,20 @@
 package app.bingepilot.ui.screens
 
 import app.bingepilot.AppContainer
+import app.bingepilot.chosenLibraries
 import app.bingepilot.ui.Screen
 
 object Boot {
-    /** Picks the first screen: the last server, else everyone saved on this device, else sign-in. */
+    /** Picks the first screen: the last profile, else everyone from the saved connections, else the way in. */
     suspend fun decide(app: AppContainer): Screen {
-        if (app.activeLogin() != null && app.connectSaved()) return startScreen(app)
-        // The last server didn't answer: another saved one may (picked on the profiles screen)
-        val active = app.activeLogin()?.key
-        if (app.logins().any { it.key != active }) return Screen.Profiles()
+        if (app.activeConnection() != null && app.connectSaved()) { app.ensureProfile(); return startScreen(app) }
+        // The last profile's server didn't answer: another connection's profiles may (picked on the profiles screen)
+        val active = app.activeConnection()?.key
+        if (app.connections().any { it.key != active }) return Screen.Profiles()
         return when {
             app.isJellyfin && active != null -> Screen.Jellyfin
             app.tokens.accountToken != null -> Screen.Servers
-            else -> Screen.Login
+            else -> Screen.Welcome()
         }
     }
 }
@@ -22,4 +23,4 @@ object Boot {
 private fun startScreen(app: AppContainer): Screen = if (!app.prefs.autoProfile) Screen.Profiles() else homeOrWizard(app)
 
 fun homeOrWizard(app: AppContainer): Screen =
-    if (app.prefs.visibleSections(app.prefs.serverId) == null) Screen.Libraries(firstRun = true) else Screen.Home
+    if (app.chosenLibraries() == null) Screen.Libraries(firstRun = true) else Screen.Home

@@ -10,11 +10,11 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.Json
 
 /**
- * One sign-in kept on this device: a Plex server (as the account's current Home profile) or a Jellyfin
- * server as one user. The profiles screen lists them all; picking one connects to its server.
- * Kept in [TokenStore] (encrypted on the TV), as JSON.
+ * A connection to a server kept on this device: a Plex server (signed in with a plex.tv account) or a Jellyfin
+ * server as one user. Connections are where profiles come from: the user picks a profile, never a server
+ * (see [app.bingepilot.AppContainer.profiles]). Kept in [TokenStore] (encrypted on the TV), as JSON.
  */
-data class Login(
+data class Connection(
     /** "plex" or "jellyfin" (as Prefs.serverKind). */
     val kind: String,
     val serverId: String,
@@ -26,36 +26,40 @@ data class Login(
     val accountToken: String? = null,
     /** Jellyfin only: the user's id. */
     val userId: String? = null,
+    /** The profile last used on it: Plex Home member or Jellyfin user. */
     val userName: String? = null,
+    val userThumb: String? = null,
+    /** Plex only: that profile's plex.tv uuid (Jellyfin's is [userId]). */
+    val profileId: String? = null,
 ) {
     /** A Plex server is one entry (its Home profiles switch inside it); a Jellyfin server has one per user. */
     val key get() = "$kind:$serverId:${if (kind == "jellyfin") userId.orEmpty() else ""}"
 }
 
-object Logins {
-    fun decode(text: String?): List<Login> {
+object Connections {
+    fun decode(text: String?): List<Connection> {
         if (text.isNullOrEmpty()) return emptyList()
         return runCatching {
             Json.parseToJsonElement(text).jsonArray.mapNotNull { e ->
                 val o = e.jsonObject
                 fun s(k: String) = o[k]?.jsonPrimitive?.contentOrNull
-                Login(s("kind") ?: return@mapNotNull null, s("serverId") ?: return@mapNotNull null, s("serverName").orEmpty(),
+                Connection(s("kind") ?: return@mapNotNull null, s("serverId") ?: return@mapNotNull null, s("serverName").orEmpty(),
                     s("uri") ?: return@mapNotNull null, s("token") ?: return@mapNotNull null,
-                    s("accountToken"), s("userId"), s("userName"))
+                    s("accountToken"), s("userId"), s("userName"), s("userThumb"), s("profileId"))
             }
         }.getOrDefault(emptyList())
     }
 
-    fun encode(list: List<Login>): String = JsonArray(list.map { l ->
+    fun encode(list: List<Connection>): String = JsonArray(list.map { l ->
         JsonObject(listOfNotNull(
             "kind" to l.kind, "serverId" to l.serverId, "serverName" to l.serverName, "uri" to l.uri, "token" to l.token,
-            l.accountToken?.let { "accountToken" to it }, l.userId?.let { "userId" to it }, l.userName?.let { "userName" to it },
+            l.accountToken?.let { "accountToken" to it }, l.userId?.let { "userId" to it }, l.userName?.let { "userName" to it }, l.userThumb?.let { "userThumb" to it }, l.profileId?.let { "profileId" to it },
         ).associate { (k, v) -> k to JsonPrimitive(v) })
     }).toString()
 
-    /** [list] with [login] in place of the entry with its key (same position), or added at the end. */
-    fun upsert(list: List<Login>, login: Login): List<Login> {
-        val i = list.indexOfFirst { it.key == login.key }
-        return if (i < 0) list + login else list.toMutableList().also { it[i] = login }
+    /** [list] with [c] in place of the entry with its key (same position), or added at the end. */
+    fun upsert(list: List<Connection>, c: Connection): List<Connection> {
+        val i = list.indexOfFirst { it.key == c.key }
+        return if (i < 0) list + c else list.toMutableList().also { it[i] = c }
     }
 }

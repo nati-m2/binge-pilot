@@ -42,7 +42,9 @@ class RealServerTest {
         println("recent: ${s.recentlyAdded(shows).map { it.title + "/" + it.type }}")
         println("search: ${s.search("sint")}")
 
-        val movie = s.item(page.items.first { it.title.startsWith("Sintel") }.id)!!
+        // Sintel when the server has it (any library), else the first movie
+        val pick = s.search("sint").movies.firstOrNull { it.title.startsWith("Sintel") } ?: page.items.first()
+        val movie = s.item(pick.id)!!
         val v = movie.version!!
         println("movie: ${movie.title} ${movie.year} ${movie.durationMs} ${v.container} ${v.videoCodec} ${v.videoResolution} chapters=${movie.chapters.size}")
         v.tracks.forEach { println("  track ${it.id} ${it.type} ${it.codec} ${it.language}/${it.languageCode} '${it.label}' idx=${it.streamIndex} ext=${it.external}") }
@@ -66,12 +68,14 @@ class RealServerTest {
         val seasons = s.children(show.id)
         val eps = s.children(seasons.first().id)
         println("show: ${show.title} leaves=${show.leafCount} seasons=${seasons.map { it.title }} eps=${eps.map { "${it.parentIndex}x${it.index} ${it.title}" }}")
-        assertEquals(eps.map { it.id }, s.episodes(show.id).map { it.id })
+        // The whole show, in order; its first season must match the season's own list
+        assertEquals(eps.map { it.id }, s.episodes(show.id).filter { it.parentId == seasons.first().id }.map { it.id })
         val ep = s.item(eps.last().id)!!
         assertEquals(show.id, ep.showId)
         val tsUrl = s.stream(ep, StreamRequest(ep.version!!, 0, session = "t")).url
         println("ts url path: ${tsUrl.toHttpUrl().encodedPath}")
-        assertTrue(TsContinuity.applies(tsUrl.toHttpUrl().encodedPath))
+        // A .ts file must reach the CC fix (the demo show is .ts); other containers must not
+        assertEquals(ep.version!!.container == "ts", TsContinuity.applies(tsUrl.toHttpUrl().encodedPath))
         assertEquals(ep.id, s.adjacentEpisodes(ep).first?.let { s.adjacentEpisodes(it).second?.id })
 
         // Progress: start, pause, stop at 0, so nothing is left as resume point

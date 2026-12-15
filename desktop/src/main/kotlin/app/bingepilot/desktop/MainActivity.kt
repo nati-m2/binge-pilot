@@ -102,6 +102,7 @@ private fun AppNav(nav: Nav) {
     }
     CompositionLocalProvider(LocalNav provides nav, LocalServer provides app.server) {
         when (val s = nav.current) {
+            is Screen.Welcome -> WelcomeScreen(s.firstRun)
             Screen.Login -> LoginScreen()
             Screen.Servers -> ServersScreen()
             Screen.Jellyfin -> JellyfinScreen()

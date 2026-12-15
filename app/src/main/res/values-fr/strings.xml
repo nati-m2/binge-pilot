@@ -55,8 +55,7 @@
     <string name="audio_ac3">Dolby Digital uniquement</string>
     <string name="audio_passthrough">Passthrough</string>
     <string name="audio_pcm">Pas de passthrough (PCM)</string>
-    <string name="settings_server">Serveur</string>
-    <string name="change_server">Changer de serveur</string>
+    <string name="settings_connections">Connexions</string>
     <string name="sign_out">Se déconnecter</string>
     <string name="diagnostics">Diagnostic</string>
     <string name="version">Version %1$s</string>
@@ -70,8 +69,9 @@
     <string name="libraries_hint">Seules celles-ci apparaîtront sur l’Accueil, dans cet ordre. OK en affiche ou masque une. Pour réordonner, allez à droite sur ⋮⋮ et appuyez sur OK.</string>
     <string name="libraries_moving">Déplacez avec ↑ ↓, puis OK pour déposer.</string>
     <string name="libraries_continue">Continuer</string>
-    <string name="libraries_pick_one">Choisissez au moins une bibliothèque</string>
     <string name="choose_libraries">Bibliothèques</string>
+    <string name="libraries_profile_note">Enregistré pour %1$s. Chaque profil a ses propres bibliothèques et son ordre.</string>
+    <string name="libraries_pick_one">Choisissez au moins une bibliothèque</string>
     <string name="save">Enregistrer</string>
     <string name="lib_type_movie">Films</string>
     <string name="lib_type_show">Séries</string>
@@ -169,7 +169,6 @@
     <string name="chapters">Chapitres</string>
     <string name="chapter_n">Chapitre %d</string>
     <string name="similar">Titres similaires</string>
-    <string name="sign_out_confirm">Se déconnecter de ce serveur ? Vous vous reconnecterez et choisirez un serveur. L’ordre des bibliothèques est conservé.</string>
     <string name="add_by_address">Se connecter par adresse</string>
     <string name="address_hint">Adresse du serveur sur votre réseau local, p. ex. 192.168.0.7:32400</string>
     <string name="connect">Se connecter</string>
@@ -386,8 +385,6 @@
     <string name="pilot_nothing">Rien trouvé</string>
     <string name="pct">%1$d %%</string>
     <string name="pilot_card_from">Source : %1$s</string>
-    <string name="jf_use">Utiliser un serveur Jellyfin</string>
-    <string name="jf_use_plex">Utiliser Plex</string>
     <string name="jf_find">Choisissez votre serveur Jellyfin</string>
     <string name="jf_title">Se connecter à Jellyfin</string>
     <string name="jf_address_hint">Ou saisissez l\'adresse du serveur, par ex. 192.168.0.7:8096</string>
@@ -406,5 +403,13 @@
     <string name="favorites_remove">Retirer des favoris</string>
     <string name="favorites_empty">Vous n\'avez pas encore de favoris.</string>
     <string name="profile_add">Ajouter un serveur</string>
+    <string name="back">Retour</string>
+    <string name="welcome_tagline">Votre bibliothèque. Rien d\'autre.</string>
+    <string name="welcome_pick">Où se trouve votre bibliothèque ?</string>
+    <string name="welcome_pick_note">Choisissez votre serveur multimédia. Vous pourrez en ajouter d\'autres ensuite.</string>
+    <string name="welcome_plex">Connexion avec votre compte Plex</string>
+    <string name="welcome_jellyfin">Un serveur sur votre réseau domestique</string>
+    <string name="server_connected">Utilisée</string>
+    <string name="server_forget_confirm">Se déconnecter de ce serveur sur cet appareil ? Les autres serveurs restent, et l\'ordre de ses bibliothèques est conservé.</string>
     <string name="profile_unreachable">Connexion impossible : ce serveur n\'a pas répondu sur le réseau domestique</string>
 </resources>

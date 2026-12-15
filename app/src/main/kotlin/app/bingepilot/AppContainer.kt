@@ -21,8 +21,8 @@ import app.bingepilot.plex.PlexMediaServer
 import app.bingepilot.plex.PlexServer
 import app.bingepilot.plex.PlexWatchlist
 import app.bingepilot.data.WatchlistRepo
-import app.bingepilot.data.Login
-import app.bingepilot.data.Logins
+import app.bingepilot.data.Connection
+import app.bingepilot.data.Connections
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -89,8 +89,10 @@ class AppContainer(context: Context) {
         }
     }
 
-    // Saved sign-ins. The active one lives in the old single fields (prefs.server*, tokens.*), which the rest of
-    // the app reads; every connection that comes up is also kept in [logins], so switching needs no new sign-in.
+    // Profiles and the connections they come from. The user picks a profile, never a server: a Plex Home member
+    // or a Jellyfin user, on whichever server connection holds it. The active connection lives in the old single
+    // fields (prefs.server*, tokens.*), which the rest of the app reads; every connection that comes up is also
+    // kept in [connections], so switching profiles needs no new sign-in.
 
     /** A plex.tv account token just linked on the sign-in screen, until a server is chosen with it. */
     @Volatile var pendingAccount: String? = null
@@ -98,34 +100,38 @@ class AppContainer(context: Context) {
     /** The account to list Plex servers with: one just linked, else the active one. */
     fun plexAccount(): String? = pendingAccount ?: tokens.accountToken
 
-    fun logins(): List<Login> = Logins.decode(tokens.logins)
+    /** Every server connection kept on this device, in the order they were added. */
+    fun connections(): List<Connection> = Connections.decode(tokens.connections)
 
-    /** The active connection as a [Login], or null when there is none. */
-    fun activeLogin(): Login? {
+    /** The connection of the profile watching now, or null when there is none. */
+    fun activeConnection(): Connection? {
         val id = prefs.serverId ?: return null
         val uri = prefs.serverUri ?: return null
         val token = tokens.serverToken ?: return null
         val kind = prefs.serverKind
-        return Login(kind, id, prefs.serverName ?: uri, uri, token,
+        return Connection(kind, id, prefs.serverName ?: uri, uri, token,
             accountToken = if (kind == "plex") tokens.accountToken else null,
             userId = if (kind == "jellyfin") prefs.jellyfinUser else null,
-            userName = prefs.profileName)
+            userName = prefs.profileName, userThumb = prefs.profileThumb,
+            profileId = if (kind == "plex") prefs.profileId else null)
     }
 
     private fun rememberActive() {
-        val a = activeLogin() ?: return
-        tokens.logins = Logins.encode(Logins.upsert(logins(), a))
+        val a = activeConnection() ?: return
+        tokens.connections = Connections.encode(Connections.upsert(connections(), a))
     }
 
-    private fun setActive(l: Login?) {
-        prefs.serverKind = l?.kind ?: "plex"
-        prefs.serverId = l?.serverId
-        prefs.serverName = l?.serverName
-        prefs.serverUri = l?.uri
-        prefs.jellyfinUser = l?.userId
-        prefs.profileName = l?.userName
-        tokens.serverToken = l?.token
-        tokens.accountToken = l?.accountToken
+    private fun setActive(c: Connection?) {
+        prefs.serverKind = c?.kind ?: "plex"
+        prefs.serverId = c?.serverId
+        prefs.serverName = c?.serverName
+        prefs.serverUri = c?.uri
+        prefs.jellyfinUser = c?.userId
+        prefs.profileName = c?.userName
+        prefs.profileThumb = c?.userThumb
+        prefs.profileId = c?.profileId
+        tokens.serverToken = c?.token
+        tokens.accountToken = c?.accountToken
     }
 
     /** Connects with the saved active fields (start-up, or after [setActive]). */
@@ -151,27 +157,98 @@ class AppContainer(context: Context) {
     }
 
     /**
-     * Becomes [p]: on its own server (another saved [Login]) and, for a Plex Home member, as that member.
-     * Nothing changes when it fails (false, or [WrongPin]).
+     * Everyone who can watch on this device, connection by connection in the order they were added: the Home
+     * profiles of each Plex connection (live from plex.tv; just the connection's own profile when plex.tv doesn't
+     * answer) and the user of each Jellyfin connection. One entry (or none) means there is nothing to switch to.
+     */
+    suspend fun profiles(): List<Profile> = coroutineScope {
+        // Not connected (the last server didn't answer at start-up): nobody is current, every tile connects
+        val active = if (server != null) activeConnection()?.key else null
+        connections().map { c ->
+            async {
+                val current = c.key == active
+                if (c.kind == "jellyfin") listOf(Profile("jf:${c.key}", c.userName ?: "?",
+                    c.userId?.let { "${c.uri.trimEnd('/')}/Users/$it/Images/Primary?fillWidth=300&fillHeight=300&quality=80" },
+                    false, current, c))
+                else plexProfiles(c, current)
+            }
+        }.awaitAll().flatten()
+    }
+
+    private suspend fun plexProfiles(c: Connection, active: Boolean): List<Profile> {
+        val self = listOf(Profile("plex:${c.key}", c.userName ?: c.serverName, c.userThumb, false, active, c))
+        val token = c.accountToken ?: return self
+        val found = withTimeoutOrNull(5000) {
+            runCatching {
+                coroutineScope {
+                    val me = async { account.user(token).id }
+                    account.homeUsers(token) to me.await()
+                }
+            }.getOrNull()
+        } ?: return self
+        val (users, me) = found
+        // The member the token belongs to needs no PIN to stay; the others ask for theirs
+        return users.map { Profile(it.uuid, it.title, it.thumb, it.protected && it.id != me, active && it.id == me, c, own = it.id == me) }
+            .ifEmpty { self }
+    }
+
+    /**
+     * Becomes [p], the one way to change who is watching: connects to its connection's server when that is not
+     * the active one and, for a Plex Home member, switches to that member. Nothing changes when it fails
+     * (false, or [WrongPin]).
      */
     suspend fun switchTo(p: Profile, pin: String?): Boolean {
-        val l = p.login ?: return switchProfile(p, pin)
-        val before = activeLogin()
-        if (p.own && l.key == before?.key && server != null) return true
-        setActive(l)
+        val c = p.connection ?: return false
+        val before = activeConnection()
+        if (p.own && c.key == before?.key && server != null) return true
+        setActive(c)
         val ok = try {
-            if (p.own) connectSaved() else switchProfile(p, pin)
+            if (p.own) connectSaved() else switchHomeMember(p, pin)
         } catch (e: Throwable) {
             setActive(before)
             throw e
         }
-        if (!ok) setActive(before)
-        return ok
+        if (!ok) { setActive(before); return false }
+        prefs.profileName = p.name
+        prefs.profileThumb = p.thumb
+        // Plex Home members are known by uuid; "plex:" is the connection's own profile when plex.tv didn't answer
+        if (c.kind == "plex" && !p.id.startsWith("plex:")) prefs.profileId = p.id
+        rememberActive()
+        return true
     }
 
-    /** Sign out of the active server only: the other saved sign-ins stay. */
-    fun forgetActive() {
-        activeLogin()?.let { a -> tokens.logins = Logins.encode(logins().filter { it.key != a.key }) }
+    /**
+     * Names the profile watching now when the connection doesn't yet (a Plex connection made before any profile
+     * switch is its account's own profile): from plex.tv, then saved with the connection. Null when unknown.
+     */
+    suspend fun ensureProfile(): Pair<String, String?>? {
+        val known = prefs.profileName?.let { it to prefs.profileThumb }
+        if (isJellyfin || (known != null && prefs.profileId != null)) return known
+        val token = tokens.accountToken ?: return known
+        // Short: start-up and the libraries pane wait on it, and plex.tv may be down while the server answers
+        val me = withTimeoutOrNull(3000) { runCatching { account.user(token) }.getOrNull() } ?: return known
+        val name = me.title.ifEmpty { me.username }.ifEmpty { return known }
+        if (me.uuid.isNotEmpty() && prefs.profileId == null) {
+            prefs.profileId = me.uuid
+            // Choices saved while the profile was unknown went under the server's key: they are this profile's
+            if (prefs.visibleSections(libraryScope()) == null) prefs.visibleSections(prefs.serverId)?.let { shown ->
+                saveLibraries(prefs.sectionOrder(prefs.serverId) ?: emptyList(), shown)
+            }
+        }
+        if (known == null) { prefs.profileName = name; prefs.profileThumb = me.thumb }
+        rememberActive()
+        return prefs.profileName!! to prefs.profileThumb
+    }
+
+    /** Removes a connection that is not the active one, with its profiles (the active one: [removeActiveConnection]). */
+    fun removeConnection(c: Connection) {
+        if (c.key == activeConnection()?.key) return
+        tokens.connections = Connections.encode(connections().filter { it.key != c.key })
+    }
+
+    /** Signs out of the active connection only: the others, and their profiles, stay. */
+    fun removeActiveConnection() {
+        activeConnection()?.let { a -> tokens.connections = Connections.encode(connections().filter { it.key != a.key }) }
         setActive(null)
         pendingAccount = null
         disconnect()
@@ -193,16 +270,19 @@ class AppContainer(context: Context) {
         return true
     }
 
-    /** Saves a Jellyfin sign-in (from [app.bingepilot.ui.screens.JellyfinScreen]) and connects with it. */
+    /** A new Jellyfin connection (from [app.bingepilot.ui.screens.JellyfinScreen]): its user becomes the profile. */
     suspend fun signedInJellyfin(uri: String, serverId: String, serverName: String, auth: AuthResult): Boolean {
-        val before = activeLogin()
-        setActive(Login("jellyfin", serverId, serverName, uri, auth.accessToken, userId = auth.user?.id, userName = auth.user?.name))
+        val before = activeConnection()
+        val thumb = auth.user?.id?.let { "${uri.trimEnd('/')}/Users/$it/Images/Primary?fillWidth=300&fillHeight=300&quality=80" }
+            ?.takeIf { auth.user?.primaryImageTag != null }
+        setActive(Connection("jellyfin", serverId, serverName, uri, auth.accessToken,
+            userId = auth.user?.id, userName = auth.user?.name, userThumb = thumb))
         return connectJellyfin().also { if (!it) setActive(before) }
     }
 
-    /** Plex: a server chosen on the servers screen, with the account linked there (or the active one). */
+    /** A new Plex connection: a server chosen on the servers screen, with the account linked there (or the active one). */
     fun choosePlex(serverId: String, serverName: String, uri: String, serverToken: String) {
-        setActive(Login("plex", serverId, serverName, uri, serverToken, accountToken = plexAccount()))
+        setActive(Connection("plex", serverId, serverName, uri, serverToken, accountToken = plexAccount()))
         pendingAccount = null
         connect(uri, serverToken)
     }
@@ -222,46 +302,10 @@ class AppContainer(context: Context) {
     }
 
     /**
-     * Everyone who can watch on this device, server by server in the order they were added: the Home profiles of
-     * each Plex sign-in (live from plex.tv; just the sign-in itself when plex.tv doesn't answer) and each Jellyfin
-     * user signed in here. One entry (or none) means there is nothing to switch to.
+     * Plex Home: becomes member [profile] on the active connection's server: its own token, Continue watching,
+     * watched state and Watchlist. False when this member has no access to the server; [WrongPin] for a wrong PIN.
      */
-    suspend fun profiles(): List<Profile> = coroutineScope {
-        // Not connected (the last server didn't answer at start-up): nobody is current, every tile connects
-        val active = if (server != null) activeLogin()?.key else null
-        logins().map { l ->
-            async {
-                val current = l.key == active
-                if (l.kind == "jellyfin") listOf(Profile("jf:${l.key}", l.userName ?: "?",
-                    l.userId?.let { "${l.uri.trimEnd('/')}/Users/$it/Images/Primary?fillWidth=300&fillHeight=300&quality=80" },
-                    false, current, l))
-                else plexProfiles(l, current)
-            }
-        }.awaitAll().flatten()
-    }
-
-    private suspend fun plexProfiles(l: Login, active: Boolean): List<Profile> {
-        val self = listOf(Profile("plex:${l.key}", l.userName ?: l.serverName, null, false, active, l))
-        val token = l.accountToken ?: return self
-        val found = withTimeoutOrNull(5000) {
-            runCatching {
-                coroutineScope {
-                    val me = async { account.user(token).id }
-                    account.homeUsers(token) to me.await()
-                }
-            }.getOrNull()
-        } ?: return self
-        val (users, me) = found
-        // The member the token belongs to needs no PIN to stay; the others ask for theirs
-        return users.map { Profile(it.uuid, it.title, it.thumb, it.protected && it.id != me, active && it.id == me, l, own = it.id == me) }
-            .ifEmpty { self }
-    }
-
-    /**
-     * Becomes [profile] on the same server: its own token, Continue watching, watched state and Watchlist.
-     * False when the PIN is wrong ([WrongPin]) or this profile has no access to the server.
-     */
-    suspend fun switchProfile(profile: Profile, pin: String?): Boolean {
+    private suspend fun switchHomeMember(profile: Profile, pin: String?): Boolean {
         val token = tokens.accountToken ?: return false
         val next = try { account.switchUser(token, profile.id, pin) }
             catch (e: app.bingepilot.plex.PlexException) { if (e.code == 401 || e.code == 403) throw WrongPin() else throw e }
@@ -272,7 +316,6 @@ class AppContainer(context: Context) {
         tokens.accountToken = next
         tokens.serverToken = serverToken
         prefs.serverUri = uri
-        prefs.profileName = profile.name
         connect(uri, serverToken)
         return true
     }
@@ -289,16 +332,41 @@ class AppContainer(context: Context) {
 }
 
 /**
- * Someone to watch as: a Plex Home member ([id] is what [AppContainer.switchProfile] takes) or a Jellyfin user.
- * [login] is the saved sign-in it belongs to; [own]: the sign-in itself (no Home switch needed).
+ * Someone to watch as, the unit the user switches between: a Plex Home member ([id] is its plex.tv uuid) or a
+ * Jellyfin user. [connection] is the server connection it comes from; [own]: the profile that connection is
+ * signed in as (no Home switch needed).
  */
 data class Profile(val id: String, val name: String, val thumb: String?, val hasPin: Boolean, val current: Boolean,
-                   val login: Login? = null, val own: Boolean = true)
+                   val connection: Connection? = null, val own: Boolean = true)
 
 /** The Watchlist counts as a library for order and visibility; this is its key in Prefs. */
 const val WATCHLIST_KEY = "watchlist"
 
 fun watchlistEntry(title: String) = Library(WATCHLIST_KEY, title, LibraryType.PersonalList)
+
+/**
+ * Library choices belong to the profile watching, not to the server: "<server id>/<profile id>" (Plex uuid,
+ * Jellyfin user id). A profile that never chose starts from what was chosen on its server before 2026-12-15.
+ */
+fun AppContainer.libraryScope(): String? {
+    val server = prefs.serverId ?: return null
+    val profile = if (isJellyfin) prefs.jellyfinUser else prefs.profileId
+    return if (profile != null) "$server/$profile" else server
+}
+
+/** Library keys this profile shows; null = not chosen yet (shows the wizard). */
+fun AppContainer.chosenLibraries(): Set<String>? =
+    prefs.visibleSections(libraryScope()) ?: prefs.visibleSections(prefs.serverId)
+
+/** Library keys in this profile's order; null = server order. */
+fun AppContainer.libraryOrder(): List<String>? =
+    prefs.sectionOrder(libraryScope()) ?: prefs.sectionOrder(prefs.serverId)
+
+fun AppContainer.saveLibraries(order: List<String>, shown: Set<String>) {
+    val scope = libraryScope()
+    prefs.setSectionOrder(scope, order)
+    prefs.setVisibleSections(scope, shown)
+}
 
 /** Server libraries the user chose to show (all, until the wizard ran), in the user's order. */
 fun AppContainer.visibleSections(all: List<Library>): List<Library> =
@@ -306,9 +374,9 @@ fun AppContainer.visibleSections(all: List<Library>): List<Library> =
 
 /** Home tiles: server libraries plus the Watchlist entry, ordered and filtered. */
 fun AppContainer.visibleEntries(all: List<Library>): List<Library> {
-    val keys = prefs.visibleSections(prefs.serverId)
+    val keys = chosenLibraries()
     // Choices saved before the Watchlist joined the list never saw it: keep it shown
-    val watchlistKnown = prefs.sectionOrder(prefs.serverId)?.contains(WATCHLIST_KEY) == true
+    val watchlistKnown = libraryOrder()?.contains(WATCHLIST_KEY) == true
     return orderedSections(all).filter {
         keys == null || it.id in keys || (it.id == WATCHLIST_KEY && !watchlistKnown)
     }
@@ -316,7 +384,7 @@ fun AppContainer.visibleEntries(all: List<Library>): List<Library> {
 
 /** All libraries in the saved order; new ones go last in server order. */
 fun AppContainer.orderedSections(all: List<Library>): List<Library> {
-    val order = prefs.sectionOrder(prefs.serverId) ?: return all
+    val order = libraryOrder() ?: return all
     return all.sortedBy { d -> order.indexOf(d.id).let { if (it < 0) Int.MAX_VALUE else it } }
 }
 

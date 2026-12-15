@@ -4,6 +4,8 @@ import androidx.compose.runtime.mutableStateListOf
 
 
 sealed interface Screen {
+    /** The way in: app mark, then Plex or Jellyfin. [firstRun]: nothing saved yet (intro, language). */
+    data class Welcome(val firstRun: Boolean = true) : Screen
     data object Login : Screen
     data object Servers : Screen
     /** Jellyfin: find the server, then Quick Connect or a password. */
@@ -22,6 +24,9 @@ sealed interface Screen {
     /** Choose which libraries to show; firstRun continues to Home. */
     data class Libraries(val firstRun: Boolean) : Screen
 }
+
+/** Before any server: the screens that sign in. */
+val Screen?.signingIn get() = this is Screen.Welcome || this == Screen.Login
 
 /** A plain back stack; no navigation library needed. */
 class Nav(start: Screen) {

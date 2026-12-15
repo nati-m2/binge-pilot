@@ -28,6 +28,7 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.focus.focusRequester
@@ -211,7 +212,7 @@ fun BrandMark(big: Boolean = true) {
     }
 }
 
-/** Home header: mark on the start side; server, settings and clock on the end side (mockup). */
+/** Home header: mark on the start side; profile, search, settings and clock on the end side (mockup). */
 @Composable
 private fun HomeHeader(interactive: Boolean) {
     val app = LocalContextApp()
@@ -222,23 +223,25 @@ private fun HomeHeader(interactive: Boolean) {
     ) {
         BrandMark()
         Spacer(Modifier.weight(1f))
-        app.prefs.serverName?.let { name ->
-            var open by remember { mutableStateOf(false) }
+        // Who is watching: switching profiles (on any server connection) starts here
+        app.prefs.serverName?.let { server ->
+            var profile by remember { mutableStateOf(app.prefs.profileName?.let { it to app.prefs.profileThumb }) }
+            LaunchedEffect(Unit) { if (profile == null) profile = app.ensureProfile() }
+            val name = profile?.first ?: server
             Surface(
-                onClick = { open = true },
+                onClick = { nav.push(Screen.Profiles(fromMenu = true)) },
                 modifier = Modifier.focusProperties { canFocus = interactive },
                 shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(50)),
                 colors = ClickableSurfaceDefaults.colors(containerColor = Color.Transparent, focusedContainerColor = Pal.Accent,
                     contentColor = Pal.Text, focusedContentColor = Pal.Bg),
                 scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
             ) {
-                Row(Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                Row(Modifier.padding(start = 6.dp, end = 12.dp, top = 4.dp, bottom = 4.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(name, style = ContentText.merge(Type.Meta.copy(color = Color.Unspecified)))
-                    Icon(Ic.Server, null, Modifier.size(18.dp))
+                    ProfileAvatar(name, profile?.second, Modifier.size(26.dp), 13.sp, px = 64)
+                    Text(name, style = ContentText.merge(Type.Meta.copy(color = Color.Unspecified, textDirection = TextDirection.Content)))
                 }
             }
-            if (open) ServerDialog { open = false }
             Spacer(Modifier.width(10.dp))
         }
         IconAction(Ic.Search, { nav.push(Screen.Search) },

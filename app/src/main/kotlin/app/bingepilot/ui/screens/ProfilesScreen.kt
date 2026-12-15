@@ -40,10 +40,11 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
- * "Who is watching?": everyone on this device as round avatars: the Plex Home profiles of each Plex sign-in
- * and each Jellyfin user signed in here, server by server, then "Add a server". Picking someone on another
- * server connects to it (no sign-out). Opened at start-up (Settings > Server: automatic profile off, or the
- * last server didn't answer) or from the server window ([fromMenu]: Back and the current profile return).
+ * "Who is watching?": every profile on this device as round avatars, taken from the server connections (the
+ * Plex Home profiles of each Plex connection, the user of each Jellyfin one), then "Add a server". Picking a
+ * profile on another server connects to it (no sign-out). Opened at start-up (Settings > Server: automatic
+ * profile off, or the last profile's server didn't answer) or from the profile button in the Home header
+ * ([fromMenu]: Back and the current profile return).
  * A profile with a PIN opens a number pad. After a switch: Home of the new profile.
  */
 @Composable
@@ -86,13 +87,13 @@ fun ProfilesScreen(fromMenu: Boolean) {
                     nav.replaceAll(homeOrWizard(app))
                 }
                 // Another server that didn't answer, or a Home profile without access to this one
-                false -> problem = if (p.login?.key != app.activeLogin()?.key) R.string.profile_unreachable else R.string.profile_failed
+                false -> problem = if (p.connection?.key != app.activeConnection()?.key) R.string.profile_unreachable else R.string.profile_failed
                 null -> {}
             }
         }
     }
     fun pick(p: Profile) = when {
-        p.id == ADD -> nav.push(Screen.Login)
+        p.id == ADD -> nav.push(Screen.Welcome(firstRun = false))
         p.id.startsWith("demo-") && !p.hasPin -> problem = R.string.profile_failed
         p.current -> leave()
         p.hasPin -> { pinFor = p; pin = ""; problem = null }
@@ -122,11 +123,11 @@ fun ProfilesScreen(fromMenu: Boolean) {
                     horizontalArrangement = Arrangement.spacedBy(44.dp, Alignment.CenterHorizontally),
                     contentPadding = PaddingValues(horizontal = 64.dp, vertical = 16.dp)) {
                     // The server type on each avatar, once there is more than one server to tell apart
-                    val servers = list.mapNotNull { it.login?.let { l -> l.kind + l.serverId } }.distinct().size
+                    val servers = list.mapNotNull { it.connection?.let { c -> c.kind + c.serverId } }.distinct().size
                     items(list.size) { i ->
                         val p = list[i]
                         val start = if (list.any { it.current }) p.current else i == 0
-                        val badge = if (p.id == ADD) null else p.login?.takeIf { servers > 1 }?.kind
+                        val badge = if (p.id == ADD) null else p.connection?.takeIf { servers > 1 }?.kind
                         AvatarTile(p, { pick(p) }, if (start) Modifier.focusRequester(first) else Modifier, badge)
                     }
                 }
@@ -165,7 +166,8 @@ private fun AvatarTile(p: Profile, onClick: () -> Unit, modifier: Modifier = Mod
             scale = ClickableSurfaceDefaults.scale(focusedScale = 1.12f),
         ) { Avatar(p, Modifier.fillMaxSize()) }
         // Above the Surface, which draws over its siblings while focused
-        if (badge != null) Box(Modifier.matchParentSize().zIndex(1f).graphicsLayer { scaleX = grow; scaleY = grow }) {
+        if (badge != null) Box(Modifier.matchParentSize().zIndex(1f).graphicsLayer { scaleX = grow; scaleY = grow },
+            contentAlignment = androidx.compose.ui.AbsoluteAlignment.TopLeft) { // left-anchored in RTL too, like the offset
             ServerBadge(badge, Modifier.absoluteOffset(x = BADGE_AT.first, y = BADGE_AT.second))
         }
       }
@@ -189,49 +191,23 @@ private val BADGE_AT = (AVATAR / 2 + AVATAR / 2 * 0.7071f - BADGE / 2) to (AVATA
  */
 @Composable
 private fun ServerBadge(kind: String, modifier: Modifier = Modifier) {
-    val jellyfin = kind == "jellyfin"
     androidx.compose.foundation.Canvas(modifier.size(BADGE)) {
-        val r = size.minDimension / 2
-        drawCircle(Color(0xFF15181E), r)                       // the cut-out ring
-        drawCircle(if (jellyfin) Color(0xFF101418) else Color(0xFF282A2D), r * 0.84f)
-        val w = size.width
-        fun p(vararg xy: Float) = androidx.compose.ui.graphics.Path().apply {
-            moveTo(xy[0] * w, xy[1] * w)
-            for (i in 2 until xy.size step 2) lineTo(xy[i] * w, xy[i + 1] * w)
-            close()
-        }
-        if (jellyfin) {
-            val brush = Brush.linearGradient(listOf(Color(0xFFAA5CC3), Color(0xFF00A4DC)),
-                start = androidx.compose.ui.geometry.Offset(w * 0.3f, w * 0.25f), end = androidx.compose.ui.geometry.Offset(w * 0.7f, w * 0.75f))
-            drawPath(p(0.5f, 0.24f, 0.76f, 0.70f, 0.24f, 0.70f), brush)
-            drawPath(p(0.5f, 0.43f, 0.61f, 0.62f, 0.39f, 0.62f), Color(0xFF101418))
-        } else {
-            drawPath(p(0.36f, 0.27f, 0.52f, 0.27f, 0.70f, 0.5f, 0.52f, 0.73f, 0.36f, 0.73f, 0.54f, 0.5f), Color(0xFFE5A00D))
-        }
+        drawCircle(Color(0xFF15181E), size.minDimension / 2) // the cut-out ring
+        drawServerMark(kind, plate = 0.84f)
     }
 }
 
-/** The profile's picture from plex.tv, or its first letter on a color picked from its name. */
+/** The profile's picture, or its first letter; "Add a server" as a plus. */
 @Composable
 private fun Avatar(p: Profile, modifier: Modifier) {
-    val ctx = LocalContext.current
     if (p.id == ADD) {
         Box(modifier.clip(CircleShape).background(Pal.SurfaceHi), contentAlignment = Alignment.Center) {
             Text("+", style = Type.H1.copy(fontSize = 72.sp, color = Pal.Text))
         }
         return
     }
-    Box(modifier.clip(CircleShape).background(avatarColor(p.name)), contentAlignment = Alignment.Center) {
-        Text(p.name.take(1).uppercase(), style = Type.H1.copy(fontSize = 64.sp, color = Color.White))
-        if (p.thumb != null) AsyncImage(
-            // 300px = 150dp at 2x
-            model = ImageRequest.Builder(ctx).data(p.thumb).size(Size(300, 300)).build(),
-            contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-    }
+    ProfileAvatar(p.name, p.thumb, modifier, 64.sp)
 }
-
-private val AvatarColors = listOf(0xFF3B82F6, 0xFFE5484D, 0xFF22A06B, 0xFF8B5CF6, 0xFFF28C28, 0xFF0EA5A4, 0xFFDB2777)
-private fun avatarColor(name: String) = Color(AvatarColors[Math.floorMod(name.hashCode(), AvatarColors.size)])
 
 /** PIN for [p]: its avatar, four dots, and a 3×4 pad for the remote (number keys work too). */
 @Composable

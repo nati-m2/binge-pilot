@@ -10,7 +10,7 @@ class TokenStore(context: Context) {
     private val c = (context.applicationContext as BingePilotApp).config
     var accountToken: String? get() = c["accountToken"]; set(v) { c["accountToken"] = v }
     var serverToken: String? get() = c["serverToken"]; set(v) { c["serverToken"] = v }
-    var logins: String? get() = c["logins"]; set(v) { c["logins"] = v }
+    var connections: String? get() = c["logins"]; set(v) { c["logins"] = v }
     fun clear() = c.setAll(mapOf("accountToken" to null, "serverToken" to null))
 }
 

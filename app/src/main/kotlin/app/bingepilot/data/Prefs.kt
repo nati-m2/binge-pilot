@@ -217,29 +217,39 @@ class Prefs(context: Context) {
     fun libFilter(key: String): String = sp.getString("filter_$key", "all") ?: "all"
     fun setLibFilter(key: String, v: String) = sp.edit().putString("filter_$key", v).apply()
 
-    /** Library keys shown in the app, per server; null = not chosen yet (shows the wizard). */
-    fun visibleSections(serverId: String?): Set<String>? =
-        serverId?.let { sp.getStringSet("sections_$it", null) }
+    /**
+     * Library keys shown in the app, per [scope] (a profile on a server, see AppContainer.libraryScope; before
+     * 2026-12-15 a server id); null = not chosen yet.
+     */
+    fun visibleSections(scope: String?): Set<String>? =
+        scope?.let { sp.getStringSet("sections_$it", null) }
 
-    fun setVisibleSections(serverId: String?, keys: Set<String>) {
-        if (serverId != null) sp.edit().putStringSet("sections_$serverId", keys).apply()
+    fun setVisibleSections(scope: String?, keys: Set<String>) {
+        if (scope != null) sp.edit().putStringSet("sections_$scope", keys).apply()
     }
 
-    /** Library keys in the user's order, per server; null = server order. */
-    fun sectionOrder(serverId: String?): List<String>? =
-        serverId?.let { sp.getString("order_$it", null) }?.split(',')?.filter { it.isNotEmpty() }
+    /** Library keys in the user's order, per [scope]; null = server order. */
+    fun sectionOrder(scope: String?): List<String>? =
+        scope?.let { sp.getString("order_$it", null) }?.split(',')?.filter { it.isNotEmpty() }
 
-    fun setSectionOrder(serverId: String?, keys: List<String>) {
-        if (serverId != null) sp.edit().putString("order_$serverId", keys.joinToString(",")).apply()
+    fun setSectionOrder(scope: String?, keys: List<String>) {
+        if (scope != null) sp.edit().putString("order_$scope", keys.joinToString(",")).apply()
     }
 
-    fun clearServer() = sp.edit().remove("serverId").remove("serverName").remove("serverUri").remove("profileName")
-        .remove("serverKind").remove("jellyfinUser").apply()
-
-    /** Plex Home profile in use, once the user switched (shown in the server dialog). */
+    /** The profile watching now (Plex Home member or Jellyfin user), shown in the Home header. */
     var profileName: String?
         get() = sp.getString("profileName", null)
         set(v) = sp.edit().putString("profileName", v).apply()
+
+    /** Plex: its plex.tv uuid (Jellyfin's is [jellyfinUser]); scopes the library choices. */
+    var profileId: String?
+        get() = sp.getString("profileId", null)
+        set(v) = sp.edit().putString("profileId", v).apply()
+
+    /** Its picture, when it has one. */
+    var profileThumb: String?
+        get() = sp.getString("profileThumb", null)
+        set(v) = sp.edit().putString("profileThumb", v).apply()
 
     /** Shows and seasons played with subtitles off (per server; the server's own choice is left alone). */
     fun subsOff(id: String?): Boolean = id != null && "$serverId:$id" in (sp.getStringSet("subsOff", null) ?: emptySet())

@@ -22,8 +22,8 @@ class TokenStore(context: Context) {
         get() = read("server")
         set(v) = write("server", v)
 
-    /** Every sign-in kept on this device ([Logins] JSON); the active one is also in the fields above. */
-    var logins: String?
+    /** Every server connection kept on this device ([Connections] JSON; stored as "logins" since 2026-12-15). */
+    var connections: String?
         get() = read("logins")
         set(v) = write("logins", v)
 

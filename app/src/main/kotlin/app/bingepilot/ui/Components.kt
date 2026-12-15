@@ -222,7 +222,12 @@ fun Spinner(modifier: Modifier = Modifier, size: Dp = 40.dp) {
 fun ErrorView(e: Throwable, onRetry: () -> Unit) = Centered {
     Text(stringResource(R.string.error_generic, e.message ?: e.javaClass.simpleName), style = Type.Body)
     Spacer(Modifier.height(16.dp))
-    PillButton(stringResource(R.string.retry), onRetry)
+    // Often the only button: focused, or the remote can't reach it. It replaces the screen's content, whose
+    // focused item is gone: clear first, or the button takes focus without drawing as focused (as in AppNav)
+    val retry = remember { androidx.compose.ui.focus.FocusRequester() }
+    val focus = androidx.compose.ui.platform.LocalFocusManager.current
+    PillButton(stringResource(R.string.retry), onRetry, Modifier.focusRequester(retry))
+    LaunchedEffect(e) { focus.clearFocus(force = true); kotlinx.coroutines.delay(80); runCatching { retry.requestFocus() } }
 }
 
 /**

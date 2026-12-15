@@ -55,8 +55,7 @@
     <string name="audio_ac3">Nur Dolby Digital</string>
     <string name="audio_passthrough">Passthrough</string>
     <string name="audio_pcm">Kein Passthrough (PCM)</string>
-    <string name="settings_server">Server</string>
-    <string name="change_server">Server wechseln</string>
+    <string name="settings_connections">Verbindungen</string>
     <string name="sign_out">Abmelden</string>
     <string name="diagnostics">Diagnose</string>
     <string name="version">Version %1$s</string>
@@ -70,8 +69,9 @@
     <string name="libraries_hint">Nur diese erscheinen auf der Startseite, in dieser Reihenfolge. OK blendet eine ein oder aus. Zum Umsortieren nach rechts zu ⋮⋮ gehen und OK drücken.</string>
     <string name="libraries_moving">Mit ↑ ↓ verschieben, dann OK zum Ablegen.</string>
     <string name="libraries_continue">Weiter</string>
-    <string name="libraries_pick_one">Wähle mindestens eine Mediathek</string>
     <string name="choose_libraries">Mediatheken</string>
+    <string name="libraries_profile_note">Gespeichert für %1$s. Jedes Profil hat eigene Mediatheken und eine eigene Reihenfolge.</string>
+    <string name="libraries_pick_one">Wähle mindestens eine Mediathek</string>
     <string name="save">Speichern</string>
     <string name="lib_type_movie">Filme</string>
     <string name="lib_type_show">Serien</string>
@@ -169,7 +169,6 @@
     <string name="chapters">Kapitel</string>
     <string name="chapter_n">Kapitel %d</string>
     <string name="similar">Ähnliche Titel</string>
-    <string name="sign_out_confirm">Von diesem Server abmelden? Du meldest dich neu an und wählst wieder einen Server. Die Reihenfolge der Mediatheken bleibt erhalten.</string>
     <string name="add_by_address">Per Adresse verbinden</string>
     <string name="address_hint">Serveradresse im Heimnetz, z. B. 192.168.0.7:32400</string>
     <string name="connect">Verbinden</string>
@@ -386,8 +385,6 @@
     <string name="pilot_nothing">Nichts gefunden</string>
     <string name="pct">%1$d %%</string>
     <string name="pilot_card_from">Quelle: %1$s</string>
-    <string name="jf_use">Jellyfin-Server verwenden</string>
-    <string name="jf_use_plex">Plex verwenden</string>
     <string name="jf_find">Wähle deinen Jellyfin-Server</string>
     <string name="jf_title">Bei Jellyfin anmelden</string>
     <string name="jf_address_hint">Oder gib die Adresse des Servers ein, z. B. 192.168.0.7:8096</string>
@@ -406,5 +403,13 @@
     <string name="favorites_remove">Aus Favoriten entfernen</string>
     <string name="favorites_empty">Du hast noch keine Favoriten.</string>
     <string name="profile_add">Server hinzufügen</string>
+    <string name="back">Zurück</string>
+    <string name="welcome_tagline">Deine Mediathek. Sonst nichts.</string>
+    <string name="welcome_pick">Wo ist deine Mediathek?</string>
+    <string name="welcome_pick_note">Wähle deinen Medienserver. Weitere kannst du später hinzufügen.</string>
+    <string name="welcome_plex">Mit deinem Plex-Konto anmelden</string>
+    <string name="welcome_jellyfin">Ein Server in deinem Heimnetz</string>
+    <string name="server_connected">Aktiv</string>
+    <string name="server_forget_confirm">Von diesem Server auf diesem Gerät abmelden? Die anderen Server bleiben, und die Reihenfolge seiner Mediatheken bleibt erhalten.</string>
     <string name="profile_unreachable">Keine Verbindung: Dieser Server hat im Heimnetz nicht geantwortet</string>
 </resources>

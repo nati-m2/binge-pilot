@@ -16,6 +16,8 @@ data class Pin(
 @Serializable
 data class PlexUser(
     val id: Long = 0,
+    /** The same as [HomeUser.uuid] for this account. */
+    val uuid: String = "",
     val username: String = "",
     val title: String = "",
     val thumb: String? = null,

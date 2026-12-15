@@ -91,7 +91,7 @@ object Reports {
         }.trimEnd()
     }
 
-    private val PRIVATE = setOf("clientId", "serverId", "serverName", "serverUri", "profileName", "accountToken", "serverToken", "logins", "jellyfinUser")
+    private val PRIVATE = setOf("clientId", "serverId", "serverName", "serverUri", "profileName", "profileThumb", "profileId", "accountToken", "serverToken", "logins", "jellyfinUser")
 
     private fun summary(ctx: Context): List<Pair<String, String>> {
         val prefs = ctx.getSharedPreferences("bingepilot", 0).all
