@@ -8,6 +8,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -119,13 +121,12 @@ fun ProfilesScreen(fromMenu: Boolean) {
                 androidx.compose.foundation.lazy.LazyRow(Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(44.dp, Alignment.CenterHorizontally),
                     contentPadding = PaddingValues(horizontal = 64.dp, vertical = 16.dp)) {
-                    // The server under each name, once there is more than one server to tell apart
+                    // The server type on each avatar, once there is more than one server to tell apart
                     val servers = list.mapNotNull { it.login?.let { l -> l.kind + l.serverId } }.distinct().size
                     items(list.size) { i ->
                         val p = list[i]
                         val start = if (list.any { it.current }) p.current else i == 0
-                        val badge = if (p.id == ADD) null else p.login?.takeIf { servers > 1 }?.let { l ->
-                            (if (l.kind == "jellyfin") "Jellyfin" else "Plex") + " · " + l.serverName }
+                        val badge = if (p.id == ADD) null else p.login?.takeIf { servers > 1 }?.kind
                         AvatarTile(p, { pick(p) }, if (start) Modifier.focusRequester(first) else Modifier, badge)
                     }
                 }
@@ -150,7 +151,10 @@ private const val ADD = "add-server"
 @Composable
 private fun AvatarTile(p: Profile, onClick: () -> Unit, modifier: Modifier = Modifier, badge: String? = null) {
     var focused by remember { mutableStateOf(false) }
+    // Grows with the avatar (the Surface's own focus scale), so the badge stays on its rim
+    val grow by androidx.compose.animation.core.animateFloatAsState(if (focused) 1.12f else 1f, label = "badge")
     Column(Modifier.width(AVATAR + 30.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+      Box(Modifier.size(AVATAR)) {
         Surface(
             onClick = onClick,
             modifier = modifier.size(AVATAR).onFocusChanged { focused = it.isFocused },
@@ -160,6 +164,11 @@ private fun AvatarTile(p: Profile, onClick: () -> Unit, modifier: Modifier = Mod
                 focusedBorder = Border(BorderStroke(4.dp, Pal.Accent), inset = 0.dp, shape = CircleShape)),
             scale = ClickableSurfaceDefaults.scale(focusedScale = 1.12f),
         ) { Avatar(p, Modifier.fillMaxSize()) }
+        // Above the Surface, which draws over its siblings while focused
+        if (badge != null) Box(Modifier.matchParentSize().zIndex(1f).graphicsLayer { scaleX = grow; scaleY = grow }) {
+            ServerBadge(badge, Modifier.absoluteOffset(x = BADGE_AT.first, y = BADGE_AT.second))
+        }
+      }
         Spacer(Modifier.height(18.dp))
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             if (p.hasPin) Icon(Ic.Lock, null, Modifier.size(16.dp), tint = if (focused) Pal.Text else Pal.TextDim)
@@ -167,8 +176,38 @@ private fun AvatarTile(p: Profile, onClick: () -> Unit, modifier: Modifier = Mod
                 style = Type.H2.copy(color = if (focused) Pal.Text else Pal.TextDim,
                     fontWeight = if (focused) FontWeight.Bold else FontWeight.Normal, textAlign = TextAlign.Center))
         }
-        if (badge != null) Text(badge, maxLines = 1, overflow = TextOverflow.Ellipsis,
-            style = Type.Meta.copy(textAlign = TextAlign.Center, textDirection = androidx.compose.ui.text.style.TextDirection.Content))
+    }
+}
+
+private val BADGE = 40.dp
+/** Top-left of the badge: its center on the avatar's rim at the top right (45°), on the right in RTL too. */
+private val BADGE_AT = (AVATAR / 2 + AVATAR / 2 * 0.7071f - BADGE / 2) to (AVATAR / 2 - AVATAR / 2 * 0.7071f - BADGE / 2)
+
+/**
+ * Which server a profile is on: a small round mark set into the avatar's rim, ringed in the page color so it
+ * reads as cut out of the avatar. Drawn, not the vendors' artwork: Plex's chevron, Jellyfin's triangle.
+ */
+@Composable
+private fun ServerBadge(kind: String, modifier: Modifier = Modifier) {
+    val jellyfin = kind == "jellyfin"
+    androidx.compose.foundation.Canvas(modifier.size(BADGE)) {
+        val r = size.minDimension / 2
+        drawCircle(Color(0xFF15181E), r)                       // the cut-out ring
+        drawCircle(if (jellyfin) Color(0xFF101418) else Color(0xFF282A2D), r * 0.84f)
+        val w = size.width
+        fun p(vararg xy: Float) = androidx.compose.ui.graphics.Path().apply {
+            moveTo(xy[0] * w, xy[1] * w)
+            for (i in 2 until xy.size step 2) lineTo(xy[i] * w, xy[i + 1] * w)
+            close()
+        }
+        if (jellyfin) {
+            val brush = Brush.linearGradient(listOf(Color(0xFFAA5CC3), Color(0xFF00A4DC)),
+                start = androidx.compose.ui.geometry.Offset(w * 0.3f, w * 0.25f), end = androidx.compose.ui.geometry.Offset(w * 0.7f, w * 0.75f))
+            drawPath(p(0.5f, 0.24f, 0.76f, 0.70f, 0.24f, 0.70f), brush)
+            drawPath(p(0.5f, 0.43f, 0.61f, 0.62f, 0.39f, 0.62f), Color(0xFF101418))
+        } else {
+            drawPath(p(0.36f, 0.27f, 0.52f, 0.27f, 0.70f, 0.5f, 0.52f, 0.73f, 0.36f, 0.73f, 0.54f, 0.5f), Color(0xFFE5A00D))
+        }
     }
 }
 
