@@ -386,4 +386,23 @@
     <string name="pilot_nothing">No se encontró nada</string>
     <string name="pct">%1$d %%</string>
     <string name="pilot_card_from">Origen: %1$s</string>
+    <string name="jf_use">Usar un servidor Jellyfin</string>
+    <string name="jf_use_plex">Usar Plex</string>
+    <string name="jf_find">Elige tu servidor Jellyfin</string>
+    <string name="jf_title">Iniciar sesión en Jellyfin</string>
+    <string name="jf_address_hint">O escribe la dirección del servidor, p. ej. 192.168.0.7:8096</string>
+    <string name="jf_not_jellyfin">Ningún servidor Jellyfin respondió en esta dirección.</string>
+    <string name="jf_qc_step">En otra app de Jellyfin (móvil o navegador), abre Ajustes › Quick Connect e introduce este código:</string>
+    <string name="jf_qc_waiting">Esperando tu aprobación…</string>
+    <string name="jf_qc_off">Quick Connect está desactivado en este servidor. Inicia sesión con tu usuario y contraseña.</string>
+    <string name="jf_password">Usar contraseña</string>
+    <string name="jf_quick_connect">Usar Quick Connect</string>
+    <string name="jf_user">Usuario</string>
+    <string name="jf_pass">Contraseña</string>
+    <string name="jf_sign_in">Iniciar sesión</string>
+    <string name="jf_wrong">Usuario o contraseña incorrectos.</string>
+    <string name="favorites">Favoritos</string>
+    <string name="favorites_add">Añadir a Favoritos</string>
+    <string name="favorites_remove">Quitar de Favoritos</string>
+    <string name="favorites_empty">Aún no tienes favoritos.</string>
 </resources>

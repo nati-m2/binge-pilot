@@ -79,6 +79,7 @@ kotlin { compilerOptions { jvmTarget.set(JvmTarget.JVM_17) } }
 dependencies {
     implementation(project(":core"))
     implementation(project(":plex"))
+    implementation(project(":jellyfin"))
     // On-device English -> Hebrew subtitle translation (the model downloads once, ~39 MB)
     implementation(libs.onnxruntime.android) // opus-mt translation (data/OpusMt)
     implementation(libs.core.ktx)

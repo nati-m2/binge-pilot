@@ -97,6 +97,9 @@ fun LoginScreen() {
         }
         Spacer(Modifier.height(24.dp))
         Text(stringResource(status), style = Type.Meta)
+        Spacer(Modifier.height(20.dp))
+        // The other way in: a Jellyfin server (its own sign-in, no plex.tv)
+        PillButton(stringResource(R.string.jf_use), { nav.replaceAll(Screen.Jellyfin) })
     }
 }
 

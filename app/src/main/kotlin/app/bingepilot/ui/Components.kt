@@ -58,6 +58,16 @@ fun ServerImage(path: String?, w: Int, h: Int, modifier: Modifier = Modifier, bl
 
 val LocalServer = staticCompositionLocalOf<app.bingepilot.core.MediaServer?> { null }
 
+/** The personal list's own words: Watchlist strings become Favorites ones where the list is favorites (Jellyfin). */
+fun listRes(server: app.bingepilot.core.MediaServer?, res: Int): Int =
+    if (server?.personalList?.kind != app.bingepilot.core.ListKind.Favorites) res else when (res) {
+        R.string.watchlist -> R.string.favorites
+        R.string.watchlist_add -> R.string.favorites_add
+        R.string.watchlist_remove -> R.string.favorites_remove
+        R.string.watchlist_empty -> R.string.favorites_empty
+        else -> res
+    }
+
 /** Focusable card; long press or the menu key opens the context menu. */
 @Composable
 fun FocusCard(

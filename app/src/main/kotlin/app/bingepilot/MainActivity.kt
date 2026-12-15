@@ -167,6 +167,7 @@ private fun AppNav(start: Screen) {
         when (val s = nav.current) {
             Screen.Login -> LoginScreen()
             Screen.Servers -> ServersScreen()
+            Screen.Jellyfin -> JellyfinScreen()
             Screen.Home -> HomeScreen()
             is Screen.Library -> LibraryScreen(s.section)
             is Screen.Show -> ShowScreen(s.id)

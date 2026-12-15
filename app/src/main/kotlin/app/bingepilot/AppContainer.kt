@@ -10,6 +10,10 @@ import app.bingepilot.core.Library
 import app.bingepilot.core.LibraryType
 import app.bingepilot.core.MediaServer
 import app.bingepilot.core.SubtitleIndex
+import app.bingepilot.jellyfin.AuthResult
+import app.bingepilot.jellyfin.JellyfinApi
+import app.bingepilot.jellyfin.JellyfinClient
+import app.bingepilot.jellyfin.JellyfinMediaServer
 import app.bingepilot.plex.ClientInfo
 import app.bingepilot.plex.ConnectionPicker
 import app.bingepilot.plex.PlexAccount
@@ -44,6 +48,9 @@ class AppContainer(context: Context) {
     val translator = app.bingepilot.data.MachineTranslator(
         app.bingepilot.data.OpusMt(java.io.File(context.noBackupFilesDir, "opus"), http, context.getExternalFilesDir("opus")))
 
+    /** This device as Jellyfin sees it (same device id as for Plex). */
+    val jellyfinClient = JellyfinClient(clientInfo.clientId, version = clientInfo.version, device = clientInfo.deviceName)
+
     val account = PlexAccount(http, clientInfo)
     val theme = ThemeMusic()
     val picker = ConnectionPicker(http, clientInfo)
@@ -57,17 +64,51 @@ class AppContainer(context: Context) {
     @Volatile var server: MediaServer? = null
         private set
 
+    val isJellyfin get() = prefs.serverKind == "jellyfin"
+
     fun connect(uri: String, serverToken: String): MediaServer {
         val api = PlexServer(http, clientInfo, uri, serverToken)
         // The Watchlist lives on plex.tv and uses the account token, not the server's
         val wl = tokens.accountToken?.let { PlexWatchlist(http, clientInfo, it) }
-        val plex = PlexMediaServer(api, prefs.serverId ?: uri, prefs.serverName ?: "", wl, subtitleIndex)
+        return use(PlexMediaServer(api, prefs.serverId ?: uri, prefs.serverName ?: "", wl, subtitleIndex))
+    }
+
+    private fun use(real: MediaServer): MediaServer {
         // Debug tests on the user's own server: their positions and watched marks stay as they are
-        val s = if (BuildConfig.DEBUG && prefs.testQuiet) QuietServer(plex) { android.util.Log.i("BingePilot", "quiet: $it") } else plex
+        val s = if (BuildConfig.DEBUG && prefs.testQuiet) QuietServer(real) { android.util.Log.i("BingePilot", "quiet: $it") } else real
         return s.also {
             server = it
             watchlist.reset()
         }
+    }
+
+    /**
+     * Connects to the saved Jellyfin server as the saved user. Also checks the token (/Users/Me):
+     * false when the server is not there or the sign-in no longer holds.
+     */
+    suspend fun connectJellyfin(): Boolean {
+        val uri = prefs.serverUri ?: return false
+        val token = tokens.serverToken ?: return false
+        val user = prefs.jellyfinUser ?: return false
+        val api = JellyfinApi(http, jellyfinClient, uri, token, user)
+        val me = runCatching { api.me() }.getOrNull() ?: return false
+        val p = me.policy
+        use(JellyfinMediaServer(api, prefs.serverId ?: uri, prefs.serverName ?: "",
+            admin = p?.isAdministrator == true, canDelete = p?.isAdministrator == true || p?.enableContentDeletion == true))
+        return true
+    }
+
+    /** Saves a Jellyfin sign-in (from [app.bingepilot.ui.screens.JellyfinScreen]) and connects with it. */
+    suspend fun signedInJellyfin(uri: String, serverId: String, serverName: String, auth: AuthResult): Boolean {
+        tokens.accountToken = null
+        tokens.serverToken = auth.accessToken
+        prefs.serverKind = "jellyfin"
+        prefs.serverId = serverId
+        prefs.serverName = serverName
+        prefs.serverUri = uri
+        prefs.jellyfinUser = auth.user?.id
+        prefs.profileName = auth.user?.name
+        return connectJellyfin()
     }
 
     /**
@@ -80,6 +121,7 @@ class AppContainer(context: Context) {
         val id = root.machineIdentifier ?: uri
         val token = runCatching { this.account.servers(account) }.getOrNull()
             ?.firstOrNull { it.clientIdentifier == id }?.accessToken ?: account
+        prefs.serverKind = "plex"
         prefs.serverId = id
         prefs.serverName = root.friendlyName ?: uri
         prefs.serverUri = uri

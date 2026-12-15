@@ -62,8 +62,8 @@ fun ContextMenu(item: Item, onDismiss: () -> Unit, onChanged: () -> Unit) {
         if (f.rememberTracks && (item.type == ItemType.Movie || item.type == ItemType.Episode))
             add(MenuItem(R.string.playback_settings) { tracks = true })
         if ((item.type == ItemType.Movie || item.type == ItemType.Show) && app.watchlist.keyOf(item) != null) {
-            if (app.watchlist.contains(item)) add(MenuItem(R.string.watchlist_remove) { app.watchlist.toggle(item); onChanged() })
-            else add(MenuItem(R.string.watchlist_add) { app.watchlist.toggle(item); onChanged() })
+            if (app.watchlist.contains(item)) add(MenuItem(listRes(server, R.string.watchlist_remove)) { app.watchlist.toggle(item); onChanged() })
+            else add(MenuItem(listRes(server, R.string.watchlist_add)) { app.watchlist.toggle(item); onChanged() })
         }
         // Subtitles off for a whole show or season (the player starts its episodes with none).
         // The show's items only on the show itself; a season or episode offers the season's

@@ -386,4 +386,23 @@
     <string name="pilot_nothing">لم يُعثر على شيء</string>
     <string name="pct">%1$d٪</string>
     <string name="pilot_card_from">المصدر: %1$s</string>
+    <string name="jf_use">استخدام خادم Jellyfin</string>
+    <string name="jf_use_plex">العودة إلى Plex</string>
+    <string name="jf_find">اختر خادم Jellyfin</string>
+    <string name="jf_title">تسجيل الدخول إلى Jellyfin</string>
+    <string name="jf_address_hint">أو اكتب عنوان الخادم، مثل 192.168.0.7:8096</string>
+    <string name="jf_not_jellyfin">لم يستجب أي خادم Jellyfin على هذا العنوان.</string>
+    <string name="jf_qc_step">في تطبيق Jellyfin آخر (هاتف أو متصفح)، افتح الإعدادات › Quick Connect وأدخل هذا الرمز:</string>
+    <string name="jf_qc_waiting">في انتظار موافقتك…</string>
+    <string name="jf_qc_off">Quick Connect متوقف على هذا الخادم. سجّل الدخول باسم المستخدم وكلمة المرور.</string>
+    <string name="jf_password">الدخول بكلمة مرور</string>
+    <string name="jf_quick_connect">الدخول عبر Quick Connect</string>
+    <string name="jf_user">اسم المستخدم</string>
+    <string name="jf_pass">كلمة المرور</string>
+    <string name="jf_sign_in">تسجيل الدخول</string>
+    <string name="jf_wrong">اسم المستخدم أو كلمة المرور غير صحيحة.</string>
+    <string name="favorites">المفضلة</string>
+    <string name="favorites_add">إضافة إلى المفضلة</string>
+    <string name="favorites_remove">إزالة من المفضلة</string>
+    <string name="favorites_empty">لا توجد عناصر مفضلة بعد.</string>
 </resources>

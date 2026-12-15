@@ -104,6 +104,7 @@ private fun AppNav(nav: Nav) {
         when (val s = nav.current) {
             Screen.Login -> LoginScreen()
             Screen.Servers -> ServersScreen()
+            Screen.Jellyfin -> JellyfinScreen()
             Screen.Home -> HomeScreen()
             is Screen.Library -> LibraryScreen(s.section)
             // As on the episode page: scroll only when needed, or opening it hides the title and the Home button

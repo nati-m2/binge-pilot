@@ -30,6 +30,16 @@ class Prefs(context: Context) {
         get() = sp.getString("serverName", null)
         set(v) = sp.edit().putString("serverName", v).apply()
 
+    /** "plex" (also when unset: saved before Jellyfin) or "jellyfin". */
+    var serverKind: String
+        get() = sp.getString("serverKind", null) ?: "plex"
+        set(v) = sp.edit().putString("serverKind", v).apply()
+
+    /** The signed-in Jellyfin user (Jellyfin has no account apart from the server). */
+    var jellyfinUser: String?
+        get() = sp.getString("jellyfinUser", null)
+        set(v) = sp.edit().putString("jellyfinUser", v).apply()
+
     /** Last connection that worked; re-checked on start. */
     var serverUri: String?
         get() = sp.getString("serverUri", null)
@@ -223,7 +233,8 @@ class Prefs(context: Context) {
         if (serverId != null) sp.edit().putString("order_$serverId", keys.joinToString(",")).apply()
     }
 
-    fun clearServer() = sp.edit().remove("serverId").remove("serverName").remove("serverUri").remove("profileName").apply()
+    fun clearServer() = sp.edit().remove("serverId").remove("serverName").remove("serverUri").remove("profileName")
+        .remove("serverKind").remove("jellyfinUser").apply()
 
     /** Plex Home profile in use, once the user switched (shown in the server dialog). */
     var profileName: String?

@@ -6,6 +6,8 @@ import androidx.compose.runtime.mutableStateListOf
 sealed interface Screen {
     data object Login : Screen
     data object Servers : Screen
+    /** Jellyfin: find the server, then Quick Connect or a password. */
+    data object Jellyfin : Screen
     data object Home : Screen
     data class Library(val section: app.bingepilot.core.Library) : Screen
     data class Show(val id: String) : Screen

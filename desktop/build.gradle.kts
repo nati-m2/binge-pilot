@@ -110,6 +110,7 @@ val reportUrl = providers.gradleProperty("bp.reportUrl").orNull ?: System.getenv
 
 dependencies {
     implementation(project(":plex"))
+    implementation(project(":jellyfin"))
     implementation(compose.desktop.currentOs)
     implementation(libs.coil.compose)
     implementation(libs.coil.okhttp)

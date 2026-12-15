@@ -32,11 +32,11 @@ fun WatchlistScreen() {
 
     Column(Modifier.fillMaxSize()) {
         val r = state
-        PageHeader(stringResource(R.string.watchlist), r?.getOrNull()?.size)
+        PageHeader(stringResource(listRes(LocalServer.current, R.string.watchlist)), r?.getOrNull()?.size)
         when {
             r == null -> LoadingView()
             r.isFailure -> ErrorView(r.exceptionOrNull()!!) { reload++ }
-            r.getOrThrow().isEmpty() -> Centered { Text(stringResource(R.string.watchlist_empty), style = Type.Body) }
+            r.getOrThrow().isEmpty() -> Centered { Text(stringResource(listRes(LocalServer.current, R.string.watchlist_empty)), style = Type.Body) }
             else -> LazyVerticalGrid(
                 columns = GridCells.Fixed(6),
                 contentPadding = PaddingValues(start = 48.dp, end = 48.dp, top = 12.dp, bottom = 48.dp),

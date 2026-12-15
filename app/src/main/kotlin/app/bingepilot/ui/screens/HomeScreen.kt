@@ -61,7 +61,7 @@ fun HomeScreen() {
     val tick = resumeTick()
     val recentFmt = stringResource(R.string.recently_added_in, "%s")
     val continueLabel = stringResource(R.string.continue_watching)
-    val watchlistTitle = stringResource(R.string.watchlist)
+    val watchlistTitle = stringResource(listRes(LocalServer.current, R.string.watchlist))
 
     val state by load(reload, tick) {
         val server = app.requireServer()
@@ -158,7 +158,7 @@ fun RemoteWatchDialog(m: Item, onDismiss: () -> Unit, onRemoved: () -> Unit) {
                 Spacer(Modifier.height(6.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     PillButton(stringResource(R.string.done), onDismiss, Modifier.focusRequester(first))
-                    PillButton(stringResource(R.string.watchlist_remove), {
+                    PillButton(stringResource(listRes(LocalServer.current, R.string.watchlist_remove)), {
                         scope.launch {
                             runCatching { app.watchlist.setByKey(m.id, false) }
                             onDismiss(); onRemoved()

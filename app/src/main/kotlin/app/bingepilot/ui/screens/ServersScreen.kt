@@ -61,6 +61,7 @@ fun ServersScreen() {
             return
         }
         val t = f.res.accessToken ?: app.tokens.accountToken!!
+        app.prefs.serverKind = "plex"
         app.prefs.serverId = f.res.clientIdentifier
         app.prefs.serverName = f.res.name
         app.prefs.serverUri = uri

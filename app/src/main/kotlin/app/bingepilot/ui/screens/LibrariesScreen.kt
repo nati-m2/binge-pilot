@@ -34,7 +34,7 @@ fun LibrariesScreen(firstRun: Boolean) {
     val app = LocalContextApp()
     val nav = LocalNav.current
     var reload by remember { mutableIntStateOf(0) }
-    val watchlistTitle = stringResource(R.string.watchlist)
+    val watchlistTitle = stringResource(listRes(LocalServer.current, R.string.watchlist))
     val state by load(reload) {
         val server = app.requireServer()
         server.libraries() + listOfNotNull(server.personalList?.let { watchlistEntry(watchlistTitle) })

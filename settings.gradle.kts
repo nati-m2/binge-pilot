@@ -28,7 +28,8 @@ dependencyResolutionManagement {
 rootProject.name = "binge-pilot"
 include(":core")
 include(":plex")
-// -PplexOnly builds/tests the pure-Kotlin core and Plex modules without the Android SDK
+include(":jellyfin")
+// -PplexOnly builds/tests the pure-Kotlin core, Plex and Jellyfin modules without the Android SDK
 if (!plexOnly) include(":app")
 // -Pdesktop adds the Windows desktop app (desktop/); without it the Android build is unchanged
 if (providers.gradleProperty("desktop").orNull != null) include(":desktop")

@@ -6,6 +6,8 @@ import app.bingepilot.ui.Screen
 object Boot {
     /** Picks the first screen: login, server choice, or straight home. */
     suspend fun decide(app: AppContainer): Screen {
+        // Jellyfin: one server and one token; when it doesn't answer, sign-in finds the server again
+        if (app.isJellyfin) return if (app.connectJellyfin()) homeOrWizard(app) else Screen.Jellyfin
         val token = app.tokens.accountToken ?: return Screen.Login
         val serverToken = app.tokens.serverToken
         val saved = app.prefs.serverUri
