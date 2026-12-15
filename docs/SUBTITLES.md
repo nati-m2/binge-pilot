@@ -268,7 +268,7 @@ Only when the setting is on, the server can search, and once per item (`autoSubT
      - With a reference: the first that aligns.
      - Without: `confirmed` (a hash match, or two different releases with the same times; the higher ranked is kept).
      - When in doubt (two releases or more, our score of the first under `SubScore.SURE`): the audio referee.
-   - Nothing confirms: the best ranked, **unchecked**. The translation shows a yellow ring with "!" (no text, the user 2026-12-13). **[decided]**
+   - Nothing confirms: the best ranked, **unchecked**. The translation shows a yellow ring with ✓ (no text, the user 2026-12-13; ✓ instead of "!" since 2026-12-15). **[decided]**
      - Not kept, and Smart sync does not touch a translation from it. Checked again next time.
    - No English at all: `NoEnglish`. Looked for already in step 5 and none: not searched again. **Every download refused and none made** (`refused`/`downloaded` in `Run`): `Refused(name)`, "SubPilot tried to download <the first refused>, but the server downloaded nothing: OpenSubtitles' daily limit is probably used up" (the name, at the user's request) (2026-12-14, Seirei Gensouki S1E1: the 92% English was never downloaded, and "no English fits" sent the user looking for a matching problem).
 9. **Translation** (section 10). Kept in `mt`, returned as `Machine`.
@@ -282,8 +282,8 @@ Only when the setting is on, the server can search, and once per item (`autoSubT
 
 **Shown in the player (`runPilot` → `applyOutcome`):**
 - **Preview** (`showPreview`): a local copy in `cache/preview` (the next tries replace it on the server), selected; the ring keeps running. Not over a translation being upgraded (`upgrade`): that stays until something better is sure. **When the run ends with no human subtitle on screen** (none found, an error, or stopped) and the preview is still the selected one, it goes (`showServerChoice`): the server's selection again (it was put back), or off. The same for a `wrong` download still on screen.
-- **Human:** the server's file is added and selected (it replaces the preview); offsets applied as sections. Checked: green ✓, counts as checked (SubPilot button "fine"). Unchecked: yellow ring with "!", and with Smart sync it is synced by English.
-- **Machine:** `showMachine` writes to `cache/mt`, adds and selects it. Unchecked: yellow ring with "!", no text.
+- **Human:** the server's file is added and selected (it replaces the preview); offsets applied as sections. Checked: green ✓, counts as checked (SubPilot button "fine"). Unchecked: yellow ring with ✓, and with Smart sync it is synced by English.
+- **Machine:** `showMachine` writes to `cache/mt`, adds and selects it. Unchecked: yellow ring with ✓, no text.
 - **NoHuman:** nothing when quiet, else a message. **NoEnglish**, **Refused** or an error: a failure message.
 
 ---

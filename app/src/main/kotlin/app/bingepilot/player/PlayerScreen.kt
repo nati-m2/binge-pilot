@@ -372,7 +372,7 @@ private fun CtlButton(icon: ImageVector, focused: Boolean, size: Dp = 34.dp, pri
 }
 
 private val SyncGreen = Color(0xFF3DDC84)
-private val SyncRed = Color(0xFFFF5A5F)
+private val SyncRed = Color(0xFFFF2A2A)
 /** Machine translation: violet while it works and when done, so it never reads as a human subtitle
  *  (and never like the accent while working, whichever accent is chosen). */
 private val SyncViolet = Color(0xFFB388FF)
@@ -406,8 +406,9 @@ private fun SyncRing(ui: PlayerUi) {
                 drawArc(tint, -90f, 360f * shown, false, style = st)
             }
             when {
-                failed || (ui.syncWarn.value && ui.syncDone.value) -> Text("!", style = TextStyle(fontSize = 18.sp, fontWeight = FontWeight.Bold, color = tint))
-                complete -> Text("✓", style = TextStyle(fontSize = 18.sp, fontWeight = FontWeight.Bold, color = tint))
+                failed -> Text("!", style = TextStyle(fontSize = 18.sp, fontWeight = FontWeight.Bold, color = tint))
+                // Unchecked translation: a yellow tick, not "!" (the user, 2026-12-15)
+                complete || (ui.syncWarn.value && ui.syncDone.value) -> Text("✓", style = TextStyle(fontSize = 18.sp, fontWeight = FontWeight.Bold, color = tint))
                 else -> Text("${(shown * 100).toInt()}%", style = TextStyle(fontSize = 11.sp, fontWeight = FontWeight.Bold,
                     color = Pal.Text, textDirection = TextDirection.Ltr))
             }
