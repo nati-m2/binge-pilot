@@ -50,6 +50,12 @@ interface PlaybackEngine {
      */
     fun liveSubtitle(url: String, cues: List<app.bingepilot.core.SubText.Cue>?): Boolean = false
 
+    /**
+     * Shows [url] (a local file, or lines given next by [liveSubtitle]) without reloading the video, in a subtitle
+     * slot the engine keeps for it; selected. False: this engine has none, [addSubtitle] it.
+     */
+    fun liveSlot(url: String): Boolean = false
+
     fun setSubtitleDelay(ms: Long)
     /** Raise subtitles by [fraction] of the height (above the OSD bar); 0 puts them back. */
     fun liftSubtitles(fraction: Float) {}

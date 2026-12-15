@@ -154,7 +154,10 @@ class JellyfinMediaServer(
                 SubtitleResult(s.id!!, s.name ?: s.id, language, s.providerName,
                     // The plugin's order is its ranking; a file-hash match goes first
                     score = (if (s.isHashMatch == true) 1000 else 0) + (found.size - i),
-                    hearingImpaired = s.hearingImpaired == true, sourceKey = s.id, perfectMatch = s.isHashMatch == true)
+                    hearingImpaired = s.hearingImpaired == true, sourceKey = s.id, perfectMatch = s.isHashMatch == true,
+                    // The plugin keeps only results for this episode (its season and number) or this movie's IMDb id,
+                    // as Plex's are checked against SubtitleIndex. A movie without one is searched by name: not listed
+                    listed = item.type == ItemType.Episode || item.imdbId != null)
             }.sortedByDescending { it.score }
     }
 

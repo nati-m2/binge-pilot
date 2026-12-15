@@ -92,6 +92,18 @@ class Media3Engine(
     private var manualId: String? = null
     /** A side file just added with select: chosen by override once Media3 lists it (a default embedded track would win). */
     private var wantSide: String? = null
+
+    /**
+     * An empty side file kept last on the media item from the start ([SLOT]). A translation goes into it from
+     * memory ([liveSlot]), so showing one is a track change: adding a file means a new media item, which reloads
+     * the video (a visible jump as the translation came in, 2026-12-16). Listed only while it holds one.
+     */
+    private fun slotFile() = java.io.File(ctx.cacheDir, "subslot.srt")
+        // In the cache, which the system may clear: a missing side file turns all subtitles off
+        .apply { if (!isFile) writeText("1\n99:00:00,000 --> 99:00:00,500\n.\n") }
+    private fun slotConfig() = MediaItem.SubtitleConfiguration.Builder(Uri.fromFile(slotFile())).setId(SLOT)
+        .setMimeType(MimeTypes.APPLICATION_SUBRIP).setSelectionFlags(0).build()
+    private fun isSlot(f: Format) = f.id?.endsWith(SLOT) == true
     private var manual: List<Timed>? = null
     private var shown: List<Timed> = emptyList()
     private var scale = 1.0
@@ -273,12 +285,13 @@ class Media3Engine(
     override fun open(source: StreamSource, startMs: Long, durationMs: Long) {
         val p = player ?: return
         knownLength = durationMs
-        sideSubs.clear(); sideFiles.clear(); wantSide = null
+        sideSubs.clear(); sideFiles.clear(); wantSide = null; live.clear()
         manualId = null; manual = null; main.removeCallbacks(manualTick)
         http.setDefaultRequestProperties(source.headers)
         val b = MediaItem.Builder().setUri(Uri.parse(source.url))
         if (source.url.contains(".m3u8")) b.setMimeType(MimeTypes.APPLICATION_M3U8)
-        val it = b.build()
+        sideSubs += slotConfig()
+        val it = b.setSubtitleConfigurations(sideSubs.toList()).build()
         item = it
         p.setMediaItem(it, startMs)
         p.prepare()
@@ -298,6 +311,8 @@ class Media3Engine(
     private fun tracksOf(type: Int): List<Pair<Tracks.Group, Int>> =
         player?.currentTracks?.groups.orEmpty().filter { it.type == type }
             .flatMap { g -> (0 until g.length).map { g to it } }
+            // The slot is last, so leaving it out moves no other track's index
+            .filter { (g, t) -> type != C.TRACK_TYPE_TEXT || SLOT in sideFiles || !isSlot(g.getTrackFormat(t)) }
 
     private fun engineTracks(type: Int) = tracksOf(type).mapIndexed { i, (g, t) ->
         val f = g.getTrackFormat(t)
@@ -313,10 +328,13 @@ class Media3Engine(
 
     private fun select(type: Int, id: Int) {
         val p = player ?: return
+        val pick = tracksOf(type).getOrNull(id)
+        // A track that isn't there (the list is reloading for a new side file): not a reason to turn the type off,
+        // nor to drop the side file waiting to be selected
+        if (pick == null && id != PlaybackEngine.NONE) { if (BuildConfig.DEBUG) Log.d(TAG, "select type=$type id=$id: no such track"); return }
         // The user's choice beats a side file still loading
         if (type == C.TRACK_TYPE_TEXT) wantSide = null
         val b = p.trackSelectionParameters.buildUpon()
-        val pick = tracksOf(type).getOrNull(id)
         if (pick == null) b.setTrackTypeDisabled(type, true)
         else b.setTrackTypeDisabled(type, false).setOverrideForType(TrackSelectionOverride(pick.first.mediaTrackGroup, pick.second))
         p.trackSelectionParameters = b.build()
@@ -338,26 +356,44 @@ class Media3Engine(
         val p = player ?: return
         val base = item ?: return
         // A file the server replaced answers 404, and that error turns all subtitles off
-        if (keep != null) sideSubs.removeAll { it.uri.toString() !in keep }
+        if (keep != null) sideSubs.removeAll { it.id != SLOT && it.uri.toString() !in keep }
         val id = "side:${sideFiles.size}"
         // One default only: with two, Media3 takes the first (a kept server file beat a new local one)
         if (select) sideSubs.replaceAll { it.buildUpon().setSelectionFlags(0).build() }
         sideFiles[id] = url to subtitleMime(codec)
-        sideSubs += MediaItem.SubtitleConfiguration.Builder(Uri.parse(url))
+        // Before the slot, which stays last
+        sideSubs.add(sideSubs.indexOfFirst { it.id == SLOT }.takeIf { it >= 0 } ?: sideSubs.size,
+            MediaItem.SubtitleConfiguration.Builder(Uri.parse(url))
             .setId(id)
             .setMimeType(subtitleMime(codec))
             .setSelectionFlags(if (select) C.SELECTION_FLAG_DEFAULT else 0)
-            .build()
+            .build())
         val it = base.buildUpon().setSubtitleConfigurations(sideSubs.toList()).build()
         item = it
         // An override or "off" from an earlier choice would beat the new track's default flag
         if (select) p.trackSelectionParameters = p.trackSelectionParameters.buildUpon()
             .clearOverridesOfType(C.TRACK_TYPE_TEXT).setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false).build()
-        wantSide = if (select) id else null
+        // The slot has no default flag: a translation on it is picked again after the reload
+        wantSide = if (select) id else if (manualId == SLOT) SLOT else null
         asked.remove(C.TRACK_TYPE_TEXT)
         val at = p.currentPosition
         p.setMediaItem(it, at)
         p.prepare()
+    }
+
+    override fun liveSlot(url: String): Boolean {
+        val p = player ?: return false
+        if (sideSubs.none { it.id == SLOT }) return false
+        sideFiles[SLOT]?.first?.takeIf { it != url }?.let { live.remove(it) }
+        sideFiles[SLOT] = url to MimeTypes.APPLICATION_SUBRIP
+        // Already on screen (an earlier translation): new lines, the old ones and their timing go
+        if (manualId == SLOT) { readSeq++; manual = live[url]; shown = emptyList(); view = null; breaks = null; show(emptyList()) }
+        wantSide = SLOT
+        asked.remove(C.TRACK_TYPE_TEXT)
+        pickSide(p.currentTracks)
+        // A file on the slot that is not in memory: read it (followTextTrack does when the slot is picked anew)
+        if (manualId == SLOT && url !in live) liveSubtitle(url, null)
+        return true
     }
 
     /** Side files whose lines come from memory for now (liveSubtitle), by url. */
@@ -627,6 +663,8 @@ class Media3Engine(
 
     companion object {
         private const val TAG = "Media3Engine"
+        /** The slot's side id; matches "side:N" like the others, and is past any real one. */
+        private const val SLOT = "side:999"
         /** Dropped frames in a row before the video renderer reports them (Media3's own default). */
         private const val MAX_DROPPED_FRAMES = 50
 

@@ -237,6 +237,8 @@ class PilotRunner(private val s: PlayerSession, private val tracks: PlayerTracks
             val started = System.currentTimeMillis()
             // A translation is shown as soon as it is ready; putting the server back can take a while
             var shown = false
+            // A subtitle the outcome put on screen: the one hidden at the start must not come back over it
+            var applied = false
             val steps = pilotStep(lang)
             val step = SubPilot.Step { s, f, i, n -> if (!shown) steps.on(s, f, i, n) }
             previewUrl = null; liveUrl = null
@@ -267,7 +269,7 @@ class PilotRunner(private val s: PlayerSession, private val tracks: PlayerTracks
                 if (upgrade && (out is SubPilot.Outcome.Machine || out == SubPilot.Outcome.NoHuman) && mtUrl != null && engine?.selectedSubtitleUrl == mtUrl) {
                     sync.clearSyncRing(); return@launch
                 }
-                applyOutcome(lang, out, quiet)
+                applied = applyOutcome(lang, out, quiet)
             } finally {
                 // The run is over: the screen shows what the server holds, not a preview or a wrong download
                 val onScreen = engine?.selectedSubtitleUrl
@@ -279,8 +281,10 @@ class PilotRunner(private val s: PlayerSession, private val tracks: PlayerTracks
                     if (mtUrl == half) { mtUrl = null; ui.syncMt.value = false }
                 }
                 if (item?.id == m.id && onScreen != null && (onScreen == previewUrl || onScreen == badUrl || onScreen == liveUrl)) showServerChoice(m, hiddenTrack)
-                // Nothing came instead of the subtitle taken off at the start: it is back
-                else if (item?.id == m.id && hidden != null && engine?.subtitleTrack == PlaybackEngine.NONE) {
+                // Nothing came instead of the subtitle taken off at the start: it is back. Not after an outcome was
+                // put on: the engine is loading it then, and "nothing selected" only means its list is not back yet
+                // (Jellyfin 2026-12-16: the English came back over the new Hebrew, then off, as the list was empty)
+                else if (item?.id == m.id && hidden != null && !shown && !applied && engine?.subtitleTrack == PlaybackEngine.NONE) {
                     engine?.selectSubtitle(hidden); tracks.refresh()
                 }
                 previewUrl = null; liveUrl = null
@@ -323,12 +327,13 @@ class PilotRunner(private val s: PlayerSession, private val tracks: PlayerTracks
         sync.syncNotice(msg, failed = true)
     }
 
-    private fun applyOutcome(lang: String, out: SubPilot.Outcome?, quiet: Boolean) {
-        val eng = engine ?: return
+    /** True when a subtitle was put on screen. */
+    private fun applyOutcome(lang: String, out: SubPilot.Outcome?, quiet: Boolean): Boolean {
+        val eng = engine ?: return false
         when (out) {
             is SubPilot.Outcome.Human -> {
                 ui.syncMt.value = false
-                val url = server.subtitleUrl(out.track) ?: return
+                val url = server.subtitleUrl(out.track) ?: return false
                 // Only files the server still has (the tries replaced each other)
                 val keep = part?.subtitles.orEmpty().filter { it.external }.mapNotNull { server.subtitleUrl(it) }.toSet()
                 mtUrl = null; shiftedFrom = null; ui.syncBreaks.value = null
@@ -341,14 +346,16 @@ class PilotRunner(private val s: PlayerSession, private val tracks: PlayerTracks
                 else sync.syncNotice(out.name, warn = true)
                 // Nothing confirmed it: smart sync tries English, after this job
                 if (!out.checked && app.prefs.smartSync && eng.canDelaySubtitles) s.post { sync.smartSync(url) }
+                return true
             }
-            is SubPilot.Outcome.Machine -> showMachine(out, lang)
+            is SubPilot.Outcome.Machine -> { showMachine(out, lang); return true }
             SubPilot.Outcome.NoHuman -> if (quiet) sync.clearSyncRing()
                 else fail(getString(if (item?.let { mtOff(it) } == true) R.string.pilot_none_mt_off else R.string.pilot_none))
             SubPilot.Outcome.NoEnglish -> fail(getString(R.string.mt_no_source))
             is SubPilot.Outcome.Refused -> fail(getString(R.string.pilot_refused, "\u2068${out.name}\u2069"))
             null -> fail(getString(R.string.mt_error))
         }
+        return false
     }
 
     /**
@@ -386,8 +393,11 @@ class PilotRunner(private val s: PlayerSession, private val tracks: PlayerTracks
         val u = android.net.Uri.fromFile(f).toString()
         liveUrl = u
         mtUrl = u; mtLang = lang; shiftedFrom = null; ui.syncBreaks.value = null
-        val keep = part?.subtitles.orEmpty().filter { it.external }.mapNotNull { server.subtitleUrl(it) }.toSet()
-        eng.addSubtitle(u, select = true, codec = "srt", keep = keep + u)
+        // The engine's slot when it has one: a new track would reload the video (a jump as the lines come in)
+        if (!eng.liveSlot(u)) {
+            val keep = part?.subtitles.orEmpty().filter { it.external }.mapNotNull { server.subtitleUrl(it) }.toSet()
+            eng.addSubtitle(u, select = true, codec = "srt", keep = keep + u)
+        }
         eng.liveSubtitle(u, cues)
         tracks.refresh()
         ui.syncMt.value = true
@@ -415,9 +425,11 @@ class PilotRunner(private val s: PlayerSession, private val tracks: PlayerTracks
         val f = java.io.File(dir, "mt-${System.currentTimeMillis()}.srt").apply { writeText(srt) }
         val url = android.net.Uri.fromFile(f).toString()
         mtUrl = url; mtLang = lang; shiftedFrom = null; ui.syncBreaks.value = null
-        // Only files the server still has (an English download replaced the user's file meanwhile)
-        val keep = part?.subtitles.orEmpty().filter { it.external }.mapNotNull { server.subtitleUrl(it) }.toSet()
-        eng.addSubtitle(url, select = true, codec = "srt", keep = keep + url)
+        if (!eng.liveSlot(url)) {
+            // Only files the server still has (an English download replaced the user's file meanwhile)
+            val keep = part?.subtitles.orEmpty().filter { it.external }.mapNotNull { server.subtitleUrl(it) }.toSet()
+            eng.addSubtitle(url, select = true, codec = "srt", keep = keep + url)
+        }
         tracks.refresh()
         ui.syncMt.value = true
         if (out.checked) sync.syncNotice(getString(R.string.mt_done, out.from))
