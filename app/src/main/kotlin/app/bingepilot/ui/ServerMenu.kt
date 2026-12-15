@@ -27,21 +27,21 @@ import androidx.compose.ui.window.Dialog
 import androidx.tv.material3.Text
 import app.bingepilot.R
 import app.bingepilot.app
-import app.bingepilot.core.ServerKind
 import coil3.SingletonImageLoader
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-/** Sign out: tokens, saved connection and image cache go; library order per server stays. */
+/**
+ * Sign out of this server: its sign-in and the image cache go; library order per server stays.
+ * Other saved sign-ins stay, and the profiles screen offers them; with none left, sign-in starts over.
+ */
 fun signOut(ctx: Context, nav: Nav) {
     val app = ctx.app
     app.theme.stop()
-    app.tokens.clear()
     WatchNext.clear(ctx)
-    app.prefs.clearServer()
-    app.disconnect()
+    app.forgetActive()
     SingletonImageLoader.get(ctx).memoryCache?.clear()
-    nav.replaceAll(Screen.Login)
+    nav.replaceAll(if (app.logins().isNotEmpty()) Screen.Profiles() else Screen.Login)
 }
 
 /** Header server button: name, type and address, Plex Home profiles, and sign out (with a confirm step). */
@@ -58,11 +58,9 @@ fun ServerDialog(onDismiss: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(app.prefs.serverName ?: "-", style = Type.H2.copy(textDirection = TextDirection.Content))
             Text(listOfNotNull(app.server?.kind?.name, app.prefs.serverUri).joinToString(" · "), style = Type.Meta)
-            // Plex Home: the full-screen avatar picker. Jellyfin: the signed-in user (switching is signing in again)
-            if (app.server?.kind == ServerKind.Plex)
-                PillButton(stringResource(R.string.profile_switch) + (app.prefs.profileName?.let { "  ·  $it" } ?: ""),
-                    { onDismiss(); nav.push(Screen.Profiles(fromMenu = true)) }, Modifier.padding(top = 6.dp).focusRequester(profileBtn))
-            else app.prefs.profileName?.let { Text(it, style = Type.Body, modifier = Modifier.padding(top = 6.dp)) }
+            // Everyone on this device: Plex Home profiles, Jellyfin users, other servers, and "Add a server"
+            PillButton(stringResource(R.string.profile_switch) + (app.prefs.profileName?.let { "  ·  $it" } ?: ""),
+                { onDismiss(); nav.push(Screen.Profiles(fromMenu = true)) }, Modifier.padding(top = 6.dp).focusRequester(profileBtn))
             if (confirm) Text(stringResource(R.string.sign_out_confirm), style = Type.Body, modifier = Modifier.padding(top = 8.dp))
             Spacer(Modifier.height(8.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -72,7 +70,7 @@ fun ServerDialog(onDismiss: () -> Unit) {
             }
         }
         // Start on the harmless button; Sign out only once it asks to confirm
-        LaunchedEffect(confirm) { delay(50); runCatching { (if (confirm || app.server?.kind != ServerKind.Plex) first else profileBtn).requestFocus() } }
+        LaunchedEffect(confirm) { delay(50); runCatching { (if (confirm) first else profileBtn).requestFocus() } }
     }
 }
 

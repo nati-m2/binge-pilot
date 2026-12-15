@@ -22,6 +22,11 @@ class TokenStore(context: Context) {
         get() = read("server")
         set(v) = write("server", v)
 
+    /** Every sign-in kept on this device ([Logins] JSON); the active one is also in the fields above. */
+    var logins: String?
+        get() = read("logins")
+        set(v) = write("logins", v)
+
     fun clear() = sp.edit().clear().apply()
 
     private fun key(): SecretKey {

@@ -61,7 +61,8 @@ fun LoginScreen() {
                     val token = app.account.checkPin(pin.id).authToken?.takeIf { it.isNotEmpty() }
                         ?: strong?.let { runCatching { app.account.checkPin(it.id).authToken }.getOrNull() }
                     if (!token.isNullOrEmpty()) {
-                        app.tokens.accountToken = token
+                        // Kept aside until a server is chosen: the active sign-in stays as it is until then
+                        app.pendingAccount = token
                         nav.replaceAll(Screen.Servers)
                         return@LaunchedEffect
                     }
@@ -102,7 +103,7 @@ fun LoginScreen() {
         Spacer(Modifier.height(14.dp))
         // The other way in: a Jellyfin server (its own sign-in, no plex.tv). The only button, so it has focus.
         val jellyfin = remember { FocusRequester() }
-        PillButton(stringResource(R.string.jf_use), { nav.replaceAll(Screen.Jellyfin) }, Modifier.focusRequester(jellyfin))
+        PillButton(stringResource(R.string.jf_use), { nav.push(Screen.Jellyfin) }, Modifier.focusRequester(jellyfin))
         LaunchedEffect(Unit) { delay(100); runCatching { jellyfin.requestFocus() } }
     }
 }

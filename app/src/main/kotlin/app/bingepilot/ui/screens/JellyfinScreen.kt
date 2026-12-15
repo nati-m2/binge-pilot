@@ -57,7 +57,8 @@ fun JellyfinScreen() {
     }
 
     val p = picked
-    if (p == null) FindServer(checking, failed, ::tryServer) { nav.replaceAll(Screen.Login) }
+    // Back to where this was opened from (the Plex sign-in, or the profiles screen through it)
+    if (p == null) FindServer(checking, failed, ::tryServer) { if (!nav.pop()) nav.replaceAll(Screen.Login) }
     else SignIn(p, onBack = { picked = null }) { done(p, it) }
 }
 

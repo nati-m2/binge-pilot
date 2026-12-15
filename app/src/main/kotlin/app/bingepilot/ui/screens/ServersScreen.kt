@@ -33,7 +33,7 @@ fun ServersScreen() {
     var reload by remember { mutableIntStateOf(0) }
 
     val state by load(reload) {
-        val token = app.tokens.accountToken!!
+        val token = app.plexAccount()!!
         coroutineScope {
             val gdm = async { PlexGdm.discover() }
             val servers = app.account.servers(token)
@@ -60,13 +60,8 @@ fun ServersScreen() {
             }
             return
         }
-        val t = f.res.accessToken ?: app.tokens.accountToken!!
-        app.prefs.serverKind = "plex"
-        app.prefs.serverId = f.res.clientIdentifier
-        app.prefs.serverName = f.res.name
-        app.prefs.serverUri = uri
-        app.tokens.serverToken = t
-        app.connect(uri, t)
+        val t = f.res.accessToken ?: app.plexAccount()!!
+        app.choosePlex(f.res.clientIdentifier, f.res.name, uri, t)
         nav.replaceAll(homeOrWizard(app))
     }
 

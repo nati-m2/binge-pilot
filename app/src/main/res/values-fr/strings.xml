@@ -405,4 +405,6 @@
     <string name="favorites_add">Ajouter aux favoris</string>
     <string name="favorites_remove">Retirer des favoris</string>
     <string name="favorites_empty">Vous n\'avez pas encore de favoris.</string>
+    <string name="profile_add">Ajouter un serveur</string>
+    <string name="profile_unreachable">Connexion impossible : ce serveur n\'a pas répondu sur le réseau domestique</string>
 </resources>

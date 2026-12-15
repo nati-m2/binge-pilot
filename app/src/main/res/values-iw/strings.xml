@@ -406,4 +406,6 @@
     <string name="favorites_add">הוספה למועדפים</string>
     <string name="favorites_remove">הסרה מהמועדפים</string>
     <string name="favorites_empty">אין עדיין מועדפים.</string>
+    <string name="profile_add">הוספת שרת</string>
+    <string name="profile_unreachable">לא ניתן להתחבר: השרת הזה לא ענה ברשת הביתית</string>
 </resources>

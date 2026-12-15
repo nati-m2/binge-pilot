@@ -408,4 +408,6 @@
     <string name="favorites_add">Add to Favorites</string>
     <string name="favorites_remove">Remove from Favorites</string>
     <string name="favorites_empty">You have no favorites yet.</string>
+    <string name="profile_add">Add a server</string>
+    <string name="profile_unreachable">Could not connect: this server didn\'t answer on the home network</string>
 </resources>

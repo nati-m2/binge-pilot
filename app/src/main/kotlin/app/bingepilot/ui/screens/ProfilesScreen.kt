@@ -38,8 +38,10 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
- * "Who is watching?": Plex Home profiles as round avatars. Opened at start-up (Settings > Server:
- * automatic profile off) or from the server window ([fromMenu]: Back and the current profile return).
+ * "Who is watching?": everyone on this device as round avatars: the Plex Home profiles of each Plex sign-in
+ * and each Jellyfin user signed in here, server by server, then "Add a server". Picking someone on another
+ * server connects to it (no sign-out). Opened at start-up (Settings > Server: automatic profile off, or the
+ * last server didn't answer) or from the server window ([fromMenu]: Back and the current profile return).
  * A profile with a PIN opens a number pad. After a switch: Home of the new profile.
  */
 @Composable
@@ -61,8 +63,8 @@ fun ProfilesScreen(fromMenu: Boolean) {
                 Profile("demo-1", "Maya", null, false, false), Profile("demo-2", "Kids", null, false, false),
                 Profile("demo-3", "Dana", null, true, false)) else emptyList()
         // At start-up with nothing to choose: straight on
-        if (!fromMenu && list.size < 2) { nav.replaceAll(homeOrWizard(app)); return@LaunchedEffect }
-        profiles = list
+        if (!fromMenu && list.size < 2 && app.server != null) { nav.replaceAll(homeOrWizard(app)); return@LaunchedEffect }
+        profiles = list + Profile(ADD, "", null, false, false)
     }
 
     fun leave() = if (fromMenu) nav.pop() else nav.replaceAll(homeOrWizard(app))
@@ -70,7 +72,7 @@ fun ProfilesScreen(fromMenu: Boolean) {
         if (busy) return
         busy = true; problem = null
         scope.launch {
-            val ok = try { app.switchProfile(p, code) }
+            val ok = try { app.switchTo(p, code) }
                 catch (e: AppContainer.WrongPin) { problem = R.string.profile_wrong_pin; pin = ""; null }
                 catch (e: Exception) { if (e is kotlinx.coroutines.CancellationException) throw e; false }
             busy = false
@@ -81,12 +83,14 @@ fun ProfilesScreen(fromMenu: Boolean) {
                     WatchNext.refresh(app, ctx)
                     nav.replaceAll(homeOrWizard(app))
                 }
-                false -> problem = R.string.profile_failed
+                // Another server that didn't answer, or a Home profile without access to this one
+                false -> problem = if (p.login?.key != app.activeLogin()?.key) R.string.profile_unreachable else R.string.profile_failed
                 null -> {}
             }
         }
     }
     fun pick(p: Profile) = when {
+        p.id == ADD -> nav.push(Screen.Login)
         p.id.startsWith("demo-") && !p.hasPin -> problem = R.string.profile_failed
         p.current -> leave()
         p.hasPin -> { pinFor = p; pin = ""; problem = null }
@@ -115,10 +119,14 @@ fun ProfilesScreen(fromMenu: Boolean) {
                 androidx.compose.foundation.lazy.LazyRow(Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(44.dp, Alignment.CenterHorizontally),
                     contentPadding = PaddingValues(horizontal = 64.dp, vertical = 16.dp)) {
+                    // The server under each name, once there is more than one server to tell apart
+                    val servers = list.mapNotNull { it.login?.let { l -> l.kind + l.serverId } }.distinct().size
                     items(list.size) { i ->
                         val p = list[i]
                         val start = if (list.any { it.current }) p.current else i == 0
-                        AvatarTile(p, { pick(p) }, if (start) Modifier.focusRequester(first) else Modifier)
+                        val badge = if (p.id == ADD) null else p.login?.takeIf { servers > 1 }?.let { l ->
+                            (if (l.kind == "jellyfin") "Jellyfin" else "Plex") + " · " + l.serverName }
+                        AvatarTile(p, { pick(p) }, if (start) Modifier.focusRequester(first) else Modifier, badge)
                     }
                 }
                 LaunchedEffect(list) { delay(80); runCatching { first.requestFocus() } }
@@ -135,9 +143,12 @@ fun ProfilesScreen(fromMenu: Boolean) {
 
 private val AVATAR = 150.dp
 
+/** Id of the last tile, "Add a server". */
+private const val ADD = "add-server"
+
 /** Round avatar, name under it; focus grows it and rings it in the accent. */
 @Composable
-private fun AvatarTile(p: Profile, onClick: () -> Unit, modifier: Modifier = Modifier) {
+private fun AvatarTile(p: Profile, onClick: () -> Unit, modifier: Modifier = Modifier, badge: String? = null) {
     var focused by remember { mutableStateOf(false) }
     Column(Modifier.width(AVATAR + 30.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Surface(
@@ -152,10 +163,12 @@ private fun AvatarTile(p: Profile, onClick: () -> Unit, modifier: Modifier = Mod
         Spacer(Modifier.height(18.dp))
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             if (p.hasPin) Icon(Ic.Lock, null, Modifier.size(16.dp), tint = if (focused) Pal.Text else Pal.TextDim)
-            Text(p.name, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            Text(if (p.id == ADD) stringResource(R.string.profile_add) else p.name, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 style = Type.H2.copy(color = if (focused) Pal.Text else Pal.TextDim,
                     fontWeight = if (focused) FontWeight.Bold else FontWeight.Normal, textAlign = TextAlign.Center))
         }
+        if (badge != null) Text(badge, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            style = Type.Meta.copy(textAlign = TextAlign.Center, textDirection = androidx.compose.ui.text.style.TextDirection.Content))
     }
 }
 
@@ -163,6 +176,12 @@ private fun AvatarTile(p: Profile, onClick: () -> Unit, modifier: Modifier = Mod
 @Composable
 private fun Avatar(p: Profile, modifier: Modifier) {
     val ctx = LocalContext.current
+    if (p.id == ADD) {
+        Box(modifier.clip(CircleShape).background(Pal.SurfaceHi), contentAlignment = Alignment.Center) {
+            Text("+", style = Type.H1.copy(fontSize = 72.sp, color = Pal.Text))
+        }
+        return
+    }
     Box(modifier.clip(CircleShape).background(avatarColor(p.name)), contentAlignment = Alignment.Center) {
         Text(p.name.take(1).uppercase(), style = Type.H1.copy(fontSize = 64.sp, color = Color.White))
         if (p.thumb != null) AsyncImage(

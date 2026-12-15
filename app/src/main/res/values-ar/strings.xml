@@ -405,4 +405,6 @@
     <string name="favorites_add">إضافة إلى المفضلة</string>
     <string name="favorites_remove">إزالة من المفضلة</string>
     <string name="favorites_empty">لا توجد عناصر مفضلة بعد.</string>
+    <string name="profile_add">إضافة خادم</string>
+    <string name="profile_unreachable">تعذّر الاتصال: لم يستجب هذا الخادم على الشبكة المنزلية</string>
 </resources>

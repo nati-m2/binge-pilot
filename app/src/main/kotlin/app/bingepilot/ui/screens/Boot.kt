@@ -4,28 +4,17 @@ import app.bingepilot.AppContainer
 import app.bingepilot.ui.Screen
 
 object Boot {
-    /** Picks the first screen: login, server choice, or straight home. */
+    /** Picks the first screen: the last server, else everyone saved on this device, else sign-in. */
     suspend fun decide(app: AppContainer): Screen {
-        // Jellyfin: one server and one token; when it doesn't answer, sign-in finds the server again
-        if (app.isJellyfin) return if (app.connectJellyfin()) homeOrWizard(app) else Screen.Jellyfin
-        val token = app.tokens.accountToken ?: return Screen.Login
-        val serverToken = app.tokens.serverToken
-        val saved = app.prefs.serverUri
-        // Fast path: last connection still answers
-        if (saved != null && serverToken != null && app.picker.ping(saved, serverToken)) {
-            app.connect(saved, serverToken)
-            return startScreen(app)
+        if (app.activeLogin() != null && app.connectSaved()) return startScreen(app)
+        // The last server didn't answer: another saved one may (picked on the profiles screen)
+        val active = app.activeLogin()?.key
+        if (app.logins().any { it.key != active }) return Screen.Profiles()
+        return when {
+            app.isJellyfin && active != null -> Screen.Jellyfin
+            app.tokens.accountToken != null -> Screen.Servers
+            else -> Screen.Login
         }
-        // Address may have changed: look the saved server up again
-        val id = app.prefs.serverId ?: return Screen.Servers
-        val res = runCatching { app.account.servers(token) }.getOrNull()?.firstOrNull { it.clientIdentifier == id }
-            ?: return Screen.Servers
-        val uri = app.picker.pick(res) ?: return Screen.Servers
-        val t = res.accessToken ?: token
-        app.prefs.serverUri = uri
-        app.tokens.serverToken = t
-        app.connect(uri, t)
-        return startScreen(app)
     }
 }
 

@@ -162,6 +162,6 @@ Only the first step, search and download, depends on the server.
 
 ## Open questions
 - **Quick Connect:** on by default (checked on 10.11.5). When it is off, the screen opens on the password form.
-- **One app or two connections:** phase 1 keeps a single connected server (as today): signing in to one replaces the other. Side by side is still open.
+- **One app or two connections (decided 2026-12-15):** both, one active at a time. Every sign-in is saved on the device; the profiles screen lists everyone from every server (Plex Home profiles live from plex.tv, Jellyfin users signed in here) with the server under each name, and "Add a server". Picking someone on another server connects to it without signing out. Only users already signed in here are shown (no user list fetched from each server), and Jellyfin users have no local PIN.
 - **Decided 2026-12-15:** downloads only with the user's OpenSubtitles account (see above); the app key stays search-only.
 - **The OpenSubtitles plugin:** when it is installed on the server, do we use it or ignore it in favor of direct search?
