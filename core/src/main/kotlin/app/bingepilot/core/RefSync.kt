@@ -14,7 +14,7 @@ import kotlin.math.roundToLong
  *    staying costs nothing, moving 100ms costs a little (drift) and anything else costs [JUMP] (a cut,
  *    a different edit). Then each run between cuts is tuned at 10ms.
  * Text references only: PGS/VobSub give start events only (two per line with PGS), and Hebrew line
- * starts met them no better at the right shift than at a wrong one (Sherlock & Daughter, 2026-12-09).
+ * starts met them no better at the right shift than at a wrong one.
  */
 object RefSync {
     class Result(
@@ -34,7 +34,7 @@ object RefSync {
     private const val STEP = 100L
     private const val SPAN = 60_000L
     private const val DRIFT = 0.05
-    /** A cut must be worth about 15 lines (3 let the intro and sparse stretches jump back and forth, 2026-12-09). */
+    /** A cut must be worth about 15 lines (3 let the intro and sparse stretches jump back and forth). */
     private const val JUMP = 15.0
     /** Below this, the reference does not tell. */
     const val MIN_SCORE = 0.35

@@ -39,7 +39,7 @@ class SubMatchTest {
     }
 
     @Test fun oneLongSharedWordBeforeAMark() {
-        // Seirei Gensouki S1E1, 2026-12-14: "Chronicles" alone made Arthdal Chronicles Unknown, and SubPilot listed it
+        // "Chronicles" alone made Arthdal Chronicles Unknown, and SubPilot listed it
         val t = "Seirei Gensouki: Spirit Chronicles"
         assertEquals(Fit.Other, SubMatch.fit("Arthdal.Chronicles.E01.2019.1080p.NF.WEB-DL.DDP2.0.x264-DEEP_heb", t, 1, 1))
         org.junit.Assert.assertNotEquals(Fit.Other, SubMatch.fit("Seirei.Gensouki.Spirit.Chronicles.E01.2021.1080p.WEB", t, 1, 1))
@@ -62,7 +62,7 @@ class SubMatchTest {
         assertEquals(SubMatch.Fit.Yes, SubMatch.fit("Solo.Leveling.S01E08.1080p", "Solo Leveling", 1, 8))
     }
 
-    /** From the Slime corpus (2026-12-13): other shows that share a word, and anime names of this episode. */
+    /** Other shows that share a word, and anime names of this episode. */
     @Test fun slimeCorpus() {
         val slime = "That Time I Got Reincarnated as a Slime"
         for (n in listOf("once.upon.a.time.407.hdtv-lol", "how.i.met.your.mother.409.hdtv-lol", "OnceUponATime201",
@@ -74,7 +74,7 @@ class SubMatchTest {
         assertEquals(SubMatch.Fit.Unknown, SubMatch.fit("S04E03.Pinciotti.vs.Forman.DVDRip.XviD-FOV", slime, 4, 3))
     }
 
-    /** Seven random shows (2026-12-13): two words from the end of a long title are another show's. */
+    /** Two words from the end of a long title are another show's. */
     @Test fun randomShowsCorpus() {
         val crusade = "Our Last Crusade or the Rise of a New World"
         assertEquals(SubMatch.Fit.Unknown, SubMatch.fit("Brave.New.World.US.S01E07.1080p.WEB.H264-GHOSTS", crusade, 1, 7))
@@ -84,7 +84,7 @@ class SubMatchTest {
         assertEquals(SubMatch.Fit.Yes, SubMatch.fit("Failure.Frame.S01E01.1080p.AMZN.WEB-DL", frame, 1, 1))
     }
 
-    /** OpenSubtitles' list by IMDb id decides when known (2026-12-13). */
+    /** OpenSubtitles' list by IMDb id decides when known. */
     @Test fun listedByImdb() {
         val slime = SubMatch.names(Item("1", ItemType.Episode, "", showTitle = "That Time I Got Reincarnated as a Slime", parentIndex = 2, index = 3), null)
         val romaji = SubtitleResult("a", "[Judas] Tensei Shitara Slime Datta Ken - S02E03", "en", listed = true)

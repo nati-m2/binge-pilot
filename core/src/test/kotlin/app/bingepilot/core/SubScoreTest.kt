@@ -8,9 +8,9 @@ class SubScoreTest {
     private fun r(name: String, score: Int, perfect: Boolean = false) = SubtitleResult(name, name, "en", score = score, perfectMatch = perfect)
 
     private val title = "That Time I Got Reincarnated as a Slime"
-    private val file = "/tv/Slime/That Time I Got Reincarnated as a Slime (Dub) Episode 09 - WCOStream [wcostream.cc].ts"
+    private val file = "/tv/Slime/That Time I Got Reincarnated as a Slime (Dub) Episode 09.ts"
 
-    // an anime episode, the search on 2026-12-13
+    // an anime episode's search results
     private val e9 = listOf(
         r("[HorribleSubs] Tensei Shitara Slime Datta Ken - 09 [480p]", 264),
         r("[Erai-raws] Tensei shitara Slime Datta Ken 3rd Season - 09.en", 823),
@@ -58,12 +58,12 @@ class SubScoreTest {
         assertTrue(s[0].result.perfectMatch && s[0].p > 0.9)
     }
 
-    /** A dubbed anime episode (2026-12-13): every English result got 1%; the server numbered or named it otherwise. */
+    /** A dubbed anime episode: every English result got 1%; the server numbered or named it otherwise. */
     private val s2e1 = listOf(
         r("That Time I Got Reincarnated as a Slime Season 2 - 01.enUS", 5794),
         r("That.Time.I.Got.Reincarnated.as.a.Slime.S02E01.JAPANESE.WEBRip.NF.en", 4747),
         r("That.Time.I.Got.Reincarnated.as.a.Slime.S02E01.JAPANESE.WEBRip.NF.en", 1225))
-    private val dubFile = "/media/That Time I Got Reincarnated as a Slime/Season 02 That Time I Got Reincarnated as a Slime (Dub) Episode 01 - WCOStream.mp4"
+    private val dubFile = "/media/That Time I Got Reincarnated as a Slime/Season 02 That Time I Got Reincarnated as a Slime (Dub) Episode 01.mp4"
     private fun ep(title: String, s: Int, e: Int) = Item("1", ItemType.Episode, "Rimuru's Busy Life", showTitle = title, parentIndex = s, index = e)
 
     @Test fun genericNames() {

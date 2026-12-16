@@ -224,7 +224,7 @@ class SubSync(private val s: PlayerSession, private val tracks: PlayerTracks) {
                 // The episode's checked English, kept here: no download, so the user's subtitle stays on the server
                 pilot.keptEnglishTimes(m)?.let { c -> match(c.second)?.let { offs = it; chosen = c } }
                 // The saved choice only for the check after a download (no downloads there); "Automatic" in
-                // the menu chooses again: a hand pick saved earlier was wrong once (10834, 2026-12-10)
+                // the menu chooses again: a hand pick saved earlier was wrong once
                 if (offs == null && (check || auto)) loadEnRef(m.id)?.let { c ->
                     offs = match(c.second)
                     syncStep(0.8f)

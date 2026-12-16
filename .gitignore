@@ -29,3 +29,4 @@ desktop/mpv/
 /scripts/tv.sh
 /scripts/android-regex-check.sh
 /tools/mtcli
+/tools/report-worker

@@ -2,8 +2,8 @@ package app.bingepilot.core
 
 /**
  * Sync to a downloaded English subtitle (for files with no text subtitle inside): which online results
- * to try as the timing reference, and which alignment to trust. Tested on 8 episodes (2026-12-09): in each,
- * at least one of the first five English results was timed to the file; others were another cut or release.
+ * to try as the timing reference, and which alignment to trust. Typically
+ * at least one of the first five English results is timed to the file; others are another cut or release.
  */
 object RefPick {
     /** Results tried at most (each one is a download on the server, ~1-3 s). */

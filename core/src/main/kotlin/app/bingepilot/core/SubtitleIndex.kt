@@ -7,7 +7,7 @@ import java.net.URLEncoder
 /**
  * The OpenSubtitles files listed under a title's IMDb id (REST API, search only: no download, no quota).
  * A search result whose file is listed belongs to this episode or movie for sure; one that is not may be
- * another show's that only shares words ("Time.2021" for an anime episode, 2026-12-13). Plex's results carry the
+ * another show's that only shares words ("Time.2021" for an anime episode). Plex's results carry the
  * same file numbers ([fileId]). [apiKey] is the app's own (one for every user); empty: off.
  */
 class SubtitleIndex(private val apiKey: String, private val userAgent: String) {

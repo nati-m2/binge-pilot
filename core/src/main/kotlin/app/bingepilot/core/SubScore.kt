@@ -29,7 +29,7 @@ object SubScore {
     private val PARTIAL_NAME = Regex("""(?i)foreign[ ._-]*parts|\bforced\b|\bsigns?\b""")
     private val NUMBER_MARK = Regex("""\s-\s(\d{1,3})(?:v\d)?\b""")
 
-    /** Groups that copy one service's subtitles with its timing (Slime: the WCOStream dub fit Erai-raws and HorribleSubs). */
+    /** Groups that copy one service's subtitles with its timing (e.g. Erai-raws and HorribleSubs). */
     private val FAMILIES = mapOf(
         "ERAIRAWS" to "CR", "HORRIBLESUBS" to "CR", "SUBSPLEASE" to "CR", "CRUNCHYROLL" to "CR", "CR" to "CR",
         "FUNIMATION" to "FUNI",

@@ -20,7 +20,7 @@ object SubMatch {
         val have = words(name).toSet()
         val hit = want.filter { it in have }
         // A long title needs two of its words, or one long one: "once.upon.a.time.407" is not "That Time I Got
-        // Reincarnated as a Slime", "Tensei Shitara Slime Datta Ken - 09" is (2026-12-13, the Slime corpus)
+        // Reincarnated as a Slime", "Tensei Shitara Slime Datta Ken - 09" is
         return if (want.size <= 2) hit.isNotEmpty() else hit.size >= 2 || hit.any { it.length >= 5 }
     }
 
@@ -49,7 +49,7 @@ object SubMatch {
     /**
      * The generic names of [item]: the server's title and numbers, and what the file's path says (the show's
      * folder; "Season 02 ... Episode 01"). A server can number or name a show unlike the subtitles: one
-     * an anime episode got 1% for every English result (2026-12-13).
+     * an anime episode got 1% for every English result.
      */
     fun names(item: Item, file: String? = fileOf(item)): List<Name> {
         val ep = item.type == ItemType.Episode
@@ -119,14 +119,14 @@ object SubMatch {
         val p = words(part).filter { it !in STOP && !YEAR.matches(it) }
         if (p.isEmpty()) return null
         // Both ways: "Time.2021.S02E03" is all title words of "That Time I Got Reincarnated as a Slime",
-        // but names one of them (a Hebrew subtitle of Time was taken for an anime episode, 2026-12-13)
+        // but names one of them (a Hebrew subtitle of Time was taken for an anime episode)
         val order = words(title).filter { it !in STOP && !YEAR.matches(it) }.distinct().ifEmpty { t.toList() }
         val want = order.toSet()
         val covered = want.count { it in p }
         if (p.count { it in t } * 10 < p.size * 6) return false
         // Most of the title, or its start: short names keep the title's first words ("Failure.Frame" for "Failure
         // Frame: I Became the Strongest..."). Two words from elsewhere may be another show ("Brave.New.World"
-        // for "Our Last Crusade or the Rise of a New World"): unknown, never taken unchecked (Slime corpus, 2026-12-13)
+        // for "Our Last Crusade or the Rise of a New World"): unknown, never taken unchecked
         // (two thirds, since a folder may cut the title: "Crusade or the Rise of a New World")
         if (covered * 3 >= want.size * 2 || (p.first() == order.first() && covered >= minOf(2, want.size))) return true
         return if (covered >= minOf(2, want.size)) null else false
@@ -166,7 +166,7 @@ object SubMatch {
         val mentions = title?.let { mentionsTitle(name, it) }
         val releaseName = releaseName(name)
         // One shared word is not the title when the words before the name's first mark ("E01", a year) are
-        // another show's: "Arthdal.Chronicles.E01.2019" is not "Seirei Gensouki: Spirit Chronicles" (2026-12-14)
+        // another show's: "Arthdal.Chronicles.E01.2019" is not "Seirei Gensouki: Spirit Chronicles"
         return when {
             mentions == true && title != null && leadIsAnother(name, title) -> Fit.Other
             mentions == true -> if (ep != null || !isEpisode || animeNumber(name) == episode) Fit.Yes else Fit.Unknown

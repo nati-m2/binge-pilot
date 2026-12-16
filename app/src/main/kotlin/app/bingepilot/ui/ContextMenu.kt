@@ -102,7 +102,7 @@ fun ContextMenu(item: Item, onDismiss: () -> Unit, onChanged: () -> Unit) {
                     e.type == KeyEventType.KeyDown && e.nativeKeyEvent.repeatCount == 0 -> { armed = true; false }
                     else -> true
                 }
-            // Compact, and scrolls when long: it used to fill the screen (user, 2026-12-11)
+            // Compact, and scrolls when long: it used to fill the screen
             }.width(320.dp).heightIn(max = 460.dp).clip(RoundedCornerShape(10.dp)).background(Pal.Surface)
                 .verticalScroll(rememberScrollState()).padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(0.dp),

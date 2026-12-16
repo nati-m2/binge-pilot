@@ -286,7 +286,7 @@
     <string name="pilot_none">לא נמצאה כתובית שמתאימה לסרט</string>
     <string name="stats_overlay">סטטיסטיקה על המסך</string>
     <string name="mt_unchecked">תורגם מאנגלית שלא נבדקה מול הסרט (%s): ייתכן שתצטרך השהיה</string>
-    <!-- SubPilot menu (2026-12-10) -->
+    <!-- SubPilot menu -->
     <string name="subpilot">SubPilot</string>
     <string name="sub_file">קובץ כתוביות</string>
     <string name="audio_and_options">שמע ואפשרויות</string>

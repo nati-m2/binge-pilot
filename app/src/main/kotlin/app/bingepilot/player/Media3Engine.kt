@@ -96,7 +96,7 @@ class Media3Engine(
     /**
      * An empty side file kept last on the media item from the start ([SLOT]). A translation goes into it from
      * memory ([liveSlot]), so showing one is a track change: adding a file means a new media item, which reloads
-     * the video (a visible jump as the translation came in, 2026-12-16). Listed only while it holds one.
+     * the video (a visible jump as the translation came in). Listed only while it holds one.
      */
     private fun slotFile() = java.io.File(ctx.cacheDir, "subslot.srt")
         // In the cache, which the system may clear: a missing side file turns all subtitles off

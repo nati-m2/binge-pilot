@@ -23,7 +23,7 @@ class TokenStore(context: Context) : OpenSubtitles.Saved {
         get() = read("server")
         set(v) = write("server", v)
 
-    /** Every server connection kept on this device ([Connections] JSON; stored as "logins" since 2026-12-15). */
+    /** Every server connection kept on this device ([Connections] JSON; stored as "logins"). */
     var connections: String?
         get() = read("logins")
         set(v) = write("logins", v)

@@ -141,7 +141,7 @@ enum class SubColor(val rgb: Int) { White(0xFFFFFF), Yellow(0xFFE14D) }
 enum class SubEdge { Outline, Shadow, Box }
 
 object Engines {
-    /** Creates an engine that draws into [host] and reports through [onEvent]. Media3 is the only one (VLC removed 2026-12-09). */
+    /** Creates an engine that draws into [host] and reports through [onEvent]. Media3 is the only one. */
     fun create(ctx: Context, host: FrameLayout, config: EngineConfig,
                onEvent: (EngineEvent) -> Unit): PlaybackEngine = Media3Engine(ctx, host, config, onEvent)
 }

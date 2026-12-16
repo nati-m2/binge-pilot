@@ -162,7 +162,7 @@ class PlayerActivity : ComponentActivity() {
         videoConvert = canConvert && (forceConvert || p.videoCodec == "av1" && app.prefs.av1Convert &&
             (p.height ?: 0) > 1080 && !Caps.hasHwDecoder("video/av01"))
         // Dolby Vision-only (profile 5) on a display without Dolby Vision plays green and purple: no layer to
-        // fall back to, and Plex refuses to convert it ("DoVi (Profile 5) color space is not supported", 2026-12-09)
+        // fall back to, and Plex refuses to convert it ("DoVi (Profile 5) color space is not supported")
         if (p.video?.isDolbyVisionOnly == true && !Caps.displaysDolbyVision(this)) ui.toast(getString(R.string.dv_only_warning), 8000)
 
         // Server-made AC3 goes out as bitstream too; only DecodePcm decodes on device
@@ -695,7 +695,7 @@ class PlayerActivity : ComponentActivity() {
             return
         }
         val label = if (intro != null) R.string.skip_intro else if (nextEp != null) R.string.next_episode else R.string.skip_credits
-        // A button that appears takes the remote's focus (user's call, 2026-12-10): OK presses it, also with
+        // A button that appears takes the remote's focus: OK presses it, also with
         // the controls on screen, where focus sat on Play or the bar and OK paused instead
         if (ui.skip.value != label) ui.focus.value = Focus.Skip
         ui.skip.value = label
@@ -1037,7 +1037,7 @@ class PlayerActivity : ComponentActivity() {
      * Ends playback before the window goes: stop the engine (sound and picture end now), then give the
      * display back its own rate while the player is still on top, so the home screen opens in it.
      * With finish() alone the HDMI mode changed three times (60 for home, back to 23.976 while the
-     * player window closed, 60 again), about 1s of black each, and the player ran on for 2s (2026-12-09).
+     * player window closed, 60 again), about 1s of black each, and the player ran on for 2s.
      */
     private fun leave() {
         if (leaving) return

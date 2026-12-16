@@ -145,7 +145,7 @@ data class Track(
     val forced: Boolean = false,
     /** A separate subtitle file rather than one inside the container. */
     val external: Boolean = false,
-    /** Kept by the server only while it is the selected subtitle (Plex: a downloaded one, tested 2026-12-10). */
+    /** Kept by the server only while it is the selected subtitle (Plex: a downloaded one). */
     val temporary: Boolean = false,
     /** A downloaded subtitle: its [SubtitleResult.sourceKey], to download it again. */
     val sourceKey: String? = null,

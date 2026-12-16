@@ -225,7 +225,7 @@ private fun InfoRow(pairs: List<Pair<String, String>>) {
     if (pairs.isEmpty()) return
     // Each pair at most an equal share; the value is cut, never the key. A track name from the file can be
     // very long ("DTS-HD Master Audio / 5.1 / 48 kHz / 2173 kbps / 1 (English AAC)", Vikings S6E3) and
-    // squeezed SUBTITLES into one letter per line (2026-12-10)
+    // squeezed SUBTITLES into one letter per line
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(28.dp)) {
         pairs.forEach { (k, v) ->
             Row(Modifier.weight(1f, fill = false), horizontalArrangement = Arrangement.spacedBy(12.dp),

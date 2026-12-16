@@ -121,7 +121,7 @@ class PlexServer(
     suspend fun downloadSubtitle(ratingKey: String, key: String) =
         send("PUT", url("/library/metadata/$ratingKey/subtitles", "key" to key))
 
-    /** Deletes a downloaded subtitle (tested 2026-12-09). */
+    /** Deletes a downloaded subtitle. */
     suspend fun deleteStream(streamId: String) = send("DELETE", url("/library/streams/$streamId"))
 
     /** True when a stream's file can be fetched (a just-downloaded subtitle may still be replaced). */
@@ -194,18 +194,18 @@ class PlexServer(
 
     /**
      * Asks the server to plan the session first, as Plex's own apps do. Without it start.m3u8
-     * answers HTTP 400 most of the time (tested 2026-12-09); with it, every start worked.
+     * answers HTTP 400 most of the time; with it, every start worked.
      */
     suspend fun transcodeDecision(ratingKey: String, session: String, offsetMs: Long = 0,
                                   copyVideo: Boolean = true, copyAudio: Boolean = false) =
-        // Not parsed: the planned Part has no "key", which our model requires (failed on the Shield 2026-12-10)
+        // Not parsed: the planned Part has no "key", which our model requires
         send("GET", transcode("decision", ratingKey, session, offsetMs, copyVideo, copyAudio))
 
     private fun transcode(endpoint: String, ratingKey: String, session: String, offsetMs: Long,
                           copyVideo: Boolean, copyAudio: Boolean): HttpUrl {
         val audio = if (copyAudio) "ac3,eac3" else "ac3"
         // Adds AC3 to the server's own HLS target. A new target (add-transcode-target) was ignored:
-        // the server sent AAC stereo (tested 2026-12-10). HEVC copy could not be enabled at all.
+        // the server sent AAC stereo. HEVC copy could not be enabled at all.
         val profile = "add-transcode-target-audio-codec(type=videoProfile&context=streaming&protocol=hls&audioCodec=$audio)" +
             "+add-limitation(scope=videoAudioCodec&scopeName=ac3&type=upperBound&name=audio.channels&value=6)"
         return url("/video/:/transcode/universal/$endpoint",
@@ -217,7 +217,7 @@ class PlexServer(
             "videoQuality" to 100, "maxVideoBitrate" to (if (copyVideo) 200000 else 40000), "videoResolution" to (if (copyVideo) null else "3840x2160"),
             "location" to "lan", "session" to session,
             // The player draws subtitles itself. The server's Android profile burns the selected subtitle into the
-            // video whatever we ask (twice on screen, and H.264 re-encoded instead of copied, 2026-12-09); the tvOS
+            // video whatever we ask (twice on screen, and H.264 re-encoded instead of copied); the tvOS
             // profile honours "none" and keeps AC3 5.1. Only these conversion requests use it.
             "subtitles" to "none",
             "X-Plex-Session-Identifier" to session,

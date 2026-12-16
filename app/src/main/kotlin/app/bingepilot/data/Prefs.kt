@@ -154,7 +154,7 @@ class Prefs(context: Context) {
         set(v) = sp.edit().putBoolean("autoDownloadSub", v).apply()
 
     /** While an AI translation is made and shown (SubPilot): lines not ready yet in English, not missing. Off by default. */
-    /** The model that translates into Hebrew: "he" (version 1) or "he2" (version 2, per-channel int8; on trial since 2026-12-16). */
+    /** The model that translates into Hebrew: "he" (version 1) or "he2" (version 2, per-channel int8; on trial). */
     var mtHebrewModel: String
         get() = sp.getString("mtHebrewModel", "he") ?: "he"
         set(v) = sp.edit().putString("mtHebrewModel", v).apply()
@@ -176,7 +176,7 @@ class Prefs(context: Context) {
     /**
      * Smart sync: at the start of playback and after each download, a subtitle file is synced by itself:
      * to the text subtitle inside the video, else to the recommended English one. Replaces "check after a
-     * download" and "sync to English automatically" (2026-12-10); the old "off" of the first is kept.
+     * download" and "sync to English automatically"; the old "off" of the first is kept.
      */
     var smartSync: Boolean
         get() = sp.getBoolean("smartSync", sp.getBoolean("syncAfterDownload", true))
@@ -224,7 +224,7 @@ class Prefs(context: Context) {
 
     /**
      * Library keys shown in the app, per [scope] (a profile on a server, see AppContainer.libraryScope; before
-     * 2026-12-15 a server id); null = not chosen yet.
+     * older versions a server id); null = not chosen yet.
      */
     fun visibleSections(scope: String?): Set<String>? =
         scope?.let { sp.getStringSet("sections_$it", null) }

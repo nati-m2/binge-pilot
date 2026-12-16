@@ -53,7 +53,7 @@ object Caps {
         "ac3" -> setOf(Bitstream.AC3)
         "pcm" -> emptySet()
         // Auto: Dolby only. The TV reports DTS too, but over ARC to the Amp it isn't carried:
-        // DTS passthrough crashed the audio server (2026-12-09). DTS stays an explicit choice.
+        // DTS passthrough crashed the audio server. DTS stays an explicit choice.
         else -> reportedBitstreams(ctx).filter { it == Bitstream.AC3 || it == Bitstream.EAC3 }.toSet()
     }
 

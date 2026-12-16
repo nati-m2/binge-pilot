@@ -16,7 +16,7 @@ import kotlinx.coroutines.sync.withLock
 /**
  * English -> another app language on the device, with [OpusMt] (~95 MB a language, downloaded once,
  * from Settings › Subtitles or by SubPilot when it first needs one). No model ships inside the app.
- * ML Kit was removed on 2026-12-12: its sentences often made no sense to a reader without English.
+ * ML Kit is not used: its sentences often made no sense to a reader without English.
  */
 class MachineTranslator(val opus: OpusMt) {
     /** One translation at a time (the player and the next episode's preparation). */

@@ -372,7 +372,7 @@ fun watchlistEntry(title: String) = Library(WATCHLIST_KEY, title, LibraryType.Pe
 
 /**
  * Library choices belong to the profile watching, not to the server: "<server id>/<profile id>" (Plex uuid,
- * Jellyfin user id). A profile that never chose starts from what was chosen on its server before 2026-12-15.
+ * Jellyfin user id). A profile that never chose starts from what was chosen on its server before profiles had their own.
  */
 fun AppContainer.libraryScope(): String? {
     val server = prefs.serverId ?: return null
@@ -401,7 +401,7 @@ fun AppContainer.visibleSections(all: List<Library>): List<Library> =
 /** Home tiles: server libraries plus the Watchlist entry, ordered and filtered. */
 fun AppContainer.visibleEntries(all: List<Library>): List<Library> {
     // Another profile's choice (the server's, from before profiles) that hides every library this profile has:
-    // not this profile's, show all (a Plex Home member shared only "My Movies" saw an empty home, 2026-12-16)
+    // not this profile's, show all (a Plex Home member shared only "My Movies" saw an empty home)
     val keys = chosenLibraries()?.takeIf { k ->
         prefs.visibleSections(libraryScope()) != null || all.none { it.id != WATCHLIST_KEY } ||
             all.any { it.id != WATCHLIST_KEY && it.id in k }

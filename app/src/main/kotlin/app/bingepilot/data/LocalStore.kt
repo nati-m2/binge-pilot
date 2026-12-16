@@ -11,7 +11,7 @@ class LocalStore(filesDir: File, cacheDir: File, private val limitMb: () -> Int)
     private val root = File(filesDir, "store")
 
     init {
-        // English sync choices lived in the cache before 2026-12-10, where Android may clear them
+        // English sync choices lived in the cache in older versions, where Android may clear them
         File(cacheDir, "enref").listFiles()?.forEach { f ->
             val to = File(root, "enref/" + f.name)
             runCatching { to.parentFile?.mkdirs(); if (!to.exists()) f.copyTo(to); f.delete() }

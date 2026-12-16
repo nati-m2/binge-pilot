@@ -57,7 +57,7 @@ class PilotRunner(private val s: PlayerSession, private val tracks: PlayerTracks
 
     /**
      * Smart sync ([app.bingepilot.data.Prefs.smartSync]) at the start: a subtitle file on screen is synced to
-     * the text subtitle inside the video, else to the recommended English one (user's call, 2026-12-10).
+     * the text subtitle inside the video, else to the recommended English one.
      * Nothing is saved on the server; the English choice is kept on the device, so next time costs no download.
      */
     fun smartSyncStart() {
@@ -92,7 +92,7 @@ class PilotRunner(private val s: PlayerSession, private val tracks: PlayerTracks
         if (BuildConfig.DEBUG) android.util.Log.d("BingePilot", "auto ${m.id}: prep ${prefetched == m.id && prefetchJob?.isActive == true}")
         val lang = app.prefs.subLang
         // A subtitle inside the file in this language (aiSubPilot embeds its own) beats a kept translation,
-        // which is dropped; it is selected if nothing in the language is on (user's call, 2026-12-10)
+        // which is dropped; it is selected if nothing in the language is on
         insideSub(p, lang)?.let { t ->
             pilot.dropMachine(m, lang)
             if (pilotState() is PilotState.Missing) tracks.subPairs().firstOrNull { it.first.id == t.id }?.let { engine?.selectSubtitle(it.second.id); tracks.refresh() }
@@ -251,7 +251,7 @@ class PilotRunner(private val s: PlayerSession, private val tracks: PlayerTracks
         val bad = p.subtitles.firstOrNull { it.selected && it.temporary }?.takeIf { wrong || otherTitle(m, it) }
         val badUrl = bad?.let { server.subtitleUrl(it) }
         // A run stopped (another episode started) still counts as busy until it put the server back: not a run
-        // to give way to; this one waits for it below. Taken as busy, the next episode got none (S2E16, 2026-12-16)
+        // to give way to; this one waits for it below. Taken as busy, the next episode got none
         // Nor while this item's preparation is joined (it is the run here): two chains on one item undo each other
         if (subBusy || quiet && (sync.syncJob?.isActive == true || waitingPrep == m.id)) {
             if (BuildConfig.DEBUG) android.util.Log.d("BingePilot", "autopilot skipped: sub $subBusy pilot $pilotBusy sync ${sync.syncJob?.isActive}")
@@ -325,7 +325,7 @@ class PilotRunner(private val s: PlayerSession, private val tracks: PlayerTracks
                 if (item?.id == m.id && onScreen != null && (onScreen == previewUrl || onScreen == badUrl || onScreen == liveUrl)) showServerChoice(m, hiddenTrack)
                 // Nothing came instead of the subtitle taken off at the start: it is back. Not after an outcome was
                 // put on: the engine is loading it then, and "nothing selected" only means its list is not back yet
-                // (Jellyfin 2026-12-16: the English came back over the new Hebrew, then off, as the list was empty)
+                // (on Jellyfin the English came back over the new Hebrew, then off, as the list was empty)
                 else if (item?.id == m.id && hidden != null && !shown && !applied && engine?.subtitleTrack == PlaybackEngine.NONE) {
                     engine?.selectSubtitle(hidden); tracks.refresh()
                 }
