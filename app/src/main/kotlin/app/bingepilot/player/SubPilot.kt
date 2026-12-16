@@ -388,9 +388,9 @@ class SubPilot(private val server: MediaServer, private val store: LocalStore, p
             step.on(Stage.Reference, 0f, 0, 0)
             // In a player, English that needs no download (kept, or inside the file) is translated at once,
             // beside the human search: a human one that fits still wins, and replaces it.
-            // Only with the model on the device (no 95MB download for a run a human one may win), and its
-            // failure does not stop the search (it is tried again the usual way after)
-            val early = if (live != null && search && canMt && tr.ready(lang) && !(useSaved && savedMachine(m, lang) != null)) readyEnglish() else null
+            // Only with the model on the device or already on its way (no 95MB download for a run a human one
+            // may win), and its failure does not stop the search (it is tried again the usual way after)
+            val early = if (live != null && search && canMt && (tr.ready(lang) || tr.downloading(lang)) && !(useSaved && savedMachine(m, lang) != null)) readyEnglish() else null
             val mtJob = early?.let { e -> quiet = true; async { try { translate(e) } catch (c: CancellationException) { throw c } catch (x: Exception) { log("early translation failed: $x"); null } } }
             try {
                 var ref = reference(p)

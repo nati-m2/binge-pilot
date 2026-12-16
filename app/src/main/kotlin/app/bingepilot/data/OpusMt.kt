@@ -40,7 +40,13 @@ class OpusMt(private val dir: File, private val http: OkHttpClient, private val 
     /** Which model translates a language: its own, or another version of it ([VARIANTS]); set by the app from Prefs. */
     @Volatile var route: (String) -> String = { it }
     /** The model that translates [lang] now (ready/download/delete take a model id as it is). */
-    fun model(lang: String): String = route(code(lang)).takeIf { supports(it) } ?: code(lang)
+    fun model(lang: String): String {
+        val chosen = route(code(lang)).takeIf { supports(it) } ?: code(lang)
+        if (ready(chosen)) return chosen
+        // Not on the device yet: another version of the language that is translates meanwhile
+        val family = VARIANTS[chosen] ?: chosen
+        return (listOf(family) + VARIANTS.filterValues { it == family }.keys).firstOrNull { it != chosen && ready(it) } ?: chosen
+    }
 
     fun supports(lang: String) = code(lang) in OpusModels.LANGS
 

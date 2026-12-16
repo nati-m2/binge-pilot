@@ -33,6 +33,9 @@ class MachineTranslator(val opus: OpusMt) {
     /** The model that translates [lang] now ([OpusMt.model]) is on the device. */
     fun ready(lang: String): Boolean = opus.ready(opus.model(lang))
 
+    /** The model for [lang] is downloading now (from the settings, or an earlier run). */
+    fun downloading(lang: String): Boolean = opus.model(lang) in opus.downloading.value
+
     /** The model that translates [lang]; [progress] 0..1 while it downloads. */
     suspend fun download(lang: String, progress: (Float) -> Unit = {}) = coroutineScope {
         val m = opus.model(lang)

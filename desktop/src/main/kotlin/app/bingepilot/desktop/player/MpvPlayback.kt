@@ -38,6 +38,8 @@ class MpvPlayback(ctx: Context, host: FrameLayout, private val config: EngineCon
     private var delayMs = 0L
     /** A subtitle mpv is still loading: turned on when it shows up in the track list, if it is still wanted then. */
     private var awaited: String? = null
+    /** The copy on screen until [awaited] is selected: removed only then, so the lines do not blink. */
+    private var retiring: String? = null
 
     /** A side-loaded file. Its id is ours: mpv's changes each time a new copy is drawn. */
     private class Side(val id: Int, val url: String, val ass: Boolean) {
@@ -70,7 +72,7 @@ class MpvPlayback(ctx: Context, host: FrameLayout, private val config: EngineCon
     override fun open(source: StreamSource, startMs: Long, durationMs: Long) {
         this.source = source
         loaded = false; timeMs = startMs
-        tracks = emptyList(); awaited = null
+        tracks = emptyList(); awaited = null; retiring = null
         // A server conversion knows only the part it made so far
         lengthMs = if (source.converted) durationMs else 0
         serverMs = durationMs
@@ -115,9 +117,12 @@ class MpvPlayback(ctx: Context, host: FrameLayout, private val config: EngineCon
             is MpvEvent.Tracks -> {
                 tracks = e.list
                 // Copies drawn earlier
-                val keep = sides.mapNotNull { it.drawn }.toSet()
+                val keep = sides.mapNotNull { it.drawn }.toSet() + listOfNotNull(retiring)
                 mpv { m -> e.list.filter { it.url != null && it.url !in keep }.forEach { m.removeSubtitle(it.id) } }
-                e.list.firstOrNull { it.url != null && it.url == awaited }?.let { t -> awaited = null; mpv { it.subtitle(t.id) } }
+                e.list.firstOrNull { it.url != null && it.url == awaited }?.let { t ->
+                    awaited = null; mpv { it.subtitle(t.id) }
+                    retiring?.let { retiring = null; drop(it) }
+                }
             }
             MpvEvent.Loaded -> {
                 loaded = true
@@ -146,6 +151,7 @@ class MpvPlayback(ctx: Context, host: FrameLayout, private val config: EngineCon
     override fun selectSubtitle(id: Int) {
         subId = id
         awaited = null
+        retiring?.let { retiring = null; drop(it) }
         val s = side
         if (s != null) draw(s) else mpv { it.subtitle(id.takeIf { id != PlaybackEngine.NONE }) }
     }
@@ -199,10 +205,16 @@ class MpvPlayback(ctx: Context, host: FrameLayout, private val config: EngineCon
                 val ext = when { moved.trimStart('﻿', ' ', '\n', '\r').startsWith("WEBVTT") -> "vtt"; s.ass || "\nDialogue:" in moved -> "ass"; else -> "srt" }
                 val f = File(temp, "sub-${System.nanoTime()}.$ext").apply { writeText(if (ext == "ass") moved else leftToRight(moved)); deleteOnExit() }
                 show(s, f.absolutePath)
-                s.tempFile?.let { old -> tracks.firstOrNull { it.url == old }?.let { o -> mpv { it.removeSubtitle(o.id) } }; File(old).delete() }
+                s.tempFile?.let { old -> if (awaited == null) drop(old) else { retiring?.let(::drop); retiring = old } }
                 s.tempFile = f.absolutePath
             }
         }
+    }
+
+    /** A drawn copy off mpv and the disk. */
+    private fun drop(path: String) {
+        tracks.firstOrNull { it.url == path }?.let { o -> mpv { it.removeSubtitle(o.id) } }
+        File(path).delete()
     }
 
     private fun show(s: Side, path: String) {
