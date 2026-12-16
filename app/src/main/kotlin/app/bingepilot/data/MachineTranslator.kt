@@ -27,16 +27,24 @@ class MachineTranslator(val opus: OpusMt) {
 
     fun supports(lang: String) = lang in targets
 
-    /** Its model is on the device. */
-    fun ready(lang: String): Boolean = opus.ready(lang)
+    /** Every model the settings list: each target's own, then other versions of it ([OpusMt.VARIANTS]). */
+    val models: List<String> = targets.flatMap { l -> listOf(l) + OpusMt.VARIANTS.filterValues { it == opus.code(l) }.keys }
 
-    /** The model of [lang]; [progress] 0..1 while it downloads. */
+    /** The model that translates [lang] now ([OpusMt.model]) is on the device. */
+    fun ready(lang: String): Boolean = opus.ready(opus.model(lang))
+
+    /** The model that translates [lang]; [progress] 0..1 while it downloads. */
     suspend fun download(lang: String, progress: (Float) -> Unit = {}) = coroutineScope {
-        val watch = launch { opus.downloading.collect { m -> m[opus.code(lang)]?.let { progress(it / 100f) } } }
-        try { opus.download(lang) } finally { watch.cancel() }
+        val m = opus.model(lang)
+        val watch = launch { opus.downloading.collect { d -> d[m]?.let { progress(it / 100f) } } }
+        try { opus.download(m) } finally { watch.cancel() }
     }
 
-    fun delete(lang: String) = opus.delete(lang)
+    /** A model by its id ([models]). */
+    fun delete(model: String) = opus.delete(model)
+
+    /** The credit's name for a translation into [lang]: "OpusSubPilot", "OpusSubPilot 2" from another version. */
+    fun creditName(lang: String) = SubText.CREDIT_NAME + OpusMt.version(opus.model(lang)).let { if (it.isEmpty()) "" else " $it" }
 
     /** Each cue's text in [lang], times kept; [progress] 0..1. The model must be [ready]. */
     suspend fun translate(cues: List<SubText.Cue>, lang: String, progress: (Float) -> Unit = {}): List<SubText.Cue> = busy.withLock {

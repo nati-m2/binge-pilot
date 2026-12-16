@@ -260,6 +260,10 @@
     <string name="os_signing_in">Iniciando sesión…</string>
     <string name="sub_group_auto">Automático (SubPilot)</string>
     <string name="mt_models">Modelos de traducción con IA (en el dispositivo)</string>
+    <string name="mt_model_version">%1$s, versión %2$s</string>
+    <string name="mt_hebrew_model">Traducción IA al hebreo</string>
+    <string name="mt_hebrew_v1">Versión 1</string>
+    <string name="mt_hebrew_v2">Versión 2 (en prueba)</string>
     <string name="mt_opus_note">Unos 95 MB por idioma, se descarga una vez. La traducción se hace en el televisor, sin enviar nada. opus-mt © Helsinki-NLP (Universidad de Helsinki), Apache-2.0 / CC-BY 4.0.</string>
     <string name="mt_downloading"> · descargando…</string>
     <string name="mt_failed"> · error en la descarga</string>

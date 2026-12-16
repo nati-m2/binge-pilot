@@ -1,5 +1,6 @@
 package app.bingepilot.ui.screens
 
+import app.bingepilot.data.OpusMt
 import app.bingepilot.data.Reports
 import app.bingepilot.ui.ReportDialog
 import app.bingepilot.data.Languages
@@ -261,25 +262,34 @@ fun SettingsScreen() {
                 val busy by tr.opus.downloading.collectAsState()
                 var failed by remember { mutableStateOf(emptySet<String>()) }
                 // Again when a download ends, even one started before this screen opened
-                LaunchedEffect(busy.keys) { ready = tr.targets.filter { tr.ready(it) }.toSet() }
+                // Each model by its own id: a language's, and other versions of it (he2)
+                LaunchedEffect(busy.keys) { ready = tr.models.filter { tr.opus.ready(it) }.toSet() }
                 val downloading = stringResource(R.string.mt_downloading)
                 val fail = stringResource(R.string.mt_failed)
-                val options = tr.targets.map { l -> l to SubLangs.name(l) + when {
-                    tr.opus.code(l) in busy -> downloading + (busy[tr.opus.code(l)]?.takeIf { it > 0 }?.let { " $it%" } ?: "")
-                    l in failed -> fail
+                val v2 = stringResource(R.string.mt_model_version)
+                fun name(m: String) = OpusMt.VARIANTS[m]?.let { v2.format(SubLangs.name(it), OpusMt.version(m)) } ?: SubLangs.name(m)
+                val options = tr.models.map { m -> m to name(m) + when {
+                    m in busy -> downloading + (busy[m]?.takeIf { it > 0 }?.let { " $it%" } ?: "")
+                    m in failed -> fail
                     else -> ""
                 } }
                 MultiRow(stringResource(R.string.mt_models), options, ready,
-                    tr.targets.filter { it in ready }.joinToString(", ") { SubLangs.name(it) }.ifEmpty { stringResource(R.string.sub_langs_none) }) { l ->
-                    if (tr.opus.code(l) in busy) return@MultiRow
-                    val want = l !in ready
-                    failed = failed - l
+                    tr.models.filter { it in ready }.joinToString(", ") { name(it) }.ifEmpty { stringResource(R.string.sub_langs_none) }) { m ->
+                    if (m in busy) return@MultiRow
+                    val want = m !in ready
+                    failed = failed - m
                     scope.launch {
-                        val ok = runCatching { if (want) tr.download(l) else tr.delete(l) }.isSuccess
-                        if (!ok) failed = failed + l
-                        ready = if (tr.ready(l)) ready + l else ready - l
+                        val ok = runCatching { if (want) tr.opus.download(m) else tr.delete(m) }.isSuccess
+                        if (!ok) failed = failed + m
+                        ready = if (tr.opus.ready(m)) ready + m else ready - m
                     }
                 }
+            }
+            // Which Hebrew model translates (version 2 on trial); one not on the device yet is downloaded when first needed
+            if ("he" in app.translator.targets) item {
+                var v by remember { mutableStateOf(app.prefs.mtHebrewModel) }
+                ChoiceRow(stringResource(R.string.mt_hebrew_model), listOf("he" to stringResource(R.string.mt_hebrew_v1),
+                    "he2" to stringResource(R.string.mt_hebrew_v2)), v) { v = it; app.prefs.mtHebrewModel = it }
             }
             item { Text(stringResource(R.string.mt_opus_note), style = Type.Meta) }
                     item { Text(stringResource(R.string.sub_delay_note), style = Type.Meta) }

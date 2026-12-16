@@ -260,6 +260,10 @@
     <string name="os_signing_in">Вход…</string>
     <string name="sub_group_auto">Автоматически (SubPilot)</string>
     <string name="mt_models">Модели ИИ-перевода (на устройстве)</string>
+    <string name="mt_model_version">%1$s, версия %2$s</string>
+    <string name="mt_hebrew_model">ИИ-перевод на иврит</string>
+    <string name="mt_hebrew_v1">Версия 1</string>
+    <string name="mt_hebrew_v2">Версия 2 (тест)</string>
     <string name="mt_opus_note">Около 95 МБ на язык, загружается один раз. Перевод выполняется на телевизоре, ничего никуда не отправляется. opus-mt © Helsinki-NLP (Хельсинкский университет), Apache-2.0 / CC-BY 4.0.</string>
     <string name="mt_downloading"> · загрузка…</string>
     <string name="mt_failed"> · ошибка загрузки</string>

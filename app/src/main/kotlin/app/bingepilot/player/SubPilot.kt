@@ -612,7 +612,7 @@ class SubPilot(private val server: MediaServer, private val store: LocalStore, p
             if (DEBUG) log("translate $lang: ${cues.size} lines, model ${t1 - t0}ms, " +
                 (if (first > 0) "first lines ${first - t1}ms, " else "") + "all ${System.currentTimeMillis() - t1}ms${if (live != null) " (live)" else ""}")
             // The credit is added here, after the translation (which keeps one text per English cue)
-            val out = SubText.withCredit(done, lang)
+            val out = SubText.withCredit(done, lang, tr.creditName(lang))
             val srt = SubText.toSrt(out)
             saveMachine(m, lang, en, srt)
             return Outcome.Machine(srt, en.name, en.checked)

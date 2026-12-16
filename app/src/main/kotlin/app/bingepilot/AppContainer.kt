@@ -54,7 +54,9 @@ class AppContainer(context: Context) {
         .build()
 
     val translator = app.bingepilot.data.MachineTranslator(
-        app.bingepilot.data.OpusMt(java.io.File(context.noBackupFilesDir, "opus"), http, context.getExternalFilesDir("opus")))
+        app.bingepilot.data.OpusMt(java.io.File(context.noBackupFilesDir, "opus"), http, context.getExternalFilesDir("opus"))
+            // Hebrew by the version chosen in Settings (version 2 on trial)
+            .apply { route = { c -> if (c == "he") prefs.mtHebrewModel else c } })
 
     /** This device as Jellyfin sees it (same device id as for Plex). */
     val jellyfinClient = JellyfinClient(clientInfo.clientId, version = clientInfo.version, device = clientInfo.deviceName)

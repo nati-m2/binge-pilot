@@ -260,6 +260,10 @@
     <string name="os_signing_in">מתחבר…</string>
     <string name="sub_group_auto">אוטומטי (SubPilot)</string>
     <string name="mt_models">מודלים לתרגום AI (במכשיר)</string>
+    <string name="mt_model_version">%1$s, גרסה %2$s</string>
+    <string name="mt_hebrew_model">תרגום AI לעברית</string>
+    <string name="mt_hebrew_v1">גרסה 1</string>
+    <string name="mt_hebrew_v2">גרסה 2 (בניסיון)</string>
     <string name="mt_opus_note">כ-95MB לכל שפה, הורדה חד-פעמית. התרגום נעשה בטלוויזיה, ושום דבר לא נשלח החוצה. opus-mt © Helsinki-NLP (אוניברסיטת הלסינקי), Apache-2.0 / CC-BY 4.0.</string>
     <string name="mt_downloading"> · מוריד…</string>
     <string name="mt_failed"> · ההורדה נכשלה</string>

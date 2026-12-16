@@ -179,17 +179,17 @@ object SubText {
     private val RTL = setOf("he", "iw", "ar")
 
     /** "Translated by OpusSubPilot" in the subtitle's language [lang] (reading order). */
-    fun creditLine(lang: String) = (CREDIT_BY[lang] ?: "Translated by") + " " + CREDIT_NAME
+    fun creditLine(lang: String, name: String = CREDIT_NAME) = (CREDIT_BY[lang] ?: "Translated by") + " " + name
 
     /**
      * [cues] plus the credit for 3 seconds, never over a line, the other cues untouched. Where: the first
      * quiet of 4 s in the first 10 minutes (before the first line counts), else after the last line.
      */
-    fun withCredit(cues: List<Cue>, lang: String): List<Cue> {
+    fun withCredit(cues: List<Cue>, lang: String, name: String = CREDIT_NAME): List<Cue> {
         if (cues.isEmpty()) return cues
         // Subtitle lines are laid out left to right (see ltrOrder): in a right-to-left language the name goes
         // first, so the line shows in reading order
-        val line = if (lang in RTL) CREDIT_NAME + " " + CREDIT_BY.getValue(lang) else creditLine(lang)
+        val line = if (lang in RTL) name + " " + CREDIT_BY.getValue(lang) else creditLine(lang, name)
         val sorted = cues.sortedBy { it.startMs }
         var quietFrom = 0L // end of the lines so far (they may overlap)
         var at: Long? = null

@@ -154,6 +154,11 @@ class Prefs(context: Context) {
         set(v) = sp.edit().putBoolean("autoDownloadSub", v).apply()
 
     /** While an AI translation is made and shown (SubPilot): lines not ready yet in English, not missing. Off by default. */
+    /** The model that translates into Hebrew: "he" (version 1) or "he2" (version 2, per-channel int8; on trial since 2026-12-16). */
+    var mtHebrewModel: String
+        get() = sp.getString("mtHebrewModel", "he") ?: "he"
+        set(v) = sp.edit().putString("mtHebrewModel", v).apply()
+
     var mtShowEnglish: Boolean
         get() = sp.getBoolean("mtShowEnglish", false)
         set(v) = sp.edit().putBoolean("mtShowEnglish", v).apply()

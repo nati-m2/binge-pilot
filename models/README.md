@@ -29,6 +29,7 @@ The app downloads `<lang>-<file>` from there and checks size and SHA-256 against
 | ru | Helsinki-NLP/opus-mt-en-ru | Apache-2.0 | |
 | ar | Helsinki-NLP/opus-mt-en-ar | Apache-2.0 | `>>ara<<` |
 | pt | Helsinki-NLP/opus-mt-en-ROMANCE | Apache-2.0 | `>>pt_BR<<` (Brazilian, like the UI; `>>pt<<` gives European) |
+| he2 | Helsinki-NLP/opus-mt-en-he (same as he) | Apache-2.0 | Hebrew version 2, on trial: int8 per channel (`per_channel`), release `opus-mt-2` |
 
 The OPUS-MT project releases its models under CC-BY 4.0. Both licenses allow changing and redistributing
 the models, with credit and a note that they were changed: the app shows "opus-mt © Helsinki-NLP" in
@@ -43,7 +44,7 @@ The weights are the original ones; nothing was retrained.
    decoder and output layer only those of `target.spm` (about 32k each). New ids: 0 EOS, 1 UNK, 2 PAD
    (also the decoder start). Greedy output is checked to be identical to the original on 300 subtitle lines.
 2. **Export to ONNX** with Optimum (`text2text-generation-with-past`, merged decoder with key/value cache).
-3. **int8** weights (`quantize_dynamic`, MatMul and Gather).
+3. **int8** weights (`quantize_dynamic`, MatMul and Gather; one scale per tensor, or per output channel for an entry with `"per_channel": true`).
 4. **Greedy pick in the graph:** the decoder returns the next id (`am_idx`) instead of the logits.
 5. **ORT format** for ARM (`--optimization_style Fixed`), loaded by the app from a mapped file.
 
@@ -62,5 +63,6 @@ venv/bin/python -I models/gen_kotlin.py <work dir>/out
 stops if the cut model differs from the original, prints int8-vs-fp32 samples, and writes
 `<work>/out/<lang>-<file>`. It also writes `<work>/build/<lang>/fixture`, for
 `OPUS_FIXTURE=<that dir> gradlew -PplexOnly :core:test` (the app's tokenizer against Python's).
-New files go to a new release (`opus-mt-2`) with `OpusMt.BASE` changed, never over the old assets:
-older app versions check the old checksums.
+New files go to a new release, never over the old assets: older app versions check the old checksums.
+A model in another release than `opus-mt-1` has `"release"` in `languages.json`; `gen_kotlin.py` writes it to
+`OpusModels.RELEASE` and the app downloads its files from there (`OpusMt.url`). `opus-mt-2` holds only `he2-*`.

@@ -5,5 +5,6 @@
   "de": {"repo": "Helsinki-NLP/opus-mt-en-de", "revision": "6183067f769a302e3861815543b9f312c71b0ca4", "prefix": null},
   "ru": {"repo": "Helsinki-NLP/opus-mt-en-ru", "revision": "bb09c99d180016eac6819df3dae68edb1690fdee", "prefix": null},
   "ar": {"repo": "Helsinki-NLP/opus-mt-en-ar", "revision": "03087980e8ce753d64b3248ed0a912444545b840", "prefix": ">>ara<<"},
-  "pt": {"repo": "Helsinki-NLP/opus-mt-en-ROMANCE", "revision": "f8f3a28e8b6272d0ccc0290b832f699e154ae431", "prefix": ">>pt_BR<<"}
+  "pt": {"repo": "Helsinki-NLP/opus-mt-en-ROMANCE", "revision": "f8f3a28e8b6272d0ccc0290b832f699e154ae431", "prefix": ">>pt_BR<<"},
+  "he2": {"repo": "Helsinki-NLP/opus-mt-en-he", "revision": "b3df900afbb13bc343b0d28a03ac6f7990091f54", "prefix": null, "per_channel": true, "release": "opus-mt-2"}
 }

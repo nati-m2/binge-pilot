@@ -34,9 +34,14 @@ import kotlin.coroutines.coroutineContext
  */
 class OpusMt(private val dir: File, private val http: OkHttpClient, private val local: File? = null) {
 
-    /** The model folder and asset name of [lang] ("iw" is Hebrew's old code). */
+    /** The model folder and asset name of [lang] ("iw" is Hebrew's old code); also a model's own id ("he2"). */
     fun code(lang: String) = if (lang == "iw") "he" else lang
     private fun langDir(lang: String) = File(dir, code(lang))
+
+    /** Which model translates a language: its own, or another version of it ([VARIANTS]); set by the app from Prefs. */
+    @Volatile var route: (String) -> String = { it }
+    /** The model that translates [lang] now (ready/download/delete take a model id as it is). */
+    fun model(lang: String): String = route(code(lang)).takeIf { supports(it) } ?: code(lang)
 
     fun supports(lang: String) = code(lang) in OpusModels.LANGS
 
@@ -83,7 +88,7 @@ class OpusMt(private val dir: File, private val http: OkHttpClient, private val 
                 val part = File(d, "$name.part")
                 val md = MessageDigest.getInstance("SHA-256")
                 val side = local?.let { File(it, "$c-$name") }?.takeIf { it.length() > 0 }
-                val call = if (side != null) null else http.newCall(Request.Builder().url("$BASE$c-$name").build()).execute()
+                val call = if (side != null) null else http.newCall(Request.Builder().url(url(c, name)).build()).execute()
                 (call ?: java.io.Closeable {}).use {
                     check(call == null || call.isSuccessful) { "opus download ${call?.code}" }
                     part.outputStream().use { out ->
@@ -139,8 +144,8 @@ class OpusMt(private val dir: File, private val http: OkHttpClient, private val 
         }
     }
 
-    /** The model of [lang], loaded for batches one after another (a buffer filled while it plays). */
-    fun open(lang: String): Session = Session(langDir(lang))
+    /** The model that translates [lang] ([model]), loaded for batches one after another (a buffer filled while it plays). */
+    fun open(lang: String): Session = Session(File(dir, model(lang)))
 
     inner class Session internal constructor(private val d: File) : AutoCloseable {
         private val sp = File(d, "src.vocab").useLines { SentencePiece.load(it, UNK.toInt()) }
@@ -234,6 +239,12 @@ class OpusMt(private val dir: File, private val http: OkHttpClient, private val 
     companion object {
         /** Release assets of the public repo (never marked Latest: the updater reads that): <lang>-<file>. */
         const val BASE = "https://github.com/nati-m2/binge-pilot/releases/download/opus-mt-1/"
+        /** A model's file: opus-mt-1, or the release [OpusModels.RELEASE] names for it. */
+        fun url(c: String, name: String) = OpusModels.RELEASE[c]?.let { BASE.replace("/opus-mt-1/", "/$it/") + "$c-$name" } ?: "$BASE$c-$name"
+        /** Other versions of a language's model, shown and installed beside it: id -> language. */
+        val VARIANTS = mapOf("he2" to "he")
+        /** "2" for he2, "" for a language's own model. */
+        fun version(model: String) = if (model in VARIANTS) model.takeLastWhile { it.isDigit() } else ""
         val FILES = listOf("encoder_model.ort", "decoder_model_merged.ort", "src.vocab", "tgt.vocab")
         // Token ids of the cut vocabulary (both sides)
         private const val EOS = 0L

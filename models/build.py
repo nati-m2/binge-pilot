@@ -76,7 +76,9 @@ run("-m", "optimum.commands.optimum_cli", "export", "onnx", "--model", f"{D}/pt"
 from onnxruntime.quantization import quantize_dynamic, QuantType
 os.makedirs(f"{D}/q", exist_ok=True); os.makedirs(f"{D}/ort", exist_ok=True)
 for name in ("encoder_model", "decoder_model_merged"):
+    # per_channel (he2, release opus-mt-2): a scale per output channel instead of one per tensor; same size and speed
     quantize_dynamic(f"{D}/fp32/{name}.onnx", f"{D}/q/{name}.onnx", weight_type=QuantType.QInt8,
+                     per_channel=cfg.get("per_channel", False),
                      op_types_to_quantize=["MatMul", "Gather"], extra_options={"EnableSubgraph": True})
 shutil.copy(f"{D}/q/encoder_model.onnx", f"{D}/ort/")
 run("-I", f"{HERE}/add_argmax.py", f"{D}/q/decoder_model_merged.onnx", f"{D}/ort/decoder_model_merged.onnx", str(PAD), str(len(tgt)))

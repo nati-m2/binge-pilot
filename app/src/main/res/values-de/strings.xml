@@ -260,6 +260,10 @@
     <string name="os_signing_in">Anmeldung…</string>
     <string name="sub_group_auto">Automatisch (SubPilot)</string>
     <string name="mt_models">Modelle für KI-Übersetzung (auf dem Gerät)</string>
+    <string name="mt_model_version">%1$s, Version %2$s</string>
+    <string name="mt_hebrew_model">KI-Übersetzung ins Hebräische</string>
+    <string name="mt_hebrew_v1">Version 1</string>
+    <string name="mt_hebrew_v2">Version 2 (im Test)</string>
     <string name="mt_opus_note">Etwa 95 MB pro Sprache, einmal heruntergeladen. Übersetzt wird auf dem Fernseher, nichts wird gesendet. opus-mt © Helsinki-NLP (Universität Helsinki), Apache-2.0 / CC-BY 4.0.</string>
     <string name="mt_downloading"> · wird geladen…</string>
     <string name="mt_failed"> · Download fehlgeschlagen</string>
