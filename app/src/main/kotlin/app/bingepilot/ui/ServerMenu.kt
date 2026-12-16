@@ -44,7 +44,7 @@ fun signOut(ctx: Context, nav: Nav) {
     nav.replaceAll(if (app.connections().isNotEmpty()) Screen.Profiles() else Screen.Welcome())
 }
 
-/** Server address typed in: "192.168.0.7", "192.168.0.7:32400" or a full URL; [port] when none is given (Plex's by default). */
+/** Server address typed in: "192.168.1.20", "192.168.1.20:32400" or a full URL; [port] when none is given (Plex's by default). */
 fun normalizeAddress(text: String, port: Int = 32400): String? {
     val t = text.trim().trimEnd('/')
     if (t.isEmpty()) return null

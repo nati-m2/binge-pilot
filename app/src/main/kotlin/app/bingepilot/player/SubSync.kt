@@ -321,7 +321,7 @@ class SubSync(private val s: PlayerSession, private val tracks: PlayerTracks) {
         ui.syncProgress.value = maxOf(f, ui.syncProgress.value ?: 0f)
     }
 
-    /** The purple ring is the model's own work (the user, 2026-12-14): its share, not the chain's, so it may go back. */
+    /** The purple ring is the model's own work: its share, not the chain's, so it may go back. */
     fun syncSet(f: Float) {
         syncNoticeJob?.cancel()
         ui.syncDone.value = false; ui.syncFailed.value = false

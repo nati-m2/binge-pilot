@@ -411,7 +411,7 @@ class PlayerActivity : ComponentActivity() {
     }
 
     /**
-     * The episode's subtitles as before any download (the user, 2026-12-13): what is kept on the device, and
+     * The episode's subtitles as before any download: what is kept on the device, and
      * the downloads on the server. Files next to the video and tracks inside it stay.
      */
     private fun resetEpisode(m: Item) {

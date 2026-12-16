@@ -14,7 +14,7 @@ class BugReportTest {
         assertFalse(s.contains("0123456789abcdef0123456789abcdef")); assertFalse(s.contains("me@example.com"))
         assertTrue(s.contains("X-Plex-Token=<token>&a=1")); assertTrue(s.contains("192-168-0-7.<id>.plex.direct"))
         assertFalse(s.contains("10.0.0.5")); assertTrue(s.contains("http://<ip>:32400/library"))
-        val net = BugReport.scrub("ConnectException: failed to connect to /192.168.0.5 (port 32400) · Android 11 · v0.3.13 · 1.2.3")
+        val net = BugReport.scrub("ConnectException: failed to connect to /192.168.1.25 (port 32400) · Android 11 · v0.3.13 · 1.2.3")
         assertEquals("ConnectException: failed to connect to /<ip> (port 32400) · Android 11 · v0.3.13 · 1.2.3", net)
     }
 

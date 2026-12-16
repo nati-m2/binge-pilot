@@ -16,7 +16,7 @@ import java.net.URL
  * A few windows of the film's sound, read from the server and decoded here (MediaExtractor over HTTP,
  * MediaCodec to PCM), as speech levels for the audio referee. Only when SubPilot is in doubt.
  *
- * MPEG-TS has no index and Android's extractor can't seek in it (Slime S1E1 went back to 0 s each time): there
+ * MPEG-TS has no index and Android's extractor can't seek in it (an anime episode went back to 0 s each time): there
  * each window is read from its estimated byte offset, and its film time comes from the PES timestamps.
  */
 class ServerAudio {
@@ -66,7 +66,7 @@ class ServerAudio {
                 // The extractor wants a packet start at 0 (the file may not be in steps of 188 from its start)
                 val base = near + (Pes.sync(probe) ?: continue)
                 val audioPts = Pes.first(probe, audioOnly = true) ?: continue
-                // The end is found less exactly (Slime S1E1 lost 15 s of a window): a quarter more
+                // The end is found less exactly (an anime episode lost 15 s of a window): a quarter more
                 val end = locate(url, size, durationMs, zero, w.last + 3_000)?.let { it + (it - base) / 4 + PROBE }?.coerceAtMost(size) ?: size
                 if (end - base !in PROBE..MAX_WINDOW_BYTES) { log("window ${w.first / 1000}s: ${end - base} bytes, skipped"); continue }
                 // The extractor reads a data source across processes in small steps (28 s a window): a temp file is fast
@@ -94,7 +94,7 @@ class ServerAudio {
     }
 
     /**
-     * A byte offset a little before [targetMs]: the byte rate is not even (Slime S1E1: the share of the size
+     * A byte offset a little before [targetMs]: the byte rate is not even (an anime episode: the share of the size
      * for 10:29 landed at 8:12), so it is corrected from the timestamps found there, a few times.
      */
     private fun locate(url: String, size: Long, durationMs: Long, zero: Long, targetMs: Long): Long? {

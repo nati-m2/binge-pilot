@@ -407,13 +407,13 @@ private fun SyncRing(ui: PlayerUi) {
             }
             when {
                 failed -> Text("!", style = TextStyle(fontSize = 18.sp, fontWeight = FontWeight.Bold, color = tint))
-                // Unchecked translation: a yellow tick, not "!" (the user, 2026-12-15)
+                // Unchecked translation: a yellow tick, not "!"
                 complete || (ui.syncWarn.value && ui.syncDone.value) -> Text("✓", style = TextStyle(fontSize = 18.sp, fontWeight = FontWeight.Bold, color = tint))
                 else -> Text("${(shown * 100).toInt()}%", style = TextStyle(fontSize = 11.sp, fontWeight = FontWeight.Bold,
                     color = Pal.Text, textDirection = TextDirection.Ltr))
             }
         }
-        // No words next to the ring, a failure neither: only its color; why is on SubPilot's card (the user, 2026-12-14)
+        // No words next to the ring, a failure neither: only its color; why is on SubPilot's card
     }
 }
 

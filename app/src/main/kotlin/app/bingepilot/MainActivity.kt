@@ -30,7 +30,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // Debug test hook (docs/TESTPLAN.md): --es test_prefs "speakers=2,subScale=80" before anything reads them
+        // Debug test hook: --es test_prefs "speakers=2,subScale=80" before anything reads them
         if (BuildConfig.DEBUG) intent.getStringExtra("test_prefs")?.split(',')?.forEach { kv ->
             val (k, v) = kv.split('=', limit = 2).takeIf { it.size == 2 } ?: return@forEach
             app.prefs.debugSet(k.trim(), v.trim())

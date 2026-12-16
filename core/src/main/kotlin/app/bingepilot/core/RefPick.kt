@@ -14,7 +14,7 @@ object RefPick {
 
     internal val EPISODE = Regex("""(?i)S(\d{1,2})\s*E(\d{1,3})|\b(\d{1,2})x(\d{2,3})\b""")
 
-    /** Anime names: "3rd Season - 09", "Season 3 - 09", "S3 - 09" (Slime S1E9 got a season-3 file). */
+    /** Anime names: "3rd Season - 09", "Season 3 - 09", "S3 - 09" (an anime episode got a season-3 file). */
     private val SEASON_DASH = Regex("""(?i)\b(?:(\d{1,2})(?:st|nd|rd|th)\s+season|season\s*(\d{1,2})|S(\d{1,2}))\s*-\s*(\d{1,3})\b""")
 
     /** Release kind; WEB-DL and WEBRip of one service share their timing more often than not. */

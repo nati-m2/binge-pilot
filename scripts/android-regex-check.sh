@@ -1,9 +1,9 @@
 #!/bin/bash
 # Compiles every Regex literal in core/app/plex with Android's own engine (ICU) on a device over ADB.
 # The JVM in unit tests accepts patterns ICU refuses (a bare "}" crashed 0.3.8 on the Shield).
-# Usage: scripts/android-regex-check.sh [device]   (default 192.168.0.16:5555)
+# Usage: scripts/android-regex-check.sh [device]   (default: $DEV, the TV's adb address)
 set -e
-DEV=${1:-192.168.0.16:5555}
+DEV=${1:-${DEV:?give the TV's adb address, e.g. 192.168.1.40:5555}}
 ADB=${ADB:-adb}
 SDK=${ANDROID_HOME:-$HOME/android-sdk}
 D8=$(ls -d "$SDK"/build-tools/* | sort -V | tail -1)/d8

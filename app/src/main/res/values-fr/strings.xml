@@ -172,7 +172,7 @@
     <string name="chapter_n">Chapitre %d</string>
     <string name="similar">Titres similaires</string>
     <string name="add_by_address">Se connecter par adresse</string>
-    <string name="address_hint">Adresse du serveur sur votre réseau local, p. ex. 192.168.0.7:32400</string>
+    <string name="address_hint">Adresse du serveur sur votre réseau local, p. ex. 192.168.1.20:32400</string>
     <string name="connect">Se connecter</string>
     <string name="address_failed">Aucun serveur n’a répondu à cette adresse.</string>
     <string name="login_qr">Scannez avec votre téléphone</string>
@@ -402,7 +402,7 @@
     <string name="pilot_card_from">Source : %1$s</string>
     <string name="jf_find">Choisissez votre serveur Jellyfin</string>
     <string name="jf_title">Se connecter à Jellyfin</string>
-    <string name="jf_address_hint">Ou saisissez l\'adresse du serveur, par ex. 192.168.0.7:8096</string>
+    <string name="jf_address_hint">Ou saisissez l\'adresse du serveur, par ex. 192.168.1.20:8096</string>
     <string name="jf_not_jellyfin">Aucun serveur Jellyfin n\'a répondu à cette adresse.</string>
     <string name="jf_qc_step">Dans une autre app Jellyfin (téléphone ou navigateur), ouvrez Paramètres › Quick Connect et saisissez ce code :</string>
     <string name="jf_qc_waiting">En attente de votre approbation…</string>

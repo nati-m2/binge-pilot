@@ -8,7 +8,7 @@ import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Jellyfin behind the neutral [MediaServer]. The only place Jellyfin JSON meets the app's model.
- * Phase 1 (docs/JELLYFIN.md): browse, direct play, progress, favorites, theme music, media segments.
+ * Phase 1: browse, direct play, progress, favorites, theme music, media segments.
  * Subtitle search and download only through a server plugin ([subtitleProviders]), like Plex does it on its side.
  * Not yet: server conversion, seek previews, remembered tracks.
  */

@@ -19,7 +19,7 @@ import java.io.File
 import java.nio.file.Files
 
 /**
- * The SubPilot chain (docs/SUBTITLES.md section 7) against a made-up server: no player, no window, no audio
+ * The SubPilot chain against a made-up server: no player, no window, no audio
  * referee. Downloads replace each other, as on Plex; every call is recorded.
  */
 class SubPilotTest {

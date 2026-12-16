@@ -18,7 +18,7 @@ class PlexMediaServerTest {
     @Before fun setUp() {
         web.start()
         val api = PlexServer(OkHttpClient(), ClientInfo(clientId = "test-client"), web.url("/").toString(), "tok")
-        server = PlexMediaServer(api, "srv", "vault", watchlist = null)
+        server = PlexMediaServer(api, "srv", "media", watchlist = null)
     }
 
     @After fun tearDown() = web.shutdown()

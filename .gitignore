@@ -12,3 +12,14 @@ captures/
 .DS_Store
 test-results/
 desktop/mpv/
+
+# Private development notes: symlinks into the private dev-docs repo (see its README)
+/CLAUDE.md
+/docs/SPEC.md
+/docs/SPEC2.md
+/docs/SUBTITLES.md
+/docs/TESTPLAN.md
+/docs/SYNC_BENCH.md
+/docs/JELLYFIN.md
+/docs/LOCAL_SERVER.md
+/tools/mtlab

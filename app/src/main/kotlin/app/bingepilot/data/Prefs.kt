@@ -277,7 +277,7 @@ class Prefs(context: Context) {
     /** Debug only: the server gets no positions or watched marks (test_prefs testQuiet=true; core/QuietServer). */
     val testQuiet get() = sp.getBoolean("testQuiet", false)
 
-    /** Debug test hook (docs/TESTPLAN.md): sets a stored value by its key, typed like the value already there. */
+    /** Debug test hook: sets a stored value by its key, typed like the value already there. */
     fun debugSet(key: String, value: String) {
         val e = sp.edit()
         when (val old = sp.all[key]) {

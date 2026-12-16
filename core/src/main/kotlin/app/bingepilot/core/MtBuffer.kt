@@ -1,13 +1,13 @@
 package app.bingepilot.core
 
 /**
- * A machine translation filled like a player's buffer (the user, 2026-12-14): from where the viewer is,
+ * A machine translation filled like a player's buffer: from where the viewer is,
  * forward, while what is ready is already shown. What was translated stays (a seek back costs nothing);
  * past the end it goes back for what was skipped, so the whole file is done in the end.
  *
  * [cues] are the English ones, [pieces] what goes to the translator ([SubText.pieces]); [keep] marks
  * pieces left as they are (credits). Positions are the English file's times. A run that stops half way
- * is thrown away (the user, 2026-12-14: the model is local, and a half-done file only makes bugs).
+ * is thrown away (the model is local, and a half-done file only makes bugs).
  */
 class MtBuffer(private val cues: List<SubText.Cue>, val pieces: List<SubText.Piece>, keep: List<Boolean>) {
     /** Each piece's text so far: the translation, the original for kept ones, null while waiting. */

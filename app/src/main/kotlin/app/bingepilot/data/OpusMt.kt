@@ -30,7 +30,6 @@ import kotlin.coroutines.coroutineContext
  * Per language: int8 encoder and decoder in ORT format (vocabulary cut to each side's own pieces,
  * greedy pick inside the graph), src.vocab and tgt.vocab; ~95 MB, downloaded once into [dir]/<lang>
  * and checked against [OpusModels]. Built by models/build.py.
- * See docs/SUBTITLES.md section 10.
  */
 class OpusMt(private val dir: File, private val http: OkHttpClient, private val local: File? = null) {
 

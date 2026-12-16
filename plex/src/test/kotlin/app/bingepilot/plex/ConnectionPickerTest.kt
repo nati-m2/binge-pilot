@@ -13,11 +13,11 @@ class ConnectionPickerTest {
 
     @Test fun skipsRemoteAndRelay() {
         val r = Resource(name = "S", clientIdentifier = "x", provides = "server", connections = listOf(
-            Connection(address = "192.168.0.10", port = 32400, uri = "https://192-168-0-10.abc.plex.direct:32400", local = true),
+            Connection(address = "192.168.1.21", port = 32400, uri = "https://192-168-1-21.abc.plex.direct:32400", local = true),
             Connection(address = "8.8.8.8", uri = "https://remote", local = false),
             Connection(address = "1.1.1.1", uri = "https://relay", local = true, relay = true),
         ))
-        assertEquals(listOf("https://192-168-0-10.abc.plex.direct:32400", "http://192.168.0.10:32400"),
+        assertEquals(listOf("https://192-168-1-21.abc.plex.direct:32400", "http://192.168.1.21:32400"),
             picker.candidates(r))
     }
 

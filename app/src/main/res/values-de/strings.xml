@@ -172,7 +172,7 @@
     <string name="chapter_n">Kapitel %d</string>
     <string name="similar">Ähnliche Titel</string>
     <string name="add_by_address">Per Adresse verbinden</string>
-    <string name="address_hint">Serveradresse im Heimnetz, z. B. 192.168.0.7:32400</string>
+    <string name="address_hint">Serveradresse im Heimnetz, z. B. 192.168.1.20:32400</string>
     <string name="connect">Verbinden</string>
     <string name="address_failed">Unter dieser Adresse hat kein Server geantwortet.</string>
     <string name="login_qr">Mit dem Handy scannen</string>
@@ -402,7 +402,7 @@
     <string name="pilot_card_from">Quelle: %1$s</string>
     <string name="jf_find">Wähle deinen Jellyfin-Server</string>
     <string name="jf_title">Bei Jellyfin anmelden</string>
-    <string name="jf_address_hint">Oder gib die Adresse des Servers ein, z. B. 192.168.0.7:8096</string>
+    <string name="jf_address_hint">Oder gib die Adresse des Servers ein, z. B. 192.168.1.20:8096</string>
     <string name="jf_not_jellyfin">Unter dieser Adresse hat kein Jellyfin-Server geantwortet.</string>
     <string name="jf_qc_step">Öffne in einer anderen Jellyfin-App (Handy oder Browser) Einstellungen › Quick Connect und gib diesen Code ein:</string>
     <string name="jf_qc_waiting">Warte auf deine Bestätigung…</string>

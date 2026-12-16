@@ -8,7 +8,7 @@ import kotlin.math.ln
 
 /**
  * Loudness of the speech band (about 250–3500 Hz) per [FRAME_MS] of film time, from the PCM the player
- * decodes (the audio referee, SPEC 1). Fed on the playback thread; [levels] is read from any thread.
+ * decodes (the audio referee). Fed on the playback thread; [levels] is read from any thread.
  */
 class SpeechMeter {
     private var sum = FloatArray(0)

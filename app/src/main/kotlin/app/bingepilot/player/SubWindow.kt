@@ -217,7 +217,7 @@ class SubWindow(private val s: PlayerSession, private val tracks: PlayerTracks, 
     /**
      * SubPilot's page (the first): its card (what is on screen, or what it will do or is doing), then what it
      * will try in its order, each with our name score and what the last run did with it. Nothing here is
-     * chosen by hand: that is the language pages (the user, 2026-12-14).
+     * chosen by hand: that is the language pages.
      */
     private fun buildPilotPanel() {
         val lang = app.prefs.subLang
@@ -349,7 +349,7 @@ class SubWindow(private val s: PlayerSession, private val tracks: PlayerTracks, 
         val lang = app.prefs.subLang
         when (st) {
             // A second press stops the work; the server is put back as it ends
-            // No words on the film: the ring going away says it (the user, 2026-12-14)
+            // No words on the film: the ring going away says it
             PilotState.Busy -> if (sync.syncJob?.isActive == true) sync.stopSync()
             is PilotState.Missing -> when {
                 st.inside != null -> tracks.subPairs().firstOrNull { it.first.id == st.inside.id }?.let {
@@ -375,7 +375,7 @@ class SubWindow(private val s: PlayerSession, private val tracks: PlayerTracks, 
         ui.subId.value = id
         val p = part ?: return
         if (!server.features.rememberTracks) return
-        // The server holds what is watched (the user, 2026-12-14), even when that deletes a download on it
+        // The server holds what is watched, even when that deletes a download on it
         // (Plex keeps one only while selected); a translation is not on the server, so nothing changes for it
         val s = if (id == PlaybackEngine.NONE) null
             else tracks.subPairs().firstOrNull { it.second.id == id }?.first ?: return

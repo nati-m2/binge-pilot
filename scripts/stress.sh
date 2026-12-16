@@ -4,7 +4,7 @@
 # "player" starts from an episode/movie page with focus on Play.
 set -u
 ADB="${ADB:-$(ls "$LOCALAPPDATA"/Android/Sdk/platform-tools/adb.exe 2>/dev/null || which adb)}"
-DEV="${DEV:-192.168.0.16:5555}"
+DEV="${DEV:?set DEV to the TV's adb address, e.g. DEV=192.168.1.40:5555}"
 PKG=app.bingepilot
 a() { "$ADB" -s "$DEV" "$@"; }
 key() { a shell input keyevent "$1"; sleep "${2:-0.7}"; }

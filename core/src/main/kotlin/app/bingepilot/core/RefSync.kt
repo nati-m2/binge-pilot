@@ -62,7 +62,7 @@ object RefSync {
      * well enough.
      */
     fun align(target: List<LongRange>, reference: List<LongRange>): Result? =
-        // Most lines run on to the next one (each stays until the next: Amazon WEB-DLs, Leverage S1E2, 747 of
+        // Most lines run on to the next one (each stays until the next: Amazon WEB-DLs, a TV episode, 747 of
         // 970): the gaps between sentences are gone, so the whole-file match has no sharp peak. Their starts
         // still tell (z 8.3 there, against 4.0 needed).
         // Lines cut very differently (each Hebrew line spanning 2-3 English ones, The Ark S3E1): whole lines

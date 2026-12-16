@@ -69,7 +69,6 @@ Downloaded subtitles are often made for another release, so their timing is off:
 3. **Confidence.** The match must stand out clearly, or nothing changes. A subtitle already in time is left as it is.
 4. **Drawing.** Each line is drawn with its own section's offset, and the manual delay adds on top. Nothing is saved on the server.
 
-How a subtitle is chosen and how the engine works inside: [`docs/SUBTITLES.md`](docs/SUBTITLES.md).
 
 ## Remote in the player
 
@@ -92,7 +91,7 @@ How a subtitle is chosen and how the engine works inside: [`docs/SUBTITLES.md`](
 | `plex/` | Pure Kotlin: the Plex implementation. Covers plex.tv sign-in, GDM discovery, local connection picking, the server API and HLS conversion. |
 | `jellyfin/` | Pure Kotlin: the Jellyfin implementation (no SDK). Covers Quick Connect and password sign-in, UDP discovery, the server API, favorites, media segments and subtitles through the server's plugin. |
 | `app/` | Android TV app: Compose for TV screens, the player and SubPilot (`player/`), diagnostics (`diag/`). Manual DI in `AppContainer`. |
-| `docs/` | `SUBTITLES.md` (subtitle behavior and engine), `SPEC.md` (open work), `SPEC2.md` (future), `TRANSLATIONS.md`, mockups. |
+| `docs/` | `TRANSLATIONS.md` (adding an app language), release notes, mockups. |
 | `scripts/` | `install.ps1` (build, keep, install over ADB), `make_icons.py`. |
 
 **Stack:** Kotlin 2.2, AGP 8.13, minSdk 30, compile/target 36. Libraries: Compose for TV, Media3 1.11 + NextLib FFmpeg, OkHttp, kotlinx.serialization, Coil 3. The build is 32-bit (`armeabi-v7a`), which most Android TV devices run (the Shield runs only 32-bit apps); a device that is 64-bit only would need an `arm64-v8a` build.
@@ -118,7 +117,7 @@ install.bat -Apk dist\<file>.apk
 install.bat -NoBuild        :: reinstall the last APK
 install.bat -Logcat         :: install, then follow the app log
 install.bat -Mem            :: app memory (PSS) while running
-install.bat -Device 192.168.0.20
+install.bat -Device 192.168.1.30
 ```
 
 Each build is kept in `dist\` with a timestamp. The version code is the build time in minutes, so every new build installs over the last one. Installs use `-r -d`, so going back to an older debug build works. The first time, accept the ADB prompt on the TV.

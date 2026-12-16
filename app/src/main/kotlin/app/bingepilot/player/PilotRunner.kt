@@ -99,9 +99,8 @@ class PilotRunner(private val s: PlayerSession, private val tracks: PlayerTracks
             return
         }
         // This item's preparation (from the previous episode) may still run: the run here joins it, with its ring
-        // and its lines on screen from where the user is, as it goes on (the user, 2026-12-16: "the ring should
-        // go on with the translation"). Read before it ended, its tries on the server looked like "already has
-        // one" and SubPilot never ran (Slime S2E16); stopped, its work was lost, and stopping took a minute.
+        // and its lines on screen from where the user is, as it goes on. Read before it ended, its tries on the server looked like "already has
+        // one" and SubPilot never ran (an anime episode); stopped, its work was lost, and stopping took a minute.
         val pending = prefetchJob?.takeIf { it.isActive && prefetched == m.id }
         if (pending == null) { autoAfterPrep(m, p, lang, reload = false); return }
         // Busy meanwhile: the window shows SubPilot working, and no smart sync starts (a sync running made
@@ -260,7 +259,7 @@ class PilotRunner(private val s: PlayerSession, private val tracks: PlayerTracks
         }
         // Automatic runs never interrupt; the user's choice replaces what runs
         // A subtitle in another language (the file's English) goes off while SubPilot works, unless the
-        // setting wants English until the translation is ready (the user, 2026-12-14); back if nothing comes
+        // setting wants English until the translation is ready; back if nothing comes
         val hidden = engine?.takeIf { !upgrade && !app.prefs.mtShowEnglish && (!human || !mtOff(m)) && app.translator.supports(lang) }
             ?.subtitleTrack?.takeIf { it != PlaybackEngine.NONE && pilotState() is PilotState.Missing }
         val prev = sync.syncJob
@@ -289,7 +288,7 @@ class PilotRunner(private val s: PlayerSession, private val tracks: PlayerTracks
             try {
                 val out = try {
                     pilot.run(m, p, lang, step, human = human, force = force, mt = !human || !mtOff(m),
-                        // Shown while it is checked; the ring stays on until the outcome (the user, 2026-12-14).
+                        // Shown while it is checked; the ring stays on until the outcome.
                         // Not over a translation being upgraded: it stays until something better is sure
                         preview = if (upgrade) null else { h: SubPilot.Outcome.Human -> if (item?.id == m.id && engine != null) showPreview(h) },
                         wrong = bad != null,
@@ -421,7 +420,7 @@ class PilotRunner(private val s: PlayerSession, private val tracks: PlayerTracks
     /** The track a translation is drawn on while it is made ([live]); its lines come from memory, the file is written at the end. */
     private var liveUrl: String? = null
 
-    /** The lines translated so far on screen (the user, 2026-12-14: no empty screen for minutes on a weak TV). */
+    /** The lines translated so far on screen (no empty screen for minutes on a weak TV). */
     private fun live(m: Item, lang: String) = SubPilot.Live(posMs = { ui.timeMs.value }, english = app.prefs.mtShowEnglish) { cues ->
         if (item?.id != m.id) return@Live
         val eng = engine ?: return@Live

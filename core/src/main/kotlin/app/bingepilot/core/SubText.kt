@@ -168,7 +168,7 @@ object SubText {
     private val CREDIT = Regex(
         """(?i)(www\.|https?://|\S@\S|\w\.(com|net|org|tv)\b|^[\s\-"'♪]*(subtitles?|subs|captions?|captioned|synced|sync|resync|ripped|encoded|corrected|translated|transcript)( and \w+)? by\b|\b(opensubtitles|addic7ed|subscene|podnapisi)\b)""")
 
-    /** Name in the credit of every machine translation, both engines (decided with the user: no switch). */
+    /** Name in the credit of every machine translation, both engines. */
     const val CREDIT_NAME = "OpusSubPilot"
     private val CREDIT_BY = mapOf(
         "he" to "תורגם על ידי", "iw" to "תורגם על ידי", "es" to "Traducido por", "fr" to "Traduit par",

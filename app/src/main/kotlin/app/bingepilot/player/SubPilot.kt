@@ -24,7 +24,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 
 /**
- * Automatic subtitles in a language ("subtitle autopilot", SPEC 1; docs/SUBTITLES.md section 7): a human
+ * Automatic subtitles in a language ("subtitle autopilot"): a human
  * subtitle, else a machine translation of English. Either way, the one whose times fit the film best.
  * Works on any item, with or without a player (the next episode is prepared while this one plays).
  *
@@ -319,7 +319,7 @@ class SubPilot(private val server: MediaServer, private val store: LocalStore, p
     }
 
     /**
-     * A translation shown while it is made (the user, 2026-12-14): [posMs] is where the viewer is (any
+     * A translation shown while it is made: [posMs] is where the viewer is (any
      * thread), [english] shows the English of lines not ready yet, [show] gets the lines so far.
      */
     class Live(val posMs: () -> Long, val english: Boolean, val show: suspend (List<SubText.Cue>) -> Unit)
@@ -334,7 +334,7 @@ class SubPilot(private val server: MediaServer, private val store: LocalStore, p
      * [mt] false: no translation, new or kept (translation is off for the library, show or season).
      * [preview] (a player): without a reference in the file, a human subtitle to show while it is checked.
      * [wrong]: the download the server holds is wrong (another title, or it does not fit the file): it is
-     * not put back, whatever the outcome (the user, 2026-12-14: no download spent to bring a mistake back).
+     * not put back, whatever the outcome (no download spent to bring a mistake back).
      * [live] (a player): a translation is shown while it is made, from where the viewer is ([Live]).
      */
     suspend fun run(
@@ -387,7 +387,7 @@ class SubPilot(private val server: MediaServer, private val store: LocalStore, p
             if (!search && canMt && useSaved) savedMachine(m, lang)?.let { return@coroutineScope it.outcome() }
             step.on(Stage.Reference, 0f, 0, 0)
             // In a player, English that needs no download (kept, or inside the file) is translated at once,
-            // beside the human search (the user, 2026-12-14): a human one that fits still wins, and replaces it.
+            // beside the human search: a human one that fits still wins, and replaces it.
             // Only with the model on the device (no 95MB download for a run a human one may win), and its
             // failure does not stop the search (it is tried again the usual way after)
             val early = if (live != null && search && canMt && tr.ready(lang) && !(useSaved && savedMachine(m, lang) != null)) readyEnglish() else null
@@ -490,7 +490,7 @@ class SubPilot(private val server: MediaServer, private val store: LocalStore, p
 
         private fun sure(r: SubtitleResult) = r.perfectMatch || fits[r] == SubMatch.Fit.Yes
 
-        /** The first sure one, downloaded and shown through [show] while the checks run (the user, 2026-12-14). */
+        /** The first sure one, downloaded and shown through [show] while the checks run. */
         suspend fun preview(tries: List<SubtitleResult>, show: suspend (Outcome.Human) -> Unit): Sub? {
             val i = tries.indexOfFirst { sure(it) }.takeIf { it >= 0 } ?: return null
             val s = download(tries[i], Stage.Human, i, tries.size) ?: return null
@@ -499,7 +499,7 @@ class SubPilot(private val server: MediaServer, private val store: LocalStore, p
         }
 
         /**
-         * A human subtitle: always before a translation, but its times are checked too (the user, 2026-12-13).
+         * A human subtitle: always before a translation, but its times are checked too.
          * With [ref]: the first of [tries] that aligns, with its offsets; none: null (they do not fit this file).
          * Without: the first confirmed by a hash match or the same times as [english] or another human release;
          * else the audio referee over all of them (English it picks becomes the reference); else the first sure
@@ -579,8 +579,8 @@ class SubPilot(private val server: MediaServer, private val store: LocalStore, p
                 seen += s
                 mark(r, Mark.Unconfirmed)
             }
-            // Nothing confirms any: the best ranked, marked unchecked (the user decided, 2026-12-10).
-            // The audio referee only when in doubt (the user, 2026-12-13): two releases or more were tried, and
+            // Nothing confirms any: the best ranked, marked unchecked.
+            // The audio referee only when in doubt: two releases or more were tried, and
             // our score of the first is below SubScore.SURE
             val doubt = seen.map { RefPick.release(it.name) }.distinct().size >= 2 && (seen.firstOrNull()?.let { pct[it.name] } ?: 0) < SubScore.SURE
             if (doubt) judge(seen)?.let { s ->

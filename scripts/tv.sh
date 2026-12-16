@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# Test helper for the Shield over ADB (Git Bash). Used by docs/TESTPLAN.md.
+# Test helper for the Shield over ADB (Git Bash).
 # Usage: scripts/tv.sh <command> [args]   (scripts/tv.sh help)
 # Needs a debug build for: play, prefs, prefs-save, prefs-restore.
 # Plex calls (sessions, resume-*) need PLEX_URL and PLEX_TOKEN in the environment; never print the token.
 set -u
 ADB="${ADB:-$(ls "$LOCALAPPDATA"/Android/Sdk/platform-tools/adb.exe 2>/dev/null || which adb)}"
-DEV="${DEV:-192.168.0.16:5555}"
+DEV="${DEV:?set DEV to the TV's adb address, e.g. DEV=192.168.1.40:5555}"
 PKG=app.bingepilot
 OUT="${OUT:-test-results/$(date +%Y%m%d)}"
 a() { "$ADB" -s "$DEV" "$@"; }

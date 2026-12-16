@@ -172,7 +172,7 @@
     <string name="chapter_n">Глава %d</string>
     <string name="similar">Похожее</string>
     <string name="add_by_address">Подключиться по адресу</string>
-    <string name="address_hint">Адрес сервера в домашней сети, напр. 192.168.0.7:32400</string>
+    <string name="address_hint">Адрес сервера в домашней сети, напр. 192.168.1.20:32400</string>
     <string name="connect">Подключиться</string>
     <string name="address_failed">По этому адресу сервер не ответил.</string>
     <string name="login_qr">Отсканируйте телефоном</string>
@@ -402,7 +402,7 @@
     <string name="pilot_card_from">Источник: %1$s</string>
     <string name="jf_find">Выберите сервер Jellyfin</string>
     <string name="jf_title">Вход в Jellyfin</string>
-    <string name="jf_address_hint">Или введите адрес сервера, например 192.168.0.7:8096</string>
+    <string name="jf_address_hint">Или введите адрес сервера, например 192.168.1.20:8096</string>
     <string name="jf_not_jellyfin">По этому адресу не ответил сервер Jellyfin.</string>
     <string name="jf_qc_step">В другом приложении Jellyfin (телефон или браузер) откройте Настройки › Quick Connect и введите код:</string>
     <string name="jf_qc_waiting">Ожидание подтверждения…</string>

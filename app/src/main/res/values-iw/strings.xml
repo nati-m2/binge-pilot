@@ -172,7 +172,7 @@
     <string name="chapter_n">קטע %d</string>
     <string name="similar">כותרים דומים</string>
     <string name="add_by_address">חיבור לפי כתובת</string>
-    <string name="address_hint">כתובת השרת ברשת הביתית, למשל 192.168.0.7:32400</string>
+    <string name="address_hint">כתובת השרת ברשת הביתית, למשל 192.168.1.20:32400</string>
     <string name="connect">התחבר</string>
     <string name="address_failed">אף שרת לא ענה בכתובת הזו.</string>
     <string name="login_qr">סרקו בטלפון</string>
@@ -403,7 +403,7 @@
     <string name="pilot_card_from">מקור: %1$s</string>
     <string name="jf_find">בחירת שרת Jellyfin</string>
     <string name="jf_title">כניסה ל-Jellyfin</string>
-    <string name="jf_address_hint">או להקליד את כתובת השרת, למשל 192.168.0.7:8096</string>
+    <string name="jf_address_hint">או להקליד את כתובת השרת, למשל 192.168.1.20:8096</string>
     <string name="jf_not_jellyfin">אין שרת Jellyfin שעונה בכתובת הזו.</string>
     <string name="jf_qc_step">באפליקציית Jellyfin אחרת (בטלפון או בדפדפן), לפתוח הגדרות › Quick Connect ולהקליד את הקוד:</string>
     <string name="jf_qc_waiting">ממתין לאישור…</string>

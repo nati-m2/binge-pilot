@@ -53,7 +53,7 @@ class SubMatchTest {
     @Test fun xNotation() =
         assertEquals(Fit.Other, SubMatch.fit("The.Ark.3x02.HDTV", "The Ark", 3, 1))
 
-    /** A Hebrew subtitle of "Time" (2021) was taken for Slime S2E3: one word of a long title is not the title. */
+    /** A Hebrew subtitle of "Time" (2021) was taken for an anime episode: one word of a long title is not the title. */
     @Test fun oneWordOfALongTitle() {
         val slime = "That Time I Got Reincarnated as a Slime"
         assertEquals(SubMatch.Fit.Other, SubMatch.fit("Time.2021.S02E03.1080p.iP.WEB-DL.AAC2.0.H.264-playWEB", slime, 2, 3))
@@ -100,7 +100,7 @@ class SubMatchTest {
         assertEquals(SubMatch.Fit.Unknown, SubMatch.fit(SubtitleResult("c", "The.Last.of.Us.S01E05.Endure.and.Survive.1080p.AMZN.WEB-DL", "he", listed = true), crusade))
     }
 
-    /** The real API when OS_API_KEY is set: Slime S2E3 lists its three English files and no Hebrew. */
+    /** The real API when OS_API_KEY is set: an anime episode lists its three English files and no Hebrew. */
     @Test fun indexLive() {
         val key = System.getenv("OS_API_KEY") ?: return
         val i = SubtitleIndex(key, "BingePilot test")

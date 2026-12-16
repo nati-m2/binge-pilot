@@ -65,7 +65,7 @@ class AudioJudgeTest {
 
     /**
      * A real episode when AUDIO_FIXTURE is set: a folder with audio.raw (16 kHz mono s16le, from 0 s) and
-     * one .srt per candidate; prints each fit. Slime S1E1: Erai-raws fits, NF is 3.5 s early.
+     * one .srt per candidate; prints each fit. an anime episode: Erai-raws fits, NF is 3.5 s early.
      */
     @Test fun realEpisode() {
         val dir = System.getenv("AUDIO_FIXTURE")?.let(::File) ?: return

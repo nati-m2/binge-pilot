@@ -4,8 +4,8 @@ import kotlin.math.exp
 
 /**
  * Our guess, before any download, of how likely a subtitle search result is the one timed to this file
- * (SPEC 1, "our own score, with a probability"). Features from the name and the provider are added as
- * log-odds and turned into a probability. The weights are set by hand; they are to be fitted on SYNC_BENCH.
+ * (our own score, with a probability). Features from the name and the provider are added as
+ * log-odds and turned into a probability. The weights are set by hand; they are to be fitted on a test set.
  */
 object SubScore {
     /** [p] 0..1; [why] the features that counted, for the log. */
@@ -61,7 +61,7 @@ object SubScore {
         val episode = names.firstOrNull()?.episode
         val seen = mutableSetOf<String>()
         // Copies are judged in the server's order: the first of a release keeps its place. No popularity: the
-        // number of downloads says nothing of this file's timing (the user, 2026-12-14)
+        // number of downloads says nothing of this file's timing
         return results.map { r ->
             var x = 0.0
             val why = mutableListOf<String>()

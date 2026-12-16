@@ -10,10 +10,11 @@
   .\install.bat -Apk dist\bingepilot-0.1.0-20261208-1530-debug.apk   install an older version
   .\install.bat -Logcat          install, then follow the app's log
   .\install.bat -Mem             print memory use of the running app (no install)
-  .\install.bat -Device 192.168.0.20
+  .\install.bat -Device 192.168.1.30
+  The device defaults to the BP_TV environment variable (setx BP_TV 192.168.1.30 once).
 #>
 param(
-    [string]$Device = "192.168.0.16",
+    [string]$Device = $env:BP_TV,
     [int]$Port = 5555,
     [string]$Apk,
     [switch]$Release,
@@ -60,6 +61,7 @@ $adb = Find-Adb
 function Get-State { (cmd /c "`"$adb`" -s $Target get-state 2>nul") | Select-Object -First 1 }
 
 function Connect-Device {
+    if (-not $Device) { throw "No device: pass -Device <ip> or set BP_TV (setx BP_TV <ip>)." }
     $state = Get-State
     if ($state -ne "device") {
         Write-Host "Connecting to $Target ..." -ForegroundColor Cyan

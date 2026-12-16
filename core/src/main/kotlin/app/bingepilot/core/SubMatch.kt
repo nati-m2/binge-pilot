@@ -48,8 +48,8 @@ object SubMatch {
 
     /**
      * The generic names of [item]: the server's title and numbers, and what the file's path says (the show's
-     * folder; "Season 02 ... Episode 01"). A server can number or name a show unlike the subtitles: a friend's
-     * Slime S2E1 got 1% for every English result (2026-12-13).
+     * folder; "Season 02 ... Episode 01"). A server can number or name a show unlike the subtitles: one
+     * an anime episode got 1% for every English result (2026-12-13).
      */
     fun names(item: Item, file: String? = fileOf(item)): List<Name> {
         val ep = item.type == ItemType.Episode
@@ -77,7 +77,7 @@ object SubMatch {
     /**
      * The results of another title or episode. When every result would be, the server's numbers may be what is
      * off: then only those naming another show or movie are ([anotherTitle]; the order and the audio referee
-     * decide the rest). A lone result of another show stays out (Time 2021 for Slime S2E3).
+     * decide the rest). A lone result of another show stays out (Time 2021 for an anime episode).
      */
     fun others(item: Item, results: List<SubtitleResult>, file: String? = fileOf(item)): Set<SubtitleResult> {
         val n = names(item, file)
@@ -119,7 +119,7 @@ object SubMatch {
         val p = words(part).filter { it !in STOP && !YEAR.matches(it) }
         if (p.isEmpty()) return null
         // Both ways: "Time.2021.S02E03" is all title words of "That Time I Got Reincarnated as a Slime",
-        // but names one of them (a Hebrew subtitle of Time was taken for Slime S2E3, 2026-12-13)
+        // but names one of them (a Hebrew subtitle of Time was taken for an anime episode, 2026-12-13)
         val order = words(title).filter { it !in STOP && !YEAR.matches(it) }.distinct().ifEmpty { t.toList() }
         val want = order.toSet()
         val covered = want.count { it in p }

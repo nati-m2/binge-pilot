@@ -1,11 +1,11 @@
 package app.bingepilot.core
 
 /**
- * The audio referee (SPEC 1): which English subtitle fits the film's speech, from a few minutes of its sound. It only chooses: it never
- * moves a subtitle (the user decided, 2026-12-13: syncing by speech did not hold on noisy files). The best
+ * The audio referee: which English subtitle fits the film's speech, from a few minutes of its sound. It only chooses: it never
+ * moves a subtitle (syncing by speech did not hold on noisy files). The best
  * shift is measured for the log only.
  * Speech is a loud frame in the speech band ([SpeechMeter]): above the 55th percentile of the frames heard.
- * A subtitle's fit is the share of speech inside its lines minus the share outside. Measured on Slime S1E1
+ * A subtitle's fit is the share of speech inside its lines minus the share outside. Measured on an anime episode
  * (three 1-minute windows): the right one 0.10 at 0 s, the one 3.5 s early −0.17 (0.14 once shifted).
  */
 object AudioJudge {
@@ -16,7 +16,7 @@ object AudioJudge {
     const val MAX_SHIFT_MS = 6000L
     const val STEP_MS = 100L
     const val MARGIN = 0.05        // a clear difference
-    /** The winner's own fit at 0 at least (Slime S1E1 on 3 windows: the right one 0.32–0.37, the early one −0.06). */
+    /** The winner's own fit at 0 at least (an anime episode on 3 windows: the right one 0.32–0.37, the early one −0.06). */
     const val MIN_FIT = 0.1
     const val SAME = 0.03          // as good as
 
