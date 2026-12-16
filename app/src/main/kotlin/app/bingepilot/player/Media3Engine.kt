@@ -555,9 +555,23 @@ class Media3Engine(
     private var onScreen: List<Cue> = emptyList()
 
     /** Cues to the view, lifted above the controls while they show. */
-    private fun show(cues: List<Cue>) {
+    private fun show(given: List<Cue>) {
+        val cues = stacked(given)
         onScreen = cues
         subs.setCues(if (lift == 0f) cues else cues.map { lifted(it, lift) })
+    }
+
+    /**
+     * Text lines with no place of their own, at the same time, as one block (one under the other). SubtitleView
+     * draws each at the bottom, so they were drawn over each other (a translation of sign lines, whose
+     * positions the SRT lost).
+     */
+    private fun stacked(cues: List<Cue>): List<Cue> {
+        val free = cues.filter { it.bitmap == null && it.text != null && it.line == Cue.DIMEN_UNSET && it.position == Cue.DIMEN_UNSET }
+        if (free.size < 2) return cues
+        val text = android.text.SpannableStringBuilder()
+        free.forEachIndexed { i, c -> if (i > 0) text.append('\n'); text.append(c.text) }
+        return cues.filterNot { c -> free.any { it === c } } + free.first().buildUpon().setText(text).build()
     }
 
     /**
