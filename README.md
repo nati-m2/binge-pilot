@@ -2,7 +2,12 @@
 
 A light **Plex and Jellyfin** client for **Android TV / Google TV** (Android 11 or newer) and Windows. It runs on any Android TV device: tested on an NVIDIA Shield 2019 (2GB RAM) and a CHiQ TV, and tuned to stay light on low-memory boxes.
 
-**Install:** download the APK from [Releases](https://github.com/nati-m2/binge-pilot/releases) and sideload it (for example `adb install binge-pilot-<version>.apk`, or with a file manager on the TV). After that the app **updates itself**: on start it offers a newer release, and Settings › Diagnostics has "Check for updates". Allow "Install unknown apps" for Binge Pilot once (or `adb shell appops set app.bingepilot REQUEST_INSTALL_PACKAGES allow`). On Android 12+ updates install without a question; on Android 11 the system asks to confirm.
+**Install on the TV (no computer needed):**
+1. Install **Downloader** (by AFTVnews) from the Play Store on the TV.
+2. In Downloader, type this address: `https://github.com/nati-m2/binge-pilot/releases/latest/download/binge-pilot.apk`
+3. Allow Downloader to install apps when Android asks, then press Install. You can delete the downloaded file afterwards.
+
+Or download the APK from [Releases](https://github.com/nati-m2/binge-pilot/releases) and install it with a file manager or `adb install`. After that the app **updates itself**: on start it offers a newer release, and Settings › Diagnostics has "Check for updates". Allow "Install unknown apps" for Binge Pilot once (or `adb shell appops set app.bingepilot REQUEST_INSTALL_PACKAGES allow`). On Android 12+ updates install without a question; on Android 11 the system asks to confirm.
 
 **Plex and Jellyfin, at the same time.** Connect a Plex server, a Jellyfin server, or both on the same device. Every profile from every server (Plex Home members and Jellyfin users) is on one "Who's watching?" screen: pick one and you are in its library. The player, subtitles and SubPilot are the same on both, and each profile keeps its own libraries.
 

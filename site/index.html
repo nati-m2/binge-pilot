@@ -456,7 +456,7 @@
           </dl>
         </div>
       </div>
-      <p class="install">Installing for the first time: download the APK and install it with a file manager on the TV, or from a computer with <code>adb install binge-pilot.apk</code>. Allow "Install unknown apps" for Binge Pilot so it can install its own updates.<br>
+      <p class="install">Installing on the TV for the first time, no computer needed: install <b>Downloader</b> (by AFTVnews) from the Play Store on the TV, type <code>https://github.com/nati-m2/binge-pilot/releases/latest/download/binge-pilot.apk</code>, allow it to install apps when Android asks, and press Install. A file manager or <code>adb install</code> work too. Allow "Install unknown apps" for Binge Pilot so it can install its own updates.<br>
         On Windows: run the setup. It installs for your user only, no administrator needed, with everything it needs inside. Keyboard, mouse or remote: arrows and Enter like on the TV, Esc to go back, F11 for full screen.</p>
     </div>
   </section>
@@ -482,8 +482,8 @@
     const all = (await r.json()).filter(x => !x.draft && !x.prerelease && /^v\d/.test(x.tag_name));
     if (!all.length) return;
     const fmt = d => new Date(d).toLocaleDateString('en', { year: 'numeric', month: 'short', day: 'numeric' });
-    const latest = all[0];
-    const apk = latest.assets.find(a => a.name.endsWith('.apk'));
+    const latest = all.find(r => /^v\d/.test(r.tag_name)) || all[0];
+    const apk = latest.assets.find(a => a.name === 'binge-pilot.apk') || latest.assets.find(a => a.name.endsWith('.apk'));
     const v = latest.tag_name.replace(/^v/, '');
     document.querySelector('[data-ver]').innerHTML = `Version ${v} · ${fmt(latest.published_at)} <span class="badge new">LATEST</span>`;
     document.querySelector('[data-latest-line]').textContent = `Version ${v} · Free and open source · Android TV 11 and later · Windows 10 and 11`;

@@ -1,5 +1,6 @@
 # A tag v<version> builds a signed release APK and publishes it as the latest GitHub release.
-# The app's updater (data/Updater.kt) reads the versionCode from the APK's name.
+# The app's updater (data/Updater.kt) reads the versionCode from the APK's name. A copy named binge-pilot.apk
+# gives one fixed link to the newest APK (releases/latest/download/binge-pilot.apk), for first installs.
 name: Release
 
 on:
@@ -38,6 +39,7 @@ jobs:
           bash gradlew --no-daemon :app:assembleRelease -PversionCode=$CODE -PversionName="$V" \
             -Pbp.keystore="$RUNNER_TEMP/release.jks" -Pbp.keyAlias=bingepilot -Pbp.keyPass="$BP_KEY_PASS"
           cp app/build/outputs/apk/release/app-release.apk "binge-pilot-$V-$CODE.apk"
+          cp app/build/outputs/apk/release/app-release.apk binge-pilot.apk
           echo "V=$V" >> "$GITHUB_ENV"
 
       - name: Publish
