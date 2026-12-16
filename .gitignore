@@ -23,3 +23,9 @@ desktop/mpv/
 /docs/JELLYFIN.md
 /docs/LOCAL_SERVER.md
 /tools/mtlab
+/test-results
+/scripts/subs_corpus.py
+/scripts/stress.sh
+/scripts/tv.sh
+/scripts/android-regex-check.sh
+/tools/mtcli
