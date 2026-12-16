@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Binge Pilot · A light Plex client for Android TV and Windows</title>
-<meta name="description" content="Binge Pilot is a light Plex client for Android TV and Windows: only your library, plays almost anything, and finds, syncs and translates subtitles by itself.">
+<title>Binge Pilot · A light Plex and Jellyfin client for Android TV and Windows</title>
+<meta name="description" content="Binge Pilot is a light Plex and Jellyfin client for Android TV and Windows. Both servers in one app, at the same time: only your library, plays almost anything, and finds, syncs and translates subtitles by itself.">
 <meta name="theme-color" content="#0F1115">
 <meta property="og:title" content="Binge Pilot">
-<meta property="og:description" content="A light Plex client for Android TV and Windows. Only your library, plays almost anything, subtitles that sort themselves out.">
+<meta property="og:description" content="A light Plex and Jellyfin client for Android TV and Windows. Both servers at the same time, only your library, plays almost anything, subtitles that sort themselves out.">
 <meta property="og:image" content="img/home.jpg">
 <link rel="icon" href="img/icon-fg.png">
 <style>
@@ -74,6 +74,17 @@
   section { padding: 64px 0; scroll-margin-top: 60px; }
   h2 { font-size: clamp(28px, 3.4vw, 40px); margin: 0 0 8px; letter-spacing: -.01em; }
   .sub { color: var(--dim); margin: 0 0 32px; max-width: 46em; }
+
+  /* Plex + Jellyfin band */
+  .servers { padding: 8px 0 0; }
+  .servers .band { background: var(--surface); border-radius: var(--radius); box-shadow: var(--ring); padding: 32px; display: grid; grid-template-columns: 1.2fr 1fr; gap: 32px; align-items: center; }
+  .servers .duo { display: flex; gap: 14px; flex-wrap: wrap; }
+  .servers .srv { flex: 1 1 150px; background: var(--surface-hi); border-radius: var(--radius); padding: 18px 20px; }
+  .servers .srv b { display: block; font-size: 22px; color: var(--accent); }
+  .servers .srv span { color: var(--dim); font-size: 14px; }
+  .servers ul { margin: 0; padding-left: 20px; color: #cfd3d9; }
+  .servers li { margin: 6px 0; }
+  @media (max-width: 800px) { .servers .band { grid-template-columns: 1fr; } }
 
   /* Feature tiles, like the home screen's library tiles */
   .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 18px; }
@@ -240,6 +251,7 @@
   <div class="wrap bar">
     <a class="brand" href="#top"><span class="logo" role="img" aria-label="Binge Pilot logo"></span>Binge Pilot</a>
     <nav>
+      <a href="#servers">Plex + Jellyfin</a>
       <a href="#features">Features</a>
       <a href="#subtitles">Subtitles</a>
       <a href="#translate">Translation</a>
@@ -253,9 +265,9 @@
   <div class="hero">
     <div class="wrap hero-grid">
       <div>
-        <div class="eyebrow">A Plex client for Android TV and Windows</div>
+        <div class="eyebrow">Plex + Jellyfin · Android TV and Windows</div>
         <h1>Your library.<br><em>Nothing else.</em></h1>
-        <p class="lead">Binge Pilot is a light, fast Plex player for the TV. No ads, no free movies, no streaming offers: just your server, playing almost anything, with subtitles that find, sync and translate themselves.</p>
+        <p class="lead">Binge Pilot is a light, fast player for the TV that works with <strong>Plex and Jellyfin, both at the same time</strong>. No ads, no free movies, no streaming offers: just your servers, playing almost anything, with subtitles that find, sync and translate themselves.</p>
         <div class="actions">
           <a class="pill primary" href="#download"><svg><use href="#i-down"/></svg>Download for Android TV</a>
           <a class="pill" href="#download"><svg><use href="#i-win"/></svg>Download for Windows</a>
@@ -270,18 +282,39 @@
     </div>
   </div>
 
+  <section id="servers" class="servers">
+    <div class="wrap">
+      <div class="band">
+        <div>
+          <h2>Plex and Jellyfin. Together.</h2>
+          <p class="sub" style="margin-bottom:18px">Connect a Plex server, a Jellyfin server, or both at the same time. Every profile from every server waits on one "Who's watching?" screen: pick one and you are in its library, with one press of the remote.</p>
+          <ul>
+            <li>Plex Home members and Jellyfin users side by side</li>
+            <li>Each profile keeps its own libraries and their order</li>
+            <li>The same player, subtitles and SubPilot on both</li>
+          </ul>
+        </div>
+        <div class="duo">
+          <div class="srv"><b>Plex</b><span>Sign in with a plex.tv code. Plex Home profiles, Watchlist.</span></div>
+          <div class="srv"><b>Jellyfin</b><span>Quick Connect or user and password. Found on your network by itself.</span></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
   <section id="features">
     <div class="wrap">
       <h2>Made for the couch</h2>
       <p class="sub">Built for an NVIDIA Shield with 2GB of memory, so it runs well on any Android TV. Everything is a few presses of the remote away.</p>
       <div class="tiles">
-        <div class="tile"><svg><use href="#i-home"/></svg><h3>Only your content</h3><p>Your libraries, continue watching and recently added. No Discover, no free movies, no Live TV from Plex. Your Watchlist stays.</p></div>
-        <div class="tile"><svg><use href="#i-film"/></svg><h3>Plays almost anything</h3><p>Media3 with FFmpeg for AV1, 10-bit video, DTS and TrueHD. A file the TV still can't play is converted by the server, from the same point.</p></div>
-        <div class="tile"><svg><use href="#i-speaker"/></svg><h3>Audio done right</h3><p>Dolby passthrough to your receiver. Surround it can't take is converted to AC3 5.1, audio only, while the video streams as is.</p></div>
+        <div class="tile"><svg><use href="#i-home"/></svg><h3>Only your content</h3><p>Your libraries, continue watching and recently added. No Discover, no free movies, no Live TV from Plex. Your Plex Watchlist or Jellyfin favorites stay.</p></div>
+        <div class="tile"><svg><use href="#i-film"/></svg><h3>Plays almost anything</h3><p>Media3 with FFmpeg for AV1, 10-bit video, DTS and TrueHD. A file the TV still can't play is converted by the Plex server, from the same point.</p></div>
+        <div class="tile"><svg><use href="#i-speaker"/></svg><h3>Audio done right</h3><p>Dolby passthrough to your receiver. Surround it can't take is converted by Plex to AC3 5.1, audio only, while the video streams as is.</p></div>
         <div class="tile"><svg><use href="#i-tv"/></svg><h3>A real TV player</h3><p>Refresh-rate matching, HDR10 and Dolby Vision, intro and credits skip, chapters as pictures, the next episode ready before the end.</p></div>
         <div class="tile"><svg><use href="#i-feather"/></svg><h3>Light on memory</h3><p>About 125MB on the home screen and around 200MB playing 1080p. Small images, a capped cache, nothing running in the background. AI translation takes up to about 200MB more, only for the minutes it runs.</p></div>
-        <div class="tile"><svg><use href="#i-bookmark"/></svg><h3>Finds things fast</h3><p>Search with the TV's voice search, an A–Z jump bar, Plex Home profiles, a Play Next row on the TV's home screen.</p></div>
+        <div class="tile"><svg><use href="#i-bookmark"/></svg><h3>Finds things fast</h3><p>Search with the TV's voice search, an A–Z jump bar, profiles from all your servers, a Play Next row on the TV's home screen.</p></div>
         <div class="tile"><svg><use href="#i-globe"/></svg><h3>Eight languages</h3><p>English, Hebrew, Spanish, French, German, Portuguese, Russian and Arabic. Choose inside the app, independent of the TV. Hebrew and Arabic are fully right to left.</p></div>
+        <div class="tile"><svg><use href="#i-cc"/></svg><h3>Your own subtitle account</h3><p>Sign in to OpenSubtitles once on the TV, like in Kodi, and downloads come from your account first, on any server.</p></div>
         <div class="tile"><svg><use href="#i-refresh"/></svg><h3>Updates itself</h3><p>A new version shows up on the TV with one Update button. On Android 12 and later it installs without another question.</p></div>
       </div>
     </div>
@@ -406,7 +439,7 @@
             <dt>Memory</dt><dd>2 GB RAM (tested with 1.8 GB usable)</dd>
             <dt>Processor</dt><dd>4 ARM cores (Cortex-A55 class)</dd>
             <dt>Storage</dt><dd>200 MB free, plus about 95 MB for each AI translation language</dd>
-            <dt>Network</dt><dd>5 GHz Wi-Fi to your Plex server, on the same home network</dd>
+            <dt>Network</dt><dd>5 GHz Wi-Fi to your Plex or Jellyfin server, on the same home network</dd>
             <dt>Translation</dt><dd>1 to 2 minutes an episode with nothing playing (measured), longer during playback; up to about 200 MB more memory while it runs</dd>
           </dl>
         </div>
@@ -434,7 +467,7 @@
     <span>Binge Pilot</span>
     <a href="https://github.com/nati-m2/binge-pilot">GitHub</a>
     <a href="https://github.com/nati-m2/binge-pilot/releases">Releases</a>
-    <span class="note">An independent project, not affiliated with or endorsed by Plex, Inc.<br>
+    <span class="note">An independent project, not affiliated with or endorsed by Plex, Inc. or the Jellyfin project.<br>
       Films in the screenshots: <a href="https://studio.blender.org/films/">Blender Foundation</a> open movies, CC BY.</span>
   </div>
 </footer>

@@ -1,10 +1,12 @@
 # Binge Pilot
 
-A light Plex client for **Android TV / Google TV** (Android 11 or newer). It runs on any Android TV device: tested on an NVIDIA Shield 2019 (2GB RAM) and a CHiQ TV, and tuned to stay light on low-memory boxes.
+A light **Plex and Jellyfin** client for **Android TV / Google TV** (Android 11 or newer) and Windows. It runs on any Android TV device: tested on an NVIDIA Shield 2019 (2GB RAM) and a CHiQ TV, and tuned to stay light on low-memory boxes.
 
 **Install:** download the APK from [Releases](https://github.com/nati-m2/binge-pilot/releases) and sideload it (for example `adb install binge-pilot-<version>.apk`, or with a file manager on the TV). After that the app **updates itself**: on start it offers a newer release, and Settings › Diagnostics has "Check for updates". Allow "Install unknown apps" for Binge Pilot once (or `adb shell appops set app.bingepilot REQUEST_INSTALL_PACKAGES allow`). On Android 12+ updates install without a question; on Android 11 the system asks to confirm.
 
-It shows **only your own content**: no Discover, no free movies or Live TV from Plex, and no streaming-service suggestions. The Watchlist is the only exception, and items not on your server show "Not in library". Playback is **home network only**: local connections only, with no relay.
+**Plex and Jellyfin, at the same time.** Connect a Plex server, a Jellyfin server, or both on the same device. Every profile from every server (Plex Home members and Jellyfin users) is on one "Who's watching?" screen: pick one and you are in its library. The player, subtitles and SubPilot are the same on both, and each profile keeps its own libraries.
+
+It shows **only your own content**: no Discover, no free movies or Live TV from Plex, and no streaming-service suggestions. The Plex Watchlist (or Jellyfin favorites) is the only exception, and items not on your server show "Not in library". Playback is **home network only**: local connections only, with no relay.
 
 ![Home screen](docs/screenshots/home.jpg)
 
@@ -12,7 +14,7 @@ It shows **only your own content**: no Discover, no free movies or Live TV from 
 <tr><td width="50%"><img src="docs/screenshots/movie.jpg" alt="Movie page: tech details, audio and subtitles, cast"><br><sub>Movie page: tech details, audio and subtitles, cast</sub></td><td width="50%"><img src="docs/screenshots/subtitles.jpg" alt="Subtitles window: SubPilot, what the player has, downloads"><br><sub>Subtitles window: SubPilot, what the player has, downloads</sub></td></tr>
 <tr><td width="50%"><img src="docs/screenshots/player.jpg" alt="Player: chapters on the timeline, intro/credits skip, next episode"><br><sub>Player: chapters on the timeline, intro/credits skip, next episode</sub></td><td width="50%"><img src="docs/screenshots/context-menu.jpg" alt="Context menu (long OK or Menu)"><br><sub>Context menu (long OK or Menu)</sub></td></tr>
 <tr><td width="50%"><img src="docs/screenshots/library.jpg" alt="Library grid with filter, sort and A–Z jump"><br><sub>Library grid with filter, sort and A–Z jump</sub></td><td width="50%"><img src="docs/screenshots/search.jpg" alt="Search across movies, shows, episodes and actors"><br><sub>Search across movies, shows, episodes and actors</sub></td></tr>
-<tr><td width="50%"><img src="docs/screenshots/profiles.jpg" alt="Plex Home profiles ("Who is watching?")"><br><sub>Plex Home profiles ("Who is watching?")</sub></td><td width="50%"><img src="docs/screenshots/settings.jpg" alt="Settings"><br><sub>Settings</sub></td></tr>
+<tr><td width="50%"><img src="docs/screenshots/profiles.jpg" alt="Profiles from all your servers ("Who is watching?")"><br><sub>Profiles from all your servers ("Who is watching?")</sub></td><td width="50%"><img src="docs/screenshots/settings.jpg" alt="Settings"><br><sub>Settings</sub></td></tr>
 </table>
 
 <sub>The films in the screenshots are Blender Foundation open movies (CC BY).</sub>
@@ -20,20 +22,21 @@ It shows **only your own content**: no Discover, no free movies or Live TV from 
 ## Features
 
 **Browsing**
-- **Sign in** with a plex.tv PIN, then pick a server: found on the network, from your account, or added by address.
-- **Plex Home profiles:** a "Who is watching?" screen with avatars and a PIN pad.
-- **Home:** your libraries as tiles, continue watching, recently added. Choose and order the libraries in a setup wizard.
+- **Plex:** sign in with a plex.tv PIN, then pick a server: found on the network, from your account, or added by address.
+- **Jellyfin:** the server is found on the network (or added by address); sign in with a Quick Connect code or a user name and password.
+- **Both at once:** add as many servers as you like from "Add server". A "Who is watching?" screen shows every profile from all of them (Plex Home members, with a PIN pad, and Jellyfin users); switching profile connects to its server. Settings › Connections lists the servers.
+- **Home:** your libraries as tiles, continue watching, recently added. Choose and order the libraries in a setup wizard; each profile keeps its own choice.
 - **Library grid** with sort, filter and an A–Z jump bar.
 - **Show, episode, movie and cast pages:** tech details, audio and subtitle tracks, cast, "More like this", theme music on show pages.
 - **Search** across movies, shows, episodes and actors, with the TV's voice search.
-- **Watchlist** from plex.tv; items not on your server show "Not in library".
+- **Watchlist** from plex.tv (Plex) or favorites (Jellyfin); items not on your server show "Not in library".
 - **Context menu** (long OK or Menu): mark watched/unwatched (episode or season), playback settings, subtitles off for a show or season, refresh metadata, delete (with confirmation), go to show or library.
 - **Card rows:** a focused card shows its full name, and rows can wrap from the last card back to the first (setting).
 - **Play Next** row on the Android TV home screen.
 - **Interface languages:** English, Hebrew, Spanish, French, German, Portuguese, Russian and Arabic (Hebrew and Arabic right to left), chosen inside the app.
 
 **Playback**
-- **One engine:** Media3 (ExoPlayer) with FFmpeg for what Android can't decode (AV1, 10-bit video, DTS, TrueHD). A file the device still can't play is converted by the server, from the same point.
+- **One engine:** Media3 (ExoPlayer) with FFmpeg for what Android can't decode (AV1, 10-bit video, DTS, TrueHD). A file the device still can't play is converted by the server, from the same point (Plex; not yet on Jellyfin).
 - **Intro and credits skip**, next/previous episode, and the next episode prepared before the end.
 - **Chapters** as a row of pictures above the seek bar, and **seek previews** while scrubbing.
 - **Refresh-rate matching**, HDR10 and Dolby Vision, and a stats overlay (decoder, display, HDR, bitrate, memory).
@@ -44,6 +47,7 @@ It shows **only your own content**: no Discover, no free movies or Live TV from 
 - **AI translation on the device** with opus-mt (Helsinki-NLP), into the app's languages: it phrases like a subtitle. ~95 MB a language, downloaded once. No cloud, a few minutes an episode; while it runs it uses up to about 200 MB more memory. Every machine translation carries a short credit line. The opus-mt files are built by `models/` (see `models/README.md`) and served from the `opus-mt-1` release.
 - **Automatic sync** of any subtitle file to the film (below), with a small progress ring while it works.
 - **One subtitles window** from the player's subtitles button: SubPilot, off, translate, which English to translate from, the subtitles the player has (each tagged with where it comes from) and search results to download. One page per subtitle language.
+- **Your own OpenSubtitles account** (Settings › Subtitles › Downloads), signed in once on the device like in Kodi: downloads come from it first, on any server; the server's own search (Plex, or the OpenSubtitles plugin on Jellyfin) is used when it finds nothing.
 - **Several subtitle languages**, results of another show or episode hidden or dimmed, and subtitles off per show or season.
 - **Look:** font, size, color and edge. **Delay** applies instantly, without pausing, and is kept per file.
 
@@ -53,7 +57,7 @@ Tuned for a soundbar or amp on HDMI ARC.
 
 - Dolby Digital and DD+ (including Atmos) go out as **passthrough**. DTS only when you choose "Dolby + DTS".
 - Stereo in other codecs is decoded on the device to PCM.
-- Surround in a codec the receiver does not take (TrueHD, DTS, AAC 5.1): the server converts **only the audio** to AC3 5.1, and the video streams as is.
+- Surround in a codec the receiver does not take (TrueHD, DTS, AAC 5.1): the server converts **only the audio** to AC3 5.1, and the video streams as is (Plex; not yet on Jellyfin).
 - With a 2.0 speaker setup, or "decode on device", the server never converts audio.
 
 ## Subtitle sync
@@ -86,6 +90,7 @@ How a subtitle is chosen and how the engine works inside: [`docs/SUBTITLES.md`](
 |---|---|
 | `core/` | Pure Kotlin: the neutral model (`Item`, `MediaVersion`, `Track`…), the `MediaServer` interface, `AudioPolicy`, `TrackMatcher`, and the subtitle engine (`RefSync`, `RefPick`, `MkvCues`, `SubMatch`, `SubText`). Screens and player talk only to `MediaServer`. |
 | `plex/` | Pure Kotlin: the Plex implementation. Covers plex.tv sign-in, GDM discovery, local connection picking, the server API and HLS conversion. |
+| `jellyfin/` | Pure Kotlin: the Jellyfin implementation (no SDK). Covers Quick Connect and password sign-in, UDP discovery, the server API, favorites, media segments and subtitles through the server's plugin. |
 | `app/` | Android TV app: Compose for TV screens, the player and SubPilot (`player/`), diagnostics (`diag/`). Manual DI in `AppContainer`. |
 | `docs/` | `SUBTITLES.md` (subtitle behavior and engine), `SPEC.md` (open work), `SPEC2.md` (future), `TRANSLATIONS.md`, mockups. |
 | `scripts/` | `install.ps1` (build, keep, install over ADB), `make_icons.py`. |
@@ -125,7 +130,7 @@ Each build is kept in `dist\` with a timestamp. The version code is the build ti
 Tests (no Android needed):
 
 ```bat
-gradlew -PplexOnly :core:test :plex:test
+gradlew -PplexOnly :core:test :plex:test :jellyfin:test
 ```
 
 ## License
