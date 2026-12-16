@@ -57,4 +57,17 @@ class MkvCuesTest {
     }
 
     @Test fun notSubtitle() = assertNull(MkvCues.subtitleText(reader(file("S_TEXT/UTF8", listOf(Triple(0L, 1L, "x")))), 2))
+
+    @Test fun signsAndSongsAreLeftOut() {
+        fun line(style: String, text: String, effect: String = "") = "1,0,$style,,0,0,0,$effect,$text"
+        assertEquals("Hello there.", MkvCues.assText(line("Default", "Hello there."), 2000))
+        assertEquals("Up here!", MkvCues.assText(line("Default", "{\\an8}Up here!"), 2000))
+        // Dialogue placed by hand stays; one frame of a moving sign in a dialogue style goes
+        assertEquals("Wait!", MkvCues.assText(line("Default", "{\\pos(320,60)}Wait!"), 1500))
+        assertEquals("", MkvCues.assText(line("Default", "{\\pos(320,180)}Tempest"), 40))
+        assertEquals("", MkvCues.assText(line("Signs", "Lake Siss"), 3000))
+        assertEquals("", MkvCues.assText(line("OP-Romaji", "{\\k20}Ka{\\k30}ze"), 3000))
+        assertEquals("", MkvCues.assText(line("Map", "{\\move(10,10,90,90)}Tempest"), 3000))
+        assertEquals("", MkvCues.assText(line("Note", "Sealed Cave", "Banner;20"), 3000))
+    }
 }

@@ -91,7 +91,7 @@ object MkvCues {
             if (tn != track.toLong()) continue
             val raw = b.copyOfRange(j + 3, bd + bs)
             val text = ix.unpack(raw)?.toString(Charsets.UTF_8) ?: continue
-            val clean = if (ass) assText(text) else text.trim()
+            val clean = if (ass) assText(text, dur) else text.trim()
             if (clean.isNotBlank()) lines += Triple(pt.ms, if (dur > 0) dur else 2000L, clean)
         }
         if (lines.isEmpty()) return null
@@ -101,13 +101,42 @@ object MkvCues {
         }
     }
 
-    /** ASS in Matroska: ReadOrder, Layer, Style, Name, MarginL, MarginR, MarginV, Effect, Text. */
-    internal fun assText(payload: String): String {
+    /**
+     * ASS in Matroska: ReadOrder, Layer, Style, Name, MarginL, MarginR, MarginV, Effect, Text. A sign or a
+     * song is left out (""): fansubs redraw a moving sign once per frame, and with its style and position
+     * gone it is the same text hundreds of times (one episode: 9257 lines, 403 texts), translated and
+     * drawn over each other.
+     */
+    internal fun assText(payload: String, durMs: Long = 0): String {
+        val f = ArrayList<String>(8)
         var i = 0
-        repeat(8) { i = payload.indexOf(',', i).let { k -> if (k < 0) return "" else k + 1 } }
-        return payload.substring(i).replace(Regex("""\{[^}]*\}"""), "").replace("\\N", "\n").replace("\\n", "\n")
+        repeat(8) { val k = payload.indexOf(',', i); if (k < 0) return ""; f += payload.substring(i, k); i = k + 1 }
+        val text = payload.substring(i)
+        if (sign(f[2].trim(), f[7].trim(), text, durMs)) return ""
+        return text.replace(Regex("""\{[^}]*\}"""), "").replace("\\N", "\n").replace("\\n", "\n")
             .replace("\\h", " ").trim()
     }
+
+    /**
+     * A sign or song line, by its [style] and tags: a sign/song/karaoke style, karaoke timing (\k), an
+     * effect (banner, scroll), or a place of its own on screen (\pos, \move) in a style that is not a
+     * dialogue one. In a dialogue style a placed line is a sign only when it lasts a frame or so ([durMs]):
+     * a moving sign redrawn per frame; dialogue placed by hand (two speakers at once) stays.
+     */
+    internal fun sign(style: String, effect: String, text: String, durMs: Long = 0): Boolean {
+        if (SIGN_STYLE.containsMatchIn(style) || KARAOKE.containsMatchIn(text)) return true
+        val placed = PLACED.containsMatchIn(text)
+        if (DIALOGUE_STYLE.containsMatchIn(style)) return placed && durMs in 1..FRAME_MS
+        return effect.isNotEmpty() || placed
+    }
+
+    /** A line this short is one frame of a moving sign (24-30 fps, with some slack). */
+    private const val FRAME_MS = 150L
+
+    private val SIGN_STYLE = Regex("""sign|song|kara|lyric|romaji|kanji|\btitle|logo|eyecatch|insert|onscreen|^(op|ed)(\b|[-_ 0-9])|[-_ ](op|ed)$""", RegexOption.IGNORE_CASE)
+    private val DIALOGUE_STYLE = Regex("""default|main|dialog|italic|top|alt|flashback|narrat|thought|overlap|speech""", RegexOption.IGNORE_CASE)
+    private val PLACED = Regex("""\{[^}]*\\(pos|move)\(""")
+    private val KARAOKE = Regex("""\{[^}]*\\[kK][fo]?[0-9]""")
 
     private class Point(val ms: Long, val durMs: Long, val cluster: Long?, val relative: Long?)
 
