@@ -261,9 +261,6 @@
     <string name="sub_group_auto">Automatique (SubPilot)</string>
     <string name="mt_models">Modèles de traduction par IA (sur l\'appareil)</string>
     <string name="mt_model_version">%1$s, version %2$s</string>
-    <string name="mt_hebrew_model">Traduction IA vers l’hébreu</string>
-    <string name="mt_hebrew_v1">Version 1</string>
-    <string name="mt_hebrew_v2">Version 2 (à l’essai)</string>
     <string name="mt_opus_note">Environ 95 Mo par langue, téléchargés une fois. La traduction se fait sur le téléviseur, rien n\'est envoyé. opus-mt © Helsinki-NLP (Université d\'Helsinki), Apache-2.0 / CC-BY 4.0.</string>
     <string name="mt_downloading"> · téléchargement…</string>
     <string name="mt_failed"> · échec du téléchargement</string>

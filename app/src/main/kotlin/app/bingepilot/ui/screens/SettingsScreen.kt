@@ -263,11 +263,23 @@ fun SettingsScreen() {
                 var failed by remember { mutableStateOf(emptySet<String>()) }
                 // Again when a download ends, even one started before this screen opened
                 // Each model by its own id: a language's, and other versions of it (he2)
-                LaunchedEffect(busy.keys) { ready = tr.models.filter { tr.opus.ready(it) }.toSet() }
+                LaunchedEffect(busy.keys) {
+                    ready = tr.models.filter { tr.opus.ready(it) }.toSet()
+                    // The Hebrew version in use is the one on the device, when only another one is there
+                    val he = app.prefs.mtHebrewModel
+                    if (he !in ready) tr.models.firstOrNull { it != he && (OpusMt.VARIANTS[it] ?: it) == "he" && it in ready }
+                        ?.let { app.prefs.mtHebrewModel = it }
+                }
                 val downloading = stringResource(R.string.mt_downloading)
                 val fail = stringResource(R.string.mt_failed)
                 val v2 = stringResource(R.string.mt_model_version)
-                fun name(m: String) = OpusMt.VARIANTS[m]?.let { v2.format(SubLangs.name(it), OpusMt.version(m)) } ?: SubLangs.name(m)
+                // A language with other versions (he, he2) shows each as "<language>, version N"
+                fun family(m: String) = OpusMt.VARIANTS[m] ?: m
+                fun name(m: String) = when {
+                    m in OpusMt.VARIANTS -> v2.format(SubLangs.name(family(m)), OpusMt.version(m))
+                    m in OpusMt.VARIANTS.values -> v2.format(SubLangs.name(m), "1")
+                    else -> SubLangs.name(m)
+                }
                 val options = tr.models.map { m -> m to name(m) + when {
                     m in busy -> downloading + (busy[m]?.takeIf { it > 0 }?.let { " $it%" } ?: "")
                     m in failed -> fail
@@ -282,14 +294,17 @@ fun SettingsScreen() {
                         val ok = runCatching { if (want) tr.opus.download(m) else tr.delete(m) }.isSuccess
                         if (!ok) failed = failed + m
                         ready = if (tr.opus.ready(m)) ready + m else ready - m
+                        // One version of a language at a time: the one ticked translates, and the others leave the
+                        // device once it is there. Unticked: another version still on the device takes over.
+                        val others = tr.models.filter { it != m && family(it) == family(m) }
+                        if (others.isEmpty()) return@launch
+                        val use = if (m in ready) m else others.firstOrNull { it in ready } ?: family(m)
+                        if (family(m) == "he") app.prefs.mtHebrewModel = use
+                        if (m in ready) others.filter { it in ready }.forEach { o ->
+                            if (runCatching { tr.delete(o) }.isSuccess) ready = ready - o
+                        }
                     }
                 }
-            }
-            // Which Hebrew model translates (version 2 on trial); one not on the device yet is downloaded when first needed
-            if ("he" in app.translator.targets) item {
-                var v by remember { mutableStateOf(app.prefs.mtHebrewModel) }
-                ChoiceRow(stringResource(R.string.mt_hebrew_model), listOf("he" to stringResource(R.string.mt_hebrew_v1),
-                    "he2" to stringResource(R.string.mt_hebrew_v2)), v) { v = it; app.prefs.mtHebrewModel = it }
             }
             item { Text(stringResource(R.string.mt_opus_note), style = Type.Meta) }
                     item { Text(stringResource(R.string.sub_delay_note), style = Type.Meta) }
