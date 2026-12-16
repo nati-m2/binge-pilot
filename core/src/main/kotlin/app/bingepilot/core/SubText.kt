@@ -89,6 +89,10 @@ object SubText {
     }
 
     /** "UNDERSTOOD. BE CAREFUL." -> "Understood. Be careful." (translators misread capitals); other text as is. */
+    /** "Y-Yes", "W-W-Wait": the word alone. The model reads the stutter as a word ("...לך-Y."). */
+    fun unstutter(text: String): String = STUTTER.replace(text, "")
+    private val STUTTER = Regex("\\b(\\p{L}{1,2})-(?=(?:\\1-)*\\1)", RegexOption.IGNORE_CASE)
+
     fun sentenceCase(text: String): String {
         val letters = text.filter { it.isLetter() }
         if (letters.length < 4 || letters.any { it.isLowerCase() }) return text
@@ -109,7 +113,7 @@ object SubText {
         val out = mutableListOf<Piece>()
         var i = 0
         while (i < cues.size) {
-            speakers(cues[i].text)?.let { sp -> sp.forEach { out += Piece(sentenceCase(it), listOf(i), true) }; i++; continue }
+            speakers(cues[i].text)?.let { sp -> sp.forEach { out += Piece(unstutter(sentenceCase(it)), listOf(i), true) }; i++; continue }
             val chain = mutableListOf(i)
             var text = flat(cues[i].text)
             while (chain.size < 3) {
@@ -122,7 +126,7 @@ object SubText {
                 text = if (dots) text.trimEnd('.', '…') + " " + next.trimStart('.', '…') else "$text $next"
                 chain += j
             }
-            out += Piece(sentenceCase(text), chain)
+            out += Piece(unstutter(sentenceCase(text)), chain)
             i = chain.last() + 1
         }
         return out

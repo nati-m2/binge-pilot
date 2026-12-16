@@ -66,9 +66,11 @@ class MachineTranslator(val opus: OpusMt) {
         // A credit or web address is kept as is: opus makes up credits for them
         val keep = pieces.map { SubText.isCredit(it.text) }
         val todo = pieces.indices.filter { !keep[it] }
-        val got = opus.translate(todo.map { pieces[it].text }, lang, progress)
+        // A line repeated (signs redrawn frame by frame) once
+        val texts = todo.map { pieces[it].text }.distinct()
+        val got = texts.zip(opus.translate(texts, lang, progress)).toMap()
         val out = pieces.map { it.text }.toMutableList()
-        todo.forEachIndexed { k, i -> out[i] = got[k] }
+        todo.forEach { i -> out[i] = got.getValue(pieces[i].text) }
         return onto(cues, pieces, out, lang)
     }
 

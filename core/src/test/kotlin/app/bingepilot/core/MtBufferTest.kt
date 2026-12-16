@@ -49,4 +49,26 @@ class MtBufferTest {
         assertEquals(1, b.done)
         assertTrue(0 !in b.next(0))
     }
+
+    @Test fun aRepeatedLineIsTranslatedOnce() {
+        // A sign redrawn frame by frame: hundreds of cues with one text
+        val cues = List(300) { SubText.Cue(it * 40L, it * 40L + 40, if (it % 3 == 0) "Lake Siss" else "Sealed Cave") } +
+            SubText.Cue(20_000, 22_000, "Hello there.")
+        val b = MtBuffer(cues, SubText.pieces(cues), List(SubText.pieces(cues).size) { false })
+        val asked = mutableListOf<String>()
+        while (true) {
+            val batch = b.next(0)
+            if (batch.isEmpty()) break
+            batch.forEach { asked += b.pieces[it].text; b.put(it, "t:" + b.pieces[it].text) }
+        }
+        assertEquals(listOf("Hello there.", "Lake Siss", "Sealed Cave"), asked.sorted())
+        assertTrue(b.complete)
+        assertEquals(b.total, b.done)
+    }
+
+    @Test fun aStutterIsTheWordAlone() {
+        assertEquals("Yes... Thank you so much.", SubText.unstutter("Y-Yes... Thank you so much."))
+        assertEquals("Wait!", SubText.unstutter("W-W-Wait!"))
+        assertEquals("I-don't know. Well-known", SubText.unstutter("I-don't know. Well-known"))
+    }
 }

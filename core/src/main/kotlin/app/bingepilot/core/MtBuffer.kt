@@ -27,7 +27,10 @@ class MtBuffer(private val cues: List<SubText.Cue>, val pieces: List<SubText.Pie
 
     fun ready(cue: Int) = ofCue[cue].all { out[it] != null }
 
-    fun put(piece: Int, text: String) { out[piece] = text }
+    /** Pieces by text: a line repeated (signs redrawn frame by frame, thousands of copies) is translated once. */
+    private val same: Map<String, List<Int>> = pieces.indices.groupBy { pieces[it].text }
+
+    fun put(piece: Int, text: String) { same[pieces[piece].text]?.forEach { if (out[it] == null) out[it] = text }; out[piece] = text }
 
     /**
      * The next pieces to translate for a viewer at [posMs]. Right after a seek (nothing ready close
@@ -38,7 +41,7 @@ class MtBuffer(private val cues: List<SubText.Cue>, val pieces: List<SubText.Pie
     fun next(posMs: Long): List<Int> {
         val from = posMs - BACK_MS
         val ahead = order.filter { out[it] == null && endMs[it] >= from }
-        val todo = ahead.ifEmpty { order.filter { out[it] == null } }
+        val todo = ahead.ifEmpty { order.filter { out[it] == null } }.distinctBy { pieces[it].text }
         if (todo.isEmpty()) return emptyList()
         val first = todo.first()
         if (ahead.isNotEmpty() && startMs[first] < posMs + COLD_MS) return todo.take(COLD_BATCH)
