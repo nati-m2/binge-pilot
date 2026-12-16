@@ -33,3 +33,5 @@ include(":jellyfin")
 if (!plexOnly) include(":app")
 // -Pdesktop adds the Windows desktop app (desktop/); without it the Android build is unchanged
 if (providers.gradleProperty("desktop").orNull != null) include(":desktop")
+// -Pmtcli adds tools/mtcli: the translation engine on the command line, for the mt-lab bench
+if (providers.gradleProperty("mtcli").orNull != null) include(":tools:mtcli")
