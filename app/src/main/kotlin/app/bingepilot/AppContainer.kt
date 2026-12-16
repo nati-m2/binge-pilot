@@ -398,7 +398,12 @@ fun AppContainer.visibleSections(all: List<Library>): List<Library> =
 
 /** Home tiles: server libraries plus the Watchlist entry, ordered and filtered. */
 fun AppContainer.visibleEntries(all: List<Library>): List<Library> {
-    val keys = chosenLibraries()
+    // Another profile's choice (the server's, from before profiles) that hides every library this profile has:
+    // not this profile's, show all (a Plex Home member shared only "My Movies" saw an empty home, 2026-12-16)
+    val keys = chosenLibraries()?.takeIf { k ->
+        prefs.visibleSections(libraryScope()) != null || all.none { it.id != WATCHLIST_KEY } ||
+            all.any { it.id != WATCHLIST_KEY && it.id in k }
+    }
     // Choices saved before the Watchlist joined the list never saw it: keep it shown
     val watchlistKnown = libraryOrder()?.contains(WATCHLIST_KEY) == true
     return orderedSections(all).filter {
