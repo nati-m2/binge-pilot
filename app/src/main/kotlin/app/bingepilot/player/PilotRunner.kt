@@ -67,7 +67,7 @@ class PilotRunner(private val s: PlayerSession, private val tracks: PlayerTracks
         lifecycleScope.launch {
             delay(3000) // the engine loads its subtitle file first
             // A download running (automatic download) syncs when it ends
-            if (item?.id != m.id || subBusy || pilotBusy || engine?.canDelaySubtitles != true) return@launch
+            if (item?.id != m.id || subBusy || pilotBusy || waitingPrep == m.id || engine?.canDelaySubtitles != true) return@launch
             val url = sync.currentSubUrl() ?: return@launch
             sync.restoreManualDelay() // last time's fine tuning for this subtitle file
             // A machine translation has its English's times: checked already, or nothing to check it by
@@ -85,10 +85,12 @@ class PilotRunner(private val s: PlayerSession, private val tracks: PlayerTracks
      */
     fun autoDownloadSub(p: MediaVersion) {
         val m = item ?: return
+        // Another item now: a preparation joined for the one before is let go (it goes on for that item)
+        if (waitingPrep != null && waitingPrep != m.id) { waitingPrep = null; adoptJob?.cancel(); adoptStep = null; adoptLive = null; pilotBusy = false }
         if (!app.prefs.autoDownloadSub || !server.features.subtitleSearch || autoSubTried == m.id) return
         autoSubTried = m.id
+        if (BuildConfig.DEBUG) android.util.Log.d("BingePilot", "auto ${m.id}: prep ${prefetched == m.id && prefetchJob?.isActive == true}")
         val lang = app.prefs.subLang
-        val want = TrackMatcher.language(lang)
         // A subtitle inside the file in this language (aiSubPilot embeds its own) beats a kept translation,
         // which is dropped; it is selected if nothing in the language is on (user's call, 2026-12-10)
         insideSub(p, lang)?.let { t ->
@@ -96,6 +98,48 @@ class PilotRunner(private val s: PlayerSession, private val tracks: PlayerTracks
             if (pilotState() is PilotState.Missing) tracks.subPairs().firstOrNull { it.first.id == t.id }?.let { engine?.selectSubtitle(it.second.id); tracks.refresh() }
             return
         }
+        // This item's preparation (from the previous episode) may still run: the run here joins it, with its ring
+        // and its lines on screen from where the user is, as it goes on (the user, 2026-12-16: "the ring should
+        // go on with the translation"). Read before it ended, its tries on the server looked like "already has
+        // one" and SubPilot never ran (Slime S2E16); stopped, its work was lost, and stopping took a minute.
+        val pending = prefetchJob?.takeIf { it.isActive && prefetched == m.id }
+        if (pending == null) { autoAfterPrep(m, p, lang, reload = false); return }
+        // Busy meanwhile: the window shows SubPilot working, and no smart sync starts (a sync running made
+        // the run below skip itself, E20)
+        waitingPrep = m.id
+        pilotBusy = true
+        sync.clearSyncRing(); sync.syncStep(0.02f)
+        adoptStep = pilotStep(lang)
+        adoptLive = live(m, lang)
+        adoptJob = lifecycleScope.launch {
+            try {
+                pending.join()
+                if (item?.id != m.id) return@launch
+                val fresh = attempt { server.item(m.id) }?.version ?: return@launch
+                if (item?.id != m.id || waitingPrep != m.id) return@launch
+                waitingPrep = null; adoptStep = null; adoptLive = null; pilotBusy = false
+                autoAfterPrep(m, fresh, lang, reload = true)
+            } finally {
+                if (waitingPrep == m.id) {
+                    waitingPrep = null; adoptStep = null; adoptLive = null; pilotBusy = false
+                    if (item?.id == m.id) sync.clearSyncRing()
+                }
+            }
+        }
+    }
+
+    /** The prepared episode's run, joined when that episode starts while it runs: its stages and lines go here. */
+    @Volatile private var adoptStep: SubPilot.Step? = null
+    @Volatile private var adoptLive: SubPilot.Live? = null
+    private var adoptJob: Job? = null
+
+    /** The item whose automatic subtitles wait for its preparation to stop. */
+    private var waitingPrep: String? = null
+
+    /** The rest of [autoDownloadSub], on the server's subtitles once no preparation runs; [reload]: they changed. */
+    private fun autoAfterPrep(m: Item, p: MediaVersion, lang: String, reload: Boolean) {
+        if (BuildConfig.DEBUG) android.util.Log.d("BingePilot", "auto ${m.id}: saved ${pilot.savedMachine(m, lang) != null}, subs ${p.subtitles.map { it.languageCode }}")
+        val want = TrackMatcher.language(lang)
         // A translation kept for this item was chosen over a download on the server: it shows at once.
         // An old one still looks for a human subtitle (upgrade), which replaces it only if one fits.
         pilot.savedMachine(m, lang)?.takeIf { !mtOff(m) }?.let { saved ->
@@ -104,21 +148,12 @@ class PilotRunner(private val s: PlayerSession, private val tracks: PlayerTracks
             return
         }
         // A download of another show or episode (its name says so) is no subtitle in this language
-        if (p.subtitles.any { TrackMatcher.language(it.languageCode ?: it.language) == want && !otherTitle(m, it) }) return
-        // This item's preparation (from the previous episode) may still run: two chains on one item undo each other
-        val pending = prefetchJob?.takeIf { it.isActive && prefetched == m.id }
-        if (pending == null) { autoDownloadNow(m, lang); return }
-        lifecycleScope.launch {
-            pending.join()
-            if (item?.id != m.id) return@launch
-            val fresh = attempt { server.item(m.id) }
-            if (item?.id != m.id) return@launch
-            // It found a human subtitle and left it selected on the server: show that one
-            if (fresh?.version?.subtitles.orEmpty().any { TrackMatcher.language(it.languageCode ?: it.language) == want }) {
-                reloadServerSubtitle(); return@launch
-            }
-            autoDownloadNow(m, lang)
+        if (p.subtitles.any { TrackMatcher.language(it.languageCode ?: it.language) == want && !otherTitle(m, it) }) {
+            // The preparation found a human subtitle and left it selected on the server: show that one
+            if (reload) { reloadServerSubtitle(); sync.clearSyncRing() }
+            return
         }
+        autoDownloadNow(m, lang)
     }
 
     /** A downloaded subtitle whose release name belongs to another show or episode ([SubMatch]). */
@@ -216,9 +251,14 @@ class PilotRunner(private val s: PlayerSession, private val tracks: PlayerTracks
         // A wrong download is not put back on the server, and leaves the screen with no better one
         val bad = p.subtitles.firstOrNull { it.selected && it.temporary }?.takeIf { wrong || otherTitle(m, it) }
         val badUrl = bad?.let { server.subtitleUrl(it) }
-        if (subBusy) return
+        // A run stopped (another episode started) still counts as busy until it put the server back: not a run
+        // to give way to; this one waits for it below. Taken as busy, the next episode got none (S2E16, 2026-12-16)
+        // Nor while this item's preparation is joined (it is the run here): two chains on one item undo each other
+        if (subBusy || quiet && (sync.syncJob?.isActive == true || waitingPrep == m.id)) {
+            if (BuildConfig.DEBUG) android.util.Log.d("BingePilot", "autopilot skipped: sub $subBusy pilot $pilotBusy sync ${sync.syncJob?.isActive}")
+            return
+        }
         // Automatic runs never interrupt; the user's choice replaces what runs
-        if (quiet && (pilotBusy || sync.syncJob?.isActive == true)) return
         // A subtitle in another language (the file's English) goes off while SubPilot works, unless the
         // setting wants English until the translation is ready (the user, 2026-12-14); back if nothing comes
         val hidden = engine?.takeIf { !upgrade && !app.prefs.mtShowEnglish && (!human || !mtOff(m)) && app.translator.supports(lang) }
@@ -231,8 +271,11 @@ class PilotRunner(private val s: PlayerSession, private val tracks: PlayerTracks
         pilotBusy = true
         lastFail.remove(m.id)
         sync.syncJob = lifecycleScope.launch {
-            // The one stopped puts the server back first: two chains on one item undo each other
-            prev?.join()
+            // The one stopped puts the server back first: two chains on one item undo each other. Stopped while
+            // waiting, this run never reaches the finally below that clears the flag: every automatic run after
+            // it would be skipped until the player is left
+            try { prev?.join() } catch (e: kotlinx.coroutines.CancellationException) { pilotBusy = false; throw e }
+            pilotBusy = true // the one stopped cleared it as it ended
             sync.clearSyncRing(); sync.syncStep(0.02f)
             val started = System.currentTimeMillis()
             // A translation is shown as soon as it is ready; putting the server back can take a while
@@ -454,7 +497,13 @@ class PilotRunner(private val s: PlayerSession, private val tracks: PlayerTracks
             val v = fresh.version ?: return@launch
             if (v.subtitles.any { TrackMatcher.language(it.languageCode ?: it.language) == TrackMatcher.language(lang) }) return@launch
             val started = System.currentTimeMillis()
-            val out = runCatching { pilot.run(fresh, v, lang, { _, _, _, _ -> }, mt = !mtOff(fresh)) }.getOrNull()
+            // Joined by the player if the episode starts first (autoDownloadSub): the ring and the lines go there,
+            // and the translation goes on from where the user is; before that, from the start
+            val step = SubPilot.Step { st, f, i, k -> if (item?.id == n.id) adoptStep?.on(st, f, i, k) }
+            val relay = SubPilot.Live(posMs = { adoptLive?.posMs?.invoke() ?: 0L }, english = app.prefs.mtShowEnglish) { cues ->
+                adoptLive?.show?.invoke(cues)
+            }
+            val out = runCatching { pilot.run(fresh, v, lang, step, mt = !mtOff(fresh), live = relay) }.getOrNull()
             if (BuildConfig.DEBUG) android.util.Log.d("BingePilot", "next episode ${n.id} prepared: ${out?.javaClass?.simpleName} in ${System.currentTimeMillis() - started}ms")
         }
     }

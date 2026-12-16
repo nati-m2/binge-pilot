@@ -343,6 +343,11 @@
   - **מנוע 2, כתובית פנימית (M):** (מפורט בסעיף הקודם) משווה את רצף זמני השורות לכתובית פנימית באותו קובץ (גם PGS: מספיקים זמני ההופעה) ומוצא היסט וקצב (כמו alass). צריך את זמני הכתובית הפנימית מראש: לבדוק אם Plex מגיש אותה כקובץ (`/library/streams/{id}`). בקובץ בלי כתובית פנימית מתאימה הכפתור מוסתר או מסביר למה.
   - **מנוע 3, דיבור באודיו (L):** כמו ffsubsync: פס קול מונו בקצב נמוך, זיהוי דיבור כל 10ms, והצלבה (FFT) מול זמני הכתוביות, עם כמה יחסי קצב נפוצים. בערך 10–30 שניות, עם התקדמות על המסך; אפשר לנתח רק חלק מהסרט. לבדוק מה זול יותר: שהשרת ימיר רק את השמע (מונו, קצב נמוך), או פענוח במכשיר.
   - **מגבלות:** תיקון קצב דורש שהאפליקציה מציירת את הכתוביות (כתובית חיצונית ב-Media3). ב-VLC וב-Media3 עם כתובית פנימית אפשר רק היסט קבוע.
+- [ ] **Two English text subtitles inside one file (2026-12-16, at the user's request; to think about, not decided).** Our rules assume a file has at most one English text subtitle. Anime BD releases break that: Slime S1 BD (`[Anime Time]`, now `series_p/.../Season 01`) has `eng "Full Subs"` and `eng "Signs"` (ASS), and after shrinkarr removes the Japanese audio the file is English dub + those two. Check what each part does with two, on such a file:
+  - **Display:** which one Media3 and `TrackMatcher` select by default, and whether both show in the subtitles window with their titles (so "Signs" can be told apart).
+  - **SubPilot's reference (`RefSync`, `MkvCues`):** which one is taken as the film's timing. "Signs" has a few lines only, and must never be the reference or the source of a translation.
+  - **What to translate from:** options the user named: (a) take the first, and the user picks the second in the subtitles window to translate from it; or (b) pick the better one by itself. How to tell "better" is open: line count, a title like Signs/Songs/Forced, the `forced` flag, coverage of the dialogue.
+  - **Dub vs. subs:** "Full Subs" translate the Japanese dialogue; with the English dub many lines are worded differently. Timing still fits (sync uses line times only), but a Hebrew translation from them won't match the dub word for word. Possibly prefer an English subtitle made for the dub when the audio is English.
 
 ## 2. ניווט וממשק
 

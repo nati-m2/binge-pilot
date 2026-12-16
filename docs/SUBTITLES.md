@@ -234,12 +234,17 @@ In order: `start` → first `Playing` event → `applyServerTracks`.
 Only when the setting is on, the server can search, and once per item (`autoSubTried`). The first that holds decides:
 
 0. **A subtitle in the language inside the file, aiSubPilot included** (not signs-only: not forced, and no Signs/Songs/Forced/שלטים in the name): it wins. A kept translation is deleted, and if nothing in the language is on screen it is selected in the engine, not saved on the server. **[decided]**
-1. **A kept translation:** shown **at once**, even if the server has another download in the language. **[decided]**
+1. **This episode's preparation is still running** (`prefetchJob`: the episode started before it finished): the player **joins it** (`adoptStep`, `adoptLive`). Its stages move the ring, and its translation goes on from where the user is, its lines on screen as they come, as in a run started here (the user, 2026-12-16: "the ring should go on with the translation"). When it ends, the server is read again and the steps below run on that: a kept translation (2) takes over the lines on screen, a human one left on the server (3) is reloaded. **[decided]**
+   - Why: read before it ended, its tries on the server looked like "already has one" and SubPilot never ran (Slime S2E16); stopped instead, its work was lost and stopping took up to a minute with nothing on screen.
+   - Meanwhile `pilotBusy` is set (the window shows SubPilot working) and no smart sync starts (`waitingPrep`): a sync running made the automatic run skip itself (E20).
+   - Before it is joined, its translation goes from the start of the episode (`posMs` 0), and runs beside its human search as in the player (it has a `Live`).
+   - Another episode starts while joined: it is let go and goes on for its own item.
+2. **A kept translation:** shown **at once**, even if the server has another download in the language. **[decided]**
    - Manually choosing a subtitle in the language deletes the kept translation for it.
    - A translation 6 hours old or more: the chain also runs quietly as an upgrade (`runPilot(quiet, upgrade)`). A human subtitle that passes the check replaces it and deletes it.
-2. **The server has a subtitle in the language:** nothing. **Exception:** a download whose name says another title (`SubMatch.fit == Other`) does not count (13405, Georgie & Mandy S2E3).
-3. **This episode's preparation is still running** (`prefetchJob`): wait for it, since two chains on one item cancel each other. Then, if the server now has a subtitle in the language: `reloadServerSubtitle`.
+3. **The server has a subtitle in the language:** nothing (after a joined preparation: `reloadServerSubtitle`). **Exception:** a download whose name says another title (`SubMatch.fit == Other`) does not count (13405, Georgie & Mandy S2E3).
 4. **`autoDownloadNow`:** a kept translation younger than 6 hours is shown at once. Otherwise the chain runs (section 7).
+   - An automatic run (`quiet`) gives way only to a sync job that is **active**. The previous episode's run, stopped by the switch, still has `pilotBusy` set while it puts the server back; that is not a reason to skip (it was, and the next episode got nothing). The new run waits for it (`prev.join()`) and then sets `pilotBusy` again, since the stopped one cleared it as it ended.
 
 ---
 
@@ -298,10 +303,11 @@ Only when the setting is on, the server can search, and once per item (`autoSubT
 ## 8. Preparing the next episode (`prefetchNext`)
 
 - Runs 4 minutes before the end (not before minute 1), when the setting is on, once per episode.
-- If the next episode already has a subtitle in the language, nothing. Here the check does **not** filter another title's download, unlike section 6.2.
+- If the next episode already has a subtitle in the language, nothing. Here the check does **not** filter another title's download, unlike section 6.3.
 - Otherwise `SubPilot.run` without a player:
   - A human subtitle stays on the server.
-  - A translation is kept and shown at once when the episode starts (section 6.1).
+  - A translation is kept and shown at once when the episode starts (section 6.2).
+  - It runs with a relay `Live` and `Step`: nothing is shown until the episode starts; then the player joins it (section 6.1).
 
 ---
 
