@@ -88,11 +88,46 @@ object SubText {
         return segs.map { flat(it.removePrefix("-")) }.filter { it.isNotEmpty() }.ifEmpty { null }
     }
 
-    /** "UNDERSTOOD. BE CAREFUL." -> "Understood. Be careful." (translators misread capitals); other text as is. */
     /** "Y-Yes", "W-W-Wait": the word alone. The model reads the stutter as a word ("...לך-Y."). */
-    fun unstutter(text: String): String = STUTTER.replace(text, "")
+    fun unstutter(text: String): String = FRAGMENT.replace(STUTTER.replace(text, ""), "").replace(Regex("""\s{2,}"""), " ").trim()
     private val STUTTER = Regex("\\b(\\p{L}{1,2})-(?=(?:\\1-)*\\1)", RegexOption.IGNORE_CASE)
+    // What a stutter leaves when it breaks off ("Wh—", "Th-"): no vowel, so no word; the model made up lines for it
+    private val FRAGMENT = Regex("""(?<![\p{L}'])[b-df-hj-np-tv-xz]{1,2}[-—–]+(?=\s|$)""", RegexOption.IGNORE_CASE)
 
+    // A sentence ends at . ? ! or … (closing quotes after), before a capital, a quote, ¿ ¡ or a digit
+    private val SENTENCE_END = Regex("""[.?!…]+["'”’)\]]*\s+(?=[\p{Lu}"'“‘¿¡\d])""")
+    private val LAST_WORD = Regex("""(\p{L}+)$""")
+    private val ABBREVIATIONS = setOf("mr", "mrs", "ms", "dr", "st", "jr", "sr", "prof", "mt", "vs", "etc", "lt", "sgt",
+        "capt", "col", "gen", "gov", "rev", "no", "sen", "rep", "pres", "det", "insp", "supt", "ave", "blvd", "inc", "co", "corp")
+
+    /**
+     * [text] cut into sentences ("Then who is? It's just the two of us." -> two). The model is trained on
+     * single sentences and often drops all but one of two or more. "Mr. Haller" and "J. Edgar" stay whole.
+     */
+    fun sentences(text: String): List<String> {
+        val out = mutableListOf<String>()
+        var start = 0
+        for (m in SENTENCE_END.findAll(text)) {
+            if (m.value.startsWith(".") && !m.value.startsWith("..")) {
+                val word = LAST_WORD.find(text.substring(start, m.range.first))?.value
+                if (word != null && (word.lowercase() in ABBREVIATIONS || (word.length == 1 && word[0].isUpperCase()))) continue
+            }
+            out += text.substring(start, m.range.last + 1).trim()
+            start = m.range.last + 1
+        }
+        out += text.substring(start).trim()
+        return out.filter { it.isNotEmpty() }
+    }
+
+    /** Each text translated sentence by sentence ([sentences]) in one call of [run], its sentences joined again. */
+    inline fun bySentence(texts: List<String>, run: (List<String>) -> List<String>): List<String> {
+        val parts = texts.map { t -> sentences(t).ifEmpty { listOf(t) } }
+        val out = run(parts.flatten())
+        var i = 0
+        return parts.map { p -> out.subList(i, i + p.size).also { i += p.size }.joinToString(" ") { it.trim() }.trim() }
+    }
+
+    /** "UNDERSTOOD. BE CAREFUL." -> "Understood. Be careful." (translators misread capitals); other text as is. */
     fun sentenceCase(text: String): String {
         val letters = text.filter { it.isLetter() }
         if (letters.length < 4 || letters.any { it.isLowerCase() }) return text
@@ -170,7 +205,7 @@ object SubText {
     // A web address or mail anywhere; credit words only where a credit line starts ("Subtitles by X",
     // "Synced and corrected by Y"), so dialogue like "it was translated by my aunt" is still translated
     private val CREDIT = Regex(
-        """(?i)(www\.|https?://|\S@\S|\w\.(com|net|org|tv)\b|^[\s\-"'♪]*(subtitles?|subs|captions?|captioned|synced|sync|resync|ripped|encoded|corrected|translated|transcript)( and \w+)? by\b|\b(opensubtitles|addic7ed|subscene|podnapisi)\b)""")
+        """(?i)(www\.|https?://|\S@\S|\w\.(com|net|org|tv)\b|^[\s\-"'♪]*(subtitles?|subs|captions?|captioned|captioning|synced|sync|resync|ripped|encoded|corrected|translated|transcript)( and \w+)?( (sponsored|provided|paid for|made possible|performed))? by\b|\b(opensubtitles|addic7ed|subscene|podnapisi)\b)""")
 
     /** Name in the credit of every machine translation, both engines. */
     const val CREDIT_NAME = "OpusSubPilot"

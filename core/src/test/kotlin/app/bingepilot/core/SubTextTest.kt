@@ -121,4 +121,35 @@ class SubTextTest {
         )).map { it.text }
         assertEquals(listOf("This is medicine.", "-What?", "Wait, what did you just say?", "That's funny.", "I said (quietly) no.", "♪ La la la ♪"), out)
     }
+
+    @Test fun sentences() {
+        assertEquals(listOf("Then who is?", "It's just the two of us."), SubText.sentences("Then who is? It's just the two of us."))
+        assertEquals(listOf("Mr. Haller called Dr. Berg.", "He's late."), SubText.sentences("Mr. Haller called Dr. Berg. He's late."))
+        assertEquals(listOf("J. Edgar was here."), SubText.sentences("J. Edgar was here."))
+        assertEquals(listOf("Wait... what?"), SubText.sentences("Wait... what?"))
+        assertEquals(listOf("Wait...", "What?"), SubText.sentences("Wait... What?"))
+        assertEquals(listOf("\"Go!\"", "He ran."), SubText.sentences("\"Go!\" He ran."))
+        assertEquals(listOf("It's 5 p.m. now."), SubText.sentences("It's 5 p.m. now."))
+        assertEquals(listOf("Just one punch!", "One punch!"), SubText.sentences("Just one punch! One punch!"))
+        assertEquals(emptyList<String>(), SubText.sentences("  "))
+    }
+
+    @Test fun bySentenceJoinsBack() {
+        val out = SubText.bySentence(listOf("Go. Run.", "C?", "")) { all -> all.map { "<$it>" } }
+        assertEquals(listOf("<Go.> <Run.>", "<C?>", "<>"), out)
+    }
+
+    @Test fun unstutterBrokenOff() {
+        assertEquals("", SubText.unstutter("Wh-Wh-Wh-Wh-Wh\u2014"))
+        assertEquals("What do I do?", SubText.unstutter("Wh\u2014 What do I do?"))
+        assertEquals("the end", SubText.unstutter("Th- the end"))
+        assertEquals("I- I don't know", SubText.unstutter("I- I don't know"))
+        assertEquals("X-ray", SubText.unstutter("X-ray"))
+    }
+
+    @Test fun captioningSponsor() {
+        assertTrue(SubText.isCredit("Captioning sponsored by CBS"))
+        assertTrue(SubText.isCredit("Captioning made possible by Warner Bros."))
+        assertFalse(SubText.isCredit("The show was sponsored by my uncle"))
+    }
 }

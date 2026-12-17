@@ -68,7 +68,8 @@ class MachineTranslator(val opus: OpusMt) {
         val todo = pieces.indices.filter { !keep[it] }
         // A line repeated (signs redrawn frame by frame) once
         val texts = todo.map { pieces[it].text }.distinct()
-        val got = texts.zip(opus.translate(texts, lang, progress)).toMap()
+        // Sentence by sentence: given two, the model often drops one
+        val got = texts.zip(SubText.bySentence(texts) { opus.translate(it, lang, progress) }).toMap()
         val out = pieces.map { it.text }.toMutableList()
         todo.forEach { i -> out[i] = got.getValue(pieces[i].text) }
         return onto(cues, pieces, out, lang)
@@ -102,7 +103,9 @@ class MachineTranslator(val opus: OpusMt) {
                 coroutineContext.ensureActive()
                 val batch = buf.next(posMs())
                 if (batch.isEmpty()) break
-                withContext(Dispatchers.Default) { s.run(batch.map { pieces[it].text }) }.forEachIndexed { k, r -> buf.put(batch[k], r) }
+                withContext(Dispatchers.Default) {
+                    SubText.bySentence(batch.map { pieces[it].text }) { all -> all.chunked(OpusMt.BATCH).flatMap { s.run(it) } }
+                }.forEachIndexed { k, r -> buf.put(batch[k], r) }
                 show()
             }
         }
