@@ -63,8 +63,8 @@ class MachineTranslator(val opus: OpusMt) {
     private suspend fun translateNow(cues: List<SubText.Cue>, lang: String, progress: (Float) -> Unit): List<SubText.Cue> {
         // Speakers apart, a sentence cut over cues whole (SubText.pieces), then back onto the cues
         val pieces = SubText.pieces(cues)
-        // A credit or web address is kept as is: opus makes up credits for them
-        val keep = pieces.map { SubText.isCredit(it.text) }
+        // A credit or web address is kept as is: opus makes up credits for them; Japanese lyrics in Latin letters too
+        val keep = pieces.map { SubText.isCredit(it.text) || SubText.isRomaji(it.text) }
         val todo = pieces.indices.filter { !keep[it] }
         // A line repeated (signs redrawn frame by frame) once
         val texts = todo.map { pieces[it].text }.distinct()
@@ -91,7 +91,7 @@ class MachineTranslator(val opus: OpusMt) {
         update: suspend (ready: List<SubText.Cue>, done: Int, total: Int) -> Unit,
     ): List<SubText.Cue> {
         val pieces = SubText.pieces(cues)
-        val keep = pieces.map { SubText.isCredit(it.text) }
+        val keep = pieces.map { SubText.isCredit(it.text) || SubText.isRomaji(it.text) }
         val buf = MtBuffer(cues, pieces, keep)
         suspend fun show() {
             val texts = onto(cues, pieces, buf.out.map { it ?: "" }, lang)

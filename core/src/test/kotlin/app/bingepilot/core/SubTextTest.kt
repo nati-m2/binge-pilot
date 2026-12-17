@@ -136,7 +136,8 @@ class SubTextTest {
 
     @Test fun bySentenceJoinsBack() {
         val out = SubText.bySentence(listOf("Go. Run.", "C?", "")) { all -> all.map { "<$it>" } }
-        assertEquals(listOf("<Go.> <Run.>", "<C?>", "<>"), out)
+        val sep = SubText.SENTENCE_SEP
+        assertEquals(listOf("<Go.>$sep<Run.>", "<C?>", "<>"), out)
     }
 
     @Test fun unstutterBrokenOff() {
@@ -151,5 +152,37 @@ class SubTextTest {
         assertTrue(SubText.isCredit("Captioning sponsored by CBS"))
         assertTrue(SubText.isCredit("Captioning made possible by Warner Bros."))
         assertFalse(SubText.isCredit("The show was sponsored by my uncle"))
+    }
+
+    @Test fun interjectionStaysWithASentence() {
+        assertEquals(listOf("Hmph. I don't care.", "He can go."), SubText.sentences("Hmph. I don't care. He can go."))
+        assertEquals(listOf("Fine. Tch."), SubText.sentences("Fine. Tch."))
+        assertEquals(listOf("Hmph."), SubText.sentences("Hmph."))
+        assertEquals(listOf("Huh?", "What?"), SubText.sentences("Huh? What?"))
+    }
+
+    @Test fun pieceBackBySentence() {
+        val sep = SubText.SENTENCE_SEP
+        val cues = listOf(SubText.Cue(0, 1000, "Yeah, when you work down here as long as I did,"),
+            SubText.Cue(1100, 2000, "you find a few secret spots. I got you a latte."))
+        val p = SubText.pieces(cues)
+        assertEquals(1, p.size)
+        // The second sentence lies in the second cue only: it goes there whole, only the first is cut
+        val t = SubText.assemble(cues, p, listOf("כן, כשעובדים פה כמוני, מוצאים כמה מקומות סודיים.${sep}הבאתי לך לאטה."))
+        assertEquals("כן, כשעובדים פה כמוני,", t[0])
+        assertTrue(t[1], t[1].endsWith("סודיים. הבאתי לך לאטה."))
+    }
+
+    @Test fun cutAtTheCommaWhereTheEnglishPauses() {
+        val he = "לא, אני אוכל להישאר איתך כל הזמן, כדי שנוכל לעשות עוד יותר דברים כיפיים ביחד."
+        assertEquals("לא, אני אוכל להישאר איתך כל הזמן,", SubText.split(he, listOf(46, 45), listOf(true))[0])
+        assertEquals("לא, אני אוכל להישאר איתך כל הזמן, כדי", SubText.split(he, listOf(46, 45))[0])
+    }
+
+    @Test fun romajiLyrics() {
+        listOf("Kowasunda bokura no tame ni", "kono sekai wo", "Arinomamade", "Susumunda tobira no saki ni")
+            .forEach { assertTrue(it, SubText.isRomaji(it)) }
+        listOf("Do you hate me?", "Take a minute", "Rimuru Tempest", "Milim!", "Ayamachi wa is it bitter?", "I see.",
+            "Shizue Izawa", "No... Hinata Sakaguchi?!", "Kazaream is the Curse Lord.", "Go home now", "No, no, no!", "Hey You follow me").forEach { assertFalse(it, SubText.isRomaji(it)) }
     }
 }

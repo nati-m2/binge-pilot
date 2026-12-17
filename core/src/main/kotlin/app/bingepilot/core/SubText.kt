@@ -105,26 +105,49 @@ object SubText {
      * single sentences and often drops all but one of two or more. "Mr. Haller" and "J. Edgar" stay whole.
      */
     fun sentences(text: String): List<String> {
-        val out = mutableListOf<String>()
+        var start = 0
+        return sentenceEnds(text).map { e -> text.substring(start, e).trim().also { start = e } }.filter { it.isNotEmpty() }
+    }
+
+    /**
+     * Where each sentence of [text] ends (the last is text.length). "Hmph." or "Tch." stays with the next
+     * sentence, or the one before when last: alone, the model copies them in English ("Hmm." it translates).
+     */
+    fun sentenceEnds(text: String): List<Int> {
+        val ends = mutableListOf<Int>()
         var start = 0
         for (m in SENTENCE_END.findAll(text)) {
             if (m.value.startsWith(".") && !m.value.startsWith("..")) {
                 val word = LAST_WORD.find(text.substring(start, m.range.first))?.value
                 if (word != null && (word.lowercase() in ABBREVIATIONS || (word.length == 1 && word[0].isUpperCase()))) continue
             }
-            out += text.substring(start, m.range.last + 1).trim()
+            ends += m.range.last + 1
             start = m.range.last + 1
         }
-        out += text.substring(start).trim()
-        return out.filter { it.isNotEmpty() }
+        ends += text.length
+        var i = 0
+        while (ends.size > 1 && i < ends.size) {
+            val from = if (i == 0) 0 else ends[i - 1]
+            if (isInterjection(text.substring(from, ends[i]))) ends.removeAt(if (i < ends.size - 1) i else i - 1) else i++
+        }
+        return ends
     }
+
+    private val INTERJECTION = Regex("""(?i)^[\s"'“‘(]*(hmph|humph|tch|tsk|pfft|psst)[.?!…\s"'”’)]*$""")
+    private fun isInterjection(s: String) = INTERJECTION.matches(s)
+
+    /** Joins the translated sentences of one piece; [assemble] cuts a piece over its cues at these first. */
+    const val SENTENCE_SEP = '\u2029'
 
     /** Each text translated sentence by sentence ([sentences]) in one call of [run], its sentences joined again. */
     inline fun bySentence(texts: List<String>, run: (List<String>) -> List<String>): List<String> {
         val parts = texts.map { t -> sentences(t).ifEmpty { listOf(t) } }
         val out = run(parts.flatten())
         var i = 0
-        return parts.map { p -> out.subList(i, i + p.size).also { i += p.size }.joinToString(" ") { it.trim() }.trim() }
+        return parts.map { p ->
+            out.subList(i, i + p.size).also { i += p.size }.map { it.trim().replace(SENTENCE_SEP, ' ') }
+                .filter { it.isNotEmpty() }.joinToString(SENTENCE_SEP.toString())
+        }
     }
 
     /** "UNDERSTOOD. BE CAREFUL." -> "Understood. Be careful." (translators misread capitals); other text as is. */
@@ -158,7 +181,7 @@ object SubText {
                 val dots = (text.endsWith("...") || text.endsWith("…")) && (next.startsWith("...") || next.startsWith("…"))
                 val open = text.isNotEmpty() && text.last() !in CLOSED
                 if (!(dots || (open && next.firstOrNull()?.isLowerCase() == true)) || text.length + next.length > 220) break
-                text = if (dots) text.trimEnd('.', '…') + " " + next.trimStart('.', '…') else "$text $next"
+                text = join(text, next, dots)
                 chain += j
             }
             out += Piece(unstutter(sentenceCase(text)), chain)
@@ -167,8 +190,14 @@ object SubText {
         return out
     }
 
+    private fun join(text: String, next: String, dots: Boolean) =
+        if (dots) text.trimEnd('.', '…') + " " + next.trimStart('.', '…') else "$text $next"
+
+    // An English part that ends at a pause: the Hebrew is cut at its comma when there is one, even further off
+    private fun pause(s: String) = s.trimEnd().let { it.endsWith(",") || it.endsWith(";") || it.endsWith(":") || it.endsWith("--") || it.endsWith("—") }
+
     /** [n] parts of [text] at spaces, sized like [weights] (the English of each cue), at punctuation when close. */
-    fun split(text: String, weights: List<Int>): List<String> {
+    fun split(text: String, weights: List<Int>, pauses: List<Boolean> = emptyList()): List<String> {
         val n = weights.size
         val words = text.split(' ').filter { it.isNotEmpty() }
         if (n == 1) return listOf(text)
@@ -181,9 +210,13 @@ object SubText {
             acc += weights[k]
             val target = acc / total * text.length
             val lo = cuts.last() + 1; val hi = words.size - (n - 1 - k)
-            // Nearest to the English share; after a comma or full stop when one is close (else text moves to the wrong cue)
-            cuts += (lo..hi).minBy {
-                val d = kotlin.math.abs(ends[it - 1] - target)
+            // Nearest to the English share; after a comma or full stop when one is close (else text moves to the wrong
+            // cue). Where the English part ends at a comma, the Hebrew comma wins from further off
+            val dist = { i: Int -> kotlin.math.abs(ends[i - 1] - target) }
+            val commas = if (pauses.getOrElse(k) { false })
+                (lo..hi).filter { words[it - 1].last() in ",;:—" && dist(it) <= text.length * 0.35 } else emptyList()
+            cuts += commas.minByOrNull(dist) ?: (lo..hi).minBy {
+                val d = dist(it)
                 if (words[it - 1].last() in ",.?!…:;" && d <= text.length * 0.15) d * 0.3 else d
             }
         }
@@ -196,10 +229,52 @@ object SubText {
         val res = List(cues.size) { mutableListOf<String>() }
         pieces.forEachIndexed { k, p ->
             val t = out[k].trim()
-            if (p.cues.size == 1) res[p.cues[0]] += if (p.dash) "-$t" else t
-            else split(t, p.cues.map { flat(cues[it].text).length }).forEachIndexed { n, s -> res[p.cues[n]] += s }
+            if (p.cues.size == 1) { val one = t.replace(SENTENCE_SEP, ' '); res[p.cues[0]] += if (p.dash) "-$one" else one }
+            else spread(cues, p.cues, t).forEachIndexed { n, s -> res[p.cues[n]] += s }
         }
         return res.map { if (it.size > 1) it.joinToString("\n") else wrap(it.firstOrNull() ?: "") }
+    }
+
+    /**
+     * A piece of several cues ([idx]) translated as [t], back onto them. Translated sentence by sentence
+     * ([SENTENCE_SEP]): a sentence inside one cue goes there whole, and only a sentence that runs over cues is cut,
+     * by the share of its English in each. Else (sentences do not match up) the whole text is cut by share.
+     */
+    private fun spread(cues: List<Cue>, idx: List<Int>, t: String): List<String> {
+        val texts = idx.map { flat(cues[it].text) }
+        val he = t.split(SENTENCE_SEP).map { it.trim() }
+        if (he.size > 1) {
+            // The piece's English as pieces() made it, with where each cue ends in it
+            val cueEnds = mutableListOf<Int>()
+            var en = texts[0]; cueEnds += en.length
+            for (j in 1 until texts.size) {
+                val dots = (en.endsWith("...") || en.endsWith("…")) && (texts[j].startsWith("...") || texts[j].startsWith("…"))
+                en = join(en, texts[j], dots); cueEnds += en.length
+            }
+            val sEnds = sentenceEnds(sentenceCase(en))
+            if (sEnds.size == he.size) {
+                val parts = List(idx.size) { mutableListOf<String>() }
+                var sStart = 0
+                he.forEachIndexed { i, h ->
+                    val sEnd = sEnds[i]
+                    // English letters of sentence i in each cue
+                    var cStart = 0
+                    val share = cueEnds.mapIndexed { j, cEnd ->
+                        val a = maxOf(sStart, cStart); val b = minOf(sEnd, cEnd); cStart = cEnd
+                        if (b > a) en.substring(a, b).count { it.isLetterOrDigit() } else 0
+                    }
+                    val on = share.indices.filter { share[it] > 0 }.ifEmpty { listOf(share.indices.last) }
+                    if (on.size == 1) parts[on[0]] += h
+                    else {
+                        val pauses = on.dropLast(1).map { j -> pause(en.substring(maxOf(sStart, if (j == 0) 0 else cueEnds[j - 1]), cueEnds[j])) }
+                        split(h, on.map { share[it] }, pauses).forEachIndexed { n, s -> parts[on[n]] += s }
+                    }
+                    sStart = sEnd
+                }
+                return parts.map { it.filter { s -> s.isNotEmpty() && s != "…" }.joinToString(" ").ifEmpty { "…" } }
+            }
+        }
+        return split(he.joinToString(" "), texts.map { it.length }, texts.dropLast(1).map { pause(it) })
     }
 
     // A web address or mail anywhere; credit words only where a credit line starts ("Subtitles by X",
@@ -243,6 +318,26 @@ object SubText {
 
     /** A subtitle credit or a web address: translators make up credits for these, so they stay as they are. */
     fun isCredit(text: String) = CREDIT.containsMatchIn(text)
+
+    // A Japanese word in Latin letters: syllables (consonant, y, vowel), n, and doubled consonants
+    private val ROMAJI_WORD = Regex("""^(?:(?:[kgsztdnhbpmrwfj]|sh|ch|ts|kk|ss|tt|pp|cch)?y?[aiueo]|n)+$""")
+    private val PARTICLES = setOf("wo", "ga", "ni", "wa", "ne", "ka", "kimi", "boku", "bokura", "sekai", "kokoro", "yume", "datte", "dake", "naka", "yo")
+
+    /**
+     * A sung line in Japanese written in Latin letters ("Kowasunda bokura no tame ni"): the model turns it into
+     * nonsense, so it stays as it is. Most words syllables only, and a particle or a long word ("kono sekai wo");
+     * no capitals after the first word (names).
+     */
+    fun isRomaji(text: String): Boolean {
+        val raw = flat(text).split(Regex("""[^\p{L}']+""")).filter { it.isNotEmpty() }
+        // A capital after the first word is a name ("No... Hinata Sakaguchi?!"), lyrics are written in small letters
+        if (raw.drop(1).any { it[0].isUpperCase() }) return false
+        val words = raw.map { it.lowercase() }
+        if (words.isEmpty() || words.any { it.any { c -> c !in 'a'..'z' } }) return false
+        val jp = words.filter { ROMAJI_WORD.matches(it) }
+        if (words.size == 1) return jp.size == 1 && words[0].length >= 9
+        return words.size >= 3 && jp.size >= words.size * 0.8 && (jp.any { it in PARTICLES } || jp.any { it.length >= 7 })
+    }
 
     private const val PUNCT = ".,?!:;…\"'-–—"
 
