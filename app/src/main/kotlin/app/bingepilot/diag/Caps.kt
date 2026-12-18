@@ -89,6 +89,11 @@ object Caps {
     /** e.g. "video/av01", "video/hevc", "video/avc". */
     fun hasHwDecoder(mime: String) = mime.lowercase() in hwVideo
 
+    /** AV1 above Full HD plays too slowly here: no AV1 hardware, and a TV's CPU decodes ~4-8 fps of 4K. */
+    fun av1TooHeavy(p: app.bingepilot.core.MediaVersion) = p.videoCodec == "av1" && p.aboveFullHd && !hasHwDecoder("video/av01")
+    /** Played here anyway, [av1TooHeavy] stutters: worth a word. */
+    const val warnsHeavyAv1 = true
+
     /**
      * Whether a decoder here (hardware or software) takes 10-bit video of this codec ("av1", "h264").
      * The Shield has none: its AV1 decoder is software and 8-bit only, and no Android device decodes

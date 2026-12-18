@@ -228,6 +228,7 @@
     <string name="search_people">Acteurs</string>
     <string name="sleep_timer">Minuterie de veille</string>
     <string name="dv_only_warning">Fichier Dolby Vision seul : cette TV n’a pas le Dolby Vision, les couleurs seront fausses. Prenez une version « DV HDR ».</string>
+    <string name="av1_heavy_warning">L’AV1 au-delà du 1080p est trop lourd pour cet appareil : la lecture va saccader. Une version 1080p ou HEVC sera fluide.</string>
     <string name="sleep_end_item">À la fin de cet épisode / film</string>
     <string name="sleep_left">%1$d min restantes</string>
     <string name="sleep_set">La lecture s’arrête dans %1$d min</string>

@@ -228,6 +228,7 @@
     <string name="search_people">Актёры</string>
     <string name="sleep_timer">Таймер сна</string>
     <string name="dv_only_warning">Файл только с Dolby Vision: этот телевизор не поддерживает Dolby Vision, цвета будут неверными. Найдите версию «DV HDR».</string>
+    <string name="av1_heavy_warning">AV1 выше 1080p слишком тяжёл для этого устройства, воспроизведение будет рывками. Версия 1080p или HEVC пойдёт плавно.</string>
     <string name="sleep_end_item">В конце этой серии / фильма</string>
     <string name="sleep_left">Осталось %1$d мин</string>
     <string name="sleep_set">Воспроизведение остановится через %1$d мин</string>

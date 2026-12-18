@@ -190,10 +190,11 @@ class SubPilot(private val server: MediaServer, private val store: LocalStore, p
         return imageRef(p)?.let { t -> attempt { server.subtitleTimes(p, t) }?.takeIf { it.size >= 100 }?.let { Ref(it, true) } }
     }
 
-    /** Offsets that put [cues] on the film, or null when they do not fit it. */
-    fun match(cues: List<LongRange>, ref: Ref): LongArray? =
+    /** Offsets that put [cues] on the film, or null when they do not fit it. Off the main thread: seconds of FFTs. */
+    suspend fun match(cues: List<LongRange>, ref: Ref): LongArray? = withContext(Dispatchers.Default) {
         if (ref.image) RefSync.align(RefSync.starts(cues), RefSync.starts(ref.times))?.offsets
         else RefSync.align(cues, ref.times)?.offsets
+    }
 
     // ---- English to translate from ----
 
@@ -284,9 +285,11 @@ class SubPilot(private val server: MediaServer, private val store: LocalStore, p
         if (tried.size < 2) return null
         val (levels, skip) = judgeLevels(m, p) ?: return null
         // Keyed by place: an English and a human result may share a name
-        val fits = tried.withIndex().mapNotNull { (i, nt) ->
-            AudioJudge.fit(levels, RefSync.cueTimes(nt.second), skip, minFrames = 1000)?.let { "$i" to it }
-        }.toMap()
+        val fits = withContext(Dispatchers.Default) {
+            tried.withIndex().mapNotNull { (i, nt) ->
+                AudioJudge.fit(levels, RefSync.cueTimes(nt.second), skip, minFrames = 1000)?.let { "$i" to it }
+            }.toMap()
+        }
         if (DEBUG) fits.forEach { (i, f) -> log("judge ${m.id}: %s at0 %.3f (best %.3f at %+d ms) frames %d".format(tried[i.toInt()].first, f.at0, f.best, f.shiftMs, f.frames)) }
         val i = AudioJudge.pick(fits)?.toInt()
         if (DEBUG) log("judge ${m.id}: picked ${i?.let { tried[it].first }}")
@@ -465,9 +468,11 @@ class SubPilot(private val server: MediaServer, private val store: LocalStore, p
          * Times confirmed without a reference: a hash match, or the same times (within 500 ms) as one of
          * [others] from a different release. Two copies of one release prove nothing.
          */
-        fun confirmed(s: Sub, others: List<Sub>): Boolean = s.result.perfectMatch || others.any {
-            it !== s && RefPick.release(it.name) != RefPick.release(s.name) &&
-                RefSync.align(s.cues, it.cues)?.offsets?.let { o -> RefSync.inSync(o, 500) } == true
+        suspend fun confirmed(s: Sub, others: List<Sub>): Boolean = s.result.perfectMatch || withContext(Dispatchers.Default) {
+            others.any {
+                it !== s && RefPick.release(it.name) != RefPick.release(s.name) &&
+                    RefSync.align(s.cues, it.cues)?.offsets?.let { o -> RefSync.inSync(o, 500) } == true
+            }
         }
 
         /** The audio referee over [subs]: the one it picks, or null. */

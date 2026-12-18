@@ -159,8 +159,10 @@ class PlayerActivity : ComponentActivity() {
             // The server copies only H.264 video; anything else it would re-encode (4K HDR -> 1080p SDR), so decode here
             allowServer = canConvert && app.prefs.speakers > 2 && app.prefs.surroundVia == "server" && p.videoCodec == "h264")
         // No AV1 hardware on the Shield: software decoding copes up to 1080p; above that the server converts
-        videoConvert = canConvert && (forceConvert || p.videoCodec == "av1" && app.prefs.av1Convert &&
-            (p.height ?: 0) > 1080 && !Caps.hasHwDecoder("video/av01"))
+        val av1Heavy = Caps.av1TooHeavy(p)
+        videoConvert = canConvert && (forceConvert || av1Heavy && app.prefs.av1Convert)
+        // Played here anyway (no server conversion, or turned off): say why it will stutter
+        if (av1Heavy && !videoConvert && Caps.warnsHeavyAv1) ui.toast(getString(R.string.av1_heavy_warning), 8000)
         // Dolby Vision-only (profile 5) on a display without Dolby Vision plays green and purple: no layer to
         // fall back to, and Plex refuses to convert it ("DoVi (Profile 5) color space is not supported")
         if (p.video?.isDolbyVisionOnly == true && !Caps.displaysDolbyVision(this)) ui.toast(getString(R.string.dv_only_warning), 8000)

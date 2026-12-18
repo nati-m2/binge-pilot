@@ -123,6 +123,9 @@ data class MediaVersion(
     val video get() = tracks.firstOrNull { it.type == TrackType.Video }
     val audio get() = tracks.filter { it.type == TrackType.Audio }
     val subtitles get() = tracks.filter { it.type == TrackType.Subtitle }
+
+    /** Bigger than Full HD (2K and up); a few rows over 1080 (1920x1082 encodes) still count as 1080p. */
+    val aboveFullHd get() = (width ?: 0) > 2048 || (height ?: 0) > 1200
 }
 
 enum class TrackType { Video, Audio, Subtitle }

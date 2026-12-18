@@ -230,6 +230,7 @@
     <string name="search_people">Actors</string>
     <string name="sleep_timer">Sleep timer</string>
     <string name="dv_only_warning">Dolby Vision-only file: this TV has no Dolby Vision, so colours will be wrong. Get a \"DV HDR\" version.</string>
+    <string name="av1_heavy_warning">AV1 above 1080p is too heavy for this device, so playback will stutter. A 1080p or HEVC version plays smoothly.</string>
     <string name="sleep_end_item">At the end of this episode / movie</string>
     <string name="sleep_left">%1$d min left</string>
     <string name="sleep_set">Playback stops in %1$d min</string>

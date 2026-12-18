@@ -101,9 +101,10 @@ class Media3Engine(
     private fun slotFile() = java.io.File(ctx.cacheDir, "subslot.srt")
         // In the cache, which the system may clear: a missing side file turns all subtitles off
         .apply { if (!isFile) writeText("1\n99:00:00,000 --> 99:00:00,500\n.\n") }
-    private fun slotConfig() = MediaItem.SubtitleConfiguration.Builder(Uri.fromFile(slotFile())).setId(SLOT)
+    private fun slotConfig(id: String = SLOT) = MediaItem.SubtitleConfiguration.Builder(Uri.fromFile(slotFile())).setId(id)
         .setMimeType(MimeTypes.APPLICATION_SUBRIP).setSelectionFlags(0).build()
-    private fun isSlot(f: Format) = f.id?.endsWith(SLOT) == true
+    /** The live slot or a spare one ([SPARES]): an empty file on the media item, listed only while it holds one. */
+    private fun isSlot(f: Format) = f.id?.let { Regex("side:[0-9]+").find(it)?.value }.let { it == SLOT || it in SPARES }
     private var manual: List<Timed>? = null
     private var shown: List<Timed> = emptyList()
     private var scale = 1.0
@@ -290,6 +291,7 @@ class Media3Engine(
         http.setDefaultRequestProperties(source.headers)
         val b = MediaItem.Builder().setUri(Uri.parse(source.url))
         if (source.url.contains(".m3u8")) b.setMimeType(MimeTypes.APPLICATION_M3U8)
+        SPARES.forEach { sideSubs += slotConfig(it) }
         sideSubs += slotConfig()
         val it = b.setSubtitleConfigurations(sideSubs.toList()).build()
         item = it
@@ -311,8 +313,9 @@ class Media3Engine(
     private fun tracksOf(type: Int): List<Pair<Tracks.Group, Int>> =
         player?.currentTracks?.groups.orEmpty().filter { it.type == type }
             .flatMap { g -> (0 until g.length).map { g to it } }
-            // The slot is last, so leaving it out moves no other track's index
-            .filter { (g, t) -> type != C.TRACK_TYPE_TEXT || SLOT in sideFiles || !isSlot(g.getTrackFormat(t)) }
+            // The slots are last, and taken in order, so leaving the empty ones out moves no other track's index
+            .filter { (g, t) -> type != C.TRACK_TYPE_TEXT || !isSlot(g.getTrackFormat(t)) ||
+                g.getTrackFormat(t).id?.let { Regex("side:[0-9]+").find(it)?.value } in sideFiles }
 
     private fun engineTracks(type: Int) = tracksOf(type).mapIndexed { i, (g, t) ->
         val f = g.getTrackFormat(t)
@@ -351,18 +354,40 @@ class Media3Engine(
     override fun selectAudio(id: Int) = select(C.TRACK_TYPE_AUDIO, id)
     override fun selectSubtitle(id: Int) = select(C.TRACK_TYPE_TEXT, id)
 
-    /** Media3 takes side-loaded subtitles on the media item, so the item is set again. */
+    /**
+     * Into a free spare slot: a track change, no reload (we draw side files ourselves). With none left, Media3
+     * takes the file on the media item, so the item is set again: the video stops and buffers for a moment.
+     */
     override fun addSubtitle(url: String, select: Boolean, codec: String?, keep: Set<String>?) {
         val p = player ?: return
         val base = item ?: return
+        // Files the server deleted: their spare slots are free again (not the one on screen)
+        if (keep != null) SPARES.filter { sideFiles[it]?.first?.let { u -> u !in keep } == true && it != manualId }
+            .forEach { sideFiles.remove(it) }
+        // The same file again, or our own file gone (an older synced copy): its slot is free, unless on screen
+        SPARES.filter { s -> s != manualId && sideFiles[s]?.first?.let { u -> u == url || u.startsWith("file:") &&
+            !java.io.File(Uri.parse(u).path ?: "").isFile } == true }.forEach { sideFiles.remove(it) }
+        SPARES.firstOrNull { it !in sideFiles }?.let { spare ->
+            sideFiles[spare] = url to subtitleMime(codec)
+            if (BuildConfig.DEBUG) Log.d(TAG, "side subtitle into $spare, select=$select")
+            if (select) {
+                p.trackSelectionParameters = p.trackSelectionParameters.buildUpon()
+                    .clearOverridesOfType(C.TRACK_TYPE_TEXT).setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false).build()
+                wantSide = spare
+                asked.remove(C.TRACK_TYPE_TEXT)
+                // Already selected (a freed slot left on after a failed read): no track change, so read it here
+                if (!pickSide(p.currentTracks) && wantSide == null) { manualId = null; followTextTrack(p.currentTracks) }
+            }
+            return
+        }
         // A file the server replaced answers 404, and that error turns all subtitles off
-        if (keep != null) sideSubs.removeAll { it.id != SLOT && it.uri.toString() !in keep }
-        val id = "side:${sideFiles.size}"
+        if (keep != null) sideSubs.removeAll { !it.id.isReserved() && it.uri.toString() !in keep }
+        val id = "side:${sideFiles.keys.count { !it.isReserved() }}"
         // One default only: with two, Media3 takes the first (a kept server file beat a new local one)
         if (select) sideSubs.replaceAll { it.buildUpon().setSelectionFlags(0).build() }
         sideFiles[id] = url to subtitleMime(codec)
-        // Before the slot, which stays last
-        sideSubs.add(sideSubs.indexOfFirst { it.id == SLOT }.takeIf { it >= 0 } ?: sideSubs.size,
+        // Before the slots, which stay last
+        sideSubs.add(sideSubs.indexOfFirst { it.id.isReserved() }.takeIf { it >= 0 } ?: sideSubs.size,
             MediaItem.SubtitleConfiguration.Builder(Uri.parse(url))
             .setId(id)
             .setMimeType(subtitleMime(codec))
@@ -374,7 +399,7 @@ class Media3Engine(
         if (select) p.trackSelectionParameters = p.trackSelectionParameters.buildUpon()
             .clearOverridesOfType(C.TRACK_TYPE_TEXT).setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false).build()
         // The slot has no default flag: a translation on it is picked again after the reload
-        wantSide = if (select) id else if (manualId == SLOT) SLOT else null
+        wantSide = if (select) id else manualId?.takeIf { it.isReserved() }
         asked.remove(C.TRACK_TYPE_TEXT)
         val at = p.currentPosition
         p.setMediaItem(it, at)
@@ -518,7 +543,7 @@ class Media3Engine(
                 if (parsed == null) {
                     manualId = null
                     // Deleted on the server: drop it, so a delay reload does not fetch it again; the app re-adds the current one
-                    if (gone) { sideSubs.removeAll { it.uri.toString() == url }; onEvent(EngineEvent.SubtitleGone(url)) }
+                    if (gone) { sideSubs.removeAll { it.uri.toString() == url }; if (id in SPARES) sideFiles.remove(id); onEvent(EngineEvent.SubtitleGone(url)) }
                     return@post
                 }
                 manual = parsed
@@ -679,6 +704,9 @@ class Media3Engine(
         private const val TAG = "Media3Engine"
         /** The slot's side id; matches "side:N" like the others, and is past any real one. */
         private const val SLOT = "side:999"
+        /** Empty side files from the start, taken in order by [addSubtitle]: a new file without a reload. */
+        private val SPARES = (990..997).map { "side:$it" }
+        private fun String?.isReserved() = this == SLOT || this in SPARES
         /** Dropped frames in a row before the video renderer reports them (Media3's own default). */
         private const val MAX_DROPPED_FRAMES = 50
 

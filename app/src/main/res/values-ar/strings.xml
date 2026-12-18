@@ -228,6 +228,7 @@
     <string name="search_people">ممثلون</string>
     <string name="sleep_timer">مؤقت النوم</string>
     <string name="dv_only_warning">ملف Dolby Vision فقط: هذا التلفاز لا يدعم Dolby Vision، لذا ستكون الألوان خاطئة. احصل على نسخة «DV HDR».</string>
+    <string name="av1_heavy_warning">ملف AV1 بدقة أعلى من 1080p ثقيل جدًا على هذا الجهاز، لذا سيتقطع التشغيل. نسخة 1080p أو HEVC تعمل بسلاسة.</string>
     <string name="sleep_end_item">في نهاية هذه الحلقة / الفيلم</string>
     <string name="sleep_left">متبقٍ %1$d د</string>
     <string name="sleep_set">يتوقف التشغيل بعد %1$d د</string>

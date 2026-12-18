@@ -228,6 +228,7 @@
     <string name="search_people">Atores</string>
     <string name="sleep_timer">Timer para dormir</string>
     <string name="dv_only_warning">Arquivo só Dolby Vision: esta TV não tem Dolby Vision, então as cores ficarão erradas. Procure uma versão “DV HDR”.</string>
+    <string name="av1_heavy_warning">AV1 acima de 1080p é pesado demais para este aparelho, então a reprodução vai travar. Uma versão 1080p ou HEVC roda sem travar.</string>
     <string name="sleep_end_item">No fim deste episódio / filme</string>
     <string name="sleep_left">Faltam %1$d min</string>
     <string name="sleep_set">A reprodução para em %1$d min</string>

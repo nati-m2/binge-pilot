@@ -228,6 +228,7 @@
     <string name="search_people">Schauspieler</string>
     <string name="sleep_timer">Sleep-Timer</string>
     <string name="dv_only_warning">Reine Dolby-Vision-Datei: Dieser Fernseher hat kein Dolby Vision, die Farben werden falsch sein. Besorge eine „DV HDR“-Version.</string>
+    <string name="av1_heavy_warning">AV1 über 1080p ist für dieses Gerät zu schwer, die Wiedergabe wird ruckeln. Eine 1080p- oder HEVC-Version läuft flüssig.</string>
     <string name="sleep_end_item">Am Ende dieser Folge / dieses Films</string>
     <string name="sleep_left">Noch %1$d Min.</string>
     <string name="sleep_set">Wiedergabe stoppt in %1$d Min.</string>

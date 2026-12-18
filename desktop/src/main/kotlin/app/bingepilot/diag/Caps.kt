@@ -17,6 +17,9 @@ object Caps {
     fun displaysDolbyVision(ctx: Context) = true
     /** AV1 counts as software, so "convert AV1 on the server" does what it says when turned on. */
     fun hasHwDecoder(mime: String) = mime != "video/av01"
+    /** Converted only when "convert AV1 on the server" is on; a PC's CPU plays it otherwise, so no warning. */
+    fun av1TooHeavy(p: app.bingepilot.core.MediaVersion) = p.videoCodec == "av1" && p.aboveFullHd
+    const val warnsHeavyAv1 = false
     fun decodes10Bit(codec: String?) = true
 
     fun audioReport(ctx: Context) = emptyList<String>()
