@@ -48,7 +48,7 @@ object Reports {
         val before = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { t, e ->
             runCatching {
-                File(dir, "last-crash.txt").writeText("${java.util.Date()} · ${BuildConfig.VERSION_NAME} · thread ${t.name}\n${e.stackTraceToString()}")
+                File(dir, "last-crash.txt").writeText("${BugReport.time()} · ${BuildConfig.VERSION_NAME} · thread ${t.name}\n${e.stackTraceToString()}")
                 File(dir, "last-crash-log.txt").writeText(log())
             }
             if (before != null) before.uncaughtException(t, e) else e.printStackTrace()
@@ -68,7 +68,7 @@ object Reports {
             "Platform" to "Windows",
             "System" to "${System.getProperty("os.name")} ${System.getProperty("os.version")} · ${System.getProperty("os.arch")} · Java ${System.getProperty("java.version")}",
             "Memory" to "used ${(rt.totalMemory() - rt.freeMemory()) shr 20} MB of ${rt.maxMemory() shr 20} MB",
-            "Time" to java.time.OffsetDateTime.now().withNano(0).toString(),
+            "Time" to BugReport.time(),
             "Settings" to prefs,
         )
     }

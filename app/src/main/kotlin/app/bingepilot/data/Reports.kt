@@ -31,7 +31,7 @@ object Reports {
         PlaybackIssues.start(ctx.filesDir)
         val before = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { t, e ->
-            runCatching { crashFile(ctx).writeText("${java.util.Date()} · ${BuildConfig.VERSION_NAME} · thread ${t.name}\n${e.stackTraceToString()}") }
+            runCatching { crashFile(ctx).writeText("${BugReport.time()} · ${BuildConfig.VERSION_NAME} · thread ${t.name}\n${e.stackTraceToString()}") }
             before?.uncaughtException(t, e)
         }
     }
@@ -81,7 +81,7 @@ object Reports {
         return buildString {
             bad.forEach { e ->
                 // Memory is 0 when Android did not measure it (a shell-made crash); "crash" says nothing more
-                appendLine(listOfNotNull(java.util.Date(e.timestamp).toString(), REASONS[e.reason],
+                appendLine(listOfNotNull(BugReport.time(e.timestamp), REASONS[e.reason],
                     e.pss.takeIf { it > 0 }?.let { "PSS ${it / 1024} MB" }, e.rss.takeIf { it > 0 }?.let { "RSS ${it / 1024} MB" },
                     e.description?.takeIf { it.isNotBlank() && it != "crash" }).joinToString(" · "))
             }
@@ -101,7 +101,7 @@ object Reports {
             "Device" to "${Build.MANUFACTURER} ${Build.MODEL} · Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT}) · ${Build.SUPPORTED_ABIS.joinToString()}",
             "Memory" to Mem.report(ctx).joinToString(" · "),
             Crumbs.text().takeIf { it.isNotBlank() }?.let { "Doing" to it.replace("\n", " | ") },
-            "Time" to java.time.OffsetDateTime.now().withNano(0).toString(),
+            "Time" to BugReport.time(),
             "Settings" to prefs,
         )
     }

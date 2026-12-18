@@ -69,6 +69,7 @@ object BugReport {
         val h = host.removePrefix("[").removeSuffix("]")
         return when {
             isPublic(h) -> host
+            h.endsWith(".plex.direct", ignoreCase = true) -> "<host>.plex.direct"
             IPV4.matches(h) -> "<ip>"
             ':' in h -> "<ip>"
             else -> "<host>"
@@ -88,9 +89,9 @@ object BugReport {
         s = SECRETS[2].replace(s) { it.groupValues[1] + "<token>" }
         // Known names first, longest first: a server name can hold a space, a host can hold dots
         ReportPrivacy.privateWords(private).forEach { w ->
-            val placeholder = if (ReportPrivacy.host("x://$w") == w && '.' in w) address(w) else "<name>"
+            val placeholder = if (' ' !in w && ('.' in w || ':' in w)) address(w) else "<name>"
             if (placeholder == w) return@forEach
-            s = Regex("""(?U)(?<![\w.-])""" + Regex.escape(w) + """(?![\w-]|\.\w)""", RegexOption.IGNORE_CASE).replace(s, Regex.escapeReplacement(placeholder))
+            s = Regex("""(?U)(?<![\w.<-])""" + Regex.escape(w) + """(?![\w>-]|\.\w)""", RegexOption.IGNORE_CASE).replace(s, Regex.escapeReplacement(placeholder))
         }
         HOME.forEach { r -> s = r.replace(s) { m -> if (m.groupValues[2].lowercase() in SHARED_HOMES) m.value else m.groupValues[1] + "<user>" } }
         s = PLEX_DIRECT.replace(s, "<host>.plex.direct")
@@ -107,9 +108,17 @@ object BugReport {
                 m.groupValues[1] + out + m.groupValues[3]
             }
         }
+        s = DATE_ZONE.replace(s) { it.groupValues[1] + " " + it.groupValues[2] }
         s = IPV6.replace(s) { if (isIpv6(it.value) && !isPublic(it.value)) "<ip>" else it.value }
         return IPV4.replace(s) { if (isPublic(it.value)) it.value else "<ip>" }
     }
+
+    /** java.util.Date's text names the time zone ("Fri Dec 18 21:04:20 IST 2026"): that says where the user is. */
+    private val DATE_ZONE = Regex("""\b((?:Mon|Tue|Wed|Thu|Fri|Sat|Sun) (?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) [ \d]\d \d\d:\d\d:\d\d) (?:[A-Z]{2,5}|GMT[+-]\d\d:\d\d) (\d{4})\b""")
+
+    /** A moment as the report writes it: local time with its offset from UTC, no zone name ("2026-12-18T21:04:20+02:00"). */
+    fun time(ms: Long = System.currentTimeMillis()): String =
+        java.time.OffsetDateTime.ofInstant(java.time.Instant.ofEpochMilli(ms), java.time.ZoneId.systemDefault()).withNano(0).toString()
 
     private val SHARED_HOMES = setOf("public", "default", "all users", "<user>")
     private val LOCAL_SCHEMES = setOf("file://", "content://", "jar:file://", "android.resource://", "data://")

@@ -58,6 +58,21 @@ class BugReportTest {
         assertEquals("v1.2.3 at 12:34:56", BugReport.scrub("v1.2.3 at 12:34:56", listOf("12", "1.2", "TV")))
     }
 
+    @Test fun savedAddressesKeepTheirKind() {
+        val known = listOf("https://203-0-113-140.0123456789abcdef0123456789abcdef.plex.direct:32400", "http://[2001:db8::7]:8096", "Dana", "name", "host")
+        val s = BugReport.scrub("at 203-0-113-140.0123456789abcdef0123456789abcdef.plex.direct:32400, 2001:db8::7, Dana, name and host", known)
+        assertEquals("at <host>.plex.direct:32400, <ip>, <name>, <name> and <name>", s)
+    }
+
+    @Test fun timesWithoutZoneNames() {
+        // A crash file from an older version: java.util.Date's text names the zone
+        assertEquals("Fri Dec 18 21:04:20 2026 · 0.4.5 · thread main", BugReport.scrub("Fri Dec 18 21:04:20 IST 2026 · 0.4.5 · thread main"))
+        assertEquals("Fri Dec 18 21:04:20 2026", BugReport.scrub("Fri Dec 18 21:04:20 GMT+02:00 2026"))
+        val t = BugReport.time(1_766_084_660_000)
+        assertTrue(t, Regex("""\d{4}-\d\d-\d\dT\d\d:\d\d(:\d\d)?([+-]\d\d:\d\d|Z)""").matches(t))
+        assertEquals(t, BugReport.scrub(t))
+    }
+
     @Test fun userFoldersInPaths() {
         assertEquals("""C:\Users\<user>\AppData\Roaming\BingePilot\settings.properties""",
             BugReport.scrub("""C:\Users\Jane Doe\AppData\Roaming\BingePilot\settings.properties"""))
