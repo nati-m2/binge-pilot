@@ -353,7 +353,7 @@
     <string name="report_what">מה קרה? (לא חובה)</string>
     <string name="close">סגירה</string>
     <string name="report_button_send">שליחת דוח</string>
-    <string name="report_note_send">נשלח למפתח: גרסת האפליקציה, המכשיר, ההגדרות, קריסות אחרונות, קבצים שלא התנגנו (פורמט וקידוד) והלוג האחרון של האפליקציה. לא נכללים: הכניסה ל-Plex, כתובת השרת והחשבון.</string>
+    <string name="report_note_send">נשלח למפתח: גרסת האפליקציה, המכשיר, ההגדרות, קריסות אחרונות, השעה (עם ההפרש מ-UTC), הפורמט והקידוד של קבצים שלא התנגנו, מה האפליקציה עשתה והלוג האחרון שלה. לא נכללים: שמות של סרטים וסדרות, הכניסות שלך, הכתובות והשמות של השרתים, ושמות משתמשים ופרופילים.</string>
     <string name="report_send_go">שליחה</string>
     <string name="report_sending_net">שולח…</string>
     <string name="report_done">נשלח. קוד הדוח: %1$s</string>

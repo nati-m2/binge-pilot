@@ -10,10 +10,16 @@ object Crumbs {
     private val now = linkedMapOf<String, String>()
     @Volatile private var file: File? = null
 
-    /** Reads what the previous process left, then starts a fresh file. Call once, early. */
+    /**
+     * Reads what the previous process left, then starts a fresh file. Call once, early. A file from an older
+     * version (no [MARK]) may name what was playing: its "play" line is dropped.
+     */
     fun start(dir: File): String? {
         val f = File(dir, "crumbs.txt")
-        val before = runCatching { f.readText() }.getOrNull()?.takeIf { it.isNotBlank() }
+        val before = runCatching { f.readText() }.getOrNull()?.let { t ->
+            if (t.startsWith(MARK)) t.removePrefix(MARK).trimStart('\n')
+            else t.lines().filterNot { it.startsWith("play:") }.joinToString("\n")
+        }?.takeIf { it.isNotBlank() }
         file = f
         synchronized(now) { now.clear(); write() }
         return before
@@ -37,10 +43,13 @@ object Crumbs {
 
     private fun write() {
         val f = file ?: return
-        runCatching { f.writeText(lines()) }
+        runCatching { f.writeText(MARK + "\n" + lines()) }
     }
 
-    /** One line about a file being played: container, video, audio. */
+    /** First line of the file: values hold no titles or names (only [describe] and the like). */
+    private const val MARK = "#crumbs 2"
+
+    /** One line about a file being played: container, video, audio, size. Never its title or name. */
     fun describe(v: MediaVersion): String {
         val video = v.video
         val audio = v.audio.firstOrNull { it.selected } ?: v.audio.firstOrNull()

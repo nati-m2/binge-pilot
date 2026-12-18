@@ -12,10 +12,13 @@ object PlaybackIssues {
 
     fun start(dir: File) { file = File(dir, "playback-issues.tsv") }
 
-    /** One problem: [what] happened while playing [title] ([v]); [error] is the engine's own words. */
-    fun record(what: String, title: String, v: MediaVersion, error: String?) = synchronized(this) {
+    /**
+     * One problem: [what] happened while playing a file of format [v]; [error] is the engine's own words.
+     * No title or file name: the report says what kind of file failed, not which one.
+     */
+    fun record(what: String, v: MediaVersion, error: String?) = synchronized(this) {
         val f = file ?: return@synchronized
-        val line = listOf(System.currentTimeMillis().toString(), what, format(v), error.orEmpty(), title)
+        val line = listOf(System.currentTimeMillis().toString(), what, format(v), error.orEmpty())
             .joinToString("\t") { it.replace('\t', ' ').replace('\n', ' ') }
         runCatching {
             val old = if (f.exists()) f.readLines().takeLast(KEEP - 1) else emptyList()
@@ -31,7 +34,7 @@ object PlaybackIssues {
      */
     fun text(): String? = synchronized(this) {
         val rows = file?.takeIf { it.exists() }?.readLines()?.mapNotNull { l ->
-            l.split('\t').takeIf { it.size >= 5 }
+            l.split('\t').takeIf { it.size >= 4 } // older files have the title in a 5th column: never shown
         }.orEmpty()
         if (rows.isEmpty()) return null
         buildString {
@@ -47,7 +50,7 @@ object PlaybackIssues {
             appendLine("Latest:")
             rows.takeLast(15).reversed().forEach { r ->
                 val t = java.text.SimpleDateFormat("MM-dd HH:mm", java.util.Locale.ROOT).format(java.util.Date(r[0].toLongOrNull() ?: 0))
-                appendLine("  $t · ${r[4]} · ${r[1]}")
+                appendLine("  $t · ${r[2]} · ${r[1]}")
             }
         }.trimEnd()
     }

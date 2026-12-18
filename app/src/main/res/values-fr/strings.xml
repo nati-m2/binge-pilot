@@ -352,7 +352,7 @@
     <string name="report_what">Que s\'est-il passé ? (facultatif)</string>
     <string name="close">Fermer</string>
     <string name="report_button_send">Envoyer un rapport</string>
-    <string name="report_note_send">Envoyé au développeur : version de l\'app, appareil, réglages, plantages récents, fichiers qui n\'ont pas pu être lus (format et codecs) et le journal récent de l\'app. Exclus : votre connexion Plex, l\'adresse du serveur et le compte.</string>
+    <string name="report_note_send">Envoyé au développeur : version de l\'app, appareil, réglages, plantages récents, l\'heure (avec son décalage UTC), format et codecs des fichiers qui n\'ont pas pu être lus, ce que faisait l\'app et son journal récent. Exclus : les titres, vos connexions, les adresses et noms des serveurs, et les noms d\'utilisateur et de profil.</string>
     <string name="report_send_go">Envoyer</string>
     <string name="report_sending_net">Envoi…</string>
     <string name="report_done">Envoyé. Code du rapport : %1$s</string>

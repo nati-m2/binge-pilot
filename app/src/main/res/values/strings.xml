@@ -355,7 +355,7 @@
     <string name="report_what">What happened? (optional)</string>
     <string name="close">Close</string>
     <string name="report_button_send">Send a report</string>
-    <string name="report_note_send">Sent to the developer: app version, device, settings, recent crashes, files that failed to play (format and codecs) and the app\'s recent log. Left out: your Plex sign-in, server address and account.</string>
+    <string name="report_note_send">Sent to the developer: app version, device, settings, recent crashes, the time (with its offset from UTC), the format and codecs of files that failed to play, what the app was doing and its recent log. Left out: titles, your sign-ins, server addresses and names, and user and profile names.</string>
     <string name="report_send_go">Send</string>
     <string name="report_sending_net">Sending…</string>
     <string name="report_done">Sent. Report code: %1$s</string>

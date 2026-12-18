@@ -9,6 +9,7 @@ import app.bingepilot.core.BugReport
 import app.bingepilot.core.Crumbs
 import app.bingepilot.core.PlaybackIssues
 import app.bingepilot.core.ReportPost
+import app.bingepilot.core.ReportPrivacy
 import app.bingepilot.diag.Mem
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -46,7 +47,7 @@ object Reports {
                 "Crashes since the last report" to exits(ctx, prefs.lastExitSeen),
                 "Playback problems" to PlaybackIssues.text(),
                 "Before the last start, the app was" to crumbsBefore,
-            ))
+            ), Connections.privateValues(prefs, TokenStore(ctx)))
             check(ReportPost.send(BuildConfig.REPORT_URL, body)) { "not sent: ${ReportPost.lastError}" }
             // Sent: the next report starts from here
             prefs.lastExitSeen = System.currentTimeMillis()
@@ -91,19 +92,16 @@ object Reports {
         }.trimEnd()
     }
 
-    private val PRIVATE = setOf("clientId", "serverId", "serverName", "serverUri", "profileName", "profileThumb", "profileId", "accountToken", "serverToken", "logins", "jellyfinUser")
-
     private fun summary(ctx: Context): List<Pair<String, String>> {
-        val prefs = ctx.getSharedPreferences("bingepilot", 0).all
-            .filterKeys { k -> k !in PRIVATE && !k.contains("token", ignoreCase = true) }.toSortedMap()
-            .entries.joinToString(", ") { "${it.key}=${it.value}" }
+        // An allowlist (core/ReportPrivacy): ids, names, addresses and per-server lists stay out
+        val prefs = ReportPrivacy.settings(ctx.getSharedPreferences("bingepilot", 0).all)
         return listOfNotNull(
             "App" to "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})${if (BuildConfig.DEBUG) " debug" else ""}",
             "Platform" to "Android TV",
             "Device" to "${Build.MANUFACTURER} ${Build.MODEL} · Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT}) · ${Build.SUPPORTED_ABIS.joinToString()}",
             "Memory" to Mem.report(ctx).joinToString(" · "),
             Crumbs.text().takeIf { it.isNotBlank() }?.let { "Doing" to it.replace("\n", " | ") },
-            "Time" to java.time.ZonedDateTime.now().toString(),
+            "Time" to java.time.OffsetDateTime.now().withNano(0).toString(),
             "Settings" to prefs,
         )
     }

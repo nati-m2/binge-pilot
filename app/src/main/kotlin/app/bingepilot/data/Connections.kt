@@ -57,6 +57,17 @@ object Connections {
         ).associate { (k, v) -> k to JsonPrimitive(v) })
     }).toString()
 
+    /**
+     * What a diagnostics report must not say, from what this device keeps: each saved server's name, address and
+     * id, the users and profiles on it, and the sign-ins (core/ReportPrivacy.privateWords turns it into words).
+     */
+    fun privateValues(prefs: Prefs, tokens: TokenStore): List<String?> {
+        val saved = decode(tokens.connections)
+        return listOf(prefs.serverName, prefs.serverUri, prefs.serverId, prefs.jellyfinUser, prefs.profileName, prefs.profileId,
+            prefs.clientId, tokens.accountToken, tokens.serverToken, tokens.osUser, tokens.osPassword, tokens.osToken) +
+            saved.flatMap { listOf(it.serverName, it.uri, it.serverId, it.userName, it.userId, it.profileId, it.token, it.accountToken) }
+    }
+
     /** [list] with [c] in place of the entry with its key (same position), or added at the end. */
     fun upsert(list: List<Connection>, c: Connection): List<Connection> {
         val i = list.indexOfFirst { it.key == c.key }

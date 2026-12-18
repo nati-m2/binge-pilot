@@ -6,6 +6,7 @@ import app.bingepilot.core.BugReport
 import app.bingepilot.core.Crumbs
 import app.bingepilot.core.PlaybackIssues
 import app.bingepilot.core.ReportPost
+import app.bingepilot.core.ReportPrivacy
 import app.bingepilot.desktop.Config
 import app.bingepilot.desktop.SavedPrefs
 import kotlinx.coroutines.Dispatchers
@@ -54,23 +55,20 @@ object Reports {
         }
     }
 
-    private val PRIVATE = setOf("clientId", "serverId", "serverName", "serverUri", "profileName", "profileThumb", "profileId", "accountToken", "serverToken", "logins", "jellyfinUser")
-
     private fun log() = synchronized(ring) { ring.joinToString("\n") }
 
     private lateinit var config: Config
 
     private fun summary(): List<Pair<String, String>> {
-        val prefs = SavedPrefs(config).all
-            .filterKeys { k -> k !in PRIVATE && !k.contains("token", ignoreCase = true) }.toSortedMap()
-            .entries.joinToString(", ") { "${it.key}=${it.value}" }
+        // An allowlist (core/ReportPrivacy): ids, names, addresses and per-server lists stay out
+        val prefs = ReportPrivacy.settings(SavedPrefs(config).all)
         val rt = Runtime.getRuntime()
         return listOf(
             "App" to "${BuildConfig.VERSION_NAME}${if (BuildConfig.DEBUG) " debug" else ""}",
             "Platform" to "Windows",
             "System" to "${System.getProperty("os.name")} ${System.getProperty("os.version")} · ${System.getProperty("os.arch")} · Java ${System.getProperty("java.version")}",
             "Memory" to "used ${(rt.totalMemory() - rt.freeMemory()) shr 20} MB of ${rt.maxMemory() shr 20} MB",
-            "Time" to java.time.ZonedDateTime.now().toString(),
+            "Time" to java.time.OffsetDateTime.now().withNano(0).toString(),
             "Settings" to prefs,
         )
     }
@@ -86,7 +84,7 @@ object Reports {
                 "Playback problems" to PlaybackIssues.text(),
                 "Before the last start, the app was" to crumbsBefore,
                 "Log of the run that crashed" to crashLog.takeIf { it.exists() }?.readText()?.let { BugReport.dedupe(it).takeLast(100_000) },
-            ))
+            ), Connections.privateValues(Prefs(ctx), TokenStore(ctx)) + System.getProperty("user.name"))
             check(ReportPost.send(BuildConfig.REPORT_URL, body)) { "not sent: ${ReportPost.lastError}" }
             // Sent: the next report starts clean
             crashFile.delete(); crashLog.delete(); PlaybackIssues.clear(); crumbsBefore = null

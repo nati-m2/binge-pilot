@@ -150,7 +150,7 @@ class PlayerActivity : ComponentActivity() {
         item = m
         val p = m.version ?: run { ui.error.value = true; return }
         part = p
-        crumb = listOfNotNull(m.showTitle, m.title).joinToString(" · ") + " · " + Crumbs.describe(p) +
+        crumb = Crumbs.describe(p) +
             (if (forceConvert) " · server fallback" else "")
         Crumbs.set("play", crumb)
         val audio = p.audio.firstOrNull { it.selected } ?: p.audio.firstOrNull()
@@ -386,8 +386,8 @@ class PlayerActivity : ComponentActivity() {
 
     /** A playback problem, kept for the next report ([PlaybackIssues]): grouped there by format. */
     private fun issue(what: String) {
-        val m = item ?: return; val p = part ?: return
-        PlaybackIssues.record(what, listOfNotNull(m.showTitle, m.title).joinToString(" · "), p, engine?.lastError)
+        if (item == null) return; val p = part ?: return
+        PlaybackIssues.record(what, p, engine?.lastError)
     }
 
     /** Select the server's chosen tracks in the engine. */

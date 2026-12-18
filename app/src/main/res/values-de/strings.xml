@@ -352,7 +352,7 @@
     <string name="report_what">Was ist passiert? (optional)</string>
     <string name="close">Schließen</string>
     <string name="report_button_send">Bericht senden</string>
-    <string name="report_note_send">Wird an den Entwickler gesendet: App-Version, Gerät, Einstellungen, letzte Abstürze, Dateien, die nicht abgespielt werden konnten (Format und Codecs), und das aktuelle Protokoll der App. Nicht enthalten: deine Plex-Anmeldung, Serveradresse und dein Konto.</string>
+    <string name="report_note_send">Wird an den Entwickler gesendet: App-Version, Gerät, Einstellungen, letzte Abstürze, die Uhrzeit (mit Abweichung von UTC), Format und Codecs von Dateien, die nicht abgespielt werden konnten, was die App gerade tat, und ihr aktuelles Protokoll. Nicht enthalten: Titel, deine Anmeldungen, Adressen und Namen der Server sowie Benutzer- und Profilnamen.</string>
     <string name="report_send_go">Senden</string>
     <string name="report_sending_net">Wird gesendet…</string>
     <string name="report_done">Gesendet. Berichtscode: %1$s</string>

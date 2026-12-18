@@ -76,15 +76,17 @@ class ReportPostTest {
             Track("v", TrackType.Video, codec = "hevc", profile = "main 10", bitDepth = 10, colorTransfer = "smpte2084"),
             Track("a", TrackType.Audio, codec = "truehd", channels = 8, selected = true)))
         val ts = MediaVersion("2", container = "mpegts", videoCodec = "h264", height = 1080)
-        PlaybackIssues.record("device failed, server converts", "Movie A", hevc, "ERROR_CODE_DECODING_FAILED")
-        PlaybackIssues.record("could not play", "Movie B", hevc, null)
-        PlaybackIssues.record("could not play", "Show S1E5", ts, "ERROR_CODE_PARSING_CONTAINER_MALFORMED")
+        PlaybackIssues.record("device failed, server converts", hevc, "ERROR_CODE_DECODING_FAILED")
+        PlaybackIssues.record("could not play", hevc, null)
+        PlaybackIssues.record("could not play", ts, "ERROR_CODE_PARSING_CONTAINER_MALFORMED")
         val t = PlaybackIssues.text()!!
         assertTrue(t, t.contains("2× mkv · hevc main 10 2160p 10bit HDR10 · truehd 8ch"))
         assertTrue(t, t.contains("device failed, server converts ×1, could not play ×1"))
         assertTrue(t, t.contains("1× mpegts · h264 1080p"))
         assertTrue(t, t.contains("error: ERROR_CODE_PARSING_CONTAINER_MALFORMED"))
-        assertTrue(t, t.indexOf("Show S1E5") < t.indexOf("Movie A"))
+        // Latest first, by format: no titles
+        val latest = t.substringAfter("Latest:")
+        assertTrue(t, latest.indexOf("mpegts · h264 1080p · could not play") < latest.indexOf("device failed, server converts"))
         PlaybackIssues.clear()
         assertNull(PlaybackIssues.text())
     }
@@ -92,10 +94,27 @@ class ReportPostTest {
     @Test fun crumbsSurviveToTheNextStart() {
         val dir = Files.createTempDirectory("crumbs").toFile()
         Crumbs.start(dir)
-        Crumbs.set("play", "Sintel")
+        Crumbs.set("play", "mkv · hevc 2160p")
         Crumbs.set("translate", "opus he")
         Crumbs.set("translate", null)
-        assertEquals("play: Sintel", Crumbs.start(dir))
+        assertEquals("play: mkv · hevc 2160p", Crumbs.start(dir))
         assertEquals("", Crumbs.text())
+    }
+
+    @Test fun oldCrumbsLoseWhatWasPlaying() {
+        // Written by an older version: the play line had the title
+        val dir = Files.createTempDirectory("crumbs").toFile()
+        java.io.File(dir, "crumbs.txt").writeText("play: Some Show · Pilot · mkv · hevc\ntranslate: opus he, 400 lines")
+        assertEquals("translate: opus he, 400 lines", Crumbs.start(dir))
+    }
+
+    @Test fun oldPlaybackIssuesHideTheirTitles() {
+        val dir = Files.createTempDirectory("issues").toFile()
+        java.io.File(dir, "playback-issues.tsv").writeText("1700000000000\tcould not play\tmkv · hevc\tERROR_X\tSome Show · Pilot\n")
+        PlaybackIssues.start(dir)
+        val t = PlaybackIssues.text()!!
+        assertTrue(t, t.contains("mkv · hevc · could not play"))
+        assertFalse(t, t.contains("Some Show")); assertFalse(t, t.contains("Pilot"))
+        PlaybackIssues.clear()
     }
 }
