@@ -208,9 +208,9 @@ private fun BoxScope.Overlay(ui: PlayerUi) {
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
         Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(start = 40.dp, end = 40.dp, bottom = 30.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            // Chapter strip: only while on the bar or on the strip itself
+            // Chapter strip: only once Up from the bar moves onto it; on the bar itself just the one seek preview
             val chaps = ui.chapters.value
-            AnimatedVisibility(chaps.isNotEmpty() && dur > 0 && ui.scrubMs.value == null && (focus == Focus.Seek || focus == Focus.Chapters),
+            AnimatedVisibility(chaps.isNotEmpty() && dur > 0 && ui.scrubMs.value == null && focus == Focus.Chapters,
                 enter = fadeIn(tween(200)) + androidx.compose.animation.expandVertically(tween(200), expandFrom = Alignment.Bottom),
                 exit = fadeOut(tween(150)) + androidx.compose.animation.shrinkVertically(tween(150), shrinkTowards = Alignment.Bottom)) {
                 ChapterStrip(chaps, ui.timeMs.value, if (focus == Focus.Chapters) ui.chapterSel.value else null)
