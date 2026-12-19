@@ -130,8 +130,32 @@ class Media3Engine(
             val p = player ?: return
             if (p.playbackState == Player.STATE_READY || p.playbackState == Player.STATE_BUFFERING)
                 onEvent(EngineEvent.Time(p.currentPosition))
+            checkStuckEnd(p)
             main.postDelayed(this, TICK_MS)
         }
+    }
+
+    /** Wall clock when playback first reached the end without Media3 ending it; -1 not there. */
+    private var endSeenAt = -1L
+    private var endForced = false
+
+    /**
+     * Media3 ends only when every renderer has ended. When one never does (the software video decoder can stop
+     * short of the last frame), the picture freezes, the clock runs on past the end and auto-next never comes:
+     * after [STUCK_END_MS] at the end while playing, the item counts as ended.
+     */
+    private fun checkStuckEnd(p: ExoPlayer) {
+        val len = lengthMs
+        val atEnd = p.playbackState == Player.STATE_READY && p.playWhenReady && len > 0 && p.currentPosition >= len - END_SLACK_MS
+        if (!atEnd || endForced) { if (!atEnd) endSeenAt = -1; return }
+        val now = android.os.SystemClock.uptimeMillis()
+        if (endSeenAt < 0) { endSeenAt = now; return }
+        if (now - endSeenAt < STUCK_END_MS) return
+        endForced = true
+        Log.w(TAG, "stuck at the end: position ${p.currentPosition} of $len, not ended after ${STUCK_END_MS}ms; ending here " +
+            "(video ${p.videoFormat?.sampleMimeType} ${p.videoFormat?.width}x${p.videoFormat?.height}, audio ${p.audioFormat?.sampleMimeType})")
+        // No pause first: it would send Paused (sticky controls, a paused report) just before the switch
+        onEvent(EngineEvent.Ended)
     }
 
     private fun build(): ExoPlayer {
@@ -305,7 +329,7 @@ class Media3Engine(
     override val isPlaying get() = player?.isPlaying == true
     override val timeMs get() = player?.currentPosition ?: 0L
     override val lengthMs get() = player?.duration?.takeIf { it != C.TIME_UNSET && it > 0 } ?: knownLength
-    override fun seek(ms: Long) { player?.seekTo(ms) }
+    override fun seek(ms: Long) { endSeenAt = -1; endForced = false; player?.seekTo(ms) }
     override fun stop() { player?.stop() }
 
     // ---- Tracks: every track of the type in stream order, so indexes match the server's list ----
@@ -711,6 +735,8 @@ class Media3Engine(
         private const val MAX_DROPPED_FRAMES = 50
 
         private const val TICK_MS = 250L
+        private const val END_SLACK_MS = 500L
+        private const val STUCK_END_MS = 3_000L
         private const val BUFFER_BYTES = 64 * 1024 * 1024
         private const val DELAY_APPLY_MS = 700L
         private const val MANUAL_TICK_MS = 50L
