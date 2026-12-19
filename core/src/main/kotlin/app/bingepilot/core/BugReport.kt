@@ -91,7 +91,9 @@ object BugReport {
         ReportPrivacy.privateWords(private).forEach { w ->
             val placeholder = if (' ' !in w && ('.' in w || ':' in w)) address(w) else "<name>"
             if (placeholder == w) return@forEach
-            s = Regex("""(?U)(?<![\w.<-])""" + Regex.escape(w) + """(?![\w>-]|\.\w)""", RegexOption.IGNORE_CASE).replace(s, Regex.escapeReplacement(placeholder))
+            // Letters of any script spelled out: Android's regex engine (ICU) rejects (?U), the JVM's way to say it
+            s = Regex("""(?<![\p{L}\p{N}_.<-])""" + Regex.escape(w) + """(?![\p{L}\p{N}_>-]|\.[\p{L}\p{N}_])""", RegexOption.IGNORE_CASE)
+                .replace(s, Regex.escapeReplacement(placeholder))
         }
         HOME.forEach { r -> s = r.replace(s) { m -> if (m.groupValues[2].lowercase() in SHARED_HOMES) m.value else m.groupValues[1] + "<user>" } }
         s = PLEX_DIRECT.replace(s, "<host>.plex.direct")
