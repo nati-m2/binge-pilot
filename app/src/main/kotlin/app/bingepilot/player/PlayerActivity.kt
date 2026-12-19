@@ -381,6 +381,13 @@ class PlayerActivity : ComponentActivity() {
             }
             EngineEvent.Error -> {
                 ui.buffering.value = false
+                // At the very end (Media3's "stuck playing without ending" timeout among others) the episode is
+                // over: converting from there on the server only failed again ("cannot play") instead of moving on
+                val len = lenMs
+                if (len > 0 && posMs >= len - END_ERROR_MS) {
+                    android.util.Log.w("BingePilot", "error at the end (${posMs} of ${len}ms): counts as ended")
+                    onEvent(EngineEvent.Ended); return
+                }
                 if (!retryTranscode() && !fallbackToServer()) { issue(if (transcoding) "could not play (server conversion)" else "could not play"); ui.error.value = true }
             }
         }
@@ -1116,6 +1123,8 @@ class PlayerActivity : ComponentActivity() {
     private fun subLift() = if (ui.overlay.value && ui.panel.value == null) OSD_SUB_LIFT else 0f
 
     companion object {
+        /** An error this close to the end ends the item instead of a retry or a server conversion. */
+        private const val END_ERROR_MS = 5_000L
         /** Debug: the next player fails once after it starts (MainActivity's --ez test_fail true). */
         var testFail = false
         /** Sleep timer value: stop when this item ends. */
