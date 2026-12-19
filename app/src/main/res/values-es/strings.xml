@@ -123,7 +123,7 @@
     <string name="skip_countdown">Cuenta atrás del salto automático</string>
     <string name="seconds_n">%d segundos</string>
     <string name="skip_now">Saltar al instante</string>
-    <string name="skip_early">Mostrar el botón de saltar 2 segundos antes</string>
+    <string name="skip_early">Mostrar antes el botón de saltar</string>
     <string name="skipping_in">Saltando en</string>
     <string name="settings_skip">Intro y créditos</string>
     <string name="sub_delay_note">El retraso de subtítulos se ajusta en el reproductor, con el botón de subtítulos. La reproducción continúa mientras lo ajustas.</string>

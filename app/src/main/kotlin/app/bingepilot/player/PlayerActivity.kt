@@ -680,11 +680,11 @@ class PlayerActivity : ComponentActivity() {
     /**
      * Intro/credits markers, per settings: a skip button, or ("auto") the same button counting down
      * [Prefs.skipCountdown] seconds of playback before skipping (0: at once); pressing it cancels the auto skip.
-     * [Prefs.skipEarly] brings the button up 2s before the marker; the countdown still starts at the marker.
+     * [Prefs.skipEarlySec] brings the button up that many seconds before the marker; the countdown still starts at the marker.
      */
     private fun checkMarkers(t: Long) {
         val m = item ?: return
-        val lead = if (app.prefs.skipEarly) EARLY_MS else 0L
+        val lead = app.prefs.skipEarlySec * 1000L
         fun active(type: MarkerType) = m.markers.firstOrNull { it.type == type && t >= it.startMs - lead && t < it.endMs - 1000 }
         val intro = active(MarkerType.Intro)?.takeIf { app.prefs.skipIntro != "off" }
         val credits = active(MarkerType.Credits)?.takeIf { app.prefs.skipCredits != "off" }
@@ -1131,7 +1131,6 @@ class PlayerActivity : ComponentActivity() {
         /** Give up waiting (seek refused or landed far off) and trust the engine again. */
         private const val SEEK_TIMEOUT_MS = 6_000L
         private const val SETTLE_MS = 450L
-        private const val EARLY_MS = 2_000L
         private const val PREVIEW_SETTLE_MS = 900L
         private const val DEVICE_STEP_MS = 5_000L
 

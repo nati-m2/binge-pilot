@@ -125,7 +125,7 @@
     <string name="skip_countdown">Auto skip countdown</string>
     <string name="seconds_n">%d seconds</string>
     <string name="skip_now">Skip at once</string>
-    <string name="skip_early">Show the skip button 2 seconds early</string>
+    <string name="skip_early">Show the skip button early</string>
     <string name="skipping_in">Skipping in</string>
     <string name="settings_skip">Intro &amp; credits</string>
     <string name="sub_delay_note">Subtitle delay is set in the player, from the subtitles button. Playback keeps going while you adjust it.</string>

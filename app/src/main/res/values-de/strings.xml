@@ -123,7 +123,7 @@
     <string name="skip_countdown">Countdown beim automatischen Überspringen</string>
     <string name="seconds_n">%d Sekunden</string>
     <string name="skip_now">Sofort überspringen</string>
-    <string name="skip_early">Überspringen-Taste 2 Sekunden früher zeigen</string>
+    <string name="skip_early">Überspringen-Taste früher zeigen</string>
     <string name="skipping_in">Überspringen in</string>
     <string name="settings_skip">Intro &amp; Abspann</string>
     <string name="sub_delay_note">Die Untertitel-Verzögerung stellst du im Player über die Untertitel-Taste ein. Die Wiedergabe läuft dabei weiter.</string>

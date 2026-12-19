@@ -123,7 +123,7 @@
     <string name="skip_countdown">Compte à rebours du saut auto</string>
     <string name="seconds_n">%d secondes</string>
     <string name="skip_now">Passer tout de suite</string>
-    <string name="skip_early">Afficher le bouton Passer 2 secondes plus tôt</string>
+    <string name="skip_early">Afficher le bouton Passer plus tôt</string>
     <string name="skipping_in">Saut dans</string>
     <string name="settings_skip">Intro et générique</string>
     <string name="sub_delay_note">Le décalage des sous-titres se règle dans le lecteur, avec le bouton sous-titres. La lecture continue pendant le réglage.</string>

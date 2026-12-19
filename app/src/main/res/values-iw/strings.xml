@@ -123,7 +123,7 @@
     <string name="skip_countdown">ספירה לאחור בדילוג אוטומטי</string>
     <string name="seconds_n">%d שניות</string>
     <string name="skip_now">דילוג מיידי</string>
-    <string name="skip_early">להציג את כפתור הדילוג 2 שניות מוקדם</string>
+    <string name="skip_early">להציג את כפתור הדילוג מוקדם</string>
     <string name="skipping_in">מדלג בעוד</string>
     <string name="settings_skip">פתיח וקרדיטים</string>
     <string name="sub_delay_note">השהיית כתוביות נקבעת בנגן, מכפתור הכתוביות. הסרט ממשיך לרוץ בזמן הכיוון.</string>

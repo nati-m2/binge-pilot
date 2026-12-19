@@ -123,7 +123,7 @@
     <string name="skip_countdown">Обратный отсчёт автопропуска</string>
     <string name="seconds_n">%d с</string>
     <string name="skip_now">Пропускать сразу</string>
-    <string name="skip_early">Показывать кнопку пропуска на 2 секунды раньше</string>
+    <string name="skip_early">Показывать кнопку пропуска раньше</string>
     <string name="skipping_in">Пропуск через</string>
     <string name="settings_skip">Заставка и титры</string>
     <string name="sub_delay_note">Задержка субтитров настраивается в плеере кнопкой субтитров. Воспроизведение продолжается, пока вы её меняете.</string>

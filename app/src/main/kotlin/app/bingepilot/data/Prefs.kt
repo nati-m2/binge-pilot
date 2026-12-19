@@ -110,10 +110,10 @@ class Prefs(context: Context) {
         get() = sp.getLong("lastExitSeen", 0L)
         set(v) = sp.edit().putLong("lastExitSeen", v).apply()
 
-    /** Show the skip button 2 seconds before the intro/credits start. */
-    var skipEarly: Boolean
-        get() = sp.getBoolean("skipEarly", false)
-        set(v) = sp.edit().putBoolean("skipEarly", v).apply()
+    /** Show the skip button this many seconds before the intro/credits start (0 off, 2, 5 or 10); the old on/off was 2. */
+    var skipEarlySec: Int
+        get() = sp.getInt("skipEarlySec", if (sp.getBoolean("skipEarly", false)) 2 else 0)
+        set(v) = sp.edit().putInt("skipEarlySec", v).remove("skipEarly").apply()
 
     /** Player options shown in the audio & subtitles panel (Settings > Player); off hides them. */
     var sleepTimerOption: Boolean

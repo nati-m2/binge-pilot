@@ -11,7 +11,7 @@ object ReportPrivacy {
      */
     val SETTINGS = setOf(
         "lang", "accent", "serverKind", "audioMode", "speakers", "surroundVia", "wrapRows", "updateSkipped", "uiSounds",
-        "themeMusic", "themeVolume", "skipIntro", "skipCredits", "seekPreviews", "skipCountdown", "skipEarly",
+        "themeMusic", "themeVolume", "skipIntro", "skipCredits", "seekPreviews", "skipCountdown", "skipEarlySec",
         "sleepTimerOption", "nightOption", "demoProfiles", "autoProfile", "nightMode", "autoNext", "statsOverlay",
         "autoDownloadSub", "mtHebrewModel", "mtShowEnglish", "otherSubs", "storeLimitMb", "smartSync",
         "syncAfterDownload", "subScale", "subFont", "subColor", "subEdge", "subLangs", "subLang", "av1Convert",

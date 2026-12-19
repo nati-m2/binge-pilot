@@ -123,7 +123,7 @@
     <string name="skip_countdown">Contagem do pulo automático</string>
     <string name="seconds_n">%d segundos</string>
     <string name="skip_now">Pular na hora</string>
-    <string name="skip_early">Mostrar o botão de pular 2 segundos antes</string>
+    <string name="skip_early">Mostrar antes o botão de pular</string>
     <string name="skipping_in">Pulando em</string>
     <string name="settings_skip">Abertura e créditos</string>
     <string name="sub_delay_note">O atraso das legendas é ajustado no player, pelo botão de legendas. A reprodução continua enquanto você ajusta.</string>

@@ -165,8 +165,9 @@ fun SettingsScreen() {
                     listOf(5, 7, 10, 15).map { it to stringResource(R.string.seconds_n, it) }, v) { v = it; app.prefs.skipCountdown = it }
             }
             item {
-                var v by remember { mutableStateOf(app.prefs.skipEarly) }
-                OnOffRow(stringResource(R.string.skip_early), v) { v = it; app.prefs.skipEarly = it }
+                var v by remember { mutableIntStateOf(app.prefs.skipEarlySec) }
+                ChoiceRow(stringResource(R.string.skip_early), listOf(0 to stringResource(R.string.off)) +
+                    listOf(2, 5, 10).map { it to stringResource(R.string.seconds_n, it) }, v) { v = it; app.prefs.skipEarlySec = it }
             }
                 }
                 Cat.Subtitles -> {
