@@ -12,7 +12,7 @@ import kotlin.math.roundToInt
  */
 object AssKaraoke {
 
-    /** The file with fx lines rebuilt as one line a lyric; the same text when there is nothing to do. */
+    /** The file with fx lines rebuilt as one line a lyric; the same text (the same instance) when there is nothing to do. */
     fun flatten(ass: String): String {
         val lines = ass.split('\n')
         val styleAlign = HashMap<String, Int>()
@@ -21,6 +21,7 @@ object AssKaraoke {
         var section = ""
         val out = ArrayList<String>(lines.size)
         val frags = ArrayList<Frag>()
+        val loose = LinkedHashMap<String, Line>()
         var lastEvent = -1
         var firstFx = -1
         var changed = false
@@ -44,15 +45,17 @@ object AssKaraoke {
                     val effect = v.getOrNull(f.indexOf("effect"))?.trim() ?: ""
                     val start = v.getOrNull(f.indexOf("start"))?.let(::ms)
                     val end = v.getOrNull(f.indexOf("end"))?.let(::ms)
-                    if (text == null || start == null || end == null) { out += raw; continue }
+                    val style = v.getOrNull(f.indexOf("style"))?.trim()
+                    if (text == null || start == null || end == null || style == null) { out += raw; continue }
                     if (FX.containsMatchIn(effect)) {
                         // A piece of a template: kept only as a syllable for the rebuilt line
                         changed = true
                         if (firstFx < 0) firstFx = out.size
-                        val style = v[f.indexOf("style")].trim()
-                        val place = PLACE.find(text) ?: continue
                         val plain = plain(text)
                         if (DRAW.containsMatchIn(text) || plain.isBlank() || end <= start) continue
+                        // No place of its own: a whole line drawn in layers; shown once, as it is
+                        val place = PLACE.find(text)
+                        if (place == null) { loose.putIfAbsent("$style|$start|$end|${plain.trim()}", Line(style, start, end, plain.trim())); continue }
                         val an = AN.find(text)?.groupValues?.get(1)?.toInt() ?: styleAlign[style] ?: 2
                         frags += Frag(style, place.groupValues[1].toDouble(), place.groupValues[2].toDouble(), an, plain, start, end)
                         continue
@@ -71,7 +74,7 @@ object AssKaraoke {
             out += raw
         }
         if (!changed) return ass
-        val rebuilt = rebuild(frags).map { l ->
+        val rebuilt = (rebuild(frags) + loose.values).sortedBy { it.start }.map { l ->
             val f = eventFormat!!
             "Dialogue: " + f.joinToString(",") { name ->
                 when (name) {
@@ -84,6 +87,35 @@ object AssKaraoke {
         // Where the template was, so the file stays in time order
         out.addAll((if (firstFx >= 0) firstFx else lastEvent + 1).coerceIn(0, out.size), rebuilt)
         return out.joinToString("\n")
+    }
+
+    /**
+     * Line by line, for a parser that sees one line at a time (an ASS track inside Matroska): template lines
+     * (Effect `fx`) and drawings left out, since a line cannot be rebuilt from one syllable. [format] is the
+     * Format line the lines follow, when [text] has none of its own. The same instance when nothing changed.
+     */
+    fun withoutTemplate(text: String, format: String? = null): String {
+        var f = format?.let(::fields)
+        var changed = false
+        val out = ArrayList<String>()
+        for (raw in text.split('\n')) {
+            val t = raw.trimEnd('\r').trimStart()
+            if (t.startsWith("Format:", true)) f = fields(t)
+            val cols = f
+            if (cols == null || !t.startsWith("Dialogue:", true)) { out += raw; continue }
+            val v = t.substringAfter(':').split(',', limit = cols.size)
+            val body = v.getOrNull(cols.size - 1)
+            if (body == null) { out += raw; continue }
+            if (FX.containsMatchIn(v.getOrNull(cols.indexOf("effect")) ?: "")) { changed = true; continue }
+            if (DRAW.containsMatchIn(body)) {
+                changed = true
+                val kept = undrawn(body)
+                if (plain(kept).isNotBlank()) out += t.substringBefore(':') + ":" + v.dropLast(1).joinToString(",") + "," + kept
+                continue
+            }
+            out += raw
+        }
+        return if (changed) out.joinToString("\n") else text
     }
 
     private class Line(val style: String, val start: Long, val end: Long, val text: String)
@@ -166,6 +198,7 @@ object AssKaraoke {
             }
         val left = p.first().key - c * s * width(p.first().value)
         val right = p.last().key + (1 - c) * s * width(p.last().value)
+        if (p.size == 1) return "{\\an${g.an}\\pos(${p[0].key},${g.y.roundToInt()})}$text"
         val row = (g.an - 1) / 3
         return "{\\an${row * 3 + 2}\\pos(${((left + right) / 2).roundToInt()},${g.y.roundToInt()})}$text"
     }

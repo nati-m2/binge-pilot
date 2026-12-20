@@ -582,10 +582,8 @@ class Media3Engine(
         val factory = DefaultSubtitleParserFactory()
         val format = Format.Builder().setSampleMimeType(mime).build()
         require(factory.supportsFormat(format)) { "no parser for $mime" }
-        // Karaoke templates: one still line a lyric, not hundreds of syllables at once. Latin-1 keeps the bytes as they were.
-        val data = if (mime != MimeTypes.TEXT_SSA) bytes else String(bytes, Charsets.ISO_8859_1).let { s ->
-            AssKaraoke.flatten(s).let { if (it === s) bytes else it.toByteArray(Charsets.ISO_8859_1) }
-        }
+        // Karaoke templates: one still line a lyric, not hundreds of syllables at once
+        val data = if (mime != MimeTypes.TEXT_SSA) bytes else assRewrite(bytes, AssKaraoke::flatten)
         val raw = mutableListOf<CuesWithTiming>()
         factory.create(format).parse(data, SubtitleParser.OutputOptions.allCues()) { raw += it }
         raw.sortBy { it.startTimeUs }
@@ -757,11 +755,24 @@ private class ShiftedSubtitles(private val base: SubtitleParser.Factory = Defaul
     override fun getCueReplacementBehavior(format: Format) = base.getCueReplacementBehavior(format)
     override fun create(format: Format): SubtitleParser {
         val p = base.create(format)
+        // ASS in Matroska comes a line at a time, after the Format the extractor puts first
+        val ssa = format.sampleMimeType == MimeTypes.TEXT_SSA
+        val ssaFormat = format.initializationData.firstOrNull()?.let { String(it, Charsets.UTF_8) }?.takeIf { it.startsWith("Format:") }
         return object : SubtitleParser by p {
             override fun parse(data: ByteArray, outputOptions: SubtitleParser.OutputOptions, output: Consumer<CuesWithTiming>) =
                 parse(data, 0, data.size, outputOptions, output)
-            override fun parse(data: ByteArray, offset: Int, length: Int, outputOptions: SubtitleParser.OutputOptions,
+            override fun parse(raw: ByteArray, rawOffset: Int, rawLength: Int, outputOptions: SubtitleParser.OutputOptions,
                                output: Consumer<CuesWithTiming>) {
+                var data = raw; var offset = rawOffset; var length = rawLength
+                if (ssa) {
+                    // Karaoke template lines and drawings: one syllable cannot make a line, so they are left out
+                    val slice = raw.copyOfRange(rawOffset, rawOffset + rawLength)
+                    val kept = assRewrite(slice) { AssKaraoke.withoutTemplate(it, ssaFormat) }
+                    if (kept !== slice) {
+                        if (kept.all { it == 10.toByte() || it == 13.toByte() || it == 32.toByte() }) return // nothing left
+                        data = kept; offset = 0; length = kept.size
+                    }
+                }
                 val shift = shiftUs
                 if (shift == 0L) return p.parse(data, offset, length, outputOptions, output)
                 p.parse(data, offset, length, outputOptions) { c ->
@@ -772,4 +783,14 @@ private class ShiftedSubtitles(private val base: SubtitleParser.Factory = Defaul
             }
         }
     }
+}
+
+/**
+ * ASS text through [f]: UTF-8 when the bytes are (Japanese and accents read as letters), else Latin-1, which
+ * keeps the bytes as they were. The same array when [f] changed nothing.
+ */
+private fun assRewrite(bytes: ByteArray, f: (String) -> String): ByteArray {
+    val cs = if (runCatching { Charsets.UTF_8.newDecoder().decode(java.nio.ByteBuffer.wrap(bytes)) }.isSuccess) Charsets.UTF_8 else Charsets.ISO_8859_1
+    val s = String(bytes, cs)
+    return f(s).let { if (it === s) bytes else it.toByteArray(cs) }
 }

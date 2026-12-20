@@ -85,6 +85,40 @@ class AssKaraokeTest {
         assertEquals(listOf("The beginning is always"), texts(out))
     }
 
+    @Test fun japaneseSyllablesStayWhole() {
+        // だ is E3 81 A0 in UTF-8: read as Latin-1 its last byte looked like a space and was trimmed
+        val lines = listOf("だ" to 600, "れ" to 660, "か" to 720).flatMap { (s, x) ->
+            listOf(0, 2).map { "Dialogue: $it,0:00:10.00,0:00:14.00,OP,,0,0,0,fx,{\\an5\\pos($x,60)}$s" }
+        }
+        val out = AssKaraoke.flatten(head + "\n" + lines.joinToString("\n"))
+        assertEquals(listOf("だれか"), texts(out))
+    }
+
+    @Test fun templateLineWithoutPlaceIsShownOnce() {
+        val lines = (0..3).map { "Dialogue: $it,0:00:10.00,0:00:14.00,OP,,0,0,0,fx,{\\blur$it\\fad(100,100)}Whole sung line" }
+        val out = AssKaraoke.flatten(head + "\n" + lines.joinToString("\n"))
+        assertEquals(listOf("Whole sung line"), dialogues(out).map { it.split(",", limit = 10)[9] })
+    }
+
+    @Test fun noStyleColumnNoCrash() {
+        val ass = "[Events]\nFormat: Start, End, Text\nDialogue: 0:00:01.00,0:00:02.00,{\\p1}m 0 0 l 1 1"
+        AssKaraoke.flatten(ass)
+    }
+
+    @Test fun matroskaLinesOneAtATime() {
+        // As Media3 gives an ASS track inside Matroska: a fixed Format, one Dialogue a sample
+        val fmt = "Format: Start, End, ReadOrder, Layer, Style, Name, MarginL, MarginR, MarginV, Effect, Text"
+        val fx = "Dialogue: 0:00:22.76,0:00:26.83,12,4,OP,,0,0,0,fx,{\\an5\\pos(666,70)\\blur4}Hon"
+        val draw = "Dialogue: 0:00:23.00,0:00:24.00,13,3,OP,,0,0,0,,{\\an5\\move(500,40,520,90)\\p1}m -4 0 b -4 -2"
+        val talk = "Dialogue: 0:00:30.00,0:00:32.00,14,0,Default,,0,0,0,,Dialogue stays"
+        assertEquals("", AssKaraoke.withoutTemplate(fx, fmt))
+        assertEquals("", AssKaraoke.withoutTemplate(draw, fmt))
+        assertSame(talk, AssKaraoke.withoutTemplate(talk, fmt))
+        // A whole file brings its own Format
+        val file = "$head\n" + "Dialogue: 0,0:00:22.76,0:00:26.83,OP,,0,0,0,fx,{\\pos(1,1)}Hon\nDialogue: 0,0:00:30.00,0:00:32.00,Default,,0,0,0,,Stays"
+        assertEquals(listOf("Stays"), texts(AssKaraoke.withoutTemplate(file)))
+    }
+
     @Test fun drawingsLeaveOrdinaryLines() {
         val ass = head + "\n" +
             "Dialogue: 0,0:00:05.00,0:00:06.00,Default,,0,0,0,,{\\pos(100,100)\\p1}m 0 0 l 100 0 100 100 0 100\n" +
