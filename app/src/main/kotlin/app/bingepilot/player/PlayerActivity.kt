@@ -424,22 +424,31 @@ class PlayerActivity : ComponentActivity() {
      * the downloads on the server. Files next to the video and tracks inside it stay.
      */
     private fun resetEpisode(m: Item) {
+        // Off the screen first, and nothing left running that would put one back (a translation being made)
+        if (item?.id == m.id) subsOff()
         pilot.forget(m)
         lifecycleScope.launch {
             val fresh = attempt { server.item(m.id) }
             val gone = fresh?.version?.subtitles.orEmpty().filter { it.external && it.temporary }
-            val urls = gone.mapNotNull { server.subtitleUrl(it) }.toSet()
             gone.forEach { attempt { server.removeSubtitle(m, it) } }
-            if (item?.id == m.id) {
-                if (gone.isNotEmpty()) attempt { server.item(m.id) }?.let { item = it; part = it.version }
-                // A removed download on screen goes off here; "off" is not saved (it would override the server's default)
-                engine?.takeIf { it.selectedSubtitleUrl in urls }?.let { eng ->
-                    sync.stopSync(); eng.selectSubtitle(PlaybackEngine.NONE); ui.subId.value = PlaybackEngine.NONE
-                }
-            }
+            if (item?.id == m.id && gone.isNotEmpty()) attempt { server.item(m.id) }?.let { item = it; part = it.version }
             ui.toast(getString(R.string.sub_forget_done))
             if (ui.panel.value == "tracks") buildTracksPanel()
         }
+    }
+
+    /**
+     * No subtitle on screen, whatever it was (a download, a translation, the file's own), and its timing back to
+     * the file's. "Off" is not saved on the server (it would override the server's default).
+     */
+    private fun subsOff() {
+        runner.stopAll()
+        val eng = engine ?: return
+        eng.setSubtitleSections(null)
+        ui.subDelayMs.value = 0; eng.setSubtitleDelay(0)
+        eng.selectSubtitle(PlaybackEngine.NONE); ui.subId.value = PlaybackEngine.NONE
+        checkedSubs.clear()
+        tracks.refresh()
     }
 
     /** Moves the shown delay (auto sync's offset here plus the manual part) by [deltaMs], within ±3 min. */
@@ -465,7 +474,6 @@ class PlayerActivity : ComponentActivity() {
     // ---- Side panels: rows built here, highlight index moved by the remote ----
 
     /** "Reset all subtitle data" was pressed once: the next press does it. */
-    private var resetArmed = false
 
     /** The options window (↑ or the Tracks button): audio, subtitles and their local data, then one row per option. */
     private fun buildTracksPanel() {
@@ -492,23 +500,6 @@ class PlayerActivity : ComponentActivity() {
                     if (has) resetEpisode(m) else buildTracksPanel()
                 })
             }
-            // Everything, every episode: a second press within a few seconds confirms
-            add(PanelItem.Choice(getString(R.string.sub_reset), false,
-                getString(if (resetArmed) R.string.sub_reset_confirm else R.string.sub_reset_detail)) {
-                if (!resetArmed) {
-                    resetArmed = true
-                    lifecycleScope.launch { delay(5000); if (resetArmed) { resetArmed = false; if (ui.panel.value == "tracks") buildTracksPanel() } }
-                } else {
-                    resetArmed = false
-                    pilot.forgetAll(); checkedSubs.clear()
-                    // Files the engine still has stay: a missing side file turns all subtitles off at its next reload
-                    val inUse = engine?.let { e -> e.subtitleTracks.mapNotNull { e.subtitleUrl(it.id) } }.orEmpty()
-                        .plus(listOfNotNull(mtUrl)).mapNotNull { android.net.Uri.parse(it).path }.toSet()
-                    listOf("mt", "synced").forEach { java.io.File(cacheDir, it).listFiles()?.filter { f -> f.path !in inUse }?.forEach { f -> f.delete() } }
-                    ui.toast(getString(R.string.sub_reset_done))
-                }
-                buildTracksPanel()
-            })
             add(PanelItem.Header(getString(R.string.player_options)))
             // Sleep timer and night mode only when turned on in Settings > Player
             if (app.prefs.sleepTimerOption) {

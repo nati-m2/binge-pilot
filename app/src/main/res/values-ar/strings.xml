@@ -306,7 +306,7 @@
     <string name="sub_forget_none">لا شيء محفوظ لهذه الحلقة</string>
     <string name="sub_forget_done">أُعيد ضبط ترجمات هذه الحلقة</string>
     <string name="sub_reset">إعادة ضبط كل بيانات الترجمة</string>
-    <string name="sub_reset_detail">الترجمات والإنجليزية والتأخيرات والاختيارات، لكل الحلقات</string>
+    <string name="sub_reset_detail">الترجمات والإنجليزية والتأخيرات والاختيارات، لكل المسلسلات والأفلام على هذا الجهاز</string>
     <string name="sub_reset_confirm">اضغط مرة أخرى لحذف الكل</string>
     <string name="sub_reset_done">حُذفت كل بيانات الترجمة</string>
     <string name="src_inside">داخل الملف</string>

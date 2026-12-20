@@ -127,6 +127,20 @@ class PilotRunner(private val s: PlayerSession, private val tracks: PlayerTracks
         }
     }
 
+    /**
+     * Everything that may put a subtitle on screen for this item stops: the SubPilot run (with the translation it
+     * makes), this item's preparation and the run joined to it. Its translation is no longer "ours" on screen.
+     */
+    fun stopAll() {
+        sync.stopSync()
+        adoptJob?.cancel(); waitingPrep = null; adoptStep = null; adoptLive = null
+        if (prefetched == item?.id) { prefetchJob?.cancel(); prefetched = null }
+        pilotBusy = false
+        previewUrl = null; liveUrl = null; mtUrl = null; shiftedFrom = null
+        ui.syncBreaks.value = null; ui.syncMt.value = false
+        sync.clearSyncRing()
+    }
+
     /** The prepared episode's run, joined when that episode starts while it runs: its stages and lines go here. */
     @Volatile private var adoptStep: SubPilot.Step? = null
     @Volatile private var adoptLive: SubPilot.Live? = null

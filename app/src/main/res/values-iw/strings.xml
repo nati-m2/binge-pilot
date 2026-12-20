@@ -307,7 +307,7 @@
     <string name="sub_forget_none">לא נשמר כלום לפרק הזה</string>
     <string name="sub_forget_done">הכתוביות של הפרק אופסו</string>
     <string name="sub_reset">איפוס כל נתוני הכתוביות</string>
-    <string name="sub_reset_detail">תרגומים, אנגלית, השהיות ובחירות, בכל הפרקים</string>
+    <string name="sub_reset_detail">תרגומים, אנגלית, השהיות ובחירות, בכל הסדרות והסרטים במכשיר הזה</string>
     <string name="sub_reset_confirm">לחיצה נוספת מוחקת הכול</string>
     <string name="sub_reset_done">כל נתוני הכתוביות נמחקו</string>
     <string name="src_inside">מוטמעת בקובץ</string>

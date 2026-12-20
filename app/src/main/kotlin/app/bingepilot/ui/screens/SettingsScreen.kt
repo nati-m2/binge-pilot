@@ -21,6 +21,7 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.tv.material3.Text
 import app.bingepilot.BuildConfig
 import app.bingepilot.LocalContextApp
+import app.bingepilot.player.SubPilot
 import app.bingepilot.R
 import app.bingepilot.data.SubLangs
 import app.bingepilot.core.Library
@@ -308,6 +309,7 @@ fun SettingsScreen() {
                 }
             }
             item { Text(stringResource(R.string.mt_opus_note), style = Type.Meta) }
+            item { ResetSubsRow() }
                     item { Text(stringResource(R.string.sub_delay_note), style = Type.Meta) }
                 }
                 Cat.Audio -> {
@@ -369,6 +371,30 @@ fun SettingsScreen() {
                 }
             }
         }
+    }
+}
+
+/** Everything SubPilot keeps, for every show and film; a second press within 5 s confirms. */
+@Composable
+private fun ResetSubsRow() {
+    val app = LocalContextApp()
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var armed by remember { mutableStateOf(false) }
+    var done by remember { mutableStateOf(false) }
+    LaunchedEffect(armed) { if (armed) { delay(5000); armed = false } }
+    Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+        PillButton(stringResource(R.string.sub_reset), {
+            if (!armed) { armed = true; done = false }
+            else {
+                armed = false
+                scope.launch {
+                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { SubPilot.forgetAll(app.store, ctx.cacheDir) }
+                    done = true
+                }
+            }
+        })
+        Text(stringResource(when { armed -> R.string.sub_reset_confirm; done -> R.string.sub_reset_done; else -> R.string.sub_reset_detail }), style = Type.Meta)
     }
 }
 

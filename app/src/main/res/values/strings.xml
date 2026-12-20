@@ -309,7 +309,7 @@
     <string name="sub_forget_none">Nothing kept for this episode</string>
     <string name="sub_forget_done">This episode\'s subtitles were reset</string>
     <string name="sub_reset">Reset all subtitle data</string>
-    <string name="sub_reset_detail">Translations, English, delays and choices, every episode</string>
+    <string name="sub_reset_detail">Translations, English, delays and choices, for every show and film on this device</string>
     <string name="sub_reset_confirm">Press again to delete everything</string>
     <string name="sub_reset_done">All subtitle data deleted</string>
     <string name="src_inside">Inside the file</string>

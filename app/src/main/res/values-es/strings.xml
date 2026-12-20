@@ -306,7 +306,7 @@
     <string name="sub_forget_none">Nada guardado para este episodio</string>
     <string name="sub_forget_done">Subtítulos de este episodio restablecidos</string>
     <string name="sub_reset">Restablecer todos los datos de subtítulos</string>
-    <string name="sub_reset_detail">Traducciones, inglés, retrasos y elecciones, de todos los episodios</string>
+    <string name="sub_reset_detail">Traducciones, inglés, retrasos y elecciones, de todas las series y películas de este dispositivo</string>
     <string name="sub_reset_confirm">Pulsa otra vez para borrarlo todo</string>
     <string name="sub_reset_done">Todos los datos de subtítulos borrados</string>
     <string name="src_inside">Dentro del archivo</string>

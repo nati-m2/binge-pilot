@@ -24,6 +24,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.tv.material3.*
 import app.bingepilot.LocalContextApp
 import app.bingepilot.R
+import app.bingepilot.player.SubPilot
 import app.bingepilot.core.Item
 import app.bingepilot.core.ItemType
 import app.bingepilot.core.Library
@@ -61,6 +62,13 @@ fun ContextMenu(item: Item, onDismiss: () -> Unit, onChanged: () -> Unit) {
         }
         if (f.rememberTracks && (item.type == ItemType.Movie || item.type == ItemType.Episode))
             add(MenuItem(R.string.playback_settings) { tracks = true })
+        // As in the player: what is kept on the device for it, and the downloads on the server
+        if (item.type == ItemType.Episode) add(MenuItem(R.string.sub_forget) {
+            SubPilot.forget(app.store, item)
+            server.item(key)?.let { fresh -> fresh.version?.subtitles.orEmpty().filter { it.external && it.temporary }
+                .forEach { t -> runCatching { server.removeSubtitle(fresh, t) } } }
+            onChanged()
+        })
         if ((item.type == ItemType.Movie || item.type == ItemType.Show) && app.watchlist.keyOf(item) != null) {
             if (app.watchlist.contains(item)) add(MenuItem(listRes(server, R.string.watchlist_remove)) { app.watchlist.toggle(item); onChanged() })
             else add(MenuItem(listRes(server, R.string.watchlist_add)) { app.watchlist.toggle(item); onChanged() })

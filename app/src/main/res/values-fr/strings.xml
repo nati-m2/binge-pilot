@@ -306,7 +306,7 @@
     <string name="sub_forget_none">Rien de gardé pour cet épisode</string>
     <string name="sub_forget_done">Sous-titres de cet épisode réinitialisés</string>
     <string name="sub_reset">Réinitialiser toutes les données de sous-titres</string>
-    <string name="sub_reset_detail">Traductions, anglais, décalages et choix, pour tous les épisodes</string>
+    <string name="sub_reset_detail">Traductions, anglais, décalages et choix, pour toutes les séries et tous les films sur cet appareil</string>
     <string name="sub_reset_confirm">Appuyez encore pour tout supprimer</string>
     <string name="sub_reset_done">Toutes les données de sous-titres supprimées</string>
     <string name="src_inside">Dans le fichier</string>

@@ -123,7 +123,6 @@ class SubPilot(private val server: MediaServer, private val store: LocalStore, p
         return true
     }
 
-    private val ITEM_KINDS = listOf("entext", "enref", "subdelay", "enscore", "enjudge")
 
     /** Our score (percent) of the English the translations come from; null: not a download, or none yet. */
     fun englishScore(m: Item): Int? = store.read("enscore", m.id)?.split('\t')?.getOrNull(1)?.toIntOrNull()
@@ -137,13 +136,7 @@ class SubPilot(private val server: MediaServer, private val store: LocalStore, p
     /** Anything kept on the device for [m]: translations, their English, the sync choice, the manual delay. */
     fun hasLocal(m: Item) = SubLangs.codes.any { store.has("mt", mtKey(m, it)) } || ITEM_KINDS.any { store.has(it, m.id) }
 
-    fun forget(m: Item) {
-        SubLangs.codes.forEach { dropMachine(m, it) }
-        ITEM_KINDS.forEach { store.delete(it, m.id) }
-    }
-
-    /** All subtitle data on the device, every item and show. */
-    fun forgetAll() = (ITEM_KINDS + listOf("mt", "showsubs", "showfam")).forEach { store.deleteKind(it) }
+    fun forget(m: Item) = forget(store, m)
 
     private fun showKey(m: Item, lang: String) = m.showId?.let { "$it-$lang" }
 
@@ -655,6 +648,22 @@ class SubPilot(private val server: MediaServer, private val store: LocalStore, p
     }
 
     companion object {
+        /** What is kept for one item (besides its translations, "mt"). */
+        private val ITEM_KINDS = listOf("entext", "enref", "subdelay", "enscore", "enjudge")
+
+        /** What is kept on the device for one item (the player, or an episode's menu in its season). */
+        fun forget(store: LocalStore, m: Item) {
+            SubLangs.codes.forEach { store.delete("mt", "${m.id}-$it") }
+            ITEM_KINDS.forEach { store.delete(it, m.id) }
+        }
+
+        /** Everything SubPilot keeps on the device, for every show and film (Settings > Subtitles). */
+        fun forgetAll(store: LocalStore, cacheDir: java.io.File) {
+            (ITEM_KINDS + listOf("mt", "showsubs", "showfam")).forEach { store.deleteKind(it) }
+            // Translations and synced copies the player made (none is playing while Settings is open)
+            listOf("mt", "synced", "preview").forEach { java.io.File(cacheDir, it).deleteRecursively() }
+        }
+
         /** Files above this (kbps) get no audio referee. */
         const val MAX_JUDGE_KBPS = 15_000
         /** Signs/songs-only tracks, by name (same as the player's). */

@@ -306,7 +306,7 @@
     <string name="sub_forget_none">Nada salvo para este episódio</string>
     <string name="sub_forget_done">Legendas deste episódio redefinidas</string>
     <string name="sub_reset">Redefinir todos os dados de legendas</string>
-    <string name="sub_reset_detail">Traduções, inglês, atrasos e escolhas, de todos os episódios</string>
+    <string name="sub_reset_detail">Traduções, inglês, atrasos e escolhas, de todas as séries e filmes neste dispositivo</string>
     <string name="sub_reset_confirm">Pressione de novo para apagar tudo</string>
     <string name="sub_reset_done">Todos os dados de legendas apagados</string>
     <string name="src_inside">Dentro do arquivo</string>
