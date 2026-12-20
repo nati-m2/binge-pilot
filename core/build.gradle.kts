@@ -16,3 +16,6 @@ dependencies {
     implementation(libs.serialization.json)
     testImplementation(libs.junit)
 }
+
+// Real subtitle files for AssKaraokeTest.realFiles: -PkaraDir=<dir>
+tasks.test { (project.findProperty("karaDir") as String?)?.let { systemProperty("kara.dir", it); outputs.upToDateWhen { false } }; testLogging.showStandardStreams = project.hasProperty("karaDir") }

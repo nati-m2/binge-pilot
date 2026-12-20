@@ -50,6 +50,7 @@ import androidx.media3.common.util.Consumer
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.CaptionStyleCompat
 import androidx.media3.ui.SubtitleView
+import app.bingepilot.core.AssKaraoke
 import app.bingepilot.core.Bitstream
 import app.bingepilot.core.TrackInfo
 import app.bingepilot.core.StreamSource
@@ -581,8 +582,12 @@ class Media3Engine(
         val factory = DefaultSubtitleParserFactory()
         val format = Format.Builder().setSampleMimeType(mime).build()
         require(factory.supportsFormat(format)) { "no parser for $mime" }
+        // Karaoke templates: one still line a lyric, not hundreds of syllables at once. Latin-1 keeps the bytes as they were.
+        val data = if (mime != MimeTypes.TEXT_SSA) bytes else String(bytes, Charsets.ISO_8859_1).let { s ->
+            AssKaraoke.flatten(s).let { if (it === s) bytes else it.toByteArray(Charsets.ISO_8859_1) }
+        }
         val raw = mutableListOf<CuesWithTiming>()
-        factory.create(format).parse(bytes, SubtitleParser.OutputOptions.allCues()) { raw += it }
+        factory.create(format).parse(data, SubtitleParser.OutputOptions.allCues()) { raw += it }
         raw.sortBy { it.startTimeUs }
         return raw.mapIndexed { i, c ->
             val end = if (c.durationUs != C.TIME_UNSET) c.startTimeUs + c.durationUs
