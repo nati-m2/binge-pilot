@@ -4,7 +4,7 @@ A light **Plex and Jellyfin** client for **Android TV / Google TV** (Android 11 
 
 **Install on the TV (no computer needed):**
 1. Install **Downloader** (by AFTVnews) from the Play Store on the TV.
-2. In Downloader, type this address: `https://github.com/nati-m2/binge-pilot/releases/latest/download/binge-pilot.apk`
+2. In Downloader, type the code **`6232092`** (or the full address: `https://github.com/nati-m2/binge-pilot/releases/latest/download/binge-pilot.apk`).
 3. Allow Downloader to install apps when Android asks, then press Install. You can delete the downloaded file afterwards.
 
 Or download the APK from [Releases](https://github.com/nati-m2/binge-pilot/releases) and install it with a file manager or `adb install`. After that the app **updates itself**: on start it offers a newer release, and Settings › Diagnostics has "Check for updates". Allow "Install unknown apps" for Binge Pilot once (or `adb shell appops set app.bingepilot REQUEST_INSTALL_PACKAGES allow`). On Android 12+ updates install without a question; on Android 11 the system asks to confirm.
