@@ -94,6 +94,16 @@ class ModelLibraryTest {
         assertEquals("he3", library().cards.single { it.experimental }.id)
     }
 
+    @Test fun aLabelInTheUsersLanguage() {
+        fun put(label: String) { folder["he.json"] = card("he").replace("\"files\"", "\"label\":$label,\"files\"") }
+        put("""{"en":"For strong computers","he":"למחשבים חזקים","fr":"${"x".repeat(31)}","de":5,"xx-1":"no"}""")
+        library().refresh(0)
+        val c = library().cards.single() // kept with it
+        assertEquals("למחשבים חזקים", c.label("he")); assertEquals("For strong computers", c.label("fr")); assertEquals(setOf("en", "he", "de"), c.labels.keys)
+        put("\"text\""); val l = library(); l.refresh(0)
+        assertNull("an odd label is no reason to lose the model", l.cards.single().label("he"))
+    }
+
     @Test fun readAgainOnlyWhenOld() {
         folder["he.json"] = card("he")
         val l = library(); l.refresh(1000); asked.clear()

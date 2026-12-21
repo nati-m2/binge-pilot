@@ -11,6 +11,8 @@ and when Settings › Subtitles opens), so a change here reaches devices with no
 - **`"recommended": true`**, one per language, is the version marked in Settings, and the one a device with no
   model for the language gets. To recommend another, or go back to an older one, move the mark.
 - **`"experimental": true`** marks a version as such in Settings. It is never the recommended one, and comes last.
+- **`"label"`** is any other short text to show beside a version, by UI language, English for the rest:
+  `"label": {"en": "For strong computers", "he": "למחשבים חזקים"}`. Up to 30 letters each.
 - **A new model:** `models/cards.py` writes its card, without the mark.
 - **Taking a card out** only stops new downloads; who has the model keeps it.
 

@@ -262,12 +262,12 @@
     <string name="sub_group_auto">Automatisch (SubPilot)</string>
     <string name="mt_models">Modelle für KI-Übersetzung (auf dem Gerät)</string>
     <string name="mt_model_version">%1$s, Version %2$s</string>
-    <string name="mt_model_recommended"> · empfohlen</string>
-    <string name="mt_model_experimental"> · experimentell</string>
-    <string name="mt_model_old"> · nicht mehr angeboten</string>
+    <string name="mt_model_recommended">empfohlen</string>
+    <string name="mt_model_experimental">experimentell</string>
+    <string name="mt_model_old">nicht mehr angeboten</string>
     <string name="mt_opus_note">Etwa 95 MB pro Sprache, einmal heruntergeladen. Übersetzt wird auf dem Fernseher, nichts wird gesendet. opus-mt © Helsinki-NLP (Universität Helsinki), Apache-2.0 / CC-BY 4.0.</string>
-    <string name="mt_downloading"> · wird geladen…</string>
-    <string name="mt_failed"> · Download fehlgeschlagen</string>
+    <string name="mt_downloading">wird geladen…</string>
+    <string name="mt_failed">Download fehlgeschlagen</string>
     <string name="mt_option">KI-Übersetzung aus dem Englischen</string>
     <string name="mt_option_detail">Auf dem Gerät · wörtliche Qualität</string>
     <string name="mt_option_saved">Gespeichert: sofort angezeigt</string>

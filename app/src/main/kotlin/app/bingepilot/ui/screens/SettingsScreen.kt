@@ -273,20 +273,24 @@ fun SettingsScreen() {
                 val experimental = stringResource(R.string.mt_model_experimental)
                 val recommended = stringResource(R.string.mt_model_recommended)
                 val v2 = stringResource(R.string.mt_model_version)
+                val uiLang = Languages.byCode(app.prefs.language).tag
                 val models = remember(cards, ready) { tr.models }
                 fun family(m: String) = tr.opus.family(m)
                 fun name(m: String) = SubLangs.name(family(m)).let { n ->
                     val own = tr.opus.name(m)
                     if (own != null) "$n · $own" else if (tr.opus.version(m) > 1 || models.count { family(it) == family(m) } > 1) v2.format(n, "${tr.opus.version(m)}") else n }
-                val options = models.map { m -> m to name(m) + when {
-                    m in busy -> downloading + (busy[m]?.takeIf { it > 0 }?.let { " $it%" } ?: "")
-                    m in failed -> fail
-                    cards.none { it.id == m } -> withdrawn
-                    cards.any { it.id == m && it.experimental } -> experimental
-                    // Only where there is something to choose from
-                    cards.any { it.id == m && it.recommended } && models.count { family(it) == family(m) } > 1 -> recommended
-                    else -> ""
-                } }
+                val options = models.map { m ->
+                    val c = cards.firstOrNull { it.id == m }
+                    m to listOfNotNull(name(m), when {
+                        m in busy -> downloading + (busy[m]?.takeIf { it > 0 }?.let { " $it%" } ?: "")
+                        m in failed -> fail
+                        c == null -> withdrawn
+                        c.experimental -> experimental
+                        // Only where there is something to choose from
+                        c.recommended && models.count { family(it) == family(m) } > 1 -> recommended
+                        else -> null
+                    }, c?.label(uiLang)).joinToString(" · ")
+                }
                 MultiRow(stringResource(R.string.mt_models), options, ready,
                     models.filter { it in ready }.joinToString(", ") { name(it) }.ifEmpty { stringResource(R.string.sub_langs_none) }) { m ->
                     if (m in busy) return@MultiRow

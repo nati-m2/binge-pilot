@@ -4,6 +4,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
@@ -19,14 +20,19 @@ import java.net.URL
 import java.security.MessageDigest
 
 /** A translation model's card (models/library/<id>.json in the repo): what it translates into, and its files.
- * [name]: its generation's, the same in every language ("Dracula"); null: shown by its version. */
+ * [name]: its generation's, the same in every language ("Dracula"); null: shown by its version.
+ * [labels]: any other word to show beside it, by UI language ("en", "he"...), so a new label needs no app version. */
 class ModelCard(val id: String, val lang: String, val version: Int, val name: String?, val engine: Int, val release: String,
-                val recommended: Boolean, val experimental: Boolean, val files: Map<String, Part>) {
+                val recommended: Boolean, val experimental: Boolean, val labels: Map<String, String>, val files: Map<String, Part>) {
     class Part(val size: Long, val sha256: String)
+
+    /** Its label in [lang], else in English, else none. */
+    fun label(lang: String): String? = labels[lang] ?: labels["en"]
 
     fun json(): JsonObject = buildJsonObject {
         put("id", id); put("lang", lang); put("version", version); name?.let { put("name", it) }; put("engine", engine); put("release", release)
         put("recommended", recommended); put("experimental", experimental)
+        if (labels.isNotEmpty()) put("label", buildJsonObject { labels.forEach { (l, t) -> put(l, t) } })
         put("files", buildJsonObject { files.forEach { (n, p) -> put(n, buildJsonObject { put("size", p.size); put("sha256", p.sha256) }) } })
     }
 
@@ -53,8 +59,12 @@ class ModelCard(val id: String, val lang: String, val version: Int, val name: St
                     p.getValue("sha256").jsonPrimitive.content.also { require(SHA.matches(it)) })
             } }
             ModelCard(text("id", ID), text("lang", LANG), num("version"), o["name"]?.jsonPrimitive?.contentOrNull?.takeIf { TITLE.matches(it) }, num("engine"), text("release", RELEASE),
-                o["recommended"]?.jsonPrimitive?.booleanOrNull == true, o["experimental"]?.jsonPrimitive?.booleanOrNull == true, files)
+                o["recommended"]?.jsonPrimitive?.booleanOrNull == true, o["experimental"]?.jsonPrimitive?.booleanOrNull == true, labels(o["label"]), files)
         }.getOrNull()
+
+        /** Short plain texts only; an odd one is left out, not the card. */
+        private fun labels(e: JsonElement?): Map<String, String> = (e as? JsonObject).orEmpty().mapNotNull { (lang, v) ->
+            (v as? JsonPrimitive)?.contentOrNull?.trim()?.takeIf { t -> LANG.matches(lang) && t.length in 1..30 && t.none { it.isISOControl() } }?.let { lang to it } }.toMap()
 
         /** Language and version of a model on the device that no card tells of: "he" is he, 1; "he2" is he, 2. */
         fun named(id: String): Pair<String, Int> = NAME.matchEntire(id)?.let { m ->
