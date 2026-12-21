@@ -708,6 +708,7 @@ class SubPilot(private val server: MediaServer, private val store: LocalStore, p
         suspend fun translate(en: English): Outcome.Machine {
             val t0 = System.currentTimeMillis()
             if (!tr.ready(lang)) { step.on(Stage.Model, 0f, 0, 0); tr.download(lang) { f -> step.on(Stage.Model, f, 0, 0) } }
+            val by = tr.creditName(lang) // the user may switch models meanwhile
             // Sounds and speaker names (SDH, common in English inside the file) are not translated
             val cues = SubText.withoutSdh(SubText.parse(en.srt))
             val t1 = System.currentTimeMillis()
@@ -721,7 +722,7 @@ class SubPilot(private val server: MediaServer, private val store: LocalStore, p
             if (DEBUG) log("translate $lang: ${cues.size} lines, model ${t1 - t0}ms, " +
                 (if (first > 0) "first lines ${first - t1}ms, " else "") + "all ${System.currentTimeMillis() - t1}ms${if (live != null) " (live)" else ""}")
             // The credit is added here, after the translation (which keeps one text per English cue)
-            val out = SubText.withCredit(done, lang, tr.creditName(lang))
+            val out = SubText.withCredit(done, lang, by)
             val srt = SubText.toSrt(out)
             saveMachine(m, lang, en, srt)
             return Outcome.Machine(srt, en.name, en.checked)

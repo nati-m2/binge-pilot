@@ -1,0 +1,26 @@
+{
+  "id": "ru",
+  "lang": "ru",
+  "version": 1,
+  "engine": 1,
+  "release": "opus-mt-1",
+  "recommended": true,
+  "files": {
+    "encoder_model.ort": {
+      "size": 35889384,
+      "sha256": "6c2b5071f06d7610de55b31b0805d7d86f27c2e7bbfcecee80e113eb6f743b20"
+    },
+    "decoder_model_merged.ort": {
+      "size": 59490712,
+      "sha256": "809e3473b27d58b82a2f1318760f58aff37f154f1ccc0373c6712c94372352dc"
+    },
+    "src.vocab": {
+      "size": 1120579,
+      "sha256": "3048dfe7c0403d0ef25c8cd6aa4cff638660c91b3a2d57418ebab91fa2bb9eb9"
+    },
+    "tgt.vocab": {
+      "size": 586338,
+      "sha256": "de03ee9bfcefa3260ac15461f2a615d252fda599cca39812817de9cfe8ffb701"
+    }
+  }
+}

@@ -17,7 +17,7 @@ class OpusTest {
     /** Only where the app has the Hebrew model; nothing is downloaded here. */
     @Test fun translatesToHebrew() {
         val opus = OpusMt(File(System.getenv("LOCALAPPDATA") ?: ".", "BingePilot/opus"), OkHttpClient())
-        assumeTrue(opus.ready("he"))
+        assumeTrue(opus.ready(opus.model("he")))
         val lines = listOf("Where are you going?", "I don't know.", "")
         val started = System.currentTimeMillis()
         val out = runBlocking { opus.translate(lines, "he") }

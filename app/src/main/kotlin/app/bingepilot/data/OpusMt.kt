@@ -3,6 +3,8 @@ package app.bingepilot.data
 import ai.onnxruntime.OnnxTensor
 import ai.onnxruntime.OrtEnvironment
 import ai.onnxruntime.OrtSession
+import app.bingepilot.core.ModelCard
+import app.bingepilot.core.ModelLibrary
 import app.bingepilot.core.SentencePiece
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
@@ -28,47 +30,70 @@ import kotlin.coroutines.coroutineContext
 /**
  * opus-mt (Helsinki-NLP) on the device with ONNX Runtime: the app's translation engine.
  * Per language: int8 encoder and decoder in ORT format (vocabulary cut to each side's own pieces,
- * greedy pick inside the graph), src.vocab and tgt.vocab; ~95 MB, downloaded once into [dir]/<lang>
- * and checked against [OpusModels]. Built by models/build.py.
+ * greedy pick inside the graph), src.vocab and tgt.vocab; ~95 MB, downloaded once into [dir]/<model id>
+ * and checked against its card ([ModelLibrary]). Built by models/build.py.
  */
-class OpusMt(private val dir: File, private val http: OkHttpClient, private val local: File? = null) {
+class OpusMt(private val dir: File, private val http: OkHttpClient, private val local: File? = null,
+             private val library: ModelLibrary = ModelLibrary(File(dir, "models.json"))) {
 
-    /** The model folder and asset name of [lang] ("iw" is Hebrew's old code); also a model's own id ("he2"). */
+    private val _cards = MutableStateFlow(library.cards)
+    /** The models on offer ([ModelLibrary]). */
+    val cards: StateFlow<List<ModelCard>> = _cards
+    private val _changes = MutableStateFlow(0)
+    /** Moves when a model came to the device or left it. */
+    val changes: StateFlow<Int> = _changes
+
+    /** Reads the list of models again, if the last read is older than [maxAgeMs]. Throws when it can't. */
+    suspend fun refresh(maxAgeMs: Long) = withContext(Dispatchers.IO) { library.refresh(maxAgeMs); _cards.value = library.cards }
+
+    /** Hebrew's old code is "iw"; a model's own id ("he2") stays as it is. */
     fun code(lang: String) = if (lang == "iw") "he" else lang
-    private fun langDir(lang: String) = File(dir, code(lang))
+    private fun card(id: String) = cards.value.firstOrNull { it.id == id }
 
-    /** Which model translates a language: its own, or another version of it ([VARIANTS]); set by the app from Prefs. */
-    @Volatile var route: (String) -> String = { it }
-    /** The model that translates [lang] now (ready/download/delete take a model id as it is). */
+    /** What a model translates into, and its version; one no longer on offer by its name. */
+    fun family(id: String): String = card(id)?.lang ?: ModelCard.named(id).first
+    fun version(id: String): Int = card(id)?.version ?: ModelCard.named(id).second
+
+    /** The models on offer for [lang], the recommended one first; and those on the device, on offer or not. */
+    fun offered(lang: String): List<String> = cards.value.filter { it.lang == code(lang) }.map { it.id }
+    fun installed(): List<String> = dir.listFiles()?.filter { it.isDirectory && ready(it.name) }?.map { it.name }?.sorted().orEmpty()
+    fun installed(lang: String): List<String> = installed().filter { family(it) == code(lang) }.sortedByDescending { version(it) }
+
+    /** A model to use whatever the list says (the test bench). */
+    @Volatile var forced: String? = null
+
+    /**
+     * The model that translates [lang] now: the one on the device, on offer or not (the user's choice, never
+     * replaced by itself), else the recommended one, to download.
+     */
     fun model(lang: String): String {
-        val chosen = route(code(lang)).takeIf { supports(it) } ?: code(lang)
-        if (ready(chosen)) return chosen
-        // Not on the device yet: another version of the language that is translates meanwhile
-        val family = VARIANTS[chosen] ?: chosen
-        return (listOf(family) + VARIANTS.filterValues { it == family }.keys).firstOrNull { it != chosen && ready(it) } ?: chosen
+        forced?.takeIf { family(it) == code(lang) }?.let { return it }
+        val offered = offered(lang)
+        return offered.firstOrNull { ready(it) } ?: installed(lang).firstOrNull() ?: offered.firstOrNull() ?: code(lang)
     }
 
-    fun supports(lang: String) = code(lang) in OpusModels.LANGS
+    fun supports(lang: String) = offered(lang).isNotEmpty() || installed(lang).isNotEmpty()
 
-    fun ready(lang: String) = supports(lang) && FILES.all { File(langDir(lang), it).length() > 0 }
+    /** All the files of the model [id] are on the device. */
+    fun ready(id: String) = FILES.all { File(File(dir, id), it).length() > 0 }
 
     /** Downloads live as long as the app, not the screen that started them; one per language at a time. */
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val jobs = HashMap<String, Deferred<Unit>>()
     private val _downloading = MutableStateFlow<Map<String, Int>>(emptyMap())
-    /** Language -> percent, while its model downloads. */
+    /** Model id -> percent, while it downloads. */
     val downloading: StateFlow<Map<String, Int>> = _downloading
 
     /**
-     * All files of [lang]. A second call while one runs waits for the same download; leaving the caller
+     * All files of the model [id]. A second call while one runs waits for the same download; leaving the caller
      * (e.g. the Settings screen) does not stop it. Throws if it fails, and leaves no part files.
      */
-    suspend fun download(lang: String) {
-        val c = code(lang)
+    suspend fun download(id: String) {
+        val c = card(id) ?: error("opus $id: not on offer")
         val job = synchronized(jobs) {
-            jobs[c] ?: scope.async { fetch(c) }.also { j ->
-                jobs[c] = j
-                j.invokeOnCompletion { synchronized(jobs) { jobs.remove(c) }; _downloading.update { it - c } }
+            jobs[id] ?: scope.async { fetch(c) }.also { j ->
+                jobs[id] = j
+                j.invokeOnCompletion { synchronized(jobs) { jobs.remove(id) }; _changes.update { it + 1 }; _downloading.update { it - id } }
             }
         }
         job.await()
@@ -76,24 +101,25 @@ class OpusMt(private val dir: File, private val http: OkHttpClient, private val 
 
     /**
      * Each file through a .part file; progress in [downloading] when the percent changes.
-     * A file put with adb in [local] as <lang>-<file> is taken from there (and removed) instead of downloaded.
-     * Size and SHA-256 must match [OpusModels.FILES], or the file is thrown away.
+     * A file put with adb in [local] as <id>-<file> is taken from there (and removed) instead of downloaded.
+     * Size and SHA-256 must match the [card], or the file is thrown away.
      */
-    private suspend fun fetch(c: String) {
+    private suspend fun fetch(card: ModelCard) {
+        val c = card.id
         val d = File(dir, c).apply { mkdirs() }
         var done = 0L
         var shown = -1
-        val total = FILES.sumOf { OpusModels.FILES.getValue("$c-$it").first }
+        val total = FILES.sumOf { card.files.getValue(it).size }
         _downloading.update { it + (c to 0) }
         try {
             for (name in FILES) {
                 val f = File(d, name)
                 if (f.length() > 0) continue
-                val (size, sha) = OpusModels.FILES.getValue("$c-$name")
+                val want = card.files.getValue(name)
                 val part = File(d, "$name.part")
                 val md = MessageDigest.getInstance("SHA-256")
                 val side = local?.let { File(it, "$c-$name") }?.takeIf { it.length() > 0 }
-                val call = if (side != null) null else http.newCall(Request.Builder().url(url(c, name)).build()).execute()
+                val call = if (side != null) null else http.newCall(Request.Builder().url(ModelLibrary.url(card, name)).build()).execute()
                 (call ?: java.io.Closeable {}).use {
                     check(call == null || call.isSuccessful) { "opus download ${call?.code}" }
                     part.outputStream().use { out ->
@@ -110,7 +136,7 @@ class OpusMt(private val dir: File, private val http: OkHttpClient, private val 
                     }
                 }
                 val hex = md.digest().joinToString("") { "%02x".format(it) }
-                if (part.length() != size || hex != sha) {
+                if (part.length() != want.size || hex != want.sha256) {
                     side?.delete() // a bad side file would fail every time
                     error("opus $c-$name: wrong size or checksum")
                 }
@@ -123,10 +149,11 @@ class OpusMt(private val dir: File, private val http: OkHttpClient, private val 
         }
     }
 
-    /** Stops a running download of [lang] too. */
-    fun delete(lang: String) {
-        synchronized(jobs) { jobs[code(lang)]?.cancel() }
-        langDir(lang).deleteRecursively()
+    /** Stops a running download of the model [id] too. */
+    fun delete(id: String) {
+        synchronized(jobs) { jobs[id]?.cancel() }
+        File(dir, id).deleteRecursively()
+        _changes.update { it + 1 }
     }
 
     /** Each text in [lang] ("" for an empty one); [progress] 0..1. The model is loaded for this call only. */
@@ -242,15 +269,7 @@ class OpusMt(private val dir: File, private val http: OkHttpClient, private val 
     }
 
     companion object {
-        /** Release assets of the public repo (never marked Latest: the updater reads that): <lang>-<file>. */
-        const val BASE = "https://github.com/nati-m2/binge-pilot/releases/download/opus-mt-1/"
-        /** A model's file: opus-mt-1, or the release [OpusModels.RELEASE] names for it. */
-        fun url(c: String, name: String) = OpusModels.RELEASE[c]?.let { BASE.replace("/opus-mt-1/", "/$it/") + "$c-$name" } ?: "$BASE$c-$name"
-        /** Other versions of a language's model, shown and installed beside it: id -> language. */
-        val VARIANTS = mapOf("he2" to "he")
-        /** "2" for he2, "" for a language's own model. */
-        fun version(model: String) = if (model in VARIANTS) model.takeLastWhile { it.isDigit() } else ""
-        val FILES = listOf("encoder_model.ort", "decoder_model_merged.ort", "src.vocab", "tgt.vocab")
+        val FILES = ModelCard.FILES
         // Token ids of the cut vocabulary (both sides)
         private const val EOS = 0L
         private const val UNK = 1L

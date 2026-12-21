@@ -1,0 +1,25 @@
+{
+  "id": "he",
+  "lang": "he",
+  "version": 1,
+  "engine": 1,
+  "release": "opus-mt-1",
+  "files": {
+    "encoder_model.ort": {
+      "size": 35886824,
+      "sha256": "c8332769a4896554955a5cd67dead0e818befa085b3458daaff834835de07dcd"
+    },
+    "decoder_model_merged.ort": {
+      "size": 59485568,
+      "sha256": "58552a00c23ca98b8da0e0104bfc3968e69ceb1cc0fb2709326ff0bc2501f01e"
+    },
+    "src.vocab": {
+      "size": 1118330,
+      "sha256": "18eddb4b688010b8fe6fa669d88bb0eb53f72d16ca66fd8865b219475c37f067"
+    },
+    "tgt.vocab": {
+      "size": 396489,
+      "sha256": "81f68e74b9585bd1c19a6c1a791ce1ae6665f3634827fa3e3fc5e55ce303e0e6"
+    }
+  }
+}

@@ -1,0 +1,117 @@
+package app.bingepilot.core
+
+import com.sun.net.httpserver.HttpServer
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.File
+import java.net.InetSocketAddress
+import java.nio.file.Files
+
+class ModelLibraryTest {
+    /** The repo's folder: file name -> text; [raw] gives another text than the listing's (GitHub's cache). */
+    private val folder = linkedMapOf<String, String>()
+    private val raw = mutableMapOf<String, String>()
+    private val asked = mutableListOf<String>()
+    private var down = false
+    private val http = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0).apply {
+        createContext("/") { ex ->
+            val path = ex.requestURI.path; asked += path
+            val body = if (down) null else if (path == "/list") folder.entries.joinToString(",", "[", "]") { (n, t) ->
+                """{"name":"$n","type":"file","sha":"${ModelLibrary.gitHash(t.toByteArray())}"}""" }
+            else path.removePrefix("/raw/").let { raw[it] ?: folder[it] }
+            val b = body?.toByteArray()
+            if (b == null) ex.sendResponseHeaders(if (down) 403 else 404, -1) else { ex.sendResponseHeaders(200, b.size.toLong()); ex.responseBody.write(b) }
+            ex.close()
+        }
+        start()
+    }
+    private val dir = Files.createTempDirectory("models").toFile()
+    private val cache = File(dir, "models.json")
+    private var clock = 1_000_000_000L
+    private fun library(c: File? = cache) = "http://127.0.0.1:${http.address.port}".let { ModelLibrary(c, "$it/list", "$it/raw/") { clock } }
+    @After fun stop() { http.stop(0); dir.deleteRecursively() }
+
+    private fun card(id: String, lang: String = id.take(2), version: Int = 1, engine: Int = 1, release: String = "opus-mt-1", sha: String = "a".repeat(64),
+                     recommended: Boolean = false) =
+        """{"id":"$id","lang":"$lang","version":$version,"engine":$engine,"release":"$release","recommended":$recommended,"files":{""" +
+            ModelCard.FILES.joinToString(",") { """"$it":{"size":10,"sha256":"$sha"}""" } + "}}"
+    private fun ids(l: ModelLibrary) = l.cards.map { it.id }
+
+    @Test fun beforeAnyReadTheCardsBuiltIntoTheApp() {
+        val l = library(null)
+        assertEquals(listOf("ar", "de", "es", "fr", "he2", "he", "pt", "ru"), ids(l))
+        val he = l.cards.first { it.lang == "he" }
+        assertEquals(2, he.version)
+        assertEquals("https://github.com/nati-m2/binge-pilot/releases/download/opus-mt-2/he2-src.vocab", ModelLibrary.url(he, "src.vocab"))
+    }
+
+    /** Every card in the repo is one the app can read, named by its id; one of each language is recommended. */
+    @Test fun theRepoCardsAreGood() {
+        val cards = File("../models/library").listFiles { f -> f.name.endsWith(".json") }!!.map { f ->
+            val c = ModelCard.of(kotlinx.serialization.json.Json.parseToJsonElement(f.readText()))
+            assertEquals(f.name, c?.id + ".json")
+            assertEquals(c!!.lang to c.version, ModelCard.named(c.id))
+            c
+        }
+        cards.groupBy { it.lang }.forEach { (lang, l) -> assertEquals(lang, 1, l.count { it.recommended }) }
+    }
+
+    @Test fun theRecommendedOneIsFirstAndTheMarkCanMove() {
+        folder["he.json"] = card("he"); folder["he2.json"] = card("he2", version = 2, recommended = true); folder["he3.json"] = card("he3", version = 3)
+        val l = library(); l.refresh(0); assertEquals(listOf("he2", "he3", "he"), ids(l))
+        folder["he.json"] = card("he", recommended = true); folder["he2.json"] = card("he2", version = 2)
+        l.refresh(0); assertEquals(listOf("he", "he3", "he2"), ids(l))
+        assertEquals("kept with the mark", listOf("he", "he3", "he2"), ids(library()))
+    }
+
+    @Test fun aCardPutInTheFolderIsOfferedAndOneTakenOutIsNot() {
+        folder["he2.json"] = card("he2", version = 2); folder["README.md"] = "not a card"
+        val l = library()
+        assertTrue(l.refresh(0)); assertEquals(listOf("he2"), ids(l))
+        folder["he3.json"] = card("he3", version = 3)
+        assertTrue(l.refresh(0)); assertEquals(listOf("he3", "he2"), ids(l))
+        assertEquals("only the new one is read", 1, asked.count { it == "/raw/he2.json" })
+        // Version 3 was a mistake
+        folder.remove("he3.json")
+        assertTrue(l.refresh(0)); assertEquals(listOf("he2"), ids(l))
+        assertFalse(l.refresh(0))
+        // Another start of the app, with no network
+        down = true
+        assertEquals(listOf("he2"), ids(library()))
+    }
+
+    @Test fun readAgainOnlyWhenOld() {
+        folder["he.json"] = card("he")
+        val l = library(); l.refresh(1000); asked.clear()
+        clock += 500; assertFalse(l.refresh(1000)); assertTrue(asked.isEmpty())
+        clock += 600; l.refresh(1000); assertEquals(listOf("/list"), asked)
+    }
+
+    @Test fun aFolderThatCantBeReadChangesNothing() {
+        folder["he.json"] = card("he")
+        val l = library(); l.refresh(0)
+        fun fails() = assertTrue(runCatching { l.refresh(0) }.isFailure).also { assertEquals(listOf("he"), ids(l)) }
+        down = true; fails()
+        down = false; folder.clear(); fails()
+        folder["he.json"] = card("he", version = 5); raw["he.json"] = card("he"); fails()
+        raw.clear(); l.refresh(0); assertEquals(5, l.cards.single().version)
+    }
+
+    @Test fun badCardsAndNewerEnginesAreLeftOut() {
+        folder["he.json"] = card("he")
+        folder["es.json"] = "{ broken"
+        folder["fr.json"] = card("fr", release = "../../other")
+        folder["de.json"] = card("de", sha = "short")
+        folder["ru.json"] = card("ru2", version = 2) // another name than its id
+        folder["pt2.json"] = card("pt2", version = 2, engine = ModelLibrary.ENGINE + 1)
+        val l = library(); l.refresh(0)
+        assertEquals(listOf("he"), ids(l))
+        assertNull(ModelCard.of(kotlinx.serialization.json.Json.parseToJsonElement(card("he", lang = "../x"))))
+    }
+
+    @Test fun gitHashIsGits() = assertEquals("ce013625030ba8dba906f756967f9e9ca394464a", ModelLibrary.gitHash("hello\n".toByteArray()))
+}

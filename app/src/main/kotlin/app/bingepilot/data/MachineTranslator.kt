@@ -3,8 +3,10 @@ package app.bingepilot.data
 import app.bingepilot.core.Crumbs
 import app.bingepilot.core.MtBuffer
 import app.bingepilot.core.SubText
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import kotlin.coroutines.coroutineContext
@@ -22,13 +24,20 @@ class MachineTranslator(val opus: OpusMt) {
     /** One translation at a time (the player and the next episode's preparation). */
     private val busy = Mutex()
 
-    /** Subtitle languages (ISO 639-1) it can translate into. */
-    val targets: List<String> = Languages.all.map { it.tag }.filter { it != "en" && opus.supports(it) }
+    /** Subtitle languages (ISO 639-1) it can translate into: those with a model on offer or on the device. */
+    val targets: List<String> get() = SubLangs.codes.filter { supports(it) }
 
-    fun supports(lang: String) = lang in targets
+    fun supports(lang: String) = lang != "en" && lang in SubLangs.codes && opus.supports(lang)
 
-    /** Every model the settings list: each target's own, then other versions of it ([OpusMt.VARIANTS]). */
-    val models: List<String> = targets.flatMap { l -> listOf(l) + OpusMt.VARIANTS.filterValues { it == opus.code(l) }.keys }
+    /** Every model the settings list: those on offer, and on the device though no longer on offer. */
+    val models: List<String> get() = targets.flatMap { l -> (opus.offered(l) + opus.installed(l)).distinct() }
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
+    /** Reads the list of models in the background, unless read in the last [maxAgeMs]. Only the list: models come and go by the user. */
+    fun refreshLater(maxAgeMs: Long) {
+        scope.launch { runCatching { opus.refresh(maxAgeMs) } } // offline: the list stays
+    }
 
     /** The model that translates [lang] now ([OpusMt.model]) is on the device. */
     fun ready(lang: String): Boolean = opus.ready(opus.model(lang))
@@ -47,7 +56,7 @@ class MachineTranslator(val opus: OpusMt) {
     fun delete(model: String) = opus.delete(model)
 
     /** The credit's name for a translation into [lang]: "OpusSubPilot", "OpusSubPilot 2" from another version. */
-    fun creditName(lang: String) = SubText.CREDIT_NAME + OpusMt.version(opus.model(lang)).let { if (it.isEmpty()) "" else " $it" }
+    fun creditName(lang: String) = SubText.CREDIT_NAME + opus.version(opus.model(lang)).let { if (it < 2) "" else " $it" }
 
     /** Each cue's text in [lang], times kept; [progress] 0..1. The model must be [ready]. */
     suspend fun translate(cues: List<SubText.Cue>, lang: String, progress: (Float) -> Unit = {}): List<SubText.Cue> = busy.withLock {

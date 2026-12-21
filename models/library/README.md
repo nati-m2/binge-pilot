@@ -1,0 +1,14 @@
+# The model library
+
+Each `<id>.json` here is one translation model the app offers. The app reads this folder on `master` (once a day,
+and when Settings › Subtitles opens), so a change here reaches devices with no new app version.
+
+- **All versions stay here**, side by side: the user picks one in Settings. Nothing on a device is ever replaced
+  or deleted because of a change here.
+- **`"recommended": true`**, one per language, is the version marked in Settings, and the one a device with no
+  model for the language gets. To recommend another, or go back to an older one, move the mark.
+- **A new model:** `models/cards.py` writes its card, without the mark.
+- **Taking a card out** only stops new downloads; who has the model keeps it.
+
+Never change the files of a released model: a new model gets a new id (`he3`) and a new release. Never delete a
+release: app versions up to 0.4.12 download from `opus-mt-1` and `opus-mt-2` too.

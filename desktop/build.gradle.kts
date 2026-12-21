@@ -68,7 +68,7 @@ val sharedSources = tasks.register("sharedSources") {
     val files = fileTree(src) {
         include("app/bingepilot/AppContainer.kt", "app/bingepilot/ui/**")
         listOf("PlayerScreen", "PlayerActivity", "PlaybackEngine", "SubPilot", "PlayerSession", "PlayerTracks", "SubSync", "PilotRunner", "SubWindow").forEach { include("app/bingepilot/player/$it.kt") }
-        listOf("Prefs", "WatchlistRepo", "LocalStore", "MachineTranslator", "OpusModels", "OpusMt", "SubLangs", "Languages", "Connections")
+        listOf("Prefs", "WatchlistRepo", "LocalStore", "MachineTranslator", "OpusMt", "SubLangs", "Languages", "Connections")
             .forEach { include("app/bingepilot/data/$it.kt") }
         exclude("app/bingepilot/ui/Sounds.kt")
     }

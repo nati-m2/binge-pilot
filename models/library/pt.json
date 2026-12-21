@@ -1,0 +1,26 @@
+{
+  "id": "pt",
+  "lang": "pt",
+  "version": 1,
+  "engine": 1,
+  "release": "opus-mt-1",
+  "recommended": true,
+  "files": {
+    "encoder_model.ort": {
+      "size": 35882216,
+      "sha256": "96341d83c3977f6bd8a9289385c758d8e3d81178fc2ab300d8571852340e950e"
+    },
+    "decoder_model_merged.ort": {
+      "size": 59476360,
+      "sha256": "82caa40591db0c4b2d5769643453ded340145f8f9d2d0032aa2874e5051ad4f9"
+    },
+    "src.vocab": {
+      "size": 1096069,
+      "sha256": "5d061d6dbb68b0a25d9d8c573d5e01133a3d154eaf8b08425d5234b27a2eb8f5"
+    },
+    "tgt.vocab": {
+      "size": 304690,
+      "sha256": "a61159fc84da8cc3b380c11a7c8718f4f8b3d856ae8f5bf49f3064a2211ed433"
+    }
+  }
+}

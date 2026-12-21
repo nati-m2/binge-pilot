@@ -1,6 +1,5 @@
 package app.bingepilot.ui.screens
 
-import app.bingepilot.data.OpusMt
 import app.bingepilot.data.Reports
 import app.bingepilot.ui.ReportDialog
 import app.bingepilot.data.Languages
@@ -263,32 +262,30 @@ fun SettingsScreen() {
                 // Downloads outlive this screen: their progress comes from OpusMt (lang -> percent)
                 val busy by tr.opus.downloading.collectAsState()
                 var failed by remember { mutableStateOf(emptySet<String>()) }
-                // Again when a download ends, even one started before this screen opened
-                // Each model by its own id: a language's, and other versions of it (he2)
-                LaunchedEffect(busy.keys) {
-                    ready = tr.models.filter { tr.opus.ready(it) }.toSet()
-                    // The Hebrew version in use is the one on the device, when only another one is there
-                    val he = app.prefs.mtHebrewModel
-                    if (he !in ready) tr.models.firstOrNull { it != he && (OpusMt.VARIANTS[it] ?: it) == "he" && it in ready }
-                        ?.let { app.prefs.mtHebrewModel = it }
-                }
+                val cards by tr.opus.cards.collectAsState()
+                val changes by tr.opus.changes.collectAsState()
+                LaunchedEffect(Unit) { tr.refreshLater(10 * 60_000L) }
+                // Again when a model came or left, also from outside this screen
+                LaunchedEffect(changes) { ready = tr.opus.installed().toSet() }
                 val downloading = stringResource(R.string.mt_downloading)
                 val fail = stringResource(R.string.mt_failed)
+                val withdrawn = stringResource(R.string.mt_model_old)
+                val recommended = stringResource(R.string.mt_model_recommended)
                 val v2 = stringResource(R.string.mt_model_version)
-                // A language with other versions (he, he2) shows each as "<language>, version N"
-                fun family(m: String) = OpusMt.VARIANTS[m] ?: m
-                fun name(m: String) = when {
-                    m in OpusMt.VARIANTS -> v2.format(SubLangs.name(family(m)), OpusMt.version(m))
-                    m in OpusMt.VARIANTS.values -> v2.format(SubLangs.name(m), "1")
-                    else -> SubLangs.name(m)
-                }
-                val options = tr.models.map { m -> m to name(m) + when {
+                val models = remember(cards, ready) { tr.models }
+                fun family(m: String) = tr.opus.family(m)
+                fun name(m: String) = SubLangs.name(family(m)).let { n ->
+                    if (tr.opus.version(m) > 1 || models.count { family(it) == family(m) } > 1) v2.format(n, "${tr.opus.version(m)}") else n }
+                val options = models.map { m -> m to name(m) + when {
                     m in busy -> downloading + (busy[m]?.takeIf { it > 0 }?.let { " $it%" } ?: "")
                     m in failed -> fail
+                    cards.none { it.id == m } -> withdrawn
+                    // Only where there is something to choose from
+                    cards.any { it.id == m && it.recommended } && models.count { family(it) == family(m) } > 1 -> recommended
                     else -> ""
                 } }
                 MultiRow(stringResource(R.string.mt_models), options, ready,
-                    tr.models.filter { it in ready }.joinToString(", ") { name(it) }.ifEmpty { stringResource(R.string.sub_langs_none) }) { m ->
+                    models.filter { it in ready }.joinToString(", ") { name(it) }.ifEmpty { stringResource(R.string.sub_langs_none) }) { m ->
                     if (m in busy) return@MultiRow
                     val want = m !in ready
                     failed = failed - m
@@ -297,11 +294,8 @@ fun SettingsScreen() {
                         if (!ok) failed = failed + m
                         ready = if (tr.opus.ready(m)) ready + m else ready - m
                         // One version of a language at a time: the one ticked translates, and the others leave the
-                        // device once it is there. Unticked: another version still on the device takes over.
-                        val others = tr.models.filter { it != m && family(it) == family(m) }
-                        if (others.isEmpty()) return@launch
-                        val use = if (m in ready) m else others.firstOrNull { it in ready } ?: family(m)
-                        if (family(m) == "he") app.prefs.mtHebrewModel = use
+                        // device once it is there
+                        val others = models.filter { it != m && family(it) == family(m) }
                         if (m in ready) others.filter { it in ready }.forEach { o ->
                             if (runCatching { tr.delete(o) }.isSuccess) ready = ready - o
                         }

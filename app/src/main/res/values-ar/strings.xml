@@ -262,6 +262,8 @@
     <string name="sub_group_auto">تلقائي (SubPilot)</string>
     <string name="mt_models">نماذج الترجمة بالذكاء الاصطناعي (على الجهاز)</string>
     <string name="mt_model_version">%1$s، الإصدار %2$s</string>
+    <string name="mt_model_recommended"> · موصى به</string>
+    <string name="mt_model_old"> · لم يعد متاحًا</string>
     <string name="mt_opus_note">نحو 95 ميغابايت لكل لغة، تُنزَّل مرة واحدة. تتم الترجمة على التلفاز دون إرسال أي شيء. opus-mt © Helsinki-NLP (جامعة هلسنكي)، Apache-2.0 / CC-BY 4.0.</string>
     <string name="mt_downloading"> · جارٍ التنزيل…</string>
     <string name="mt_failed"> · فشل التنزيل</string>

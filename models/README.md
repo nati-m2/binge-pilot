@@ -2,10 +2,12 @@
 
 Binge Pilot translates English subtitles on the device with opus-mt (Helsinki-NLP, University of Helsinki).
 This folder holds what is needed to rebuild the app's model files from the original models, and to check them.
-The model files themselves are not in git (about 95 MB per language): they are assets of the GitHub release
-`opus-mt-1` of this repo: a regular public release, but not marked Latest, so the app updater
-(`releases/latest`, which looks for the APK) never takes it for an app version.
-The app downloads `<lang>-<file>` from there and checks size and SHA-256 against `OpusModels.kt`.
+The model files themselves are not in git (about 95 MB per language): they are assets of GitHub releases of this
+repo (`opus-mt-1`, `opus-mt-2`): regular public releases, never marked Latest, so the app updater
+(`releases/latest`, which looks for the APK) never takes one for an app version.
+What the app offers is the folder [`library`](library): a small card per model, with its release, sizes and
+SHA-256. The app reads the folder itself and downloads `<id>-<file>` from the card's release. How to add or
+recommend one: [`library/README.md`](library/README.md).
 
 ## Files
 
@@ -14,7 +16,8 @@ The app downloads `<lang>-<file>` from there and checks size and SHA-256 against
 | `languages.json` | Language -> Hugging Face repo, pinned commit, target-language token |
 | `build.py` | Builds one language (steps below) |
 | `add_argmax.py` | Adds the greedy pick to the decoder graph |
-| `gen_kotlin.py` | Writes `app/.../data/OpusModels.kt` (sizes, SHA-256) and `SHA256SUMS` |
+| `cards.py` | Writes a new model's card into `library`, and `SHA256SUMS` |
+| `library/` | The cards of the models on offer |
 | `SHA256SUMS` | Checksums of the release assets |
 | `licenses/` | License texts of the original models |
 
@@ -29,7 +32,7 @@ The app downloads `<lang>-<file>` from there and checks size and SHA-256 against
 | ru | Helsinki-NLP/opus-mt-en-ru | Apache-2.0 | |
 | ar | Helsinki-NLP/opus-mt-en-ar | Apache-2.0 | `>>ara<<` |
 | pt | Helsinki-NLP/opus-mt-en-ROMANCE | Apache-2.0 | `>>pt_BR<<` (Brazilian, like the UI; `>>pt<<` gives European) |
-| he2 | Helsinki-NLP/opus-mt-en-he (same as he) | Apache-2.0 | Hebrew version 2, on trial: int8 per channel (`per_channel`), release `opus-mt-2` |
+| he2 | Helsinki-NLP/opus-mt-en-he (same as he) | Apache-2.0 | Hebrew version 2, the recommended one: int8 per channel (`per_channel`), release `opus-mt-2` |
 
 The OPUS-MT project releases its models under CC-BY 4.0. Both licenses allow changing and redistributing
 the models, with credit and a note that they were changed: the app shows "opus-mt © Helsinki-NLP" in
@@ -56,7 +59,7 @@ is the token put before every input. `tgt.vocab` is one piece per id.
 ```
 python -m venv venv && venv/bin/pip install torch transformers sentencepiece optimum[onnxruntime] onnx onnxruntime
 venv/bin/python -I models/build.py <lang> <work dir> <english lines.txt>   # per language, ~1-2 min
-venv/bin/python -I models/gen_kotlin.py <work dir>/out
+venv/bin/python -I models/cards.py <work dir>/out          # after the files are in a release
 ```
 
 `build.py` keeps the downloaded originals in `<work>/src/<lang>` (a backup in case they leave Hugging Face),
@@ -64,5 +67,6 @@ stops if the cut model differs from the original, prints int8-vs-fp32 samples, a
 `<work>/out/<lang>-<file>`. It also writes `<work>/build/<lang>/fixture`, for
 `OPUS_FIXTURE=<that dir> gradlew -PplexOnly :core:test` (the app's tokenizer against Python's).
 New files go to a new release, never over the old assets: older app versions check the old checksums.
-A model in another release than `opus-mt-1` has `"release"` in `languages.json`; `gen_kotlin.py` writes it to
-`OpusModels.RELEASE` and the app downloads its files from there (`OpusMt.url`). `opus-mt-2` holds only `he2-*`.
+A new model needs an id of its own in `languages.json` (`<lang><version>`, e.g. `he3`) with its `"release"`
+(`opus-mt-1` when missing). Order: build, create the release (`--latest=false`) with the files, then the card.
+`"engine"` in a card is the engine it needs (`ModelLibrary.ENGINE`): older apps do not show a newer one.

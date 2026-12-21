@@ -27,6 +27,8 @@ object Updates {
 @Composable
 fun UpdateHost() {
     val app = LocalContextApp()
+    // The translation models on offer, once a day
+    LaunchedEffect(Unit) { kotlinx.coroutines.delay(15_000); app.translator.refreshLater(24 * 3_600_000L) }
     LaunchedEffect(Unit) {
         if (Updates.checked || BuildConfig.DEBUG) return@LaunchedEffect
         Updates.checked = true

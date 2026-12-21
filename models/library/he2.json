@@ -1,0 +1,26 @@
+{
+  "id": "he2",
+  "lang": "he",
+  "version": 2,
+  "engine": 1,
+  "release": "opus-mt-2",
+  "recommended": true,
+  "files": {
+    "encoder_model.ort": {
+      "size": 36028784,
+      "sha256": "7706e47137395c3a3b7934785a45a617b28e8bb24f8cc1472167379a9581a657"
+    },
+    "decoder_model_merged.ort": {
+      "size": 59859752,
+      "sha256": "f9c2e89ca223d4844791124f67215f0260f61c299524718c436b148f6c54fa68"
+    },
+    "src.vocab": {
+      "size": 1118330,
+      "sha256": "18eddb4b688010b8fe6fa669d88bb0eb53f72d16ca66fd8865b219475c37f067"
+    },
+    "tgt.vocab": {
+      "size": 396489,
+      "sha256": "81f68e74b9585bd1c19a6c1a791ce1ae6665f3634827fa3e3fc5e55ce303e0e6"
+    }
+  }
+}
