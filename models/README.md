@@ -3,7 +3,7 @@
 Binge Pilot translates English subtitles on the device with opus-mt (Helsinki-NLP, University of Helsinki).
 This folder holds what is needed to rebuild the app's model files from the original models, and to check them.
 The model files themselves are not in git (about 95 MB per language): they are assets of GitHub releases of this
-repo (`opus-mt-1`, `opus-mt-2`): regular public releases, never marked Latest, so the app updater
+repo (`opus-mt-1`, `opus-mt-2`, `opus-mt-3`): regular public releases, never marked Latest, so the app updater
 (`releases/latest`, which looks for the APK) never takes one for an app version.
 What the app offers is the folder [`library`](library): a small card per model, with its release, sizes and
 SHA-256. The app reads the folder itself and downloads `<id>-<file>` from the card's release. How to add or
@@ -33,6 +33,7 @@ recommend one: [`library/README.md`](library/README.md).
 | ar | Helsinki-NLP/opus-mt-en-ar | Apache-2.0 | `>>ara<<` |
 | pt | Helsinki-NLP/opus-mt-en-ROMANCE | Apache-2.0 | `>>pt_BR<<` (Brazilian, like the UI; `>>pt<<` gives European) |
 | he2 | Helsinki-NLP/opus-mt-en-he (same as he) | Apache-2.0 | Hebrew version 2, the recommended one: int8 per channel (`per_channel`), release `opus-mt-2` |
+| es2, fr2, de2, ru2, ar2, pt2 | same as the language's first | same | Version 2, int8 per channel as `he2`, release `opus-mt-3` |
 
 The OPUS-MT project releases its models under CC-BY 4.0. Both licenses allow changing and redistributing
 the models, with credit and a note that they were changed: the app shows "opus-mt © Helsinki-NLP" in
@@ -53,6 +54,13 @@ The weights are the original ones; nothing was retrained.
 
 `src.vocab` is `piece<TAB>score<TAB>id` per line, from `source.spm`; a first line `>>xx<<<TAB>0<TAB>id`
 is the token put before every input. `tgt.vocab` is one piece per id.
+
+How close each version stays to the uncompressed model (greedy, 1,500 lines of 7 episodes; same text / mean chrF):
+
+| | es | fr | de | ru | ar | pt |
+|---|---|---|---|---|---|---|
+| Alice (per tensor) | 67.9% / 91.1 | 62.6% / 86.9 | 62.4% / 87.3 | 60.5% / 86.3 | 63.7% / 88.3 | 39.3% / 79.3 |
+| Dracula (per channel) | 76.1% / 93.3 | 74.5% / 91.7 | 76.5% / 92.2 | 72.0% / 90.9 | 75.1% / 92.7 | 57.1% / 86.5 |
 
 ## Rebuild
 
