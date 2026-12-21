@@ -43,7 +43,7 @@ class ModelLibraryTest {
 
     @Test fun beforeAnyReadTheCardsBuiltIntoTheApp() {
         val l = library(null)
-        assertEquals(listOf("ar", "de", "es", "fr", "he2", "he", "pt", "ru"), ids(l))
+        assertEquals(listOf("ar", "ar2", "de", "de2", "es", "es2", "fr", "fr2", "he2", "he", "pt", "pt2", "ru", "ru2"), ids(l))
         val he = l.cards.first { it.lang == "he" }
         assertEquals(2, he.version); assertEquals("Dracula", he.name)
         assertEquals("https://github.com/nati-m2/binge-pilot/releases/download/opus-mt-2/he2-src.vocab", ModelLibrary.url(he, "src.vocab"))

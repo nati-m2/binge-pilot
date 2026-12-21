@@ -1,0 +1,26 @@
+{
+  "id": "pt2",
+  "lang": "pt",
+  "version": 2,
+  "name": "Dracula",
+  "engine": 1,
+  "release": "opus-mt-3",
+  "files": {
+    "encoder_model.ort": {
+      "size": 36024168,
+      "sha256": "3db0184181112a4cfd62e5cff0bf09c1fc6be361da00b4de6d19c03341277532"
+    },
+    "decoder_model_merged.ort": {
+      "size": 59850416,
+      "sha256": "b77fa3141817dce56e57a977bc2a035fc4fc06ba2d37469fcd1ddfc3dd585238"
+    },
+    "src.vocab": {
+      "size": 1096069,
+      "sha256": "5d061d6dbb68b0a25d9d8c573d5e01133a3d154eaf8b08425d5234b27a2eb8f5"
+    },
+    "tgt.vocab": {
+      "size": 304690,
+      "sha256": "a61159fc84da8cc3b380c11a7c8718f4f8b3d856ae8f5bf49f3064a2211ed433"
+    }
+  }
+}
