@@ -270,6 +270,7 @@ fun SettingsScreen() {
                 val downloading = stringResource(R.string.mt_downloading)
                 val fail = stringResource(R.string.mt_failed)
                 val withdrawn = stringResource(R.string.mt_model_old)
+                val experimental = stringResource(R.string.mt_model_experimental)
                 val recommended = stringResource(R.string.mt_model_recommended)
                 val v2 = stringResource(R.string.mt_model_version)
                 val models = remember(cards, ready) { tr.models }
@@ -280,6 +281,7 @@ fun SettingsScreen() {
                     m in busy -> downloading + (busy[m]?.takeIf { it > 0 }?.let { " $it%" } ?: "")
                     m in failed -> fail
                     cards.none { it.id == m } -> withdrawn
+                    cards.any { it.id == m && it.experimental } -> experimental
                     // Only where there is something to choose from
                     cards.any { it.id == m && it.recommended } && models.count { family(it) == family(m) } > 1 -> recommended
                     else -> ""

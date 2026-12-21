@@ -20,12 +20,12 @@ import java.security.MessageDigest
 
 /** A translation model's card (models/library/<id>.json in the repo): what it translates into, and its files. */
 class ModelCard(val id: String, val lang: String, val version: Int, val engine: Int, val release: String,
-                val recommended: Boolean, val files: Map<String, Part>) {
+                val recommended: Boolean, val experimental: Boolean, val files: Map<String, Part>) {
     class Part(val size: Long, val sha256: String)
 
     fun json(): JsonObject = buildJsonObject {
         put("id", id); put("lang", lang); put("version", version); put("engine", engine); put("release", release)
-        put("recommended", recommended)
+        put("recommended", recommended); put("experimental", experimental)
         put("files", buildJsonObject { files.forEach { (n, p) -> put(n, buildJsonObject { put("size", p.size); put("sha256", p.sha256) }) } })
     }
 
@@ -50,7 +50,7 @@ class ModelCard(val id: String, val lang: String, val version: Int, val engine: 
                     p.getValue("sha256").jsonPrimitive.content.also { require(SHA.matches(it)) })
             } }
             ModelCard(text("id", ID), text("lang", LANG), num("version"), num("engine"), text("release", RELEASE),
-                o["recommended"]?.jsonPrimitive?.booleanOrNull == true, files)
+                o["recommended"]?.jsonPrimitive?.booleanOrNull == true, o["experimental"]?.jsonPrimitive?.booleanOrNull == true, files)
         }.getOrNull()
 
         /** Language and version of a model on the device that no card tells of: "he" is he, 1; "he2" is he, 2. */
@@ -73,9 +73,9 @@ class ModelLibrary(private val cache: File?, private val listing: String = LISTI
     @Volatile private var entries: List<Entry> = load() ?: bundled()
     private var readAt = cache?.lastModified() ?: 0L
 
-    /** Those this app can run; of a language, the recommended one first, then the newest. */
+    /** Those this app can run; of a language, the recommended one first, then the newest, experimental ones last. */
     val cards: List<ModelCard> get() = entries.mapNotNull { it.card }.filter { it.engine <= ENGINE }
-        .sortedWith(compareBy<ModelCard> { it.lang }.thenByDescending { it.recommended }.thenByDescending { it.version })
+        .sortedWith(compareBy<ModelCard> { it.lang }.thenByDescending { it.recommended }.thenBy { it.experimental }.thenByDescending { it.version })
 
     /** Reads the folder unless it was read in the last [maxAgeMs]; true when the list changed. */
     @Synchronized fun refresh(maxAgeMs: Long): Boolean {

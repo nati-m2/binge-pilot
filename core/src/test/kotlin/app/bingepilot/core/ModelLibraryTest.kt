@@ -36,8 +36,8 @@ class ModelLibraryTest {
     @After fun stop() { http.stop(0); dir.deleteRecursively() }
 
     private fun card(id: String, lang: String = id.take(2), version: Int = 1, engine: Int = 1, release: String = "opus-mt-1", sha: String = "a".repeat(64),
-                     recommended: Boolean = false) =
-        """{"id":"$id","lang":"$lang","version":$version,"engine":$engine,"release":"$release","recommended":$recommended,"files":{""" +
+                     recommended: Boolean = false, experimental: Boolean = false) =
+        """{"id":"$id","lang":"$lang","version":$version,"engine":$engine,"release":"$release","recommended":$recommended,"experimental":$experimental,"files":{""" +
             ModelCard.FILES.joinToString(",") { """"$it":{"size":10,"sha256":"$sha"}""" } + "}}"
     private fun ids(l: ModelLibrary) = l.cards.map { it.id }
 
@@ -58,6 +58,7 @@ class ModelLibraryTest {
             c
         }
         cards.groupBy { it.lang }.forEach { (lang, l) -> assertEquals(lang, 1, l.count { it.recommended }) }
+        assertTrue(cards.none { it.recommended && it.experimental })
     }
 
     @Test fun theRecommendedOneIsFirstAndTheMarkCanMove() {
@@ -82,6 +83,13 @@ class ModelLibraryTest {
         // Another start of the app, with no network
         down = true
         assertEquals(listOf("he2"), ids(library()))
+    }
+
+    /** With no recommended one, an experimental model is still not the first pick, though it is the newest. */
+    @Test fun anExperimentalOneComesLast() {
+        folder["he.json"] = card("he"); folder["he2.json"] = card("he2", version = 2); folder["he3.json"] = card("he3", version = 3, experimental = true)
+        val l = library(); l.refresh(0); assertEquals(listOf("he2", "he", "he3"), ids(l))
+        assertEquals("he3", library().cards.single { it.experimental }.id)
     }
 
     @Test fun readAgainOnlyWhenOld() {
