@@ -101,6 +101,19 @@ object MkvCues {
     }
 
     /**
+     * [subtitleText], else [scanText]. Of the small reads one that failed is tried once more; the scan is not,
+     * it may be gigabytes.
+     */
+    fun text(read: (offset: Long, length: Int) -> ByteArray, open: (offset: Long) -> java.io.InputStream?, track: Int,
+             alive: () -> Boolean = { true }, waitMs: Long = 1000): String? {
+        val again = { o: Long, n: Int ->
+            check(alive()) { "stopped" }
+            try { read(o, n) } catch (e: Exception) { if (!alive()) throw e; Thread.sleep(waitMs); read(o, n) }
+        }
+        return subtitleText(again, track) ?: scanText(again, open, track, alive)
+    }
+
+    /**
      * As [subtitleText], for a file whose index has no points for [track] (only the video's, as some muxers
      * write it): the file is read once from start to end, keeping only this track's blocks. [open]: the bytes
      * from an offset to the end, or null (too large). [alive] false stops it. Null when the index has the track.
@@ -121,13 +134,13 @@ object MkvCues {
                 dur = 0
             }
             // Flat: clusters and block groups are entered, everything else is a leaf (so unknown sizes are fine)
-            while (true) {
+            while (alive()) {
                 val id = src.vint(keepMarker = true) ?: break
                 val size = src.vint(keepMarker = false) ?: break
                 when (id) {
                     CLUSTER, BLOCK_GROUP -> flush()
-                    CLUSTER_TIME -> clusterTime = src.uint(size)
-                    BLOCK_DURATION -> dur = src.uint(size) * ix.scale / 1_000_000
+                    CLUSTER_TIME -> { if (size !in 0..8) break; clusterTime = src.uint(size) }
+                    BLOCK_DURATION -> { if (size !in 0..8) break; dur = src.uint(size) * ix.scale / 1_000_000 }
                     BLOCK, SIMPLE_BLOCK -> {
                         flush()
                         val before = src.pos

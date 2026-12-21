@@ -29,13 +29,6 @@ class ModelCard(val id: String, val lang: String, val version: Int, val name: St
     /** Its label in [lang], else in English, else none. */
     fun label(lang: String): String? = labels[lang] ?: labels["en"]
 
-    fun json(): JsonObject = buildJsonObject {
-        put("id", id); put("lang", lang); put("version", version); name?.let { put("name", it) }; put("engine", engine); put("release", release)
-        put("recommended", recommended); put("experimental", experimental)
-        if (labels.isNotEmpty()) put("label", buildJsonObject { labels.forEach { (l, t) -> put(l, t) } })
-        put("files", buildJsonObject { files.forEach { (n, p) -> put(n, buildJsonObject { put("size", p.size); put("sha256", p.sha256) }) } })
-    }
-
     companion object {
         /** The files every model has. */
         val FILES = listOf("encoder_model.ort", "decoder_model_merged.ort", "src.vocab", "tgt.vocab")
@@ -80,8 +73,8 @@ class ModelCard(val id: String, val lang: String, val version: Int, val name: St
  */
 class ModelLibrary(private val cache: File?, private val listing: String = LISTING, private val raw: String = RAW,
                    private val now: () -> Long = System::currentTimeMillis) {
-    /** Each card with its file's name and git hash, so only changed ones are read again. */
-    private class Entry(val name: String, val sha: String, val card: ModelCard?)
+    /** Each file's name, git hash (only changed ones are read again) and text: a newer app may read what this one can't. */
+    private class Entry(val name: String, val sha: String, val text: String) { val card = parse(name, text) }
 
     @Volatile private var entries: List<Entry> = load() ?: bundled()
     private var readAt = cache?.lastModified() ?: 0L
@@ -99,7 +92,7 @@ class ModelLibrary(private val cache: File?, private val listing: String = LISTI
             .map { (name, sha) -> old[name]?.takeIf { it.sha == sha } ?: get(raw + name).let { text ->
                 // The raw address may still give the file before the change: not kept under the new hash
                 check(gitHash(text) == sha) { "models: $name is not up to date yet" }
-                Entry(name, sha, parse(name, text.toString(Charsets.UTF_8)))
+                Entry(name, sha, text.toString(Charsets.UTF_8))
             } }
         // An empty folder is a mistake or a changed address, not a wish to have no models
         check(fresh.any { it.card != null }) { "models: no cards" }
@@ -109,7 +102,7 @@ class ModelLibrary(private val cache: File?, private val listing: String = LISTI
         cache?.runCatching {
             parentFile?.mkdirs()
             val part = File(path + ".part")
-            part.writeText(JsonArray(fresh.map { e -> buildJsonObject { put("name", e.name); put("sha", e.sha); e.card?.let { put("card", it.json()) } } }).toString())
+            part.writeText(JsonArray(fresh.map { e -> buildJsonObject { put("name", e.name); put("sha", e.sha); put("text", e.text) } }).toString())
             check(part.renameTo(this) || (delete() && part.renameTo(this)))
         }
         return changed
@@ -117,7 +110,7 @@ class ModelLibrary(private val cache: File?, private val listing: String = LISTI
 
     private fun load(): List<Entry>? = cache?.takeIf { it.length() > 0 }?.runCatching {
         Json.parseToJsonElement(readText()).jsonArray.map { it.jsonObject }.map { o ->
-            Entry(o.getValue("name").jsonPrimitive.content, o.getValue("sha").jsonPrimitive.content, o["card"]?.let { ModelCard.of(it) }) }
+            Entry(o.getValue("name").jsonPrimitive.content, o.getValue("sha").jsonPrimitive.content, o.getValue("text").jsonPrimitive.content) }
             .takeIf { l -> l.any { it.card != null } }
     }?.getOrNull()
 
@@ -135,7 +128,7 @@ class ModelLibrary(private val cache: File?, private val listing: String = LISTI
             runCatching { Json.parseToJsonElement(text) }.getOrNull()?.let { ModelCard.of(it) }?.takeIf { it.id + ".json" == name }
 
         private fun bundled(): List<Entry> = ModelLibrary::class.java.getResourceAsStream("/opus-models.json")?.use { s ->
-            Json.parseToJsonElement(s.readBytes().toString(Charsets.UTF_8)).jsonArray.mapNotNull { ModelCard.of(it) }.map { Entry(it.id + ".json", "", it) }
+            Json.parseToJsonElement(s.readBytes().toString(Charsets.UTF_8)).jsonArray.mapNotNull { e -> ModelCard.of(e)?.let { Entry(it.id + ".json", "", e.toString()) } }
         }.orEmpty()
 
         /** git's name for a file's content, as GitHub lists it. */

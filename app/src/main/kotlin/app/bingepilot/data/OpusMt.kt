@@ -60,15 +60,34 @@ class OpusMt(private val dir: File, private val http: OkHttpClient, private val 
     fun installed(): List<String> = dir.listFiles()?.filter { it.isDirectory && ready(it.name) }?.map { it.name }?.sorted().orEmpty()
     fun installed(lang: String): List<String> = installed().filter { family(it) == code(lang) }.sortedByDescending { version(it) }
 
+    /** The model the user ticked for a language, kept beside the models. */
+    private fun chosen(lang: String): String? = File(dir, "chosen-$lang").runCatching { readText().trim() }.getOrNull()?.takeIf { it.isNotEmpty() }
+    fun choose(id: String) { runCatching { dir.mkdirs(); File(dir, "chosen-${family(id)}").writeText(id) } }
+
+    /**
+     * The user ticked [id]: it is downloaded and translates its language from then on; the language's other
+     * versions leave the device once it is there. Goes on when the caller leaves, as [download].
+     */
+    suspend fun install(id: String) {
+        val lang = family(id)
+        choose(id)
+        scope.async {
+            download(id)
+            // Another one ticked meanwhile: that one decides
+            if (chosen(lang) == id) installed(lang).filter { it != id }.forEach { delete(it) }
+        }.await()
+    }
+
     /** A model to use whatever the list says (the test bench). */
     @Volatile var forced: String? = null
 
     /**
-     * The model that translates [lang] now: the one on the device, on offer or not (the user's choice, never
-     * replaced by itself), else the recommended one, to download.
+     * The model that translates [lang] now: the one the user ticked, else one on the device, on offer or not
+     * (never replaced by itself), else the recommended one, to download.
      */
     fun model(lang: String): String {
         forced?.takeIf { family(it) == code(lang) }?.let { return it }
+        chosen(code(lang))?.takeIf { ready(it) && family(it) == code(lang) }?.let { return it }
         val offered = offered(lang)
         return offered.firstOrNull { ready(it) } ?: installed(lang).firstOrNull() ?: offered.firstOrNull() ?: code(lang)
     }

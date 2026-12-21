@@ -228,10 +228,7 @@ class JellyfinApi(
 
     suspend fun fileText(fileUrl: String, trackNumber: Int): String? = withContext(Dispatchers.IO) {
         val job = coroutineContext
-        runCatching {
-            val read = rangeReader(fileUrl)
-            MkvCues.subtitleText(read, trackNumber) ?: MkvCues.scanText(read, { openFrom(fileUrl, it) }, trackNumber) { job.isActive }
-        }.getOrNull()
+        runCatching { MkvCues.text(rangeReader(fileUrl), { openFrom(fileUrl, it) }, trackNumber, { job.isActive }) }.getOrNull()
     }
 
     /** The file's bytes from [offset] to its end; null: too much to read ([MkvCues.MAX_SCAN]). */

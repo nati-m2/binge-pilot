@@ -21,7 +21,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
 /**
@@ -95,12 +94,12 @@ class SubPilot(private val server: MediaServer, private val store: LocalStore, p
 
     fun dropMachine(m: Item, lang: String) {
         store.delete("mt", mtKey(m, lang))
-        store.delete("mtpick", m.id)
+        store.delete("mtpick", mtKey(m, lang))
     }
 
-    /** The user chose a translation for [m] by hand: no automatic run replaces it with a human subtitle. */
-    fun pickMachine(m: Item) = store.write("mtpick", m.id, "1")
-    fun machinePicked(m: Item) = store.has("mtpick", m.id)
+    /** The user chose a translation of [m] into [lang] by hand: no automatic run replaces it with a human subtitle. */
+    fun pickMachine(m: Item, lang: String) = store.write("mtpick", mtKey(m, lang), "1")
+    fun machinePicked(m: Item, lang: String) = store.has("mtpick", mtKey(m, lang))
 
     /** The English that [m]'s translations are made from (null: none kept yet). */
     fun englishName(m: Item): String? = store.read("entext", m.id)?.substringBefore('\n')
@@ -186,18 +185,24 @@ class SubPilot(private val server: MediaServer, private val store: LocalStore, p
     /** English text subtitles in the file to translate from: not forced, not signs only; SDH last. */
     private fun embeddedEnglish(p: MediaVersion): List<Track> = RefSync.references(p, "eng").filter { fullEnglish(it) }
 
-    /** The text of [t] inside the file, 20 lines or more. Hundreds of small reads: one that failed is read once more. */
+    /** The text of [t] inside the file, 20 lines or more. Never asked twice: it may take reading the whole file. */
     private suspend fun insideText(p: MediaVersion, t: Track): String? =
-        (attempt { server.subtitleText(p, t) } ?: run { delay(1000); attempt { server.subtitleText(p, t) } })
-            ?.takeIf { RefSync.cueTimes(it).size >= 20 }
+        attempt { server.subtitleText(p, t) }?.takeIf { RefSync.cueTimes(it).size >= 20 }
 
     private fun insideName(t: Track) = t.title ?: t.label ?: "English"
 
     /** The kept English is a download SubPilot chose on its own: English inside the file goes before it. */
-    private fun keptIsAuto(m: Item) = keptSrc(m) in setOf("auto", "side")
+    private fun keptIsAuto(m: Item) = keptSrc(m) in setOf("auto", "side") && !keptPicked(m)
+
+    /** The user chose the kept English from the list ("auto+"): English inside the file no longer goes before it. */
+    fun pickKept(m: Item) {
+        val s = store.read("ensrc", m.id) ?: return
+        if (keptIsAuto(m)) store.write("ensrc", m.id, s.replaceFirst("\t", "+\t"))
+    }
+    private fun keptPicked(m: Item) = store.read("ensrc", m.id)?.substringBefore('\t')?.endsWith("+") == true
 
     /** Where the kept English came from: inside, side (a file next to the video), auto (a download of ours), hand (the user's). */
-    private fun keptSrc(m: Item) = store.read("ensrc", m.id)?.trim()?.substringBefore('\t')
+    private fun keptSrc(m: Item) = store.read("ensrc", m.id)?.trim()?.substringBefore('\t')?.removeSuffix("+")
 
     enum class From { Inside, Side, Download }
 
@@ -522,12 +527,13 @@ class SubPilot(private val server: MediaServer, private val store: LocalStore, p
             val all = embeddedEnglish(p).take(3)
             if (all.isEmpty() || kept != null && m.id in unreadable) return kept
             // A short one may be signs its name does not tell: a full one first (its lines are counted from the index)
+            // Not in the index: the whole file is read for it, so only one such track
             val order = if (all.size == 1) all else {
                 val lines = all.associateWith { attempt { server.subtitleTimes(p, it) }?.size ?: 0 }
-                all.sortedBy { if (lines.getValue(it) >= 100) 0 else 1 }
+                val (indexed, not) = all.partition { lines.getValue(it) > 0 }
+                indexed.sortedBy { if (lines.getValue(it) >= 100) 0 else 1 } + not.take(1)
             }
             for (t in order) {
-                // Hundreds of small reads: one that failed is read once more
                 val text = insideText(p, t) ?: continue
                 unreadable -= m.id
                 return keepEnglish(m, insideName(t), text, null, "inside")
@@ -761,17 +767,17 @@ class SubPilot(private val server: MediaServer, private val store: LocalStore, p
 
     companion object {
         /** What is kept for one item (besides its translations, "mt"). */
-        private val ITEM_KINDS = listOf("entext", "enref", "subdelay", "enscore", "enjudge", "mtpick", "ensrc")
+        private val ITEM_KINDS = listOf("entext", "enref", "subdelay", "enscore", "enjudge", "ensrc")
 
         /** What is kept on the device for one item (the player, or an episode's menu in its season). */
         fun forget(store: LocalStore, m: Item) {
-            SubLangs.codes.forEach { store.delete("mt", "${m.id}-$it") }
+            SubLangs.codes.forEach { store.delete("mt", "${m.id}-$it"); store.delete("mtpick", "${m.id}-$it") }
             ITEM_KINDS.forEach { store.delete(it, m.id) }
         }
 
         /** Everything SubPilot keeps on the device, for every show and film (Settings > Subtitles). */
         fun forgetAll(store: LocalStore, cacheDir: java.io.File) {
-            (ITEM_KINDS + listOf("mt", "showsubs", "showfam")).forEach { store.deleteKind(it) }
+            (ITEM_KINDS + listOf("mt", "mtpick", "showsubs", "showfam")).forEach { store.deleteKind(it) }
             // Translations and synced copies the player made (none is playing while Settings is open)
             listOf("mt", "synced", "preview").forEach { java.io.File(cacheDir, it).deleteRecursively() }
         }

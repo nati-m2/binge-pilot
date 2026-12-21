@@ -73,8 +73,22 @@ class ModelChoiceTest {
         installed("he2")
         folder["he.json"] = model("he"); folder["he2.json"] = model("he2", recommended = true)
         val tr = device(); tr.opus.refresh(0)
-        tr.opus.download("he"); tr.delete("he2") // as Settings does when it is ticked
+        tr.opus.install("he")
+        assertEquals(listOf("he"), tr.opus.installed())
         tr.opus.refresh(0); assertEquals("he", tr.opus.model("he"))
+    }
+
+    /** Both on the device (an older app left them): the ticked one translates, not the recommended one. */
+    @Test fun theTickedOneOfTwoTranslates() = runBlocking {
+        installed("he"); installed("he2")
+        folder["he.json"] = model("he"); folder["he2.json"] = model("he2", recommended = true)
+        val tr = device(); tr.opus.refresh(0)
+        assertEquals("he2", tr.opus.model("he"))
+        tr.opus.choose("he"); assertEquals("he", device().opus.model("he"))
+        // Its download fails: what is there stays, and translates
+        tr.delete("he"); File(side, "he-src.vocab").writeText("damaged")
+        assertTrue(runCatching { tr.opus.install("he") }.isFailure)
+        assertEquals(listOf("he2"), tr.opus.installed()); assertEquals("he2", tr.opus.model("he"))
     }
 
     @Test fun theModelsNameIsInTheCredit() = runBlocking {

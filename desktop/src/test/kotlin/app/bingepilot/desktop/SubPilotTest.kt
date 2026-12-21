@@ -85,8 +85,9 @@ class SubPilotTest {
         /** English inside the file by track id: line count, and how many reads fail before one works. */
         val inside = linkedMapOf<String, Int>()
         var failReads = 0
+        var noIndex = false
         override suspend fun subtitleTimes(version: MediaVersion, track: Track) =
-            inside[track.id]?.let { film.take(it) } ?: inFile.takeIf { track.id == "in" }
+            inside[track.id]?.let { if (noIndex) null else film.take(it) } ?: inFile.takeIf { track.id == "in" }
         override suspend fun subtitleText(version: MediaVersion, track: Track): String? {
             val n = inside[track.id] ?: return null
             calls += "read ${track.id}"
@@ -264,12 +265,25 @@ class SubPilotTest {
         assertFalse("search en" in s.calls)
     }
 
-    @Test fun englishInTheFileIsReadAgainAfterAFailure() {
-        val s = Server().apply { failReads = 1 }
+    /** Reading one may take the whole file: a failed one is not read again, and of those not in the index only one is. */
+    @Test fun englishInTheFileIsNotReadTwice() {
+        val s = Server().apply { failReads = 99 }
         s.inside["full"] = 300
-        val (p, m) = insideRun(s)
-        assertNotNull(p.keptEnglishTimes(m))
-        assertNull(p.insideIssue(m, m.version!!))
+        insideRun(s)
+        assertEquals(1, s.calls.count { it.startsWith("read") })
+        val t = Server().apply { failReads = 99; noIndex = true }
+        t.inside["a"] = 300; t.inside["b"] = 300; t.inside["c"] = 300
+        insideRun(t)
+        assertEquals(1, t.calls.count { it.startsWith("read") })
+    }
+
+    @Test fun aKeptDownloadPickedByHandStaysBeforeEnglishInTheFile() {
+        val s = Server().apply { failReads = 1 }; s.inside["full"] = 300
+        s.add("en", "e1", name("WEB.NF"), film)
+        insideRun(s)
+        pilot(s).pickKept(s.item())
+        assertEquals(name("WEB.NF"), insideRun(s).let { (p, m) -> p.englishName(m) })
+        assertEquals(SubPilot.From.Download, pilot(s).let { p -> s.item().let { p.englishFrom(it, it.version!!, name("WEB.NF")) } })
     }
 
     @Test fun englishInTheFileThatCannotBeReadIsSaid() {
@@ -323,7 +337,7 @@ class SubPilotTest {
     }
 
     @Test fun aDownloadKeptOnItsOwnGivesWayToEnglishInTheFileAHandPickDoesNot() {
-        val s = Server().apply { failReads = 2 }; s.inside["full"] = 300
+        val s = Server().apply { failReads = 1 }; s.inside["full"] = 300
         s.add("en", "e1", name("WEB.NF"), film)
         assertEquals(name("WEB.NF"), insideRun(s).let { (p, m) -> p.englishName(m) })
         // Another session: readable now
@@ -336,10 +350,11 @@ class SubPilotTest {
 
     @Test fun aTranslationChosenByHandIsRememberedUntilDropped() {
         val s = Server(); val p = pilot(s); val m = s.item()
-        p.pickMachine(m)
-        assertTrue(p.machinePicked(m))
+        p.pickMachine(m, "he")
+        p.dropMachine(m, "es")
+        assertTrue(p.machinePicked(m, "he"))
         p.dropMachine(m, "he")
-        assertFalse(p.machinePicked(m))
+        assertFalse(p.machinePicked(m, "he"))
     }
 
     @Test fun refusedDownloadsAreNotNoEnglish() {

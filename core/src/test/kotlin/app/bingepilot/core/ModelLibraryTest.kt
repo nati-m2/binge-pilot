@@ -133,5 +133,13 @@ class ModelLibraryTest {
         assertNull(ModelCard.of(kotlinx.serialization.json.Json.parseToJsonElement(card("he", lang = "../x"))))
     }
 
+    /** What this version can't read is kept as text, for the next version to read with no new download. */
+    @Test fun anUnreadableCardIsKeptAsItIs() {
+        folder["he.json"] = card("he"); folder["he9.json"] = """{"id":"he9","shape":"new"}"""
+        library().refresh(0)
+        assertTrue(cache.readText().contains("shape"))
+        assertEquals(listOf("he"), ids(library()))
+    }
+
     @Test fun gitHashIsGits() = assertEquals("ce013625030ba8dba906f756967f9e9ca394464a", ModelLibrary.gitHash("hello\n".toByteArray()))
 }

@@ -390,11 +390,17 @@ class SubWindow(private val s: PlayerSession, private val tracks: PlayerTracks, 
 
     /** The user chose [e] from SubPilot's list: English that needs no download. */
     private fun pickReady(e: SubPilot.Ready, lang: String) {
-        e.inside?.let { translateInside(it); return }
         val m = item ?: return
         if (subBusy) return
+        // Translated from it already: that one is shown
+        val done = pilot.savedMachine(m, lang)?.from == e.name
+        if (!done) {
+            e.inside?.let { translateInside(it); return }
+            pilot.dropMachine(m, lang)
+            pilot.pickKept(m)
+        }
         s.closePanel()
-        pilot.pickMachine(m)
+        pilot.pickMachine(m, lang)
         runner.runPilot(lang, human = false, quiet = false)
     }
 
@@ -402,20 +408,20 @@ class SubWindow(private val s: PlayerSession, private val tracks: PlayerTracks, 
     private fun translateInside(t: Track) {
         val m = item ?: return; val p = part ?: return
         if (subBusy) return
-        subBusy = true
+        val lang = app.prefs.subLang
         val prev = sync.syncJob
         sync.stopSync()
         s.closePanel()
-        lifecycleScope.launch {
-            val ok = try {
-                prev?.join() // a stopped SubPilot puts the server back first
-                sync.clearSyncRing(); sync.syncStep(0.05f)
-                pilot.useInside(m, p, t)
-            } finally { subBusy = false }
+        // It may read the whole file: the sync job, so the card's button, a new choice or another episode stops it
+        sync.syncJob = lifecycleScope.launch {
+            prev?.join() // a stopped SubPilot puts the server back first
+            sync.clearSyncRing(); sync.syncStep(0.05f)
+            val ok = pilot.useInside(m, p, t)
             if (item?.id != m.id || engine == null) return@launch
             if (!ok) { runner.fail(getString(R.string.inside_unreadable)); return@launch }
-            pilot.pickMachine(m)
-            runner.runPilot(app.prefs.subLang, human = false, quiet = false)
+            pilot.pickMachine(m, lang)
+            // Posted: this job counts as busy until it ends
+            s.post { if (item?.id == m.id && sync.syncJob?.isActive != true) runner.runPilot(lang, human = false, quiet = false) }
         }
     }
 
@@ -542,15 +548,19 @@ class SubWindow(private val s: PlayerSession, private val tracks: PlayerTracks, 
             if (!quiet) pilot.dropMachine(m, lang)
             // English picked by hand: what translations are made from from now on (the user's fix for a wrong pick)
             val target = pickBaseFor.also { pickBaseFor = null }
-            if (!quiet && TrackMatcher.language(lang) == "eng" && url != null) {
-                val text = withContext(Dispatchers.IO) { SubPilot.readUrl(url) }
+            if (!quiet && TrackMatcher.language(lang) == "eng") {
+                val text = url?.let { withContext(Dispatchers.IO) { SubPilot.readUrl(it) } }
                 val v = part
                 if (text != null && v != null && RefSync.cueTimes(text).size >= 20) {
                     // Not usable as a base: the red ring; the reason is on SubPilot's card
                     if (!pilot.useEnglish(m, v, r.name, text)) {
                         if (picked) pilot.markPicked(m, r, SubPilot.Mark.BadTiming)
                         runner.fail(getString(R.string.en_base_bad, r.name))
-                    } else if (target != null && item?.id == m.id) { pilot.pickMachine(m); runner.runPilot(target, human = false, quiet = false); return@launch }
+                    } else if (target != null && item?.id == m.id) { pilot.pickMachine(m, target); runner.runPilot(target, human = false, quiet = false); return@launch }
+                } else if (target != null && item?.id == m.id) {
+                    // Not read, or only a few lines
+                    if (picked) pilot.markPicked(m, r, if (text == null) SubPilot.Mark.Refused else SubPilot.Mark.BadTiming)
+                    runner.fail(if (text == null) getString(R.string.sub_failed) else getString(R.string.en_base_bad, r.name))
                 }
             }
             if (picked && target == null) pilot.markPicked(m, r, SubPilot.Mark.ChosenUnchecked)

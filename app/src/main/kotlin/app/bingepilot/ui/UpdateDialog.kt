@@ -28,7 +28,10 @@ object Updates {
 fun UpdateHost() {
     val app = LocalContextApp()
     // The translation models on offer, once a day
-    LaunchedEffect(Unit) { kotlinx.coroutines.delay(15_000); app.translator.refreshLater(24 * 3_600_000L) }
+    LaunchedEffect(Unit) {
+        kotlinx.coroutines.delay(15_000)
+        while (true) { app.translator.refreshLater(24 * 3_600_000L); kotlinx.coroutines.delay(3_600_000) }
+    }
     LaunchedEffect(Unit) {
         if (Updates.checked || BuildConfig.DEBUG) return@LaunchedEffect
         Updates.checked = true

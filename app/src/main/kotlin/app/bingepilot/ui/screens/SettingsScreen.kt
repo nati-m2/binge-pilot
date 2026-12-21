@@ -297,15 +297,10 @@ fun SettingsScreen() {
                     val want = m !in ready
                     failed = failed - m
                     scope.launch {
-                        val ok = runCatching { if (want) tr.opus.download(m) else tr.delete(m) }.isSuccess
+                        // One version of a language at a time: the one ticked replaces the others once it is there
+                        val ok = runCatching { if (want) tr.opus.install(m) else tr.delete(m) }.isSuccess
                         if (!ok) failed = failed + m
-                        ready = if (tr.opus.ready(m)) ready + m else ready - m
-                        // One version of a language at a time: the one ticked translates, and the others leave the
-                        // device once it is there
-                        val others = models.filter { it != m && family(it) == family(m) }
-                        if (m in ready) others.filter { it in ready }.forEach { o ->
-                            if (runCatching { tr.delete(o) }.isSuccess) ready = ready - o
-                        }
+                        ready = tr.opus.installed().toSet()
                     }
                 }
             }

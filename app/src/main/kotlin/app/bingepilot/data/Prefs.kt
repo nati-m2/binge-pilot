@@ -153,6 +153,9 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("autoDownloadSub", false)
         set(v) = sp.edit().putBoolean("autoDownloadSub", v).apply()
 
+    /** The Hebrew model chosen in versions before the model library, once: it moves to OpusMt.choose. */
+    fun takeOldHebrewModel(): String? = sp.getString("mtHebrewModel", null)?.also { sp.edit().remove("mtHebrewModel").apply() }
+
     /** While an AI translation is made and shown (SubPilot): lines not ready yet in English, not missing. Off by default. */
     var mtShowEnglish: Boolean
         get() = sp.getBoolean("mtShowEnglish", false)

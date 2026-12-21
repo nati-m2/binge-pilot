@@ -166,10 +166,7 @@ class PlexServer(
     /** A text subtitle inside the file, read line by line where the index points ([MkvCues.subtitleText]). */
     suspend fun fileText(partKey: String, trackNumber: Int): String? = withContext(Dispatchers.IO) {
         val job = coroutineContext
-        runCatching {
-            val read = rangeReader(partKey)
-            MkvCues.subtitleText(read, trackNumber) ?: MkvCues.scanText(read, { openFrom(partKey, it) }, trackNumber) { job.isActive }
-        }.getOrNull()
+        runCatching { MkvCues.text(rangeReader(partKey), { openFrom(partKey, it) }, trackNumber, { job.isActive }) }.getOrNull()
     }
 
     /** The file's bytes from [offset] to its end; null: too much to read ([MkvCues.MAX_SCAN]). */

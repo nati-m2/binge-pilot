@@ -157,7 +157,7 @@ class PilotRunner(private val s: PlayerSession, private val tracks: PlayerTracks
         pilot.savedMachine(m, lang)?.takeIf { !mtOff(m) }?.let { saved ->
             showMachine(saved.outcome(), lang)
             // Not over a translation the user chose by hand
-            if (System.currentTimeMillis() - saved.at >= 6 * 3_600_000L && !pilot.machinePicked(m)) runPilot(lang, human = true, quiet = true, upgrade = true)
+            if (System.currentTimeMillis() - saved.at >= 6 * 3_600_000L && !pilot.machinePicked(m, lang)) runPilot(lang, human = true, quiet = true, upgrade = true)
             return
         }
         // A download of another show or episode (its name says so) is no subtitle in this language

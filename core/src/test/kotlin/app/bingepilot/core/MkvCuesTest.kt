@@ -2,6 +2,7 @@ package app.bingepilot.core
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.ByteArrayOutputStream
 
@@ -72,6 +73,14 @@ class MkvCuesTest {
         assertNull(MkvCues.scanText(reader(f), open, 3) { false })
         assertNull(MkvCues.scanText(reader(f), { null }, 3))
         assertNull(MkvCues.scanText(reader(f), open, 1))
+        // A small read that failed is tried once more; the scan is not
+        var reads = 0; var scans = 0
+        val shaky = { o: Long, n: Int -> if (reads++ == 0) throw java.io.IOException("x") else reader(f)(o, n) }
+        assertTrue(MkvCues.text(shaky, { scans++; open(it) }, 3, waitMs = 0)!!.contains("Two."))
+        assertEquals(1, scans)
+        scans = 0
+        assertNull(runCatching { MkvCues.text(reader(f), { scans++; throw java.io.IOException("x") }, 3, waitMs = 0) }.getOrNull())
+        assertEquals(1, scans)
     }
 
     @Test fun assTrack() {
