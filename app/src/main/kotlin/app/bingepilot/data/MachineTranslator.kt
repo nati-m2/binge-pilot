@@ -55,8 +55,9 @@ class MachineTranslator(val opus: OpusMt) {
     /** A model by its id ([models]). */
     fun delete(model: String) = opus.delete(model)
 
-    /** The credit's name for a translation into [lang]: "OpusSubPilot", "OpusSubPilot 2" from another version. */
-    fun creditName(lang: String) = SubText.CREDIT_NAME + opus.version(opus.model(lang)).let { if (it < 2) "" else " $it" }
+    /** The credit's name for a translation into [lang]: "OpusSubPilot Dracula"; by its version with no name on the list. */
+    fun creditName(lang: String) = SubText.CREDIT_NAME + opus.model(lang).let { m ->
+        opus.name(m)?.let { " $it" } ?: opus.version(m).let { if (it < 2) "" else " $it" } }
 
     /** Each cue's text in [lang], times kept; [progress] 0..1. The model must be [ready]. */
     suspend fun translate(cues: List<SubText.Cue>, lang: String, progress: (Float) -> Unit = {}): List<SubText.Cue> = busy.withLock {

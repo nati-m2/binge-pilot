@@ -18,13 +18,14 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.security.MessageDigest
 
-/** A translation model's card (models/library/<id>.json in the repo): what it translates into, and its files. */
-class ModelCard(val id: String, val lang: String, val version: Int, val engine: Int, val release: String,
+/** A translation model's card (models/library/<id>.json in the repo): what it translates into, and its files.
+ * [name]: its generation's, the same in every language ("Dracula"); null: shown by its version. */
+class ModelCard(val id: String, val lang: String, val version: Int, val name: String?, val engine: Int, val release: String,
                 val recommended: Boolean, val experimental: Boolean, val files: Map<String, Part>) {
     class Part(val size: Long, val sha256: String)
 
     fun json(): JsonObject = buildJsonObject {
-        put("id", id); put("lang", lang); put("version", version); put("engine", engine); put("release", release)
+        put("id", id); put("lang", lang); put("version", version); name?.let { put("name", it) }; put("engine", engine); put("release", release)
         put("recommended", recommended); put("experimental", experimental)
         put("files", buildJsonObject { files.forEach { (n, p) -> put(n, buildJsonObject { put("size", p.size); put("sha256", p.sha256) }) } })
     }
@@ -36,6 +37,8 @@ class ModelCard(val id: String, val lang: String, val version: Int, val engine: 
         private val ID = Regex("[a-z][a-z0-9-]{1,30}")
         private val LANG = Regex("[a-z]{2,3}")
         private val RELEASE = Regex("[A-Za-z0-9][A-Za-z0-9_-]{0,60}")
+        // On screen and in the credit line, where SubText.creditedTo finds it again
+        private val TITLE = Regex(SubText.MODEL_NAME)
         private val SHA = Regex("[0-9a-f]{64}")
         private val NAME = Regex("([a-z]+)([0-9]*)")
 
@@ -49,7 +52,7 @@ class ModelCard(val id: String, val lang: String, val version: Int, val engine: 
                 Part(p.getValue("size").jsonPrimitive.longOrNull!!.also { require(it in 1..1_000_000_000L) },
                     p.getValue("sha256").jsonPrimitive.content.also { require(SHA.matches(it)) })
             } }
-            ModelCard(text("id", ID), text("lang", LANG), num("version"), num("engine"), text("release", RELEASE),
+            ModelCard(text("id", ID), text("lang", LANG), num("version"), o["name"]?.jsonPrimitive?.contentOrNull?.takeIf { TITLE.matches(it) }, num("engine"), text("release", RELEASE),
                 o["recommended"]?.jsonPrimitive?.booleanOrNull == true, o["experimental"]?.jsonPrimitive?.booleanOrNull == true, files)
         }.getOrNull()
 

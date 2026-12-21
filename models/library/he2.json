@@ -2,6 +2,7 @@
   "id": "he2",
   "lang": "he",
   "version": 2,
+  "name": "Dracula",
   "engine": 1,
   "release": "opus-mt-2",
   "recommended": true,

@@ -20,7 +20,7 @@ for i in ids:
         p = f"{out}/{i}-{n}"
         files[n] = {"size": os.path.getsize(p), "sha256": hashlib.sha256(open(p, "rb").read()).hexdigest()}
         sums[f"{i}-{n}"] = files[n]["sha256"]
-    card = {"id": i, "lang": lang, "version": int(version or 1), "engine": ENGINE,
+    card = {"id": i, "lang": lang, "version": int(version or 1), "name": cfg[i].get("name", "Alice"), "engine": ENGINE,
             "release": cfg[i].get("release", "opus-mt-1"), "files": files}
     with open(f"{HERE}/library/{i}.json", "w") as f: f.write(json.dumps(card, indent=2) + "\n")
     print("library/" + i + ".json")

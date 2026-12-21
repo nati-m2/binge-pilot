@@ -276,7 +276,8 @@ fun SettingsScreen() {
                 val models = remember(cards, ready) { tr.models }
                 fun family(m: String) = tr.opus.family(m)
                 fun name(m: String) = SubLangs.name(family(m)).let { n ->
-                    if (tr.opus.version(m) > 1 || models.count { family(it) == family(m) } > 1) v2.format(n, "${tr.opus.version(m)}") else n }
+                    val own = tr.opus.name(m)
+                    if (own != null) "$n · $own" else if (tr.opus.version(m) > 1 || models.count { family(it) == family(m) } > 1) v2.format(n, "${tr.opus.version(m)}") else n }
                 val options = models.map { m -> m to name(m) + when {
                     m in busy -> downloading + (busy[m]?.takeIf { it > 0 }?.let { " $it%" } ?: "")
                     m in failed -> fail

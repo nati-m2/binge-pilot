@@ -174,9 +174,11 @@ object SubText {
 
     /** Name in the credit of every machine translation, both engines. */
     const val CREDIT_NAME = "OpusSubPilot"
-    private val CREDITED = Regex("$CREDIT_NAME( [0-9]+)?")
+    /** A model's name: one to three capitalized Latin words. */
+    const val MODEL_NAME = "[A-Z][A-Za-z]{1,14}( [A-Z][A-Za-z]{1,14}){0,2}"
+    private val CREDITED = Regex("$CREDIT_NAME( [0-9]+| $MODEL_NAME)?")
 
-    /** The name in the credit line of the translation [srt], with its version. */
+    /** The name in the credit line of the translation [srt], with the model's name (or version, in older ones). */
     fun creditedTo(srt: String) = CREDITED.find(srt)?.value ?: CREDIT_NAME
 
     private val CREDIT_BY = mapOf(

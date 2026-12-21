@@ -45,7 +45,7 @@ class ModelLibraryTest {
         val l = library(null)
         assertEquals(listOf("ar", "de", "es", "fr", "he2", "he", "pt", "ru"), ids(l))
         val he = l.cards.first { it.lang == "he" }
-        assertEquals(2, he.version)
+        assertEquals(2, he.version); assertEquals("Dracula", he.name)
         assertEquals("https://github.com/nati-m2/binge-pilot/releases/download/opus-mt-2/he2-src.vocab", ModelLibrary.url(he, "src.vocab"))
     }
 
@@ -59,6 +59,8 @@ class ModelLibraryTest {
         }
         cards.groupBy { it.lang }.forEach { (lang, l) -> assertEquals(lang, 1, l.count { it.recommended }) }
         assertTrue(cards.none { it.recommended && it.experimental })
+        assertTrue(cards.all { it.name != null })
+        cards.groupBy { it.lang }.values.forEach { l -> assertEquals("a name for each version, in order", l.sortedBy { it.version }, l.sortedBy { it.name }) }
     }
 
     @Test fun theRecommendedOneIsFirstAndTheMarkCanMove() {

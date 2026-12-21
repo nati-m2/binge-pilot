@@ -2,6 +2,7 @@
   "id": "he",
   "lang": "he",
   "version": 1,
+  "name": "Alice",
   "engine": 1,
   "release": "opus-mt-1",
   "files": {

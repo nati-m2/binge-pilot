@@ -37,9 +37,9 @@ class ModelChoiceTest {
     @After fun stop() { http.stop(0); dir.deleteRecursively() }
 
     /** The card of a made-up model, its files ready to be "downloaded". */
-    private fun model(id: String, good: Boolean = true, recommended: Boolean = false): String {
+    private fun model(id: String, good: Boolean = true, recommended: Boolean = false, name: String? = null): String {
         val (lang, version) = ModelCard.named(id)
-        return """{"id":"$id","lang":"$lang","version":$version,"engine":1,"release":"r","recommended":$recommended,"files":{""" + ModelCard.FILES.joinToString(",") { n ->
+        return """{"id":"$id","lang":"$lang","version":$version,${name?.let { "\"name\":\"$it\"," } ?: ""}"engine":1,"release":"r","recommended":$recommended,"files":{""" + ModelCard.FILES.joinToString(",") { n ->
             val text = "$id $n"
             File(side, "$id-$n").writeText(if (good) text else "damaged")
             val sha = MessageDigest.getInstance("SHA-256").digest(text.toByteArray()).joinToString("") { "%02x".format(it) }
@@ -75,6 +75,14 @@ class ModelChoiceTest {
         val tr = device(); tr.opus.refresh(0)
         tr.opus.download("he"); tr.delete("he2") // as Settings does when it is ticked
         tr.opus.refresh(0); assertEquals("he", tr.opus.model("he"))
+    }
+
+    @Test fun theModelsNameIsInTheCredit() = runBlocking {
+        installed("he2")
+        folder["he2.json"] = model("he2", name = "Dracula"); folder["he.json"] = model("he", name = "<b>")
+        val tr = device(); tr.opus.refresh(0)
+        assertEquals("OpusSubPilot Dracula", tr.creditName("he"))
+        assertEquals("an odd name is not shown", null, tr.opus.name("he"))
     }
 
     @Test fun aDamagedDownloadIsNoModel() = runBlocking {
