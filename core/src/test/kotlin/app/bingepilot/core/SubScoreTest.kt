@@ -100,4 +100,14 @@ class SubScoreTest {
         val mixed = s2e1 + r("That.Time.I.Got.Reincarnated.as.a.Slime.S01E25.WEB", 10)
         assertEquals(s2e1.toSet(), SubMatch.others(ep("That Time I Got Reincarnated as a Slime", 1, 25), mixed, "/x/ep25.mkv"))
     }
+
+    /** Another show with the same numbers: a wrong Hebrew one was tried first, and shown. */
+    @Test fun aNameWithoutTheTitleIsUnderTheBar() {
+        val names = listOf(SubMatch.Name("Harbor & Pine's Long Winter", 3, 9))
+        fun pct(name: String) = SubScore.percent(SubScore.score(listOf(SubtitleResult("a", name, "he", listed = false)), null, names).single().p)
+        org.junit.Assert.assertTrue(pct("s03e09.Other . Show-(Some Name)") < SubScore.TRY)
+        org.junit.Assert.assertTrue(pct("Harbor.And.Pines.Long.Winter.S03E09.1080p.WEB") >= SubScore.TRY)
+        // A name in Hebrew can't tell
+        org.junit.Assert.assertTrue(pct("עונה 3 פרק 9") >= SubScore.TRY)
+    }
 }

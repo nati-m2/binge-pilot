@@ -2,6 +2,7 @@ package app.bingepilot.jellyfin
 
 import app.bingepilot.core.MkvCues
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.builtins.ListSerializer
@@ -226,7 +227,20 @@ class JellyfinApi(
     }
 
     suspend fun fileText(fileUrl: String, trackNumber: Int): String? = withContext(Dispatchers.IO) {
-        runCatching { MkvCues.subtitleText(rangeReader(fileUrl), trackNumber) }.getOrNull()
+        val job = coroutineContext
+        runCatching {
+            val read = rangeReader(fileUrl)
+            MkvCues.subtitleText(read, trackNumber) ?: MkvCues.scanText(read, { openFrom(fileUrl, it) }, trackNumber) { job.isActive }
+        }.getOrNull()
+    }
+
+    /** The file's bytes from [offset] to its end; null: too much to read ([MkvCues.MAX_SCAN]). */
+    private fun openFrom(fileUrl: String, offset: Long): java.io.InputStream? {
+        val req = client.apply(Request.Builder(), token).url(fileUrl).header("Range", "bytes=$offset-").build()
+        val r = http.newCall(req).execute()
+        val body = r.body
+        if (r.code != 206 || body == null || body.contentLength() !in 0..MkvCues.MAX_SCAN) { r.close(); return null }
+        return body.byteStream()
     }
 
     private fun rangeReader(fileUrl: String): (Long, Int) -> ByteArray = { offset, length ->

@@ -105,6 +105,8 @@ class SubTextTest {
         val packed = listOf(SubText.Cue(500, 3_000, "a"), SubText.Cue(3_500, 6_000, "b"))
         assertEquals(packed + SubText.Cue(6_500, 9_500, "Translated by OpusSubPilot"), SubText.withCredit(packed, "en"))
         assertEquals("Translated by OpusSubPilot", SubText.creditLine("ja"))
+        for (name in listOf("OpusSubPilot", "OpusSubPilot 2")) for (lang in listOf("he", "es"))
+            assertEquals(name, SubText.creditedTo(SubText.toSrt(SubText.withCredit(late, lang, name))))
         assertEquals(emptyList<SubText.Cue>(), SubText.withCredit(emptyList(), "he"))
     }
 

@@ -59,6 +59,8 @@ object Ic {
     val Pilot = build("pilot", false, 2f, "M12 3v4M12 17v4M3 12h4M17 12h4", "m6.5 6.5 2.2 2.2M15.3 15.3l2.2 2.2M6.5 17.5l2.2-2.2M15.3 8.7l2.2-2.2")
     val Off = build("off", false, 2f, circle(12f, 12f, 8.5f), "m6 6 12 12")
     val Translate = build("translate", false, 2f, "M3 5h9M7.5 3v2M5 5c.5 3.5 3 6.5 6 8M10 5c-.5 3.5-3 6.5-6 8", "m12.5 21 4-9 4 9M14 18h5")
+    val Download = build("download", false, 2f, "M12 3.5v11", "m7.5 10.5 4.5 4.5 4.5-4.5", "M4 16v3a1.5 1.5 0 0 0 1.5 1.5h13A1.5 1.5 0 0 0 20 19v-3")
+    val Clock = build("clock", false, 2f, circle(12f, 12f, 9f), "M12 7v5l3.5 2")
     val Swap = build("swap", false, 2f, "M5 8h13l-3-3M19 16H6l3 3")
     val Bookmark = build("bookmark", false, 2f, "M6 3.5h12v17l-6-4.2-6 4.2z")
     val BookmarkOn = build("bookmark_on", true, 0f, "M6 3.5h12v17l-6-4.2-6 4.2z")

@@ -37,6 +37,10 @@ object MkvCues {
     private const val BLOCK = 0xA1L
     private const val BLOCK_DURATION = 0x9BL
     private const val SIMPLE_BLOCK = 0xA3L
+    private const val CLUSTER = 0x1F43B675L
+    private const val CLUSTER_TIME = 0xE7L
+    /** Files above this are not read whole for their subtitle ([scanText]). */
+    const val MAX_SCAN = 3L shl 30
     /** Larger indexes are not read (a feature film's is well under 1MB). */
     private const val MAX_CUES = 16 shl 20
 
@@ -57,9 +61,8 @@ object MkvCues {
      */
     fun subtitleText(read: (offset: Long, length: Int) -> ByteArray, track: Int): String? {
         val ix = index(read, track) ?: return null
-        val codec = ix.codec ?: return null
-        val ass = codec == "S_TEXT/ASS" || codec == "S_TEXT/SSA" || codec == "S_ASS" || codec == "S_SSA"
-        if (codec != "S_TEXT/UTF8" && !ass) return null
+        if (!ix.isText) return null
+        val ass = ix.isAss
         val clusters = HashMap<Long, Long>()
         val lines = ArrayList<Triple<Long, Long, String>>()
         for (pt in ix.points.sortedBy { it.ms }) {
@@ -94,6 +97,104 @@ object MkvCues {
             val clean = if (ass) assText(text, dur) else text.trim()
             if (clean.isNotBlank()) lines += Triple(pt.ms, if (dur > 0) dur else 2000L, clean)
         }
+        return srt(lines)
+    }
+
+    /**
+     * As [subtitleText], for a file whose index has no points for [track] (only the video's, as some muxers
+     * write it): the file is read once from start to end, keeping only this track's blocks. [open]: the bytes
+     * from an offset to the end, or null (too large). [alive] false stops it. Null when the index has the track.
+     */
+    fun scanText(read: (offset: Long, length: Int) -> ByteArray, open: (offset: Long) -> java.io.InputStream?, track: Int,
+                 alive: () -> Boolean = { true }): String? {
+        val ix = index(read, track) ?: return null
+        if (!ix.isText || ix.points.isNotEmpty()) return null
+        val lines = ArrayList<Triple<Long, Long, String>>()
+        open(ix.segData)?.use { stream ->
+            val src = Scan(stream, alive)
+            var clusterTime = 0L
+            var at = 0L; var raw: ByteArray? = null; var dur = 0L
+            fun flush() {
+                val b = raw ?: return
+                raw = null
+                ix.unpack(b)?.toString(Charsets.UTF_8)?.let { if (ix.isAss) assText(it, dur) else it.trim() }?.takeIf { it.isNotBlank() }?.let { lines += Triple(at, if (dur > 0) dur else 2000L, it) }
+                dur = 0
+            }
+            // Flat: clusters and block groups are entered, everything else is a leaf (so unknown sizes are fine)
+            while (true) {
+                val id = src.vint(keepMarker = true) ?: break
+                val size = src.vint(keepMarker = false) ?: break
+                when (id) {
+                    CLUSTER, BLOCK_GROUP -> flush()
+                    CLUSTER_TIME -> clusterTime = src.uint(size)
+                    BLOCK_DURATION -> dur = src.uint(size) * ix.scale / 1_000_000
+                    BLOCK, SIMPLE_BLOCK -> {
+                        flush()
+                        val before = src.pos
+                        val tn = src.vint(keepMarker = false) ?: break
+                        if (tn == track.toLong() && size in 4..(1L shl 20)) {
+                            val rel = src.uint(2).toShort()
+                            src.skip(1)
+                            at = (clusterTime + rel) * ix.scale / 1_000_000
+                            dur = 0
+                            raw = src.bytes((size - (src.pos - before)).toInt()) ?: break
+                        } else src.skip(size - (src.pos - before))
+                    }
+                    else -> { if (size < 0) break; src.skip(size) }
+                }
+            }
+            flush()
+        } ?: return null
+        // Cut in the middle: half a subtitle is none
+        if (!alive()) return null
+        return srt(lines.sortedBy { it.first })
+    }
+
+    /** A forward reader of EBML: null at the end of the stream (or once [alive] is false). */
+    private class Scan(stream: java.io.InputStream, private val alive: () -> Boolean) {
+        private val input = java.io.BufferedInputStream(stream, 1 shl 16)
+        private val sink = ByteArray(1 shl 16)
+        var pos = 0L
+            private set
+
+        private fun byte(): Int = input.read().also { if (it >= 0) pos++ }
+
+        fun vint(keepMarker: Boolean): Long? {
+            val first = byte()
+            if (first <= 0) return null
+            var len = 1; var mask = 0x80
+            while (first and mask == 0) { mask = mask shr 1; len++ }
+            var v = (if (keepMarker) first else first and (mask - 1)).toLong()
+            var allOnes = (first and (mask - 1)) == mask - 1
+            repeat(len - 1) {
+                val x = byte()
+                if (x < 0) return null
+                if (x != 0xFF) allOnes = false
+                v = (v shl 8) or x.toLong()
+            }
+            return if (!keepMarker && allOnes) -1 else v
+        }
+
+        fun uint(n: Long): Long { var v = 0L; for (k in 0 until n) v = (v shl 8) or (byte().coerceAtLeast(0).toLong()); return v }
+
+        fun bytes(n: Int): ByteArray? {
+            val b = ByteArray(n); var got = 0
+            while (got < n) { val r = input.read(b, got, n - got); if (r < 0) return null; got += r }
+            pos += n
+            return b
+        }
+
+        fun skip(n: Long) {
+            var left = n
+            while (left > 0 && alive()) {
+                val r = input.read(sink, 0, minOf(left, sink.size.toLong()).toInt())
+                if (r < 0) return
+                left -= r; pos += r
+            }
+        }
+    }
+
+    private fun srt(lines: List<Triple<Long, Long, String>>): String? {
         if (lines.isEmpty()) return null
         fun stamp(ms: Long) = "%02d:%02d:%02d,%03d".format(ms / 3_600_000, ms / 60_000 % 60, ms / 1000 % 60, ms % 1000)
         return lines.withIndex().joinToString("\n") { (i, l) ->
@@ -145,6 +246,9 @@ object MkvCues {
         /** ContentCompression: 0 zlib, 3 header stripping (with the stripped bytes); null when none. */
         val compAlgo: Long?, val compSettings: ByteArray?,
     ) {
+        val isAss = codec in setOf("S_TEXT/ASS", "S_TEXT/SSA", "S_ASS", "S_SSA")
+        val isText = isAss || codec == "S_TEXT/UTF8"
+
         fun unpack(b: ByteArray): ByteArray? = when (compAlgo) {
             null -> b
             3L -> (compSettings ?: ByteArray(0)) + b

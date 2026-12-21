@@ -81,14 +81,17 @@ sealed interface PanelItem {
     data class Note(val text: String) : PanelItem
     /**
      * In the subtitles window: [action] an app action (compact, [icon]); [card] SubPilot's card on top (what is on
-     * screen or will be, [extra] a file name, [chips], [button], [tone] 1 = yellow); otherwise a file, [tag] its source.
+     * screen or will be, [head] its state in small, [facts], [button], [tone] 1 = yellow); otherwise a file, [tag] its source.
      */
     class Choice(val label: String, val selected: Boolean, val detail: String? = null, val dim: Boolean = false,
                  val icon: androidx.compose.ui.graphics.vector.ImageVector? = null, val action: Boolean = false,
-                 val tag: String? = null, val card: Boolean = false, val extra: String? = null,
-                 val chips: List<String> = emptyList(), val button: String? = null, val tone: Int = 0,
+                 val tag: String? = null, val card: Boolean = false, val head: String? = null,
+                 val facts: List<Fact> = emptyList(), val button: String? = null, val tone: Int = 0,
                  val alt: String? = null, val altRun: (() -> Unit)? = null,
                  val run: () -> Unit) : PanelItem
+    /** One thing about the subtitle on SubPilot's card; [text] is read as it is drawn, so it follows the work. */
+    class Fact(val icon: androidx.compose.ui.graphics.vector.ImageVector, val look: Look = Look.Plain, val text: () -> String?)
+    enum class Look { Plain, Good, Warn, Off, Working }
     /** A value changed with left/right. */
     class Stepper(val text: String, val step: (Int) -> Unit) : PanelItem
     data class Delay(val ms: Long) : PanelItem
@@ -519,23 +522,39 @@ private fun PilotCard(c: PanelItem.Choice, focused: Boolean) {
         .border(if (focused) 2.dp else 1.dp, tint.copy(alpha = if (focused) 1f else 0.45f), shape)
         .padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
-            Text(c.label, style = TextStyle(fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Pal.Text))
+            c.head?.let { h -> Row(Modifier.padding(bottom = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(Ic.Subtitles, null, tint = tint, modifier = Modifier.size(14.dp))
+                Text(h, style = TextStyle(fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = tint), modifier = Modifier.padding(start = 6.dp))
+            } }
+            // A release name is Latin, left to right inside; it stays at the card's start
+            Text(c.label, style = TextStyle(fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Pal.Text), maxLines = 2, overflow = TextOverflow.Ellipsis)
             c.detail?.let { d -> Text(d, style = TextStyle(fontSize = 13.sp, color = Dim), modifier = Modifier.padding(top = 4.dp)) }
-            // A release name: Latin, left to right
-            c.extra?.let { x -> Text(x, style = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.Medium, color = Pal.Text,
-                textDirection = TextDirection.Content), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 2.dp)) }
-            if (c.chips.isNotEmpty()) Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                c.chips.forEach { t ->
-                    Text(t, style = TextStyle(fontSize = 12.sp, color = if (t.startsWith("!")) SyncYellow else Pal.Text),
-                        modifier = Modifier.clip(RoundedCornerShape(50)).background(Color(0x1AFFFFFF)).padding(horizontal = 10.dp, vertical = 3.dp))
-                }
-            }
+            if (c.facts.isNotEmpty()) FlowRow(Modifier.padding(top = 9.dp), horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)) { c.facts.forEach { FactPill(it) } }
         }
         c.button?.let { b ->
             Text(b, style = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = if (focused) Pal.Bg else tint),
                 modifier = Modifier.padding(start = 12.dp).clip(RoundedCornerShape(8.dp)).background(if (focused) tint else Color.Transparent)
                     .border(1.5.dp, tint, RoundedCornerShape(8.dp)).padding(horizontal = 14.dp, vertical = 8.dp))
         }
+    }
+}
+
+/** One fact: its icon in the color of how it stands, and a few words. */
+@Composable
+private fun FactPill(f: PanelItem.Fact) {
+    val text = f.text() ?: return
+    val ink = when (f.look) {
+        PanelItem.Look.Good, PanelItem.Look.Working -> Pal.Accent
+        PanelItem.Look.Warn -> SyncYellow
+        PanelItem.Look.Off -> Dim.copy(alpha = 0.6f)
+        PanelItem.Look.Plain -> Pal.Text
+    }
+    Row(Modifier.clip(RoundedCornerShape(50)).background(if (f.look == PanelItem.Look.Working) Pal.Accent.copy(alpha = 0.18f) else Color(0x1AFFFFFF))
+        .padding(start = 8.dp, end = 10.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Icon(f.icon, null, tint = ink, modifier = Modifier.size(14.dp))
+        Text(text, style = TextStyle(fontSize = 12.sp, color = when (f.look) { PanelItem.Look.Off, PanelItem.Look.Warn -> ink; else -> Pal.Text }),
+            maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 5.dp))
     }
 }
 

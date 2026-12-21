@@ -21,6 +21,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
 /**
@@ -78,6 +79,9 @@ class SubPilot(private val server: MediaServer, private val store: LocalStore, p
     /** A translation kept for [m]: text, the English it came from, and when it was made. */
     class Saved(val srt: String, val from: String, val at: Long, val checked: Boolean) {
         fun outcome() = Outcome.Machine(srt, from, checked)
+
+        /** What made it, from its own credit line: the model may have been switched since. */
+        val by: String get() = SubText.creditedTo(srt)
     }
 
     fun savedMachine(m: Item, lang: String): Saved? = store.read("mt", mtKey(m, lang))?.let { s ->
@@ -89,7 +93,14 @@ class SubPilot(private val server: MediaServer, private val store: LocalStore, p
         store.write("mt", mtKey(m, lang), oneLine(en.name) + "\t" + System.currentTimeMillis() +
             (if (en.checked) "" else "\tunchecked") + "\n" + srt)
 
-    fun dropMachine(m: Item, lang: String) = store.delete("mt", mtKey(m, lang))
+    fun dropMachine(m: Item, lang: String) {
+        store.delete("mt", mtKey(m, lang))
+        store.delete("mtpick", m.id)
+    }
+
+    /** The user chose a translation for [m] by hand: no automatic run replaces it with a human subtitle. */
+    fun pickMachine(m: Item) = store.write("mtpick", m.id, "1")
+    fun machinePicked(m: Item) = store.has("mtpick", m.id)
 
     /** The English that [m]'s translations are made from (null: none kept yet). */
     fun englishName(m: Item): String? = store.read("entext", m.id)?.substringBefore('\n')
@@ -102,9 +113,11 @@ class SubPilot(private val server: MediaServer, private val store: LocalStore, p
         keptEnglish(m)?.let { it.name to RefSync.cueTimes(it.srt) }?.takeIf { it.second.size >= 20 }
 
     /** Keeps [text] as [m]'s checked English, shifted by [offs] when it is off; the show's family follows it. */
-    private fun keepEnglish(m: Item, name: String, text: String, offs: LongArray?): English {
+    private fun keepEnglish(m: Item, name: String, text: String, offs: LongArray?, src: String = "auto", verified: Boolean = true): English {
         val srt = if (offs != null && !RefSync.inSync(offs)) RefSync.shift(text, RefSync.cueTimes(text), offs) else text
         store.write("entext", m.id, oneLine(name) + "\n" + srt)
+        val shift = offs?.takeIf { !RefSync.inSync(it) }?.let { it.sorted()[it.size / 2] }
+        store.write("ensrc", m.id, src + "\t" + (shift ?: "") + (if (verified) "" else "\tunverified"))
         noteFamily(m, name)
         return English(name, srt)
     }
@@ -118,7 +131,7 @@ class SubPilot(private val server: MediaServer, private val store: LocalStore, p
         val ref = reference(p)
         val offs = ref?.let { match(RefSync.cueTimes(text), it) }
         if (ref != null && offs == null) return false
-        keepEnglish(m, name, text, offs)
+        keepEnglish(m, name, text, offs, "hand", verified = ref != null)
         SubLangs.codes.forEach { dropMachine(m, it) }
         return true
     }
@@ -167,10 +180,68 @@ class SubPilot(private val server: MediaServer, private val store: LocalStore, p
             TrackMatcher.language(it.languageCode ?: it.language) == "eng"
     }
 
-    /** An English text subtitle in the file to translate from: not forced, not signs only; SDH last. */
-    private fun embeddedEnglish(p: MediaVersion): Track? = RefSync.references(p, "eng").firstOrNull {
-        TrackMatcher.language(it.languageCode ?: it.language) == "eng" &&
-            !SIGNS.containsMatchIn(it.title.orEmpty() + " " + it.label.orEmpty())
+    private fun fullEnglish(t: Track) = !t.external && !t.forced && TrackMatcher.language(t.languageCode ?: t.language) == "eng" &&
+        !SIGNS.containsMatchIn(t.title.orEmpty() + " " + t.label.orEmpty())
+
+    /** English text subtitles in the file to translate from: not forced, not signs only; SDH last. */
+    private fun embeddedEnglish(p: MediaVersion): List<Track> = RefSync.references(p, "eng").filter { fullEnglish(it) }
+
+    /** The text of [t] inside the file, 20 lines or more. Hundreds of small reads: one that failed is read once more. */
+    private suspend fun insideText(p: MediaVersion, t: Track): String? =
+        (attempt { server.subtitleText(p, t) } ?: run { delay(1000); attempt { server.subtitleText(p, t) } })
+            ?.takeIf { RefSync.cueTimes(it).size >= 20 }
+
+    private fun insideName(t: Track) = t.title ?: t.label ?: "English"
+
+    /** The kept English is a download SubPilot chose on its own: English inside the file goes before it. */
+    private fun keptIsAuto(m: Item) = keptSrc(m) in setOf("auto", "side")
+
+    /** Where the kept English came from: inside, side (a file next to the video), auto (a download of ours), hand (the user's). */
+    private fun keptSrc(m: Item) = store.read("ensrc", m.id)?.trim()?.substringBefore('\t')
+
+    enum class From { Inside, Side, Download }
+
+    /** Where the English called [name], which [m] is translated from, came from. */
+    fun englishFrom(m: Item, p: MediaVersion, name: String): From = when {
+        name != englishName(m) -> From.Download // unchecked ones are not kept, and are always downloads
+        keptSrc(m) == "inside" -> From.Inside
+        keptSrc(m) == "side" -> From.Side
+        keptSrc(m) == null && embeddedEnglish(p).any { insideName(it) == name } -> From.Inside
+        else -> From.Download
+    }
+
+    /** How far (ms, the middle line) the kept English was moved onto the film; null: it was in time. */
+    fun englishShift(m: Item): Long? = store.read("ensrc", m.id)?.split('\t')?.getOrNull(1)?.trim()?.toLongOrNull()
+
+    /** The kept English was taken with nothing to check its times by (the user's pick, a file next to the video). */
+    fun englishUnverified(m: Item) = store.read("ensrc", m.id)?.trim()?.endsWith("unverified") == true
+
+    /** [t] is English inside the file whose text can be read, to translate from. */
+    fun canUseInside(p: MediaVersion, t: Track) = embeddedEnglish(p).any { it.id == t.id }
+
+    /** The user chose [t], inside the file, to translate from: as [useEnglish], over a download kept before. False: not readable. */
+    suspend fun useInside(m: Item, p: MediaVersion, t: Track): Boolean {
+        val text = insideText(p, t) ?: run { unreadable += m.id; return false }
+        unreadable -= m.id
+        keepEnglish(m, insideName(t), text, null, "inside")
+        store.delete("enscore", m.id); store.delete("enjudge", m.id)
+        SubLangs.codes.forEach { dropMachine(m, it) }
+        return true
+    }
+
+    /** Why English inside the file can't be translated from. */
+    enum class InsideIssue { Container, Image, Unreadable }
+
+    /** Items whose English inside the file could not be read, this session. */
+    private val unreadable = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+
+    /** Null: the file has no English inside, or it can be used. */
+    fun insideIssue(m: Item, p: MediaVersion): InsideIssue? = when {
+        p.subtitles.none { fullEnglish(it) } -> null
+        p.container?.lowercase() != "mkv" -> InsideIssue.Container
+        embeddedEnglish(p).isEmpty() -> InsideIssue.Image
+        m.id in unreadable -> InsideIssue.Unreadable
+        else -> null
     }
 
     /** The film's line times from a subtitle inside the file, or null. */
@@ -222,6 +293,15 @@ class SubPilot(private val server: MediaServer, private val store: LocalStore, p
     /** What the last run on [m] did with [r]. */
     fun mark(m: Item, r: SubtitleResult): Mark? = marks[m.id]?.get(markKey(r))
 
+    /** The user chose [r] by hand: [k] is what came of it; what was chosen before is not any more. */
+    fun markPicked(m: Item, r: SubtitleResult, k: Mark) {
+        val all = marks.getOrPut(m.id) { java.util.concurrent.ConcurrentHashMap() }
+        if (k == Mark.Chosen || k == Mark.ChosenUnchecked)
+            all.filterValues { it == Mark.Chosen || it == Mark.ChosenUnchecked }.keys.forEach { all[it] = Mark.Unconfirmed }
+        all[markKey(r)] = k
+        onMark?.invoke()
+    }
+
     /** Plex gives a result a new id on every search: its file's number (OpenSubtitles) stays. */
     private fun markKey(r: SubtitleResult) = r.sourceKey ?: r.name
 
@@ -230,34 +310,50 @@ class SubPilot(private val server: MediaServer, private val store: LocalStore, p
 
     /**
      * What a run will try, in its order, without downloading: human ones in [lang] (not another show's), then
-     * English to translate ([mt]). [english] English it needs no download for (kept, inside the file, next to
-     * the video): no English results then. [others]: results in [lang] of other titles, not tried.
+     * [ready], English it needs no download for (kept, inside the file, next to the video), then English to
+     * download ([mt]). [others]: results in [lang] of other titles, not tried.
      */
-    class Plan(val cands: List<Cand>, val english: String?, val others: Int, val found: Int)
+    class Plan(val cands: List<Cand>, val ready: List<Ready>, val others: Int, val found: Int) {
+        /** The place in the list (from 1) of [cands]' [i]: [ready] comes after the human ones. */
+        fun number(i: Int) = i + 1 + if (cands[i].human) 0 else ready.size
+    }
+
+    /** English that needs no download; [inside]: its track in the file. */
+    class Ready(val name: String, val inside: Track?)
 
     suspend fun plan(m: Item, p: MediaVersion, lang: String, mt: Boolean): Plan {
         val all = attempt { server.searchSubtitles(m, lang) }.orEmpty()
-        val (tries, _) = humanOrder(m, all)
-        val names = SubMatch.names(m, p.file)
-        // Among all the results, as the language page scores them (popularity is against the most downloaded)
-        val hp = SubScore.score(all, p.file, names, showFamily(m)).associate { it.result to SubScore.percent(it.p) }
+        val hp = humanScores(m, p, all)
+        val (tries, _) = humanOrder(m, all, hp)
         val humans = tries.map { Cand(it, true, hp[it]) }
         val other = SubMatch.others(m, all).size
-        if (!mt || !tr.supports(lang)) return Plan(humans, null, other, all.size)
-        val fixed = keptEnglish(m)?.name ?: embeddedEnglish(p)?.let { it.title ?: it.label ?: "English" }
-            ?: p.subtitles.firstOrNull { it.external && !it.temporary && TrackMatcher.language(it.languageCode ?: it.language) == "eng" }
-                ?.let { it.title ?: it.label ?: "English" }
-        if (fixed != null) return Plan(humans, fixed, other, all.size)
+        if (!mt || !tr.supports(lang)) return Plan(humans, emptyList(), other, all.size)
+        val inside = embeddedEnglish(p).firstOrNull()?.takeIf { m.id !in unreadable }?.let { Ready(insideName(it), it) }
+        val kept = keptEnglish(m)?.name?.let { Ready(it, null) }
+        // The order of [Run.english]: a download it chose on its own goes after English inside the file
+        val ready = (if (keptIsAuto(m)) listOfNotNull(inside, kept) else listOfNotNull(kept, inside))
+            .let { l -> if (kept != null && keptSrc(m) == "inside" && inside != null) listOf(Ready(kept.name, inside.inside)) else l }
+            .distinctBy { it.name }.ifEmpty {
+                listOfNotNull(p.subtitles.firstOrNull { it.external && !it.temporary && TrackMatcher.language(it.languageCode ?: it.language) == "eng" }
+                    ?.let { Ready(insideName(it), null) })
+            }
         val (ranked, pct) = rankedEnglish(m, p)
         val saved = store.read("enref", m.id)?.substringBefore('\n')
         val en = (ranked.filter { it.name == saved } + ranked.filter { it.name != saved }).take(RefPick.MAX_TRIES)
-        return Plan(humans + en.map { Cand(it, false, pct[it.name]) }, null, other, all.size)
+        return Plan(humans + en.filter { r -> ready.none { it.name == r.name } }.map { Cand(it, false, pct[it.name]) }, ready, other, all.size)
     }
 
-    /** Human results to try, not another show's: hash matches, then sure names, then the rest; and each one's fit. */
-    private fun humanOrder(m: Item, all: List<SubtitleResult>): Pair<List<SubtitleResult>, Map<SubtitleResult, SubMatch.Fit>> {
+    /** Our score (percent) of each, among all the results, as the language page scores them. */
+    private fun humanScores(m: Item, p: MediaVersion, all: List<SubtitleResult>): Map<SubtitleResult, Int> =
+        SubScore.score(all, p.file, SubMatch.names(m, p.file), showFamily(m)).associate { it.result to SubScore.percent(it.p) }
+
+    /**
+     * Human results to try, not another show's, nor one scored under [SubScore.TRY] (unless a hash match):
+     * hash matches, then sure names, then the rest; and each one's fit.
+     */
+    private fun humanOrder(m: Item, all: List<SubtitleResult>, scores: Map<SubtitleResult, Int>): Pair<List<SubtitleResult>, Map<SubtitleResult, SubMatch.Fit>> {
         val other = SubMatch.others(m, all)
-        val fits = all.filter { it !in other }.associateWith { SubMatch.fit(m, it) }
+        val fits = all.filter { it !in other && (it.perfectMatch || (scores[it] ?: 0) >= SubScore.TRY) }.associateWith { SubMatch.fit(m, it) }
         val tries = (fits.keys.filter { it.perfectMatch } + fits.filterValues { it == SubMatch.Fit.Yes }.keys + fits.keys)
             .distinct().take(RefPick.MAX_TRIES)
         return tries to fits
@@ -421,10 +517,24 @@ class SubPilot(private val server: MediaServer, private val store: LocalStore, p
 
         /** English to translate from with no download: the kept one, or text inside the file. */
         suspend fun readyEnglish(): English? {
-            keptEnglish(m)?.let { return it }
-            val t = embeddedEnglish(p) ?: return null
-            val text = attempt { server.subtitleText(p, t) } ?: return null
-            return if (RefSync.cueTimes(text).size >= 20) keepEnglish(m, t.title ?: t.label ?: "English", text, null) else null
+            val kept = keptEnglish(m)
+            if (kept != null && !keptIsAuto(m)) return kept
+            val all = embeddedEnglish(p).take(3)
+            if (all.isEmpty() || kept != null && m.id in unreadable) return kept
+            // A short one may be signs its name does not tell: a full one first (its lines are counted from the index)
+            val order = if (all.size == 1) all else {
+                val lines = all.associateWith { attempt { server.subtitleTimes(p, it) }?.size ?: 0 }
+                all.sortedBy { if (lines.getValue(it) >= 100) 0 else 1 }
+            }
+            for (t in order) {
+                // Hundreds of small reads: one that failed is read once more
+                val text = insideText(p, t) ?: continue
+                unreadable -= m.id
+                return keepEnglish(m, insideName(t), text, null, "inside")
+            }
+            log("english inside ${m.id}: none of ${order.size} could be used")
+            unreadable += m.id
+            return kept
         }
 
         // ---- Server ----
@@ -481,7 +591,8 @@ class SubPilot(private val server: MediaServer, private val store: LocalStore, p
         private var fits: Map<SubtitleResult, SubMatch.Fit> = emptyMap()
 
         suspend fun humanTries(): List<SubtitleResult> {
-            val (tries, f) = humanOrder(m, attempt { server.searchSubtitles(m, lang) }.orEmpty())
+            val all = attempt { server.searchSubtitles(m, lang) }.orEmpty()
+            val (tries, f) = humanOrder(m, all, humanScores(m, p, all))
             fits = f
             return tries
         }
@@ -554,8 +665,8 @@ class SubPilot(private val server: MediaServer, private val store: LocalStore, p
                 val cues = text?.let { RefSync.cueTimes(it) }.orEmpty()
                 if (text != null && cues.size >= 20) {
                     val name = t.title ?: t.label ?: "English"
-                    if (ref == null) return keepEnglish(m, name, text, null)
-                    match(cues, ref)?.let { return keepEnglish(m, name, text, it) }
+                    if (ref == null) return keepEnglish(m, name, text, null, "side", verified = false)
+                    match(cues, ref)?.let { return keepEnglish(m, name, text, it, "side") }
                 }
             }
             val (ranked, pct) = rankedEnglish(m, p)
@@ -649,7 +760,7 @@ class SubPilot(private val server: MediaServer, private val store: LocalStore, p
 
     companion object {
         /** What is kept for one item (besides its translations, "mt"). */
-        private val ITEM_KINDS = listOf("entext", "enref", "subdelay", "enscore", "enjudge")
+        private val ITEM_KINDS = listOf("entext", "enref", "subdelay", "enscore", "enjudge", "mtpick", "ensrc")
 
         /** What is kept on the device for one item (the player, or an episode's menu in its season). */
         fun forget(store: LocalStore, m: Item) {

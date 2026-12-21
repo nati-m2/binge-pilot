@@ -48,8 +48,8 @@ class SubPilotTest {
         var download: Track? = null
         private val files = mutableMapOf<String, File>()
 
-        fun add(lang: String, id: String, name: String, times: List<LongRange>, hash: Boolean = false) {
-            online += SubtitleResult(id, name, lang, sourceKey = id, perfectMatch = hash) to times
+        fun add(lang: String, id: String, name: String, times: List<LongRange>, hash: Boolean = false, listed: Boolean? = null) {
+            online += SubtitleResult(id, name, lang, sourceKey = id, perfectMatch = hash, listed = listed) to times
         }
 
         /** The user's download before the run, selected. */
@@ -61,7 +61,8 @@ class SubPilotTest {
         private val audio = Track("a", TrackType.Audio, "aac", "Japanese", "jpn", selected = true, streamIndex = 1)
         fun item() = Item("e3", ItemType.Episode, "The Third", showTitle = show, showId = "sh", parentIndex = 1, index = 3,
             durationMs = 1_400_000, versions = listOf(MediaVersion("v", "ref", 1_400_000, container = "mkv",
-                file = "/tv/$show/Season 01/$show - S01E03.mkv", tracks = listOfNotNull(audio, ref.takeIf { inFile != null }, download))))
+                file = "/tv/$show/Season 01/$show - S01E03.mkv", tracks = listOfNotNull(audio, ref.takeIf { inFile != null }, download) +
+                    inside.keys.mapIndexed { i, id -> Track(id, TrackType.Subtitle, "srt", "English", "eng", streamIndex = 5 + i) })))
 
         override suspend fun item(id: String) = item()
         override suspend fun searchSubtitles(item: Item, language: String) =
@@ -81,7 +82,17 @@ class SubPilotTest {
         }
         override suspend fun removeSubtitle(item: Item, track: Track): Boolean { calls += "remove ${track.id}"; download = null; return true }
         override fun subtitleUrl(track: Track) = files[track.id]?.toURI()?.toString()
-        override suspend fun subtitleTimes(version: MediaVersion, track: Track) = inFile.takeIf { track.id == "in" }
+        /** English inside the file by track id: line count, and how many reads fail before one works. */
+        val inside = linkedMapOf<String, Int>()
+        var failReads = 0
+        override suspend fun subtitleTimes(version: MediaVersion, track: Track) =
+            inside[track.id]?.let { film.take(it) } ?: inFile.takeIf { track.id == "in" }
+        override suspend fun subtitleText(version: MediaVersion, track: Track): String? {
+            val n = inside[track.id] ?: return null
+            calls += "read ${track.id}"
+            if (failReads-- > 0) return null
+            return SubText.toSrt(film.take(n).mapIndexed { i, t -> SubText.Cue(t.first, t.last, "line $i") })
+        }
         override suspend fun rememberSubtitle(version: MediaVersion, track: Track?) { calls += "remember ${track?.id}" }
 
         override suspend fun libraries() = emptyList<Library>()
@@ -216,6 +227,119 @@ class SubPilotTest {
         assertEquals(Outcome.NoHuman, out)
         assertEquals(emptyList<String>(), shown)
         assertFalse(s.calls.any { it == "download h1" })
+    }
+
+    @Test fun aLowScoreIsNotTriedUnlessAHashMatch() {
+        val s = Server(inFile = film)
+        // The list knows this episode's files, and this one is not among them
+        s.add("he", "h1", "hebrew subs", film, listed = false)
+        s.add("he", "h2", name("WEB.NF"), other, listed = true)
+        assertEquals(Outcome.NoHuman, run(s).first)
+        assertFalse("download h1" in s.calls)
+        val t = Server(inFile = film)
+        t.add("he", "h1", "hebrew subs", film, hash = true, listed = false)
+        t.add("he", "h2", name("WEB.NF"), other, listed = true)
+        assertEquals("hebrew subs", (run(t).first as Outcome.Human).name)
+    }
+
+    @Test fun aListWithNoneOfTheResultsDoesNotRuleThemOut() {
+        val s = Server(inFile = film)
+        s.add("he", "h1", name("HDTV.KILLERS"), film, listed = false)
+        assertTrue((run(s).first as Outcome.Human).checked)
+    }
+
+    /** English inside the file, found by a run; the English kept from it. */
+    private fun insideRun(s: Server): Pair<SubPilot, Item> {
+        val m = s.item(); val p = pilot(s)
+        // Stopped where the translation model would be downloaded: the English is kept by then
+        runCatching { runBlocking { p.run(m, m.version!!, "he", { st, _, _, _ -> check(st != SubPilot.Stage.Model) }, mt = true) } }
+        return p to m
+    }
+
+    @Test fun theFullEnglishInTheFileIsReadNotAShortOneBeforeIt() {
+        val s = Server()
+        s.inside["short"] = 40; s.inside["full"] = 300
+        val (p, m) = insideRun(s)
+        assertEquals(300, p.keptEnglishTimes(m)!!.second.size)
+        assertFalse("search en" in s.calls)
+    }
+
+    @Test fun englishInTheFileIsReadAgainAfterAFailure() {
+        val s = Server().apply { failReads = 1 }
+        s.inside["full"] = 300
+        val (p, m) = insideRun(s)
+        assertNotNull(p.keptEnglishTimes(m))
+        assertNull(p.insideIssue(m, m.version!!))
+    }
+
+    @Test fun englishInTheFileThatCannotBeReadIsSaid() {
+        val s = Server().apply { failReads = 99 }
+        s.inside["full"] = 300
+        s.add("en", "e1", name("WEB.NF"), film)
+        val (p, m) = insideRun(s)
+        assertEquals(SubPilot.InsideIssue.Unreadable, p.insideIssue(m, m.version!!))
+        assertTrue("download e1" in s.calls)
+        assertEquals(SubPilot.InsideIssue.Container, p.insideIssue(m, m.version!!.copy(container = "mp4")))
+    }
+
+    @Test fun englishInTheFileChosenByHandReplacesAKeptDownload() {
+        val s = Server(); s.inside["full"] = 300
+        val p = pilot(s); val m = s.item(); val v = m.version!!
+        val text = SubText.toSrt(film.mapIndexed { i, t -> SubText.Cue(t.first, t.last, "line $i") })
+        runBlocking { assertTrue(p.useEnglish(m, v, "download", text)) }
+        assertEquals("download", p.englishName(m))
+        assertEquals(SubPilot.From.Download, p.englishFrom(m, v, "download"))
+        assertFalse(p.englishUnverified(m)) // checked by the times of the one inside
+        val t = v.subtitles.first { it.id == "full" }
+        assertTrue(p.canUseInside(v, t))
+        runBlocking { assertTrue(p.useInside(m, v, t)) }
+        assertEquals("English", p.englishName(m))
+        assertEquals(SubPilot.From.Inside, p.englishFrom(m, v, "English"))
+        assertFalse(p.englishUnverified(m))
+        assertEquals(listOf("read full"), s.calls)
+    }
+
+    @Test fun englishChosenWithNothingToCheckItByIsUnverified() {
+        val s = Server(); val p = pilot(s); val m = s.item()
+        val text = SubText.toSrt(film.mapIndexed { i, t -> SubText.Cue(t.first, t.last, "line $i") })
+        runBlocking { assertTrue(p.useEnglish(m, m.version!!, "download", text)) }
+        assertTrue(p.englishUnverified(m))
+        assertNull(p.englishShift(m))
+    }
+
+    @Test fun theOrderIsHumanThenEnglishInTheFileThenDownloads() {
+        val s = Server(); s.inside["full"] = 300
+        s.add("he", "h1", name("HDTV.KILLERS"), other)
+        s.add("en", "e1", name("WEB.NF"), film)
+        val m = s.item(); val v = m.version!!; val p = pilot(s)
+        val plan = runBlocking { p.plan(m, v, "he", mt = true) }
+        assertEquals(listOf("h1", "e1"), plan.cands.map { it.result.id })
+        assertEquals(listOf("full"), plan.ready.map { it.inside?.id })
+        assertEquals(listOf(1, 3), plan.cands.indices.map { plan.number(it) })
+        // The run: the Hebrew does not fit, the English in the file is taken, nothing in English is downloaded
+        val (q, _) = insideRun(s)
+        assertEquals("English", q.englishName(m))
+        assertEquals(listOf("download h1"), s.calls.filter { it.startsWith("download") })
+    }
+
+    @Test fun aDownloadKeptOnItsOwnGivesWayToEnglishInTheFileAHandPickDoesNot() {
+        val s = Server().apply { failReads = 2 }; s.inside["full"] = 300
+        s.add("en", "e1", name("WEB.NF"), film)
+        assertEquals(name("WEB.NF"), insideRun(s).let { (p, m) -> p.englishName(m) })
+        // Another session: readable now
+        assertEquals("English", insideRun(s).let { (p, m) -> p.englishName(m) })
+        val m = s.item(); val p = pilot(s)
+        runBlocking { p.useEnglish(m, m.version!!, "mine", SubText.toSrt(film.map { SubText.Cue(it.first, it.last, "x") })) }
+        assertEquals("mine", insideRun(s).let { (q, i) -> q.englishName(i) })
+        assertEquals(listOf("mine", "English"), runBlocking { p.plan(m, m.version!!, "he", mt = true) }.ready.map { it.name })
+    }
+
+    @Test fun aTranslationChosenByHandIsRememberedUntilDropped() {
+        val s = Server(); val p = pilot(s); val m = s.item()
+        p.pickMachine(m)
+        assertTrue(p.machinePicked(m))
+        p.dropMachine(m, "he")
+        assertFalse(p.machinePicked(m))
     }
 
     @Test fun refusedDownloadsAreNotNoEnglish() {

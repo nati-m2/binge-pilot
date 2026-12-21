@@ -2,6 +2,7 @@ package app.bingepilot.plex
 
 import app.bingepilot.core.MkvCues
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -164,7 +165,20 @@ class PlexServer(
 
     /** A text subtitle inside the file, read line by line where the index points ([MkvCues.subtitleText]). */
     suspend fun fileText(partKey: String, trackNumber: Int): String? = withContext(Dispatchers.IO) {
-        runCatching { MkvCues.subtitleText(rangeReader(partKey), trackNumber) }.getOrNull()
+        val job = coroutineContext
+        runCatching {
+            val read = rangeReader(partKey)
+            MkvCues.subtitleText(read, trackNumber) ?: MkvCues.scanText(read, { openFrom(partKey, it) }, trackNumber) { job.isActive }
+        }.getOrNull()
+    }
+
+    /** The file's bytes from [offset] to its end; null: too much to read ([MkvCues.MAX_SCAN]). */
+    private fun openFrom(partKey: String, offset: Long): java.io.InputStream? {
+        val req = info.apply(Request.Builder(), token).url(url(partKey)).header("Range", "bytes=$offset-").build()
+        val r = http.newCall(req).execute()
+        val body = r.body
+        if (r.code != 206 || body == null || body.contentLength() !in 0..MkvCues.MAX_SCAN) { r.close(); return null }
+        return body.byteStream()
     }
 
     private fun rangeReader(partKey: String): (Long, Int) -> ByteArray {

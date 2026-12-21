@@ -36,9 +36,12 @@ object RefSync {
     private const val DRIFT = 0.05
     /** A cut must be worth about 15 lines (3 let the intro and sparse stretches jump back and forth). */
     private const val JUMP = 15.0
-    /** Below this, the reference does not tell. */
-    const val MIN_SCORE = 0.35
-    /** The overall match must stand this far above chance (unrelated pairs: up to 3.0; real ones: 4.7 and up). */
+    /**
+     * Below this, the reference does not tell: the path per line finds some overlap for any subtitle (unrelated
+     * episodes: up to 0.43, a quarter of them over 0.35; other cuts of the same episode: 0.51 and up).
+     */
+    const val MIN_SCORE = 0.47
+    /** The overall match must stand this far above chance (unrelated pairs reach 5.0, so [MIN_SCORE] is needed too). */
     const val MIN_Z = 4.0
 
     private val TEXT = setOf("srt", "subrip", "ass", "ssa", "mov_text", "webvtt", "vtt", "text")

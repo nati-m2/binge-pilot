@@ -51,6 +51,29 @@ class MkvCuesTest {
             MkvCues.subtitleText(reader(f), 1))
     }
 
+    /** The index has points for the video only: the file is read through. */
+    @Test fun aTrackWithNoPointsIsScanned() {
+        fun blk(track: Int, at: Int, body: ByteArray) = byteArrayOf((0x80 or track).toByte(), (at shr 8).toByte(), at.toByte(), 0) + body
+        val info = el(0x1549A966, u(0x2AD7B1, 1_000_000))
+        val tracks = el(0x1654AE6B, cat(el(0xAE, cat(u(0xD7, 1), u(0x83, 1), str(0x86, "V_MPEG4/ISO/AVC"))),
+            el(0xAE, cat(u(0xD7, 3), u(0x83, 0x11), str(0x86, "S_TEXT/UTF8")))))
+        fun cluster(t: Long, text: String) = el(0x1F43B675, cat(u(0xE7, t), el(0xA3, blk(1, 0, ByteArray(200_000) { 0x5A })),
+            el(0xA0, cat(el(0xA1, blk(3, 500, text.toByteArray())), u(0x9B, 1200))), el(0xA3, blk(1, 40, ByteArray(300)))))
+        fun head(a: Long, b: Long, c: Long) = el(0x114D9B74, cat(el(0x4DBB, cat(u(0x53AB, 0x1549A966), u(0x53AC, a))),
+            el(0x4DBB, cat(u(0x53AB, 0x1654AE6B), u(0x53AC, b))), el(0x4DBB, cat(u(0x53AB, 0x1C53BB6B), u(0x53AC, c)))))
+        val h = head(0, 0, 0).size.toLong()
+        val clusters = cat(cluster(0, "One."), cluster(10_000, "Two."))
+        val cues = el(0x1C53BB6B, el(0xBB, cat(u(0xB3, 0), el(0xB7, cat(u(0xF7, 1), u(0xF1, h + info.size + tracks.size), u(0xF0, 0))))))
+        val f = cat(el(0x1A45DFA3, ByteArray(0)), el(0x18538067, cat(
+            head(h, h + info.size, h + info.size + tracks.size + clusters.size), info, tracks, clusters, cues)))
+        val open = { o: Long -> f.inputStream().apply { skip(o) } }
+        assertNull(MkvCues.subtitleText(reader(f), 3))
+        assertEquals("1\n00:00:00,500 --> 00:00:01,700\nOne.\n\n2\n00:00:10,500 --> 00:00:11,700\nTwo.\n", MkvCues.scanText(reader(f), open, 3))
+        assertNull(MkvCues.scanText(reader(f), open, 3) { false })
+        assertNull(MkvCues.scanText(reader(f), { null }, 3))
+        assertNull(MkvCues.scanText(reader(f), open, 1))
+    }
+
     @Test fun assTrack() {
         val f = file("S_TEXT/ASS", listOf(Triple(500L, 1000L, "0,0,Default,,0,0,0,,{\\i1}Hi,{\\i0} you.\\NNext")))
         assertEquals("1\n00:00:00,500 --> 00:00:01,500\nHi, you.\nNext\n", MkvCues.subtitleText(reader(f), 1))

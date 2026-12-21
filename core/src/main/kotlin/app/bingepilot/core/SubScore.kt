@@ -18,6 +18,8 @@ object SubScore {
     const val NOT_LISTED = -1.5
     const val FIT_YES = 0.5
     const val FIT_OTHER = -4.0
+    /** Its words (Latin letters) name no title of ours: often another show with the same numbers ("s03e09.Other . Show"). */
+    const val NO_TITLE = -1.5
     const val NAME_POINT = 0.6
     const val FAMILY = 1.5
     const val OTHER_FAMILY = -0.5
@@ -42,6 +44,12 @@ object SubScore {
         return RefPick.group(name)
     }
 
+    private val LATIN_WORD = Regex("""[A-Za-z]{3,}""")
+
+    /** [name] has words in Latin letters, and none of [names]' titles in them; a Hebrew name can't tell. */
+    private fun noTitle(name: String, names: List<SubMatch.Name>) = LATIN_WORD.containsMatchIn(name) &&
+        names.mapNotNull { it.title }.filter { LATIN_WORD.containsMatchIn(it) }.let { t -> t.isNotEmpty() && t.all { SubMatch.mentionsTitle(name, it) == false } }
+
     /** Only signs or another language's parts: no source to translate a whole film from. */
     fun partial(name: String) = PARTIAL_NAME.containsMatchIn(name)
 
@@ -54,7 +62,11 @@ object SubScore {
 
     /** [names]: the title's generic names ([SubMatch.names]); a result fits if it fits any. */
     fun score(results: List<SubtitleResult>, file: String?, names: List<SubMatch.Name>, family: String? = null): List<Scored> {
-        val fits = results.associateWith { SubMatch.fit(it, names) }
+        // A list that has none of these files says nothing of them (Hebrew is almost never listed): names decide.
+        // Only here: SubMatch.fit still never takes an unlisted one unchecked
+        val listKnows = results.any { it.listed == true }
+        fun listed(r: SubtitleResult) = r.listed.takeIf { listKnows }
+        val fits = results.associateWith { SubMatch.fit(it.copy(listed = listed(it)), names) }
         // All of another title or episode: the server's numbers may be off (SubMatch.others); another show is still other
         val allOther = fits.isNotEmpty() && fits.values.all { it == SubMatch.Fit.Other }
         val season = names.firstOrNull()?.season
@@ -67,11 +79,11 @@ object SubScore {
             val why = mutableListOf<String>()
             fun add(w: Double, tag: String) { x += w; why += tag }
             if (r.perfectMatch) add(HASH, "hash")
-            when (r.listed) { true -> add(LISTED, "listed"); false -> add(NOT_LISTED, "unlisted"); null -> {} }
+            when (listed(r)) { true -> add(LISTED, "listed"); false -> add(NOT_LISTED, "unlisted"); null -> {} }
             when (fits[r]) {
                 SubMatch.Fit.Yes -> add(FIT_YES, "title")
                 SubMatch.Fit.Other -> if (!allOther || SubMatch.anotherTitle(r.name, names, r.perfectMatch)) add(FIT_OTHER, "other")
-                else -> {}
+                else -> if (r.listed != true && !r.perfectMatch && noTitle(r.name, names)) add(NO_TITLE, "no title")
             }
             RefPick.nameScore(r.name, file, season, episode).takeIf { it > 0 }?.let { add(it * NAME_POINT, "name+$it") }
             if (RefPick.episode(r.name) == null && names.any { it.season == 1 && it.episode != null &&
@@ -87,6 +99,9 @@ object SubScore {
 
     /** At or above this percent a guess is trusted without the audio referee. */
     const val SURE = 80
+
+    /** Under this percent a human result is not tried on its own (a hash match always is); by hand it still can be. */
+    const val TRY = 50
 
     /** Whole percent for the screen. */
     fun percent(p: Double) = (p * 100).toInt().coerceIn(1, 99)

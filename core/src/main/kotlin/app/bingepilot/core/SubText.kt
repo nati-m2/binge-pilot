@@ -174,6 +174,11 @@ object SubText {
 
     /** Name in the credit of every machine translation, both engines. */
     const val CREDIT_NAME = "OpusSubPilot"
+    private val CREDITED = Regex("$CREDIT_NAME( [0-9]+)?")
+
+    /** The name in the credit line of the translation [srt], with its version. */
+    fun creditedTo(srt: String) = CREDITED.find(srt)?.value ?: CREDIT_NAME
+
     private val CREDIT_BY = mapOf(
         "he" to "תורגם על ידי", "iw" to "תורגם על ידי", "es" to "Traducido por", "fr" to "Traduit par",
         "de" to "Übersetzt von", "pt" to "Traduzido por", "ru" to "Перевод:", "ar" to "ترجمة",

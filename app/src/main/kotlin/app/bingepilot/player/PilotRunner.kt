@@ -12,7 +12,6 @@ import app.bingepilot.core.SubText
 import app.bingepilot.core.Track
 import app.bingepilot.core.TrackMatcher
 import app.bingepilot.data.SubLangs
-import app.bingepilot.ui.streamLabel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -157,7 +156,8 @@ class PilotRunner(private val s: PlayerSession, private val tracks: PlayerTracks
         // An old one still looks for a human subtitle (upgrade), which replaces it only if one fits.
         pilot.savedMachine(m, lang)?.takeIf { !mtOff(m) }?.let { saved ->
             showMachine(saved.outcome(), lang)
-            if (System.currentTimeMillis() - saved.at >= 6 * 3_600_000L) runPilot(lang, human = true, quiet = true, upgrade = true)
+            // Not over a translation the user chose by hand
+            if (System.currentTimeMillis() - saved.at >= 6 * 3_600_000L && !pilot.machinePicked(m)) runPilot(lang, human = true, quiet = true, upgrade = true)
             return
         }
         // A download of another show or episode (its name says so) is no subtitle in this language
@@ -170,9 +170,9 @@ class PilotRunner(private val s: PlayerSession, private val tracks: PlayerTracks
     }
 
     /** A downloaded subtitle whose release name belongs to another show or episode ([SubMatch]). */
-    fun otherTitle(m: Item, t: Track): Boolean {
+    fun otherTitle(m: Item, t: Track, file: String? = part?.file): Boolean {
         if (!t.temporary) return false
-        val names = SubMatch.names(m, part?.file)
+        val names = SubMatch.names(m, file)
         return listOfNotNull(t.title, t.label).any { n -> SubMatch.fit(n, names) == SubMatch.Fit.Other }
     }
 
@@ -201,10 +201,10 @@ class PilotRunner(private val s: PlayerSession, private val tracks: PlayerTracks
         if (url != null && url == mtUrl) return PilotState.Machine
         val t = if (id == PlaybackEngine.NONE) null else tracks.subPairs().firstOrNull { it.second.id == id }?.first
         if (t == null || TrackMatcher.language(t.languageCode ?: t.language) != want || otherTitle(m, t)) return PilotState.Missing(insideSub(p, lang))
-        if (!t.external) return PilotState.Good(streamLabel(t))
-        val file = server.subtitleUrl(t) ?: return PilotState.Good(streamLabel(t))
-        return if (file.substringBefore('?') in checkedSubs || url?.let { "/synced/" in it } == true) PilotState.Good(streamLabel(t))
-            else PilotState.Unchecked(file)
+        if (!t.external) return PilotState.Good(t)
+        val file = server.subtitleUrl(t) ?: return PilotState.Good(t)
+        return if (file.substringBefore('?') in checkedSubs || url?.let { "/synced/" in it } == true) PilotState.Good(t)
+            else PilotState.Unchecked(file, t)
     }
 
     /** The engine's subtitle file was deleted on the server: put back the one the server has selected now. */
@@ -228,8 +228,9 @@ class PilotRunner(private val s: PlayerSession, private val tracks: PlayerTracks
     val lastFail = mutableMapOf<String, String>()
 
     /** The ring for the autopilot's stages; violet from the translation on. */
-    private fun pilotStep(lang: String) = SubPilot.Step { s, f, i, n ->
-        runOnUiThread {
+    private fun pilotStep(lang: String): SubPilot.Step {
+        var last: SubPilot.Stage? = null
+        return SubPilot.Step { s, f, i, n -> runOnUiThread {
             if (s == SubPilot.Stage.Model || s == SubPilot.Stage.Translate) ui.syncMt.value = true
             ui.syncStatus.value = when (s) {
                 SubPilot.Stage.Reference -> getString(R.string.pilot_ref)
@@ -249,8 +250,12 @@ class PilotRunner(private val s: PlayerSession, private val tracks: PlayerTracks
                 SubPilot.Stage.Human -> sync.syncStep(0.3f + 0.2f * f)
                 SubPilot.Stage.Restore -> sync.syncStep(0.97f)
             }
-        }
+            // The card says which file is worked on: another stage, maybe another file
+            if (s != last) { last = s; refreshWindow() }
+        } }
     }
+
+    private fun refreshWindow() = s.refreshSubs()
 
     /**
      * The autopilot on the playing item in [lang]; [human] false: translation only (the menu's choice).
@@ -508,7 +513,9 @@ class PilotRunner(private val s: PlayerSession, private val tracks: PlayerTracks
         prefetchJob = lifecycleScope.launch {
             val fresh = attempt { server.item(n.id) } ?: return@launch
             val v = fresh.version ?: return@launch
-            if (v.subtitles.any { TrackMatcher.language(it.languageCode ?: it.language) == TrackMatcher.language(lang) }) return@launch
+            // Another title's download is no subtitle in this language, as when the episode starts
+            if (v.subtitles.any { TrackMatcher.language(it.languageCode ?: it.language) == TrackMatcher.language(lang) && !otherTitle(fresh, it, v.file) }) return@launch
+            val wrong = v.subtitles.any { it.selected && otherTitle(fresh, it, v.file) }
             val started = System.currentTimeMillis()
             // Joined by the player if the episode starts first (autoDownloadSub): the ring and the lines go there,
             // and the translation goes on from where the user is; before that, from the start
@@ -516,7 +523,7 @@ class PilotRunner(private val s: PlayerSession, private val tracks: PlayerTracks
             val relay = SubPilot.Live(posMs = { adoptLive?.posMs?.invoke() ?: 0L }, english = app.prefs.mtShowEnglish) { cues ->
                 adoptLive?.show?.invoke(cues)
             }
-            val out = runCatching { pilot.run(fresh, v, lang, step, mt = !mtOff(fresh), live = relay) }.getOrNull()
+            val out = runCatching { pilot.run(fresh, v, lang, step, mt = !mtOff(fresh), wrong = wrong, live = relay) }.getOrNull()
             if (BuildConfig.DEBUG) android.util.Log.d("BingePilot", "next episode ${n.id} prepared: ${out?.javaClass?.simpleName} in ${System.currentTimeMillis() - started}ms")
         }
     }
@@ -533,6 +540,6 @@ internal sealed interface PilotState {
     data class Missing(val inside: Track?) : PilotState
     data object Machine : PilotState
     /** A file in the language, not yet checked against the film. */
-    data class Unchecked(val url: String) : PilotState
-    data class Good(val name: String) : PilotState
+    data class Unchecked(val url: String, val track: Track) : PilotState
+    data class Good(val track: Track) : PilotState
 }

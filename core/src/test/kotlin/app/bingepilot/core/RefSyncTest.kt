@@ -112,6 +112,22 @@ class RefSyncTest {
         assertNull(RefSync.align(translation(ref).map { it.first }, pgs))
     }
 
+    /** Any two episodes overlap somewhere: with a low bar a quarter of unrelated pairs passed, and another show's was shown. */
+    @Test fun unrelatedEpisodesAreRefused() {
+        fun episode(seed: Long) = java.util.Random(seed).let { r ->
+            var t = 3000L
+            List(380) { val len = 700L + r.nextInt(2200); (t..t + len).also { t += len + if (r.nextInt(5) == 0) 1500 + r.nextInt(6000) else r.nextInt(500) } }
+        }
+        val eps = (1L..14L).map { episode(it) }
+        for (a in eps) for (b in eps) if (a !== b) assertNull(RefSync.align(a, b))
+        // The same episode by another translator: ends and starts moved, some lines left out, all 4 s late
+        val r = java.util.Random(3)
+        for (a in eps) {
+            val h = a.filter { r.nextInt(10) > 0 }.map { l -> (l.first + 4000 + r.nextInt(500) - 250).let { it..maxOf(it + 400, l.last + 4000 + r.nextInt(800) - 400) } }
+            org.junit.Assert.assertNotNull(RefSync.align(h, a))
+        }
+    }
+
     @Test fun unrelatedSubtitleIsRefused() {
         val a = reference(45, seed = 1); val b = reference(45, seed = 2)
         assertNull(RefSync.align(a, b))
