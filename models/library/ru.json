@@ -5,7 +5,6 @@
   "name": "Alice",
   "engine": 1,
   "release": "opus-mt-1",
-  "recommended": true,
   "files": {
     "encoder_model.ort": {
       "size": 35889384,

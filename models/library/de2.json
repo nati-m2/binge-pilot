@@ -5,6 +5,7 @@
   "name": "Dracula",
   "engine": 1,
   "release": "opus-mt-3",
+  "recommended": true,
   "files": {
     "encoder_model.ort": {
       "size": 36030824,
