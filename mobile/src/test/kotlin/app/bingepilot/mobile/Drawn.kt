@@ -19,6 +19,7 @@ import app.bingepilot.AppContainer
 import app.bingepilot.app
 import app.bingepilot.data.Connection
 import app.bingepilot.data.Connections
+import app.bingepilot.offline.Offline
 import app.bingepilot.ui.LocalNav
 import app.bingepilot.ui.Nav
 import app.bingepilot.ui.Screen
@@ -44,6 +45,7 @@ import java.io.IOException
 abstract class Drawn {
     @get:Rule val rule = createComposeRule()
     protected lateinit var app: AppContainer
+    protected lateinit var off: Offline
     protected val server = DemoServer(System.getProperty("bp.art")?.let { File(it) })
 
     @OptIn(DelicateCoilApi::class)
@@ -54,7 +56,9 @@ abstract class Drawn {
             .fetcherCoroutineContext(Dispatchers.Unconfined).decoderCoroutineContext(Dispatchers.Unconfined)
             .imageDecoderEnabled(false).build())
         app = ctx.app
-        AppContainer::class.java.getDeclaredField("server").apply { isAccessible = true }.set(app, server)
+        // As a connection does it: the downloads go around the server
+        off = Offline.of(ctx)
+        AppContainer::class.java.getDeclaredField("server").apply { isAccessible = true }.set(app, app.around(server))
         app.prefs.language = "iw"
         app.prefs.serverId = "demo"; app.prefs.serverName = "Home"; app.prefs.serverUri = "http://192.0.2.1:32400"
         app.prefs.profileName = "סלון"; app.prefs.profileId = "me"

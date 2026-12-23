@@ -59,8 +59,8 @@ import app.bingepilot.ui.listRes
 
 private enum class Part(val title: Int, val icon: ImageVector) {
     General(R.string.settings_general, Lu.Palette), Playback(R.string.settings_player, Lu.MonitorPlay), Skip(R.string.settings_skip, Lu.SkipOutline),
-    Subtitles(R.string.subtitles, Lu.Captions), Libraries(R.string.choose_libraries, Lu.Library), Connections(R.string.settings_connections, Lu.Server),
-    Diagnostics(R.string.diagnostics, Lu.Stethoscope),
+    Subtitles(R.string.subtitles, Lu.Captions), Libraries(R.string.choose_libraries, Lu.Library), Downloads(R.string.m_downloads, Lu.Download),
+    Connections(R.string.settings_connections, Lu.Server),    Diagnostics(R.string.diagnostics, Lu.Stethoscope),
 }
 
 private val SkipModes = listOf("button" to R.string.mode_button, "auto" to R.string.mode_auto, "off" to R.string.mode_off)
@@ -88,6 +88,7 @@ fun SettingsPage() {
                     Part.Skip -> Skips()
                     Part.Subtitles -> Subtitles()
                     Part.Libraries -> Libraries()
+                    Part.Downloads -> OnPhone()
                     Part.Connections -> Servers()
                     Part.Diagnostics -> Diagnostics()
                 }
@@ -106,6 +107,7 @@ private fun Front(onOpen: (Part) -> Unit) {
         value = runCatching { val s = app.requireServer()
             app.visibleEntries(s.libraries() + listOfNotNull(s.personalList?.let { watchlistEntry(watchlist) })).size }.getOrNull()
     }
+    val here = onPhone()
     val name = pr.profileName ?: pr.serverName.orEmpty()
     Row(Modifier.fillMaxWidth().background(P.Surface, RoundedCornerShape(18.dp)).tap(RoundedCornerShape(18.dp)) { nav.push(Screen.Profiles(fromMenu = true)) }.padding(16.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -125,6 +127,7 @@ private fun Front(onOpen: (Part) -> Unit) {
     }
     Group {
         row(Part.Libraries, shown?.let { stringResource(R.string.m_shown, it) }.orEmpty())
+        row(Part.Downloads, if (here.second > 0) iso(sizeText(here.second)) else "")
         row(Part.Connections, app.connections().map { kindName(it.kind) }.distinct().joinToString(", ").ifEmpty { kindName(pr.serverKind) })
         row(Part.Diagnostics, stringResource(R.string.version, BuildConfig.VERSION_NAME))
     }
@@ -418,6 +421,28 @@ private fun Libraries() {
     }
 }
 
+/** How many titles are on the phone, and their size. */
+@Composable
+private fun onPhone(): Pair<Int, Long> {
+    val off = rememberOffline()
+    val all by off.store.saved.collectAsState()
+    val size by produceState(0L, all) { value = withContext(Dispatchers.IO) { off.store.usedBytes() } }
+    return all.count { off.mine(it.scope) } to size
+}
+
+@Composable
+private fun OnPhone() {
+    val off = rememberOffline(); val nav = LocalNav.current
+    val (count, size) = onPhone()
+    val free by produceState(0L, size) { value = withContext(Dispatchers.IO) { off.store.freeBytes() } }
+    var remove by remember { mutableStateOf(false) }
+    Group { Row2(stringResource(R.string.m_dl_go), stringResource(R.string.m_dl_space, iso(sizeText(size)), iso(sizeText(free))), { nav.toDownloads() }) }
+    Group { Switch(stringResource(R.string.m_dl_mobile), off.mobileData) { off.mobileData = it } }
+    Small(stringResource(R.string.m_dl_mobile_note))
+    if (count > 0) Group { Row2(stringResource(R.string.m_dl_remove_all), null, { remove = true }, icon = null, danger = true) }
+    if (remove) ConfirmSheet(stringResource(R.string.m_dl_remove_all), stringResource(R.string.m_dl_remove_note), stringResource(R.string.menu_delete), { remove = false }) { off.removeAll() }
+}
+
 @Composable
 private fun Servers() {
     val app = LocalContextApp(); val nav = LocalNav.current; val ctx = LocalContext.current
@@ -425,17 +450,23 @@ private fun Servers() {
     val active = remember(reload) { if (app.server != null) app.activeConnection() else null }
     val list = remember(reload) { active?.let { Connections.upsert(app.connections(), it) } ?: app.connections() }
     var remove by remember { mutableStateOf<Connection?>(null) }
-    Group {
-        list.forEach { c ->
+    var address by remember { mutableStateOf<Connection?>(null) }
+    val scope = LocalContextScope.current
+    val off = rememberOffline()
+    val online by off.online.collectAsState()
+    list.forEach { c ->
+        Group {
             Row(Modifier.fillMaxWidth().background(P.Surface).padding(start = 16.dp, end = 6.dp, top = 12.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 ServerFace(c.kind, 38.dp)
                 Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
                     Txt(listOfNotNull(c.serverName, c.userName?.takeIf { it != c.serverName }).joinToString(" · ") { iso(it) }, 16f, 600, lines = 1, modifier = Modifier.fillMaxWidth())
-                    Txt("${kindName(c.kind)} · ${c.uri.substringAfter("://")}", 13f, color = P.Dim, lines = 1, content = true, modifier = Modifier.fillMaxWidth())
-                    if (c.key == active?.key) Txt(stringResource(R.string.server_connected), 13f, 600, P.Accent, modifier = Modifier.fillMaxWidth())
+                    val on = c.key == active?.key
+                    Txt("${kindName(c.kind)} · ${((if (on) app.serverAt else null) ?: c.uri).substringAfter("://")}", 13f, color = P.Dim, lines = 1, content = true, modifier = Modifier.fillMaxWidth())
+                    if (on && online) Txt(stringResource(R.string.server_connected), 13f, 600, P.Accent, modifier = Modifier.fillMaxWidth())
                 }
                 IconBtn(Lu.LogOut, stringResource(R.string.sign_out), { remove = c }, tint = P.Bad, iconSize = 20.dp)
             }
+            Row2(stringResource(R.string.m_address), c.address?.let { iso(it.removePrefix("http://")) } ?: stringResource(R.string.m_address_auto), { address = c })
         }
     }
     Group {
@@ -444,7 +475,14 @@ private fun Servers() {
     }
     Group { Switch(stringResource(R.string.auto_profile), app.prefs.autoProfile) { app.prefs.autoProfile = it } }
     Small(stringResource(R.string.auto_profile_note))
-    remove?.let { c -> ConfirmSheet(c.serverName, stringResource(R.string.server_forget_confirm), stringResource(R.string.sign_out), { remove = null }) {
+    address?.let { c -> AddressSheet(c, { address = null }) {
+        reload++
+        // The one in use moves to its new address at once
+        if (c.key == app.activeConnection()?.key) scope.launch { runCatching { app.connectSaved() }; reload++ }
+    } }
+    remove?.let { c -> ConfirmSheet(c.serverName, stringResource(R.string.server_forget_confirm) + if (off.count(c) > 0) "\n" + stringResource(R.string.m_dl_sign_out) else "",
+        stringResource(R.string.sign_out), { remove = null }) {
+        off.signedOut(c, c.key == app.activeConnection()?.key)
         if (c.key == app.activeConnection()?.key) signOut(ctx, nav) else { app.removeConnection(c); reload++ }
     } }
 }

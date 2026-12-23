@@ -76,7 +76,7 @@ class DemoServer(private val art: File?) : MediaServer {
     }
     override suspend fun item(id: String) = when (id) { show.id -> show; else -> (films + eps).firstOrNull { it.id == id }?.let { full(it) } }
     override suspend fun children(id: String) = when (id) { show.id -> seasons; "s1" -> eps; else -> emptyList() }
-    override suspend fun episodes(showId: String) = eps
+    override suspend fun episodes(showId: String) = eps.map { it.copy(versions = full(it).versions) }
     override suspend fun search(query: String, limit: Int) = SearchResults(listOf("sintel", "elephants-dream", "tears-of-steel").map { i -> films.first { it.id == i } }, people = listOf(people[1]))
     override suspend fun setWatched(id: String, watched: Boolean) {}
     override suspend fun refresh(id: String) {}

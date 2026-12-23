@@ -20,7 +20,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import app.bingepilot.LocalContextApp
 import app.bingepilot.R
+import app.bingepilot.data.Connection
 import app.bingepilot.ui.LocalNav
 import app.bingepilot.ui.Screen
 import kotlinx.coroutines.delay
@@ -42,14 +44,27 @@ fun Problem(e: Throwable, modifier: Modifier = Modifier, bar: Boolean = false, b
         IconBtn(Lu.Back, stringResource(R.string.back), { nav.pop() }, Modifier.padding(top = topBar() + 6.dp, start = 12.dp), glass = true) }
 }
 
+/** A page's own picture when it has nothing else to show. */
 @Composable
-private fun Badge(icon: ImageVector) = Box(Modifier.size(120.dp).background(P.Surface, CircleShape), contentAlignment = Alignment.Center) { Ico(icon, 52.dp, P.Accent) }
+fun Badge(icon: ImageVector) = Box(Modifier.size(120.dp).background(P.Surface, CircleShape), contentAlignment = Alignment.Center) { Ico(icon, 52.dp, P.Accent) }
 
-/** The server isn't on this network: why nothing plays, and what will bring it back. Tries again by itself. */
+/**
+ * The server isn't reachable from here: what can be watched anyway, and what will bring it back. Tries again by itself.
+ * [onDownloads]: before the pages are up, what opens them at the downloads.
+ */
 @Composable
-fun Away(onRetry: () -> Unit, bottom: androidx.compose.ui.unit.Dp = 20.dp + bottomBar(), title: Int = R.string.m_away_title, body: Int = R.string.m_away_body) {
+fun Away(onRetry: () -> Unit, bottom: androidx.compose.ui.unit.Dp = 20.dp + bottomBar(), onDownloads: (() -> Unit)? = null) {
     val ctx = LocalContext.current
-    val retry by rememberUpdatedState(onRetry)
+    val app = LocalContextApp()
+    val off = rememberOffline()
+    val again by rememberUpdatedState(onRetry)
+    fun retry() { off.again(); again() }
+    val saved by off.store.saved.collectAsState()
+    val some = remember(saved) { off.hasAny() }
+    var address by remember { mutableStateOf<Connection?>(null) }
+    val online by off.online.collectAsState()
+    val was = remember { booleanArrayOf(online) }
+    LaunchedEffect(online) { if (online && !was[0]) again(); was[0] = online }
     var joined by remember { mutableIntStateOf(0) }
     DisposableEffect(Unit) {
         val cm = ctx.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
@@ -69,12 +84,20 @@ fun Away(onRetry: () -> Unit, bottom: androidx.compose.ui.unit.Dp = 20.dp + bott
         Spacer(Modifier.weight(1f))
         Badge(Lu.WifiOff)
         Spacer(Modifier.height(28.dp))
-        Txt(stringResource(title), 26f, 800, line = 1.2f, align = TextAlign.Center, modifier = Modifier.padding(horizontal = 20.dp))
+        Txt(stringResource(R.string.m_away_title), 26f, 800, line = 1.2f, align = TextAlign.Center, modifier = Modifier.padding(horizontal = 20.dp))
         Spacer(Modifier.height(12.dp))
-        Txt(stringResource(body), 16f, color = P.Dim, line = 1.55f, align = TextAlign.Center, modifier = Modifier.padding(horizontal = 20.dp))
+        Txt(stringResource(R.string.m_away_body), 16f, color = P.Dim, line = 1.55f, align = TextAlign.Center, modifier = Modifier.padding(horizontal = 20.dp))
         Spacer(Modifier.weight(1.2f))
-        MainBtn(stringResource(R.string.m_wifi_settings), { runCatching { ctx.startActivity(Intent(Settings.ACTION_WIFI_SETTINGS)) } }, Modifier.fillMaxWidth(), Lu.Wifi)
+        val wifi = { runCatching { ctx.startActivity(Intent(Settings.ACTION_WIFI_SETTINGS)) }; Unit }
+        if (some) {
+            val nav = if (onDownloads == null) LocalNav.current else null
+            MainBtn(stringResource(R.string.m_dl_go), { if (nav != null) nav.toDownloads() else onDownloads!!() }, Modifier.fillMaxWidth(), Lu.Download)
+        } else MainBtn(stringResource(R.string.m_wifi_settings), wifi, Modifier.fillMaxWidth(), Lu.Wifi)
         Spacer(Modifier.height(10.dp))
-        MainBtn(stringResource(R.string.retry), { retry() }, Modifier.fillMaxWidth(), Lu.Refresh, second = true)
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            MainBtn(stringResource(R.string.retry), { retry() }, Modifier.weight(1f), Lu.Refresh, second = true, size = 15f)
+            if (app.activeConnection() != null) MainBtn(stringResource(R.string.m_address_short), { address = app.activeConnection() }, Modifier.weight(1f), Lu.Globe, second = true, size = 15f)
+        }
     }
+    address?.let { c -> AddressSheet(c, { address = null }) { retry() } }
 }

@@ -8,6 +8,8 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
@@ -15,6 +17,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import app.bingepilot.LocalContextApp
@@ -22,6 +25,7 @@ import app.bingepilot.R
 import app.bingepilot.core.Library
 import app.bingepilot.core.LibraryType
 import app.bingepilot.libraryScope
+import app.bingepilot.ui.Downloads as OnPhone
 import app.bingepilot.ui.LocalNav
 import app.bingepilot.ui.LocalServer
 import app.bingepilot.ui.Nav
@@ -73,13 +77,14 @@ fun backTick(): Int {
 /** The Libraries tab before a library was picked in it. */
 val AnyLibrary = Library("", "", LibraryType.Movies)
 
-private enum class Tab(val screen: Screen) { Home(Screen.Home), Libraries(Screen.Library(AnyLibrary)), Search(Screen.Search), Watchlist(Screen.Watchlist) }
+private enum class Tab(val screen: Screen) { Home(Screen.Home), Libraries(Screen.Library(AnyLibrary)), Search(Screen.Search), Watchlist(Screen.Watchlist), Downloads(OnPhone) }
 
 private fun tabOf(s: Screen) = when (s) {
     Screen.Home -> Tab.Home
     is Screen.Library -> Tab.Libraries
     Screen.Search -> Tab.Search
     Screen.Watchlist -> Tab.Watchlist
+    OnPhone -> Tab.Downloads
     else -> null
 }
 
@@ -147,6 +152,7 @@ private fun PageOf(s: Screen) = when (s) {
     is Screen.Detail -> TitlePage(s.id)
     is Screen.Person -> PersonPage(s)
     Screen.Settings -> SettingsPage()
+    OnPhone -> DownloadsPage()
 }
 
 @Composable
@@ -155,18 +161,21 @@ private fun BottomTabs(on: Tab, onPick: (Tab) -> Unit) {
     val hasList = app.server?.personalList != null
     Column(Modifier.background(P.Bg)) {
         Box(Modifier.fillMaxWidth().height(1.dp).background(P.Line))
-        Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp).height(61.dp)) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp).height(61.dp)) {
             Tab.entries.filter { it != Tab.Watchlist || hasList }.forEach { t ->
                 val (icon, label) = when (t) {
                     Tab.Home -> Lu.Home to R.string.home
                     Tab.Libraries -> Lu.Library to R.string.choose_libraries
                     Tab.Search -> Lu.Search to R.string.m_search
                     Tab.Watchlist -> Lu.Bookmark to listRes(app.server, R.string.watchlist)
+                    Tab.Downloads -> Lu.Download to R.string.m_tab_downloads
                 }
                 Column(Modifier.weight(1f).fillMaxHeight().tap(androidx.compose.foundation.shape.RoundedCornerShape(14.dp), role = Role.Tab) { onPick(t) }.padding(top = 9.dp),
                     horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp)) {
                     Ico(icon, 24.dp, if (t == on) P.Accent else P.Dim)
-                    Txt(stringResource(label), 12f, if (t == on) 600 else 500, if (t == on) P.Text else P.Dim, lines = 1, line = 1.2f)
+                    // Long names on a narrow phone get smaller, not cut
+                    BasicText(stringResource(label), style = type(12f, if (t == on) 600 else 500, if (t == on) P.Text else P.Dim, 1.2f), maxLines = 1, softWrap = false,
+                        autoSize = TextAutoSize.StepBased(8.5.sp, 12.sp, 0.5.sp))
                 }
             }
         }

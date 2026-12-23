@@ -52,6 +52,10 @@ fun ItemSheet(item: Item, onDismiss: () -> Unit, onInfo: (() -> Unit)? = null, o
     var delete by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { app.watchlist.ensureKeys() }
     app.watchlist.keys.value // again once the list is known
+    var phone by remember { mutableStateOf<String?>(null) }
+    val off = rememberOffline()
+    if (phone == "keep") { KeepSheet(showOf(item), onDismiss); return }
+    if (phone == "remove") { ConfirmSheet(item.title, stringResource(R.string.m_dl_remove_note), stringResource(R.string.menu_delete), onDismiss) { off.remove(item.id); onChanged() }; return }
     if (tracks) { TracksSheet(item, onDismiss = onDismiss, onChanged = onChanged); return }
     val rows = menuItems(app, nav, server, item, onChanged, onTracks = { tracks = true }, onDelete = { delete = true })
     Sheet(onDismiss) {
@@ -82,6 +86,7 @@ fun ItemSheet(item: Item, onDismiss: () -> Unit, onInfo: (() -> Unit)? = null, o
                 }, Modifier.weight(1f), danger = true)
             }
         } else Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
+            PhoneRows(item, { phone = "keep" }, { phone = "remove" }, onDismiss)
             rows.forEach { r ->
                 if (r.danger) SheetLine()
                 SheetRow(iconOf(r.label), stringResource(r.label), {

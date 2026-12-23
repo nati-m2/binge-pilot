@@ -50,6 +50,7 @@ fun ShowPage(id: String) {
     val similar by keptLoad("similar") { server.similar(id) }
     var picked by kept("season") { mutableStateOf<String?>(null) }
     var menu by remember { mutableStateOf<Item?>(null) }
+    var keep by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { app.watchlist.ensureKeys() }
     val r = state
     if (r?.isFailure == true) { Problem(r.exceptionOrNull()!!, Modifier.fillMaxSize(), back = true) { reload++ }; return }
@@ -109,16 +110,24 @@ fun ShowPage(id: String) {
                 val text = if (e.parentId != season?.id && show.seasons.size > 1) episodeText(e)
                     else stringResource(if ((e.resumeMs ?: 0) > 0) R.string.m_resume_episode else R.string.m_play_episode, e.index ?: 0)
                 MainBtn(text, { playItem(ctx, e) }, Modifier.weight(1f), Lu.Play)
+                val off = rememberOffline()
+                val rules by off.store.shows.collectAsState()
+                val on = remember(rules) { (off.show(id)?.keep ?: 0) > 0 }
+                Box(Modifier.size(52.dp).background(P.Hi, RoundedCornerShape(14.dp)).tap(RoundedCornerShape(14.dp)) { keep = true }, contentAlignment = Alignment.Center) {
+                    Ico(if (on) Lu.Phone else Lu.Download, 22.dp, if (on) P.Accent else P.Text, desc = stringResource(R.string.m_keep))
+                }
             }
         }
         HeroBar { menu = m }
     }
     menu?.let { ItemSheet(it, { menu = null }) { reload++ } }
+    if (keep && m != null) KeepSheet(m) { keep = false }
 }
 
-/** The picture plays it, the rest opens its page. */
+/** The picture plays it, the rest opens its page. [here]: whether it is on the phone; [more]: said there too. */
 @Composable
-fun EpisodeRow(e: Item, current: Boolean, onPlay: () -> Unit, onOpen: () -> Unit, onMore: (() -> Unit)?, label: String? = null) =
+fun EpisodeRow(e: Item, current: Boolean, onPlay: () -> Unit, onOpen: () -> Unit, onMore: (() -> Unit)?, label: String? = null,
+               here: Here = hereOf(e.id), more: String? = null) =
     Row(Modifier.fillMaxWidth().background(if (current) P.Accent.copy(alpha = 0.10f) else Color.Transparent).tap(onLong = onMore, onClick = onOpen)
         .padding(start = 16.dp, top = 9.dp, bottom = 9.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(142.dp, 80.dp).tap(RoundedCornerShape(10.dp), onMore, onClick = onPlay)) {
@@ -130,7 +139,13 @@ fun EpisodeRow(e: Item, current: Boolean, onPlay: () -> Unit, onOpen: () -> Unit
             val n = label ?: stringResource(R.string.episode_full, e.index ?: 0)
             Txt(if (current) "$n · ${stringResource(R.string.m_in_progress)}" else n, 12.5f, 600, if (current) P.Accent else P.Dim, lines = 1, modifier = Modifier.fillMaxWidth())
             Txt(e.title, 16f, 600, lines = 1, content = true, modifier = Modifier.padding(top = 1.dp, bottom = 2.dp).fillMaxWidth())
-            (leftText(e) ?: e.durationMs?.let { lengthText(it) })?.let { Txt(it, 13f, color = P.Dim, lines = 1, modifier = Modifier.fillMaxWidth()) }
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                val state = if (here == Here.Yes) null else hereText(here)
+                if (here != Here.No) Ico(hereIcon(here), 13.dp, if (here == Here.Failed) P.Bad else P.Accent, desc = hereText(here))
+                val length = if (here == Here.Failed || state != null && more != null) null else leftText(e) ?: e.durationMs?.let { lengthText(it) }
+                Txt(listOfNotNull(state, length, more).joinToString(" · "), 13f,
+                    color = if (here == Here.Failed) P.Bad else P.Dim, lines = if (more != null) 2 else 1, line = 1.25f, modifier = Modifier.weight(1f))
+            }
         }
         if (onMore != null) IconBtn(Lu.More, stringResource(R.string.m_more), onMore, tint = P.Dim, iconSize = 20.dp)
         else Spacer(Modifier.width(10.dp))

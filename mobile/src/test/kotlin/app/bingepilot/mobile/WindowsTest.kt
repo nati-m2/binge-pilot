@@ -5,7 +5,12 @@ import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
 import android.os.Looper
 import app.bingepilot.MainActivity
+import app.bingepilot.offline.DownloadService
+import app.bingepilot.offline.Going
+import app.bingepilot.offline.Saved
 import app.bingepilot.player.PlayerActivity
+import app.bingepilot.ui.Downloads
+import app.bingepilot.ui.Screen
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -26,7 +31,7 @@ class WindowsTest : Drawn() {
         val a = Robolectric.buildActivity(MainActivity::class.java).setup(); idle()
         assertEquals(2, app.prefs.speakers); assertEquals("pcm", app.prefs.audioMode); assertFalse(app.prefs.themeMusic)
         assertEquals(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT, a.get().requestedOrientation)
-        a.pause().stop().destroy()
+        a.get().finish(); a.pause().stop().destroy()
     }
 
     @Test fun player() {
@@ -58,6 +63,31 @@ class WindowsTest : Drawn() {
         val b = open("sintel"); assertFalse(b.get().fill); b.pause().stop().destroy()
         val c = open("e2"); assertFalse(c.get().fill); c.get().fill = true; assertTrue(c.get().fill); c.pause().stop().destroy()
         assertEquals(false, PhoneMemo(app.context()).fill(true)); assertEquals(true, PhoneMemo(app.context()).fill(false))
+    }
+
+    /** No network at all: with something on the phone it opens there, at once; with nothing it says so. */
+    @Test fun opensWithNoServer() {
+        shadowOf(app.context().getSystemService(android.net.ConnectivityManager::class.java)).setActiveNetworkInfo(null)
+        off.server.live = null; off.lost(); assertFalse(off.hasNetwork())
+        val none = Robolectric.buildActivity(MainActivity::class.java).setup(); idle()
+        assertNull(MainActivity.openPages()); none.get().finish(); none.pause().stop().destroy()
+
+        off.store.put(Saved("demo/me", server.films[0], true, 0, "a.mkv", 5, done = true))
+        val a = Robolectric.buildActivity(MainActivity::class.java).setup(); idle()
+        assertEquals(listOf(Screen.Home, Downloads), MainActivity.openPages()!!.stack.toList()); assertTrue(off.visible)
+        // From the notification, wherever the app was
+        MainActivity.openPages()!!.replaceAll(Screen.Settings)
+        a.newIntent(Intent().putExtra(DownloadService.OPEN, true)); idle(); assertEquals(Downloads, MainActivity.openPages()!!.current)
+        a.get().finish(); a.pause().stop().destroy(); assertFalse(off.visible)
+    }
+
+    @Test fun downloadsNotification() {
+        off.store.put(Saved("demo/me", server.films[0], true, 0, "a.mkv", 5_000)); off.going.value = Going(server.films[0].id, 2_000, 5_000); off.busy.value = true
+        val c = Robolectric.buildService(DownloadService::class.java).create().startCommand(0, 1); idle()
+        val n = shadowOf(c.get()).lastForegroundNotification
+        assertEquals("Charge", n.extras.getString(android.app.Notification.EXTRA_TITLE)); assertEquals(400, n.extras.getInt(android.app.Notification.EXTRA_PROGRESS))
+        off.busy.value = false; repeat(8) { idle() }
+        assertTrue(shadowOf(c.get()).isStoppedBySelf); c.destroy()
     }
 
     @Test fun nothingToPlay() {

@@ -82,6 +82,7 @@ android {
         isIncludeAndroidResources = true
         all { t ->
             t.maxHeapSize = "2g"
+            t.systemProperty("java.io.tmpdir", t.temporaryDir.path) // downloads ask how much room there is: not a small /tmp
             t.systemProperty("robolectric.graphicsMode", "NATIVE")
             t.systemProperty("robolectric.pixelCopyRenderMode", "hardware")
             // Where the screens' pictures go, and pictures to show in them (none: plain colors)
@@ -157,6 +158,7 @@ dependencies {
     debugImplementation(libs.compose.tooling)
     testImplementation(libs.junit)
     testImplementation(libs.robolectric)
+    testImplementation(libs.okhttp.mockwebserver)
     testImplementation(platform(libs.compose.bom))
     testImplementation(libs.compose.ui.test)
     debugImplementation(libs.compose.ui.test.manifest)

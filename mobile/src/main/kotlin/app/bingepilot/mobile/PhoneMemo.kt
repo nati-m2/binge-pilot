@@ -22,6 +22,17 @@ class PhoneMemo(context: Context) {
     /** Whether the picture fills the screen, chosen by hand; null: as [fills] says. Apart for films [wider] than the screen. */
     fun fill(wider: Boolean): Boolean? = (if (wider) "fillWide" else "fillTall").let { if (sp.contains(it)) sp.getBoolean(it, false) else null }
     fun setFill(wider: Boolean, on: Boolean) = sp.edit().putBoolean(if (wider) "fillWide" else "fillTall", on).apply()
+    /** Downloads may use mobile data too. */
+    var mobileData: Boolean
+        get() = sp.getBoolean("mobileData", false)
+        set(v) = sp.edit().putBoolean("mobileData", v).apply()
+    var downloadsPaused: Boolean
+        get() = sp.getBoolean("downloadsPaused", false)
+        set(v) = sp.edit().putBoolean("downloadsPaused", v).apply()
+    /** Asked once to show the downloads' progress as a notification. */
+    var notifyAsked: Boolean
+        get() = sp.getBoolean("notifyAsked", false)
+        set(v) = sp.edit().putBoolean("notifyAsked", v).apply()
     var started: Boolean
         get() = sp.getBoolean("started", false)
         set(v) = sp.edit().putBoolean("started", v).apply()
@@ -42,6 +53,7 @@ fun fills(film: Float, screen: Float) = film > screen && screen / film >= 0.85f
  */
 fun phoneDefaults(context: Context, app: AppContainer) {
     val memo = PhoneMemo(context)
+    app.roams = true
     app.prefs.speakers = 2
     app.prefs.audioMode = "pcm"
     if (memo.started) return

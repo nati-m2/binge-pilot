@@ -16,9 +16,15 @@ import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.unit.dp
 import app.bingepilot.AppContainer
+import app.bingepilot.R
 import app.bingepilot.app
 import app.bingepilot.data.Connection
 import app.bingepilot.data.Connections
+import app.bingepilot.offline.Going
+import app.bingepilot.offline.Kept
+import app.bingepilot.offline.Saved
+import app.bingepilot.offline.Store
+import app.bingepilot.ui.Downloads
 import app.bingepilot.ui.LocalNav
 import app.bingepilot.ui.Nav
 import app.bingepilot.ui.Screen
@@ -28,6 +34,7 @@ import coil3.annotation.DelicateCoilApi
 import coil3.request.allowHardware
 import coil3.imageDecoderEnabled
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Rule
@@ -100,6 +107,51 @@ class ScreensTest : Drawn() {
     @Test fun settingsLibraries() { open(Screen.Home, Screen.Settings); rule.onAllNodesWithText("ספריות")[0].performClick(); rule.waitForIdle(); shot("21-settings-libraries") }
     @Test fun away() { show { CompositionLocalProvider(LocalNav provides Nav(Screen.Home)) { Problem(IOException(), Modifier.fillMaxSize(), bar = true) {} } }; shot("15-away") }
 
+    // Downloads
+
+    /** One episode here, one coming, one waiting; a film here and one that failed. [away]: the server can't be reached. */
+    private fun fill(away: Boolean = false, rule: Boolean = true) = runBlocking {
+        Thread.sleep(150) // the plan of the first connection, with nothing here yet
+        if (away) { app.tokens.serverToken = null; off.server.live = null; off.lost() }
+        val gb = 1L shl 30
+        suspend fun put(id: String, size: Long, done: Boolean, byHand: Boolean = false, error: String? = null) {
+            val m = server.item(id)!!
+            val v = m.versions[0].copy(id = "v$id", sizeBytes = size)
+            off.store.put(Saved("demo/me", m.copy(versions = listOf(v)), byHand, 0, "$id.mkv", size, done, error))
+            for ((ref, _) in Store.picturesOf(m)) server.imageUrl(ref, 0, 0)?.let { off.store.savePicture(ref, off.bytes(it)) }
+        }
+        put("e2", gb * 6 / 10, true); put("e3", gb * 7 / 10, false); put("tears-of-steel", gb * 7 / 10, false, true)
+        put("sintel", gb * 21 / 10, true, true); put("hero", gb, false, true, "404")
+        if (rule) off.store.put(Kept("demo/me", server.show, server.children("caminandes"), server.eps, 3))
+        if (!away) off.going.value = Going("e3", gb * 3 / 10, gb * 7 / 10)
+    }
+
+    @Test fun downloads() { fill(); open(Screen.Home, Downloads); rule.onNodeWithText("Gran Dillama").assertIsDisplayed(); shot("22-downloads") }
+    @Test fun downloadsAway() {
+        fill(away = true); val nav = open(Screen.Home, Downloads); shot("23-downloads-away")
+        rule.onNodeWithText("Caminandes").performClick(); rule.waitForIdle(); assertEquals(Screen.Show("caminandes"), nav.current)
+        rule.onNodeWithText("Gran Dillama").assertIsDisplayed(); rule.onNodeWithText("Llamigos").assertDoesNotExist(); shot("24-show-away")
+    }
+    @Test fun downloadsNone() { open(Screen.Home, Downloads); shot("25-downloads-none") }
+    @Test fun keepSome() {
+        open(Screen.Home, Screen.Show("caminandes")); rule.onNodeWithContentDescription("פרקים בטלפון").performClick(); rule.waitForIdle()
+        rule.onNodeWithContentDescription("פחות").performClick(); rule.onNodeWithText("4").assertIsDisplayed(); shot("26-keep")
+        rule.onNodeWithText("הורדה").performClick(); rule.waitUntil(5_000) { off.show("caminandes")?.keep == 4 }
+    }
+    @Test fun titleHere() {
+        fill(); open(Screen.Home, Screen.Detail("e3")); rule.onNodeWithText("42%").assertExists(); shot("27-title-coming")
+        rule.onNodeWithText("42%").performScrollTo().performClick(); rule.waitForIdle(); shot("28-here")
+    }
+    @Test fun showHere() { fill(); open(Screen.Home, Screen.Show("caminandes")); shot("29-show-here") }
+    @Test fun awayWithDownloads() { fill(away = true); val nav = open(Screen.Home); shot("30-away-downloads"); rule.onNodeWithText("להורדות").performClick(); rule.waitForIdle(); assertEquals(Downloads, nav.current) }
+    @Test fun settingsDownloads() { fill(); open(Screen.Home, Screen.Settings); rule.onAllNodesWithText("הורדות")[0].performClick(); rule.waitForIdle(); shot("31-settings-downloads") }
+    @Test fun address() {
+        app.tokens.serverToken = null; app.prefs.serverId = "demo"
+        val c = Connection("plex", "demo", "Home", "http://192.0.2.1:32400", "t", address = "http://100.64.0.7:32400")
+        show { androidx.compose.runtime.CompositionLocalProvider(LocalContextScope provides androidx.compose.runtime.rememberCoroutineScope()) { AddressSheet(c, {}) {} } }
+        rule.waitForIdle(); shot("32-address")
+    }
+
     /** The longest texts, on a small phone. */
     private fun small(tag: String) {
         app.prefs.language = tag
@@ -107,6 +159,18 @@ class ScreensTest : Drawn() {
         fun go(name: String, s: Screen) { rule.runOnIdle { nav.push(s) }; rule.waitForIdle(); shot("$tag-$name") }
         go("show", Screen.Show("caminandes")); go("movie", Screen.Detail("tears-of-steel")); go("settings", Screen.Settings); go("welcome", Screen.Welcome())
     }
+    private fun smallDownloads(tag: String) {
+        app.prefs.language = tag; fill()
+        val nav = open(Screen.Home, Downloads); shot("$tag-downloads")
+        rule.runOnIdle { nav.push(Screen.Detail("e3")) }; rule.waitForIdle(); shot("$tag-title-coming")
+        rule.runOnIdle { nav.push(Screen.Show("caminandes")) }; rule.waitForIdle()
+        rule.onAllNodes(hasClickAction() and hasContentDescription(app.context().createConfigurationContext(android.content.res.Configuration().apply { setLocale(java.util.Locale(tag)) }).getString(R.string.m_keep)))[0].performClick()
+        rule.waitForIdle(); shot("$tag-keep")
+    }
+    @Test @Config(qualifiers = "de-w360dp-h740dp-port-xhdpi") fun germanDownloads() = smallDownloads("de")
+    @Test @Config(qualifiers = "fr-w360dp-h740dp-port-xhdpi") fun frenchDownloads() = smallDownloads("fr")
+    @Test @Config(qualifiers = "ru-w360dp-h740dp-port-xhdpi") fun russianDownloads() = smallDownloads("ru")
+    @Test @Config(qualifiers = "ar-ldrtl-w360dp-h740dp-port-xhdpi") fun arabicDownloads() = smallDownloads("ar")
     @Test @Config(qualifiers = "de-w360dp-h740dp-port-xhdpi") fun german() = small("de")
     @Test @Config(qualifiers = "ru-w360dp-h740dp-port-xhdpi") fun russian() = small("ru")
     @Test @Config(qualifiers = "ar-ldrtl-w360dp-h740dp-port-xhdpi") fun arabic() = small("ar")

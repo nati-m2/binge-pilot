@@ -106,6 +106,7 @@ fun TitlePage(id: String) {
     var menu by remember { mutableStateOf<Item?>(null) }
     var info by remember { mutableStateOf(false) }
     var tracks by remember { mutableStateOf<String?>(null) }
+    var here by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { app.watchlist.ensureKeys() }
 
     Box(Modifier.fillMaxSize()) {
@@ -144,8 +145,8 @@ fun TitlePage(id: String) {
                 if (m.directors.isNotEmpty()) Spacer(Modifier.height(4.dp))
                 people(R.string.director, m.directors.map { it.name })
                 people(R.string.writer, m.writers.map { it.name })
-                Row(Modifier.fillMaxWidth().padding(top = 14.dp, start = 4.dp, end = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                    val w = Modifier.width(104.dp)
+                Row(Modifier.fillMaxWidth().padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    val w = Modifier.weight(1f)
                     if (episode) IconLabel(Lu.Tv, stringResource(R.string.menu_go_show), w) { m.showId?.let { nav.push(Screen.Show(it)) } }
                     else if (app.watchlist.keyOf(m) != null) {
                         val on = app.watchlist.keys.value?.contains(app.watchlist.keyOf(m)) == true
@@ -155,6 +156,9 @@ fun TitlePage(id: String) {
                         scope.launch { runCatching { server.setWatched(m.id, !m.isWatched) }; reload++ }
                     }
                     if (server.features.rememberTracks) IconLabel(Lu.Sliders, stringResource(R.string.playback_settings), w) { tracks = "both" }
+                    val state = hereOf(m.id)
+                    val off = rememberOffline()
+                    IconLabel(hereIcon(state), hereText(state) ?: stringResource(R.string.m_dl_get), w, state != Here.No) { if (state == Here.No) download(ctx, scope, off, m) else here = true }
                 }
             }
             val eps = siblings?.getOrNull().orEmpty()
@@ -188,6 +192,7 @@ fun TitlePage(id: String) {
         HeroBar { menu = m }
     }
     menu?.let { x -> ItemSheet(x, { menu = null }, onInfo = if (x.id == m?.id) ({ info = true }) else null) { reload++ } }
+    if (m != null && here) HereSheet(m) { here = false }
     if (m != null && info) FileSheet(m) { info = false }
     if (m != null) tracks?.let { t -> TracksSheet(m, audio = t != "subs", subs = t != "audio", onDismiss = { tracks = null }) { reload++ } }
 }

@@ -44,6 +44,7 @@ import app.bingepilot.mobile.PhoneTheme
 import app.bingepilot.mobile.PlayerPage
 import app.bingepilot.mobile.PlayerWindow
 import app.bingepilot.mobile.fills
+import app.bingepilot.offline.Offline
 import app.bingepilot.ui.LocalNav
 import app.bingepilot.ui.LocalServer
 import app.bingepilot.ui.Nav
@@ -95,6 +96,7 @@ class PlayerActivity : ComponentActivity(), PlayerWindow {
                 }
                 // An episode's menu led to another page: it is under the player
                 LaunchedEffect(nav) { snapshotFlow { nav.current }.distinctUntilChanged().drop(1).collect { player.leave() } }
+                LaunchedEffect(ui.currentKey.value) { ui.currentKey.value.takeIf { it.isNotEmpty() }?.let { Offline.of(this@PlayerActivity).playing = it } }
                 val wide = full || lying
                 LaunchedEffect(wide) { bars(!wide) }
                 LaunchedEffect(full, ui.currentKey.value, ui.durationMs.value) { fit() } // another film, or turned by the button
@@ -224,9 +226,12 @@ class PlayerActivity : ComponentActivity(), PlayerWindow {
         else player.showOverlay(keepFocus = true)
     }
 
+    override fun onStart() { super.onStart(); Offline.of(this).shown(true) }
+
     /** Out of sight, also a small window when the screen goes off: nothing goes on playing. */
     override fun onStop() {
         super.onStop()
+        Offline.of(this).shown(false)
         if (!isChangingConfigurations) player.pause()
     }
 
@@ -293,7 +298,7 @@ class PlayerActivity : ComponentActivity(), PlayerWindow {
     }
 
     override fun onDestroy() {
-        if (listening) { unregisterReceiver(unplugged); audio.abandonAudioFocusRequest(focus); session?.release(); held.disable(); player.destroy() }
+        if (listening) { unregisterReceiver(unplugged); audio.abandonAudioFocusRequest(focus); session?.release(); held.disable(); player.destroy(); Offline.of(this).playing = null }
         super.onDestroy()
     }
 

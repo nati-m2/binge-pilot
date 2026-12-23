@@ -52,7 +52,6 @@ import app.bingepilot.ui.screens.Found
 import app.bingepilot.ui.screens.chooseServer
 import app.bingepilot.ui.screens.findServers
 import app.bingepilot.ui.screens.homeOrWizard
-import app.bingepilot.ui.normalizeAddress
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -210,8 +209,11 @@ fun ServersPage() {
     var address by remember { mutableStateOf("") }
     fun go(f: Found) { if (!busy) { busy = true; failed = false
         scope.launch { if (runCatching { chooseServer(app, f) }.getOrDefault(false)) nav.replaceAll(homeOrWizard(app)) else failed = true; busy = false } } }
-    fun byAddress() { val uri = normalizeAddress(address, 32400) ?: return
-        if (!busy) { busy = true; failed = false; scope.launch { if (runCatching { app.connectByAddress(uri) }.getOrDefault(false)) nav.replaceAll(homeOrWizard(app)) else failed = true; busy = false } } }
+    fun byAddress() { val tries = addressesOf(address, 32400).ifEmpty { return }
+        if (!busy) { busy = true; failed = false; scope.launch {
+            val there = tries.firstOrNull { runCatching { app.connectByAddress(it) }.getOrDefault(false) }
+            if (there != null) { app.activeConnection()?.let { app.setAddress(it, there) }; nav.replaceAll(homeOrWizard(app)) } else failed = true
+            busy = false } } }
     val r = state
     val list = r?.getOrNull()
     LaunchedEffect(list) { list?.singleOrNull()?.takeIf { it.uri != null }?.let { go(it) } }
@@ -247,7 +249,7 @@ private fun Choice(kind: String, name: String, note: String, on: Boolean, onClic
         if (on) Ico(Lu.Next, 20.dp, P.Dim)
     }
 
-private class JfServer(val uri: String, val id: String, val name: String)
+private class JfServer(val uri: String, val id: String, val name: String, val typed: Boolean)
 
 /** Jellyfin: the server (found on the network, or typed), then a user's password or Quick Connect. */
 @Composable
@@ -261,36 +263,41 @@ fun JellyfinPage() {
     var reload by remember { mutableIntStateOf(0) }
     val found by load(reload) { JellyfinDiscovery.discover() }
     var address by remember { mutableStateOf(app.prefs.serverUri?.takeIf { app.isJellyfin }?.substringAfter("://").orEmpty()) }
-    fun reach(uri: String) {
+    fun reach(tries: List<String>, typed: Boolean = false) {
         if (busy) return
         busy = true; failed = false
         scope.launch {
-            val info = runCatching { JellyfinAuth(app.http, app.jellyfinClient, uri).publicInfo() }.getOrNull()
+            picked = tries.firstNotNullOfOrNull { uri ->
+                val info = runCatching { JellyfinAuth(app.http, app.jellyfinClient, uri).publicInfo() }.getOrNull()
+                info?.id?.let { JfServer(uri, it, info.serverName ?: uri, typed) }
+            }
             busy = false
-            val id = info?.id
-            if (id == null) failed = true else picked = JfServer(uri, id, info.serverName ?: uri)
+            failed = picked == null
         }
     }
     val p = picked
     if (p != null) {
         androidx.activity.compose.BackHandler { picked = null }
-        JellyfinUser(p, { picked = null }) { auth -> scope.launch { if (app.signedInJellyfin(p.uri, p.id, p.name, auth)) nav.replaceAll(homeOrWizard(app)) else { picked = null; failed = true } } }
+        JellyfinUser(p, { picked = null }) { auth -> scope.launch { if (app.signedInJellyfin(p.uri, p.id, p.name, auth)) {
+            if (p.typed) app.activeConnection()?.let { app.setAddress(it, p.uri) }
+            nav.replaceAll(homeOrWizard(app))
+        } else { picked = null; failed = true } } }
         return
     }
     val list = found?.getOrNull().orEmpty()
     // One on the network and none typed: straight on
-    LaunchedEffect(found) { list.singleOrNull()?.takeIf { address.isEmpty() }?.let { reach(it.address) } }
+    LaunchedEffect(found) { list.singleOrNull()?.takeIf { address.isEmpty() }?.let { reach(listOf(it.address)) } }
     Step(stringResource(R.string.jf_find)) {
         when {
             found == null || busy -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 Spinner(size = 24.dp); Txt(stringResource(R.string.servers_searching), 15f, color = P.Dim) }
             list.isEmpty() -> Txt(stringResource(R.string.servers_none), 15f, color = P.Body)
         }
-        list.forEach { s -> Choice("jellyfin", s.name, s.address.substringAfter("://"), true) { reach(s.address) } }
+        list.forEach { s -> Choice("jellyfin", s.name, s.address.substringAfter("://"), true) { reach(listOf(s.address)) } }
         Spacer(Modifier.height(14.dp))
         Pill(stringResource(R.string.retry), { reload++ }, icon = Lu.Refresh)
         Txt(stringResource(R.string.add_by_address), 16f, 700, modifier = Modifier.padding(top = 28.dp, bottom = 10.dp).fillMaxWidth())
-        val go = { normalizeAddress(address, 8096)?.let { reach(it) }; Unit }
+        val go = { addressesOf(address, 8096).let { if (it.isNotEmpty()) reach(it, typed = true) } }
         Field(address, { address = it }, stringResource(R.string.m_jf_address), keyboard = KeyboardType.Uri, action = ImeAction.Go, ltr = true, onAction = go)
         if (failed) Txt(stringResource(R.string.jf_not_jellyfin), 14f, color = P.Bad, modifier = Modifier.padding(top = 8.dp))
         Spacer(Modifier.height(12.dp))
