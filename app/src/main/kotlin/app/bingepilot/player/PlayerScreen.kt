@@ -53,56 +53,17 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.tv.material3.Icon
 import androidx.tv.material3.Text
 import app.bingepilot.R
-import app.bingepilot.core.Item
 import app.bingepilot.core.ItemType
 import app.bingepilot.ui.*
 import kotlinx.coroutines.delay
 import java.text.DateFormat
 import java.util.Date
 
-/** Control-row buttons, left to right. */
-enum class Btn { Tracks, Prev, Play, Stop, Next, Episodes, Subs }
-
-/** One chapter on the strip above the seek bar. */
-data class ChapterMark(val startMs: Long, val endMs: Long, val title: String, val thumb: String?)
-
-/** What the remote currently points at while the controls are up. */
-sealed interface Focus {
-    data object Seek : Focus
-    data object Skip : Focus
-    /** The chapter strip above the bar: ←/→ highlight, OK jumps. */
-    data object Chapters : Focus
-    data class Button(val btn: Btn) : Focus
-}
-
-/** Side-panel rows; only Choice, Delay and Episode take the highlight. */
-sealed interface PanelItem {
-    data class Header(val text: String) : PanelItem
-    data class Note(val text: String) : PanelItem
-    /**
-     * In the subtitles window: [action] an app action (compact, [icon]); [card] SubPilot's card on top (what is on
-     * screen or will be, [head] its state in small, [facts], [button], [tone] 1 = yellow); otherwise a file, [tag] its source.
-     */
-    class Choice(val label: String, val selected: Boolean, val detail: String? = null, val dim: Boolean = false,
-                 val icon: androidx.compose.ui.graphics.vector.ImageVector? = null, val action: Boolean = false,
-                 val tag: String? = null, val card: Boolean = false, val head: String? = null,
-                 val facts: List<Fact> = emptyList(), val button: String? = null, val tone: Int = 0,
-                 val alt: String? = null, val altRun: (() -> Unit)? = null,
-                 val run: () -> Unit) : PanelItem
-    /** One thing about the subtitle on SubPilot's card; [text] is read as it is drawn, so it follows the work. */
-    class Fact(val icon: androidx.compose.ui.graphics.vector.ImageVector, val look: Look = Look.Plain, val text: () -> String?)
-    enum class Look { Plain, Good, Warn, Off, Working }
-    /** A value changed with left/right. */
-    class Stepper(val text: String, val step: (Int) -> Unit) : PanelItem
-    data class Delay(val ms: Long) : PanelItem
-    data class Episode(val m: Item, val current: Boolean) : PanelItem
-}
-
 private val Big = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.Medium, color = Pal.Text)
 private val Dim = Color(0xFFC9CFDB)
 
 /**
- * Draws only; PlayerActivity owns every key and the selection, so focus
+ * Draws only; RemoteKeys owns every key and the selection, so focus
  * can never get lost behind the video surface.
  */
 @Composable
@@ -604,7 +565,7 @@ private fun DelayBar(ui: PlayerUi, modifier: Modifier) {
 private val BarShadow = androidx.compose.ui.graphics.Shadow(Color.Black, blurRadius = 8f)
 
 /** The bar spans ±3 min (the limit), on a square-root scale: 0.1s still moves the knob. */
-private const val DELAY_RANGE_MS = PlayerActivity.MAX_SUB_DELAY_MS
+private const val DELAY_RANGE_MS = PlayerController.MAX_SUB_DELAY_MS
 
 @Composable
 private fun SidePanel(ui: PlayerUi) {

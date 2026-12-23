@@ -37,12 +37,8 @@ val rewrites: Map<String, List<(String) -> String>> = mapOf(
     "PlaybackEngine.kt" to listOf(once("= Media3Engine(", "= app.bingepilot.desktop.player.MpvPlayback(")),
     // A button that opens the QR code's page here
     "LoginScreen.kt" to listOf(once("                Text(stringResource(R.string.login_step1)", "                qr?.let { BrowserSignIn.Button(it) }\n                Text(stringResource(R.string.login_step1)")),
-    "PlayerActivity.kt" to listOf(
-        once("private fun seekTo(", "internal fun seekTo("), once("private fun showOverlay(", "internal fun showOverlay("),
-        once("private fun stepSubLang(", "internal fun stepSubLang("),
-        once("private var subBusy: Boolean get()", "internal var subBusy: Boolean get()"),
-        // mpv doesn't count the frames it showed
-        once("Frames: shown \${st.shownFrames} · dropped", "Frames: dropped")),
+    // mpv doesn't count the frames it showed
+    "PlayerController.kt" to listOf(once("Frames: shown \${st.shownFrames} · dropped", "Frames: dropped")),
     // The video is a window under this one; and the mouse (player/PlayerMouse.kt)
     "PlayerScreen.kt" to listOf(
         once("lines.forEach { Text(it, style = Type.Small.copy(color = Pal.Text)) }", "StatsLines(lines)"),
@@ -67,7 +63,7 @@ val sharedSources = tasks.register("sharedSources") {
     val out = layout.buildDirectory.dir("shared")
     val files = fileTree(src) {
         include("app/bingepilot/AppContainer.kt", "app/bingepilot/ui/**")
-        listOf("PlayerScreen", "PlayerActivity", "PlaybackEngine", "SubPilot", "PlayerSession", "PlayerTracks", "SubSync", "PilotRunner", "SubWindow").forEach { include("app/bingepilot/player/$it.kt") }
+        listOf("PlayerScreen", "PlayerActivity", "PlayerController", "PlayerModel", "RemoteKeys", "PlaybackEngine", "SubPilot", "PlayerSession", "PlayerTracks", "SubSync", "PilotRunner", "SubWindow").forEach { include("app/bingepilot/player/$it.kt") }
         listOf("Prefs", "WatchlistRepo", "LocalStore", "MachineTranslator", "OpusMt", "SubLangs", "Languages", "Connections")
             .forEach { include("app/bingepilot/data/$it.kt") }
         exclude("app/bingepilot/ui/Sounds.kt")

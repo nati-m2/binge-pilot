@@ -13,8 +13,8 @@ import kotlinx.coroutines.CoroutineScope
 
 /**
  * What the player's parts share, one per player window: the item playing, its engine, the screen state.
- * [PlayerActivity] owns the lifecycle (start, switch, leave); the parts ([PlayerTracks] and the others)
- * read and change this instead of reaching into the activity.
+ * [PlayerController] owns the lifecycle (start, switch, leave); the parts ([PlayerTracks] and the others)
+ * read and change this instead of reaching into it.
  */
 class PlayerSession(private val activity: ComponentActivity, val ui: PlayerUi) {
     lateinit var server: MediaServer
@@ -29,11 +29,11 @@ class PlayerSession(private val activity: ComponentActivity, val ui: PlayerUi) {
     val pilot by lazy { SubPilot(server, app.store, app.translator, ServerAudio()).also { it.onMark = { onPilotMark() } } }
     var onPilotMark: () -> Unit = {}
 
-    /** Closes the side panel, focus back on its button (set by the activity). */
+    /** Closes the side panel, focus back on its button (set by the controller). */
     var closePanel: () -> Unit = {}
-    /** Redraws the delay bar if it is open (set by the activity). */
+    /** Redraws the delay bar if it is open (set by the controller). */
     var refreshDelay: () -> Unit = {}
-    /** Redraws the subtitles window if it is open, keeping the focused row (set by the activity). */
+    /** Redraws the subtitles window if it is open, keeping the focused row (set by the controller). */
     var refreshSubs: () -> Unit = {}
 
     val ctx: Context get() = activity

@@ -30,9 +30,9 @@ object PlayerMouse {
         when (hit) {
             Hit.Skip -> { if (ui.overlay.value) ui.focus.value = Focus.Skip; p.ok() }
             Hit.Bar -> {
-                ui.focus.value = Focus.Seek; p.showOverlay(keepFocus = true)
+                ui.focus.value = Focus.Seek; p.player.showOverlay(keepFocus = true)
                 ui.scrubMs.value = null // a jump by the arrows still waiting would bring it back
-                p.seekTo((ui.durationMs.value * x.toDouble()).toLong())
+                p.player.seekTo((ui.durationMs.value * x.toDouble()).toLong())
             }
             is Hit.Button -> { ui.focus.value = Focus.Button(hit.btn); p.ok() }
             is Hit.Chapter -> { ui.chapterSel.value = hit.index; ui.focus.value = Focus.Chapters; p.ok() }
@@ -41,7 +41,7 @@ object PlayerMouse {
                 is PanelItem.Stepper, is PanelItem.Delay -> { ui.panelIndex.value = hit.index; p.side(if (x < 0.5f) -1 else 1) }
                 else -> {}
             }
-            is Hit.Step -> if (ui.panel.value == "subdelay") { ui.panelIndex.value = 0; p.side(hit.d) } else if (!p.subBusy) p.stepSubLang(hit.d)
+            is Hit.Step -> if (ui.panel.value == "subdelay") { ui.panelIndex.value = 0; p.side(hit.d) } else if (!p.player.subBusy) p.player.stepSubLang(hit.d)
         }
     }
 

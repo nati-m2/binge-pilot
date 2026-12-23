@@ -86,7 +86,7 @@ fun PlayerHost(main: ComposeWindow, p: PlayerActivity, fullscreen: Boolean, togg
             // Nearly clear, not clear: Windows sends clicks on fully transparent pixels to the window below
             Box(Modifier.fillMaxSize().background(Color(0x02000000))
                 .pointerHoverIcon(if (ui.overlay.value || ui.panel.value != null) Arrow else NoCursor)
-                .onPointerEvent(PointerEventType.Move) { if (ui.panel.value == null) p.showOverlay(keepFocus = ui.overlay.value) }
+                .onPointerEvent(PointerEventType.Move) { if (ui.panel.value == null) p.player.showOverlay(keepFocus = ui.overlay.value) }
                 .onPointerEvent(PointerEventType.Scroll) { e -> if (ui.panel.value == null) volume(p, if (e.changes.first().scrollDelta.y < 0) 5 else -5) }
                 .focusProperties { canFocus = false }
                 .combinedClickable(remember { MutableInteractionSource() }, null, onDoubleClick = toggleFullscreen, onClick = PlayerMouse::clickVideo)) {

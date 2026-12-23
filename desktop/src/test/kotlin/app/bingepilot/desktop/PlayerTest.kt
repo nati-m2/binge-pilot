@@ -11,7 +11,9 @@ import app.bingepilot.player.Btn
 import app.bingepilot.player.Hit
 import app.bingepilot.player.PanelItem
 import app.bingepilot.player.PlayerActivity
+import app.bingepilot.player.PlayerController
 import app.bingepilot.player.PlayerMouse
+import app.bingepilot.player.PlayerSession
 import app.bingepilot.ui.Screen
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -127,7 +129,7 @@ class PlayerTest {
         val server = Server(null)
         play(server) { p ->
             waitFor("playback", p) { p.ui.playing.value && p.ui.timeMs.value > 500 }
-            ui { p.seekTo(10_000) }
+            ui { p.player.seekTo(10_000) }
             waitFor("seek", p) { p.ui.timeMs.value in 10_000..16_000 }
             key(p, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE)
             waitFor("pause", p) { !p.ui.playing.value }
@@ -163,7 +165,8 @@ class PlayerTest {
         }
     }
 
-    private fun engine(p: PlayerActivity) = PlayerActivity::class.java.getDeclaredField("engine").apply { isAccessible = true }.get(p) as MpvPlayback
+    private fun engine(p: PlayerActivity) =
+        (PlayerController::class.java.getDeclaredField("session").apply { isAccessible = true }.get(p.player) as PlayerSession).engine as MpvPlayback
 
     @Test fun theDelayOutlivesARetry() = play(Server(null)) { p ->
         waitFor("playback", p) { p.ui.timeMs.value > 500 }
@@ -195,10 +198,10 @@ class PlayerTest {
     }
 
     @Test fun languageArrowsWaitForADownload() = play(Server(null)) { p ->
-        val base = PlayerActivity::class.java.getDeclaredField("pickBaseFor").apply { isAccessible = true }
-        ui { PlayerMouse.player = p; p.ui.panel.value = "subsearch"; base.set(p, "heb"); p.subBusy = true; PlayerMouse.click(Hit.Step(1), 0.5f) }
-        assertEquals("heb", base.get(p))
-        ui { p.subBusy = false }
+        val subs = p.player.subWin
+        ui { PlayerMouse.player = p; p.ui.panel.value = "subsearch"; subs.pickBaseFor = "heb"; p.player.subBusy = true; PlayerMouse.click(Hit.Step(1), 0.5f) }
+        assertEquals("heb", subs.pickBaseFor)
+        ui { p.player.subBusy = false }
     }
 
     /** The real window, with the controls over the video; pictures in build/shots. */
@@ -228,7 +231,7 @@ class PlayerTest {
             while (player == null && System.currentTimeMillis() < until) Thread.sleep(100)
             val p = player!!
             waitFor("playback", p) { p.ui.playing.value && p.ui.timeMs.value > 61_000 }
-            ui { p.showOverlay() }; shot("w-controls")
+            ui { p.player.showOverlay() }; shot("w-controls")
             ui { PlayerMouse.click(Hit.Button(Btn.Tracks), 0.5f) }; shot("w-options")
             key(p, KeyEvent.KEYCODE_BACK)
             ui { PlayerMouse.click(Hit.Button(Btn.Subs), 0.5f) }; shot("w-subtitles")

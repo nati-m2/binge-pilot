@@ -144,7 +144,7 @@ class RealServerTest {
             fun key(code: Int) = ui { p.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, code)) }
             try {
                 if (wait("start") { p.ui.playing.value && p.ui.timeMs.value in 60_500..90_000 }) {
-                    ui { p.seekTo(p.ui.durationMs.value / 2) }
+                    ui { p.player.seekTo(p.ui.durationMs.value / 2) }
                     wait("seek") { !p.ui.buffering.value && p.ui.timeMs.value > p.ui.durationMs.value / 2 + 500 }
                     key(KeyEvent.KEYCODE_MEDIA_FAST_FORWARD)
                     wait("preview", 8000) { p.ui.preview.value != null || p.ui.scrubMs.value == null }
