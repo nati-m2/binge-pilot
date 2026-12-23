@@ -33,9 +33,12 @@ internal class Fetcher(private val off: Offline) {
     /** Another network, another choice about networks, or the player needs this one: what isn't allowed now stops. */
     fun networkChanged() { if (off.paused || off.streaming() || !off.mayLoad()) current?.second?.cancel(); kick() }
 
-    /** The next to bring: in the order asked for, a show's episodes in theirs. */
-    private fun next() = store.saved.value.filter { !it.done && it.error == null && off.mine(it.scope) }
-        .minWithOrNull(compareBy({ it.addedAt / 60_000 }, { it.item.parentIndex ?: 0 }, { it.item.index ?: 0 }))
+    /** The next to bring: offline mode's few first, then what was asked for by hand, a whole show after a film or an episode. */
+    private fun next(): Saved? {
+        val left = store.saved.value.filter { !it.done && it.error == null && off.mine(it.scope) }
+        val many = left.groupingBy { it.item.showId }.eachCount()
+        return left.minWithOrNull(compareBy({ it.byHand }, { if (it.item.showId == null) 1 else many[it.item.showId] }, { it.addedAt / 60_000 }, { it.item.parentIndex ?: 0 }, { it.item.index ?: 0 }))
+    }
 
     private suspend fun run() {
         try {
@@ -72,6 +75,7 @@ internal class Fetcher(private val off: Offline) {
         val old = was.item.version
         if (v.id != old?.id || v.sizeBytes != old.sizeBytes) store.partOf(was).delete()
         store.change(was.scope, was.id) { it.copy(item = m, size = v.sizeBytes ?: it.size) }
+        off.pictures(s, m)
         val url = s.fileUrl(v) ?: run { refuse(was, "404"); return }
         val part = store.partOf(was)
         var failed = 0
@@ -132,7 +136,7 @@ internal class Fetcher(private val off: Offline) {
         }
     }
 
-    private companion object {
+    companion object {
         /** Left free on the phone. */
         const val RESERVE = 700L shl 20
     }

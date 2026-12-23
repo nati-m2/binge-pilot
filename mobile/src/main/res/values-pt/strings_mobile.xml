@@ -85,15 +85,19 @@
     <string name="m_dl_mobile_note">Desligado: baixa só no Wi-Fi. São os arquivos originais, muitas vezes de um giga ou mais cada.</string>
     <string name="m_dl_remove_all">Apagar todos os downloads</string>
     <string name="m_dl_sign_out">Os downloads dele também serão apagados do celular.</string>
-    <string name="m_keep">Episódios no celular</string>
-    <string name="m_keep_switch">Manter sempre aqui os próximos episódios</string>
+    <string name="m_keep">Modo offline</string>
+    <string name="m_keep_switch">Os próximos episódios sempre no celular (%1$d)</string>
     <string name="m_keep_count">Quantos episódios</string>
+    <string name="m_keep_by_setting">Conforme as configurações (%1$d)</string>
+    <string name="m_keep_setting">Próximos episódios no celular</string>
+    <string name="m_keep_setting_note">Para cada série com o modo offline ligado. Ligue-o no botão de download na página da série; lá ela também pode ter um número próprio.</string>
+    <string name="m_dl_season">Baixar a temporada %1$d</string>
+    <string name="m_dl_show">Baixar a série inteira</string>
+    <string name="m_one_episode">1 episódio</string>
     <string name="m_keep_note">Com o app aberto no Wi-Fi e com o servidor, os episódios vistos são apagados e os próximos entram no lugar.</string>
     <string name="m_keep_size">Cerca de %1$s</string>
     <string name="m_keep_state">%1$d dos %2$d próximos episódios prontos</string>
     <string name="m_keep_none_left">Você viu todos os episódios</string>
-    <string name="m_keep_fewer">Menos</string>
-    <string name="m_keep_more">Mais episódios</string>
     <string name="m_films">Filmes</string>
     <!-- In place of the TV's -->
     <string name="libraries_hint">Só estas aparecem no Início, nesta ordem. Arraste ⋮⋮ para mudar.</string>

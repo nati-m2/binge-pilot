@@ -85,15 +85,19 @@
     <string name="m_dl_mobile_note">عند الإيقاف يجري التنزيل عبر Wi-Fi فقط. هذه الملفات الأصلية، وغالبًا ما يبلغ حجم كلٍّ منها غيغابايت أو أكثر.</string>
     <string name="m_dl_remove_all">حذف كل التنزيلات</string>
     <string name="m_dl_sign_out">ستُحذف تنزيلاته من الهاتف أيضًا.</string>
-    <string name="m_keep">حلقات على الهاتف</string>
-    <string name="m_keep_switch">إبقاء الحلقات التالية هنا دائمًا</string>
+    <string name="m_keep">وضع عدم الاتصال</string>
+    <string name="m_keep_switch">الحلقات التالية على الهاتف دائمًا (%1$d)</string>
     <string name="m_keep_count">عدد الحلقات</string>
+    <string name="m_keep_by_setting">حسب الإعدادات (%1$d)</string>
+    <string name="m_keep_setting">الحلقات التالية على الهاتف</string>
+    <string name="m_keep_setting_note">لكل مسلسل مفعّل فيه وضع عدم الاتصال. يُفعّل من زر التنزيل في صفحة المسلسل، ويمكن هناك أيضًا اختيار عدد خاص به.</string>
+    <string name="m_dl_season">تنزيل الموسم %1$d</string>
+    <string name="m_dl_show">تنزيل المسلسل كاملًا</string>
+    <string name="m_one_episode">حلقة واحدة</string>
     <string name="m_keep_note">عندما يكون التطبيق مفتوحًا على Wi-Fi والخادم متاحًا، تُحذف الحلقات التي شاهدتها وتحل التالية محلها.</string>
     <string name="m_keep_size">حوالي %1$s</string>
     <string name="m_keep_state">%1$d من أصل %2$d من الحلقات التالية جاهزة</string>
     <string name="m_keep_none_left">شاهدت كل الحلقات</string>
-    <string name="m_keep_fewer">أقل</string>
-    <string name="m_keep_more">حلقات أكثر</string>
     <string name="m_films">أفلام</string>
     <!-- In place of the TV's -->
     <string name="libraries_hint">ستظهر هذه فقط في الرئيسية، بهذا الترتيب. اسحب ⋮⋮ لتغييره.</string>

@@ -42,7 +42,7 @@ class DemoServer(private val art: File?) : MediaServer {
     private fun ep(n: Int, title: String, still: String, sec: Int, seen: Boolean = false, at: Int = 0) = Item("e$n", ItemType.Episode, title, thumb = still, art = show.art, showId = show.id,
         showTitle = show.title, showThumb = show.thumb, parentId = "s1", parentIndex = 1, index = n, durationMs = sec * 1000L, resumeMs = (at * 1000L).takeIf { it > 0 },
         playCount = if (seen) 1 else 0, libraryId = "2", libraryTitle = "סדרות", releaseDate = "2013-11-22")
-    val eps = listOf(ep(1, "Llama Drama", "cam-045", 90, seen = true), ep(2, "Gran Dillama", "cam-105", 146, at = 66), ep(3, "Llamigos", "p-caminandes-llamigos", 150))
+    var eps = listOf(ep(1, "Llama Drama", "cam-045", 90, seen = true), ep(2, "Gran Dillama", "cam-105", 146, at = 66), ep(3, "Llamigos", "p-caminandes-llamigos", 150))
 
     private val people = listOf("Derek de Lint", "Sergio Hasselbaink", "Vanja Rukavina", "Denise Rebergen", "Rogier Schippers")
         .mapIndexed { i, n -> Tag("p$i", n, thumb = "cast${i + 1}") }
@@ -75,7 +75,7 @@ class DemoServer(private val art: File?) : MediaServer {
         else -> emptyList()
     }
     override suspend fun item(id: String) = when (id) { show.id -> show; else -> (films + eps).firstOrNull { it.id == id }?.let { full(it) } }
-    override suspend fun children(id: String) = when (id) { show.id -> seasons; "s1" -> eps; else -> emptyList() }
+    override suspend fun children(id: String) = when (id) { show.id -> seasons; "s1", "s2" -> eps.filter { it.parentId == id }; else -> emptyList() }
     override suspend fun episodes(showId: String) = eps.map { it.copy(versions = full(it).versions) }
     override suspend fun search(query: String, limit: Int) = SearchResults(listOf("sintel", "elephants-dream", "tears-of-steel").map { i -> films.first { it.id == i } }, people = listOf(people[1]))
     override suspend fun setWatched(id: String, watched: Boolean) {}

@@ -26,6 +26,10 @@ class PhoneMemo(context: Context) {
     var mobileData: Boolean
         get() = sp.getBoolean("mobileData", false)
         set(v) = sp.edit().putBoolean("mobileData", v).apply()
+    /** Offline mode of a show: how many of its next episodes are on the phone. */
+    var keepCount: Int
+        get() = sp.getInt("keepCount", 5)
+        set(v) = sp.edit().putInt("keepCount", v).apply()
     var downloadsPaused: Boolean
         get() = sp.getBoolean("downloadsPaused", false)
         set(v) = sp.edit().putBoolean("downloadsPaused", v).apply()

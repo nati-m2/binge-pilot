@@ -149,8 +149,33 @@ class OfflineTest {
 
         // No rule any more: they stay, and nothing new comes
         off.keep(home.item("s")!!, 0); home.seen += "e4"; off.kick(); Thread.sleep(400)
-        assertEquals(listOf("e4", "e5", "e6"), here()); assertTrue(off.store.saved.value.all { it.byHand })
+        assertEquals(listOf("e4", "e5", "e6"), here())
+        // On again: it goes on from where it was
+        off.keep(home.item("s")!!, 2); until("two") { here() == listOf("e5", "e6") }
         off.removeShow("s"); assertTrue(off.store.saved.value.isEmpty() && off.store.shows.value.isEmpty()); assertEquals(0L, off.store.usedBytes())
+    }
+
+    /** As many as the setting says, also when it changes; a show with a number of its own keeps it. */
+    @Test fun bySetting() = runBlocking {
+        assertEquals(5, off.keepCount)
+        assertTrue(off.keep(home.item("s")!!, Kept.BY_SETTING)); until("five") { here() == listOf("e1", "e2", "e3", "e4", "e5") }
+        off.keepCount = 2; until("two") { here() == listOf("e1", "e2") }
+        home.seen += "e1"; off.kick(); until("the next") { here() == listOf("e2", "e3") }
+        assertEquals(Kept.BY_SETTING, off.show("s")!!.keep)
+        off.keep(home.item("s")!!, 3); until("its own three") { here() == listOf("e2", "e3", "e4") }
+        off.keepCount = 1; Thread.sleep(400); assertEquals(listOf("e2", "e3", "e4"), here())
+    }
+
+    /** A whole show by hand: offline mode on and off again takes none of it. */
+    @Test fun wholeShow() = runBlocking {
+        val s = home.item("s")!!
+        off.keep(s, 1); until("one") { here() == listOf("e1") }
+        assertTrue(off.addAll(s, home.eps)); until("all") { here().size == 8 }
+        assertTrue(off.store.saved.value.all { it.byHand })
+        home.seen += listOf("e1", "e2"); off.kick(); until("seen") { off.saved("e2")!!.item.isWatched }
+        off.keep(s, 0); off.keep(s, Kept.BY_SETTING); off.kick(); Thread.sleep(400)
+        assertEquals(8, here().size)
+        home.there = false; assertFalse(off.addAll(Item("other", ItemType.Show, "Other"), listOf(Item("o1", ItemType.Episode, "One"))))
     }
 
     /** Watched further elsewhere meanwhile: the server's position stays. */

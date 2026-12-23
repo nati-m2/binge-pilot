@@ -58,10 +58,12 @@ data class Kept(
     val seasons: List<Item>,
     /** Every episode, in order and without its files: what comes next, also with no server. */
     val order: List<Item>,
-    /** So many unwatched episodes are always here, the next ones to watch; 0: only what was downloaded by hand. */
+    /** Offline mode: so many unwatched episodes are always here, the next ones to watch. [BY_SETTING]: as many as the setting says; 0: off. */
     val keep: Int,
 ) {
     val id get() = show.id
+    val on get() = keep != 0
+    companion object { const val BY_SETTING = -1 }
 }
 
 /** Watched without the server: told to it when it is back. */

@@ -46,6 +46,12 @@ class Store(private val dir: File) {
         saved.value = (saved.value.filter { it.scope != s.scope || it.id != s.id } + s).sortedWith(BY_ORDER)
     }
 
+    @Synchronized fun putAll(all: List<Saved>) {
+        val new = all.filter { find(it.scope, it.id) == null }
+        new.forEach { write(File(titles, name(it.scope, it.id) + ".json"), it.json().toString()) }
+        saved.value = (saved.value + new).sortedWith(BY_ORDER)
+    }
+
     /** Changes the record as it is now; one removed meanwhile stays removed. */
     @Synchronized fun change(scope: String, id: String, with: (Saved) -> Saved) {
         val old = find(scope, id) ?: return

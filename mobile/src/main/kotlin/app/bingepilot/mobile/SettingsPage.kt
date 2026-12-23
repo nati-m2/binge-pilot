@@ -108,6 +108,8 @@ private fun Front(onOpen: (Part) -> Unit) {
             app.visibleEntries(s.libraries() + listOfNotNull(s.personalList?.let { watchlistEntry(watchlist) })).size }.getOrNull()
     }
     val here = onPhone()
+    var address by remember { mutableStateOf(false) }
+    var moved by remember { mutableIntStateOf(0) }
     val name = pr.profileName ?: pr.serverName.orEmpty()
     Row(Modifier.fillMaxWidth().background(P.Surface, RoundedCornerShape(18.dp)).tap(RoundedCornerShape(18.dp)) { nav.push(Screen.Profiles(fromMenu = true)) }.padding(16.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -124,6 +126,15 @@ private fun Front(onOpen: (Part) -> Unit) {
         row(Part.Playback, if (pr.autoNext) stringResource(R.string.auto_next) else "")
         row(Part.Skip, stringResource(SkipModes.firstOrNull { it.first == pr.skipIntro }?.second ?: R.string.mode_button))
         row(Part.Subtitles, listOfNotNull(iso(SubLangs.name(pr.subLang)), if (pr.autoDownloadSub) stringResource(R.string.m_subpilot_auto) else null).joinToString(" · "))
+    }
+    // The one in use; those of the other connections are in their part
+    val active = remember(moved) { app.activeConnection() }
+    if (active != null) Group {
+        PartRow(Lu.Globe, stringResource(R.string.m_address), active.address?.let { iso(it.removePrefix("http://")) } ?: stringResource(R.string.m_address_auto)) { address = true }
+    }
+    if (address && active != null) {
+        val scope = LocalContextScope.current
+        AddressSheet(active, { address = false }) { moved++; scope.launch { runCatching { app.connectSaved() } } }
     }
     Group {
         row(Part.Libraries, shown?.let { stringResource(R.string.m_shown, it) }.orEmpty())
@@ -437,6 +448,11 @@ private fun OnPhone() {
     val free by produceState(0L, size) { value = withContext(Dispatchers.IO) { off.store.freeBytes() } }
     var remove by remember { mutableStateOf(false) }
     Group { Row2(stringResource(R.string.m_dl_go), stringResource(R.string.m_dl_space, iso(sizeText(size)), iso(sizeText(free))), { nav.toDownloads() }) }
+    Label(stringResource(R.string.m_keep))
+    var number by remember { mutableStateOf(false) }
+    Group { Row2(stringResource(R.string.m_keep_setting), "${off.keepCount}", { number = true }) }
+    if (number) NumberSheet(stringResource(R.string.m_keep_setting), off.keepCount, { number = false }) { off.keepCount = it }
+    Small(stringResource(R.string.m_keep_setting_note))
     Group { Switch(stringResource(R.string.m_dl_mobile), off.mobileData) { off.mobileData = it } }
     Small(stringResource(R.string.m_dl_mobile_note))
     if (count > 0) Group { Row2(stringResource(R.string.m_dl_remove_all), null, { remove = true }, icon = null, danger = true) }

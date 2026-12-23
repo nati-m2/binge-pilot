@@ -54,7 +54,7 @@ fun ItemSheet(item: Item, onDismiss: () -> Unit, onInfo: (() -> Unit)? = null, o
     app.watchlist.keys.value // again once the list is known
     var phone by remember { mutableStateOf<String?>(null) }
     val off = rememberOffline()
-    if (phone == "keep") { KeepSheet(showOf(item), onDismiss); return }
+    if (phone == "keep") { KeepSheet(showOf(item), onDismiss = onDismiss); return }
     if (phone == "remove") { ConfirmSheet(item.title, stringResource(R.string.m_dl_remove_note), stringResource(R.string.menu_delete), onDismiss) { off.remove(item.id); onChanged() }; return }
     if (tracks) { TracksSheet(item, onDismiss = onDismiss, onChanged = onChanged); return }
     val rows = menuItems(app, nav, server, item, onChanged, onTracks = { tracks = true }, onDelete = { delete = true })

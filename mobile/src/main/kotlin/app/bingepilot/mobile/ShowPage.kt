@@ -51,6 +51,7 @@ fun ShowPage(id: String) {
     var picked by kept("season") { mutableStateOf<String?>(null) }
     var menu by remember { mutableStateOf<Item?>(null) }
     var keep by remember { mutableStateOf(false) }
+    var here by remember { mutableStateOf<Item?>(null) }
     LaunchedEffect(Unit) { app.watchlist.ensureKeys() }
     val r = state
     if (r?.isFailure == true) { Problem(r.exceptionOrNull()!!, Modifier.fillMaxSize(), back = true) { reload++ }; return }
@@ -97,7 +98,7 @@ fun ShowPage(id: String) {
             }
             val eps = season?.let { show.of(it) }.orEmpty()
             itemsIndexed(eps, key = { _, e -> e.id }) { _, e ->
-                EpisodeRow(e, current = (e.resumeMs ?: 0) > 0 && e.id == show.next?.id, onPlay = { playItem(ctx, e) }, onOpen = { nav.push(Screen.Detail(e.id)) }, onMore = { menu = e })
+                EpisodeRow(e, current = (e.resumeMs ?: 0) > 0 && e.id == show.next?.id, onPlay = { playItem(ctx, e) }, onOpen = { nav.push(Screen.Detail(e.id)) }, onMore = { menu = e }, onHere = { here = e })
             }
             if (m.cast.isNotEmpty()) item(key = "cast") { RowHead(stringResource(R.string.cast), Modifier.padding(top = 20.dp, bottom = 6.dp)); Cast(m.cast) }
             similar?.getOrNull()?.takeIf { it.isNotEmpty() }?.let { like ->
@@ -112,22 +113,23 @@ fun ShowPage(id: String) {
                 MainBtn(text, { playItem(ctx, e) }, Modifier.weight(1f), Lu.Play)
                 val off = rememberOffline()
                 val rules by off.store.shows.collectAsState()
-                val on = remember(rules) { (off.show(id)?.keep ?: 0) > 0 }
+                val on = remember(rules) { off.show(id)?.on == true }
                 Box(Modifier.size(52.dp).background(P.Hi, RoundedCornerShape(14.dp)).tap(RoundedCornerShape(14.dp)) { keep = true }, contentAlignment = Alignment.Center) {
-                    Ico(if (on) Lu.Phone else Lu.Download, 22.dp, if (on) P.Accent else P.Text, desc = stringResource(R.string.m_keep))
+                    Ico(if (on) Lu.Phone else Lu.Download, 22.dp, if (on) P.Accent else P.Text, desc = stringResource(R.string.m_dl_get))
                 }
             }
         }
         HeroBar { menu = m }
     }
     menu?.let { ItemSheet(it, { menu = null }) { reload++ } }
-    if (keep && m != null) KeepSheet(m) { keep = false }
+    if (keep && m != null) KeepSheet(m, season) { keep = false }
+    here?.let { HereSheet(it) { here = null } }
 }
 
-/** The picture plays it, the rest opens its page. [here]: whether it is on the phone; [more]: said there too. */
+/** The picture plays it, the rest opens its page. [here]: whether it is on the phone; [more]: said there too; [onHere]: a button to download it, which opens this when it is here or on its way. */
 @Composable
 fun EpisodeRow(e: Item, current: Boolean, onPlay: () -> Unit, onOpen: () -> Unit, onMore: (() -> Unit)?, label: String? = null,
-               here: Here = hereOf(e.id), more: String? = null) =
+               here: Here = hereOf(e.id), more: String? = null, onHere: (() -> Unit)? = null) =
     Row(Modifier.fillMaxWidth().background(if (current) P.Accent.copy(alpha = 0.10f) else Color.Transparent).tap(onLong = onMore, onClick = onOpen)
         .padding(start = 16.dp, top = 9.dp, bottom = 9.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(142.dp, 80.dp).tap(RoundedCornerShape(10.dp), onMore, onClick = onPlay)) {
@@ -141,12 +143,16 @@ fun EpisodeRow(e: Item, current: Boolean, onPlay: () -> Unit, onOpen: () -> Unit
             Txt(e.title, 16f, 600, lines = 1, content = true, modifier = Modifier.padding(top = 1.dp, bottom = 2.dp).fillMaxWidth())
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                 val state = if (here == Here.Yes) null else hereText(here)
-                if (here != Here.No) Ico(hereIcon(here), 13.dp, if (here == Here.Failed) P.Bad else P.Accent, desc = hereText(here))
+                if (here != Here.No && onHere == null) Ico(hereIcon(here), 13.dp, if (here == Here.Failed) P.Bad else P.Accent, desc = hereText(here))
                 val length = if (here == Here.Failed || state != null && more != null) null else leftText(e) ?: e.durationMs?.let { lengthText(it) }
                 Txt(listOfNotNull(state, length, more).joinToString(" · "), 13f,
                     color = if (here == Here.Failed) P.Bad else P.Dim, lines = if (more != null) 2 else 1, line = 1.25f, modifier = Modifier.weight(1f))
             }
         }
-        if (onMore != null) IconBtn(Lu.More, stringResource(R.string.m_more), onMore, tint = P.Dim, iconSize = 20.dp)
+        if (onMore != null && onHere != null) Column {
+            IconBtn(Lu.More, stringResource(R.string.m_more), onMore, tint = P.Dim, size = 40.dp, iconSize = 20.dp)
+            HereButton(e, here, onHere)
+        }
+        else if (onMore != null) IconBtn(Lu.More, stringResource(R.string.m_more), onMore, tint = P.Dim, iconSize = 20.dp)
         else Spacer(Modifier.width(10.dp))
     }

@@ -85,15 +85,19 @@
     <string name="m_dl_mobile_note">Si está desactivado, solo se descarga con Wi-Fi. Son los archivos originales, a menudo de un giga o más cada uno.</string>
     <string name="m_dl_remove_all">Borrar todas las descargas</string>
     <string name="m_dl_sign_out">También se borran sus descargas del teléfono.</string>
-    <string name="m_keep">Episodios en el teléfono</string>
-    <string name="m_keep_switch">Tener siempre aquí los próximos episodios</string>
+    <string name="m_keep">Modo sin conexión</string>
+    <string name="m_keep_switch">Los próximos episodios siempre en el teléfono (%1$d)</string>
     <string name="m_keep_count">Cuántos episodios</string>
+    <string name="m_keep_by_setting">Según los ajustes (%1$d)</string>
+    <string name="m_keep_setting">Próximos episodios en el teléfono</string>
+    <string name="m_keep_setting_note">Para cada serie con el modo sin conexión activado. Actívalo con el botón de descarga en la página de la serie; ahí también puedes ponerle otro número.</string>
+    <string name="m_dl_season">Descargar la temporada %1$d</string>
+    <string name="m_dl_show">Descargar toda la serie</string>
+    <string name="m_one_episode">1 episodio</string>
     <string name="m_keep_note">Con la app abierta, en Wi-Fi y con el servidor, los episodios vistos se borran y llegan los siguientes en su lugar.</string>
     <string name="m_keep_size">Unos %1$s</string>
     <string name="m_keep_state">%1$d de los %2$d próximos episodios listos</string>
     <string name="m_keep_none_left">Has visto todos los episodios</string>
-    <string name="m_keep_fewer">Menos</string>
-    <string name="m_keep_more">Más episodios</string>
     <string name="m_films">Películas</string>
     <!-- In place of the TV's -->
     <string name="libraries_hint">Solo estas aparecen en Inicio, en este orden. Arrastra ⋮⋮ para cambiarlo.</string>

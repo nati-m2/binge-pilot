@@ -85,15 +85,19 @@
     <string name="m_dl_mobile_note">Выключено: файлы загружаются только по Wi-Fi. Это исходные файлы, часто по гигабайту и больше.</string>
     <string name="m_dl_remove_all">Удалить все загрузки</string>
     <string name="m_dl_sign_out">Его загрузки тоже удалятся с телефона.</string>
-    <string name="m_keep">Серии на телефоне</string>
-    <string name="m_keep_switch">Всегда держать здесь следующие серии</string>
+    <string name="m_keep">Офлайн-режим</string>
+    <string name="m_keep_switch">Следующие серии всегда на телефоне (%1$d)</string>
     <string name="m_keep_count">Сколько серий</string>
+    <string name="m_keep_by_setting">Как в настройках (%1$d)</string>
+    <string name="m_keep_setting">Следующих серий на телефоне</string>
+    <string name="m_keep_setting_note">Для каждого сериала с офлайн-режимом. Он включается кнопкой загрузки на странице сериала; там же можно задать для него своё число.</string>
+    <string name="m_dl_season">Загрузить сезон %1$d</string>
+    <string name="m_dl_show">Загрузить весь сериал</string>
+    <string name="m_one_episode">Серий: 1</string>
     <string name="m_keep_note">Когда приложение открыто в Wi-Fi и сервер доступен, просмотренные серии удаляются, а на их место приходят следующие.</string>
     <string name="m_keep_size">Примерно %1$s</string>
     <string name="m_keep_state">Готово следующих серий: %1$d из %2$d</string>
     <string name="m_keep_none_left">Вы посмотрели все серии</string>
-    <string name="m_keep_fewer">Меньше</string>
-    <string name="m_keep_more">Больше серий</string>
     <string name="m_films">Фильмы</string>
     <!-- In place of the TV's -->
     <string name="libraries_hint">Только они будут на главной, в этом порядке. Чтобы изменить его, перетащите ⋮⋮.</string>

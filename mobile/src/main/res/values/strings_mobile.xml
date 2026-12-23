@@ -86,15 +86,19 @@
     <string name="m_dl_mobile_note">Off: files come down only on Wi-Fi. They are the server\'s originals, often a gigabyte or more each.</string>
     <string name="m_dl_remove_all">Delete all downloads</string>
     <string name="m_dl_sign_out">This also deletes its downloads from the phone.</string>
-    <string name="m_keep">Episodes on the phone</string>
-    <string name="m_keep_switch">Always keep the next episodes here</string>
+    <string name="m_keep">Offline mode</string>
+    <string name="m_keep_switch">The next episodes are always on the phone (%1$d)</string>
     <string name="m_keep_count">How many episodes</string>
+    <string name="m_keep_by_setting">As in Settings (%1$d)</string>
+    <string name="m_keep_setting">Next episodes on the phone</string>
+    <string name="m_keep_setting_note">For every show with offline mode on. Turn it on with the download button on the show\'s page; a show can also have a number of its own there.</string>
+    <string name="m_dl_season">Download season %1$d</string>
+    <string name="m_dl_show">Download the whole show</string>
+    <string name="m_one_episode">1 episode</string>
     <string name="m_keep_note">When the app is open on Wi-Fi with the server, episodes you watched are deleted and the next ones come in their place.</string>
     <string name="m_keep_size">About %1$s</string>
     <string name="m_keep_state">%1$d of %2$d next episodes ready</string>
     <string name="m_keep_none_left">You watched every episode</string>
-    <string name="m_keep_fewer">Fewer</string>
-    <string name="m_keep_more">More episodes</string>
     <string name="m_films">Films</string>
     <!-- In place of the TV's -->
     <string name="libraries_hint">Only these appear on Home, in this order. Drag ⋮⋮ to change it.</string>

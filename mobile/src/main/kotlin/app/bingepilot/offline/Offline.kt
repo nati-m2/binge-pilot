@@ -28,6 +28,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
@@ -206,26 +208,45 @@ class Offline private constructor(internal val ctx: Context, val app: AppContain
         val r = record(full, byHand = true) ?: return@withContext false
         store.put(r)
         fetcher.kick()
-        full.showId?.takeIf { show(it) == null }?.let { id -> attempt { read(s, id, 0) }?.let { store.put(it) } }
+        full.showId?.takeIf { show(it) == null }?.let { id -> orNull { read(s, id, 0) }?.let { store.put(it) } }
         pictures(s, full)
         true
     }
 
-    /** From now on the next [n] unwatched episodes of [show] are always here; 0: no more, and those that are here stay. */
-    suspend fun keep(show: Item, n: Int): Boolean = withContext(Dispatchers.IO) {
+    /** Downloads all of [eps], episodes of [show]; those already here are the user's own from now on. False: the server has no file for any. */
+    suspend fun addAll(show: Item, eps: List<Item>): Boolean = withContext(Dispatchers.IO) {
+        val s = server.live ?: return@withContext false
+        val at = scope
+        val new = eps.mapNotNull { e ->
+            val r = saved(e.id)
+            if (r != null) store.change(r.scope, r.id) { it.copy(byHand = true, error = null) }
+            // The rest of what is known about it comes with its file
+            if (r != null) null else record(e, byHand = true, at) ?: runCatching { s.item(e.id) }.getOrNull()?.let { record(it, byHand = true, at) }
+        }
+        store.putAll(new)
+        fetcher.kick()
+        if (this@Offline.show(show.id) == null) orNull { read(s, show.id, 0) }?.let { store.put(it); pictures(s, it.show) }
+        new.isNotEmpty() || eps.any { saved(it.id) != null }
+    }
+
+    /** Offline mode of [show]: a number of its next unwatched episodes, [Kept.BY_SETTING], or 0 for off; then those that are here stay. */
+    suspend fun keep(show: Item, n: Int): Boolean = choosing.withLock { withContext(Dispatchers.IO) {
         val old = show(show.id)
-        val k = (if (reach.value) server.live?.let { s -> attempt { read(s, show.id, n) } } else null) ?: old?.copy(keep = n) ?: return@withContext false
+        val k = old?.copy(keep = n) ?: server.live?.let { s -> orNull { read(s, show.id, n) } } ?: return@withContext false
         store.put(k)
-        val ours = store.saved.value.filter { it.item.showId == show.id && mine(it.scope) }
-        if (n > 0) {
-            // Those inside the window are the rule's from now on
-            val next = window(k.order, n).map { it.id }.toSet()
-            ours.filter { it.id in next }.forEach { r -> store.change(r.scope, r.id) { it.copy(byHand = false) } }
-        } else ours.filter { !it.byHand }.forEach { r -> if (r.done) store.change(r.scope, r.id) { it.copy(byHand = true) } else drop(r) }
+        if (n == 0) store.saved.value.filter { it.item.showId == show.id && mine(it.scope) && !it.byHand && !it.done }.forEach { drop(it) }
         tidy()
         kick()
         true
-    }
+    } }
+    private val choosing = Mutex() // one choice after the other, as they were made
+
+    /** How many episodes [k] keeps. */
+    fun count(k: Kept) = if (k.keep == Kept.BY_SETTING) keepCount else k.keep
+    /** The setting, for every show without a number of its own. */
+    var keepCount: Int
+        get() = memo.keepCount
+        set(v) { memo.keepCount = v; kick() }
 
     fun remove(id: String) { saved(id)?.let { drop(it) }; tidy(); fetcher.kick() }
 
@@ -265,7 +286,7 @@ class Offline private constructor(internal val ctx: Context, val app: AppContain
     private fun drop(r: Saved) { fetcher.stop(r.id); store.erase(r) }
 
     /** Shows that nothing is left of. */
-    private fun tidy() = store.shows.value.filter { k -> k.keep == 0 && store.saved.value.none { it.scope == k.scope && it.item.showId == k.id } }.forEach { store.erase(it) }
+    private fun tidy() = store.shows.value.filter { k -> !k.on && store.saved.value.none { it.scope == k.scope && it.item.showId == k.id } }.forEach { store.erase(it) }
 
     // ---- Planning ----
 
@@ -289,8 +310,9 @@ class Offline private constructor(internal val ctx: Context, val app: AppContain
         val fresh = attempt { read(s, k.id, k.keep) } ?: return
         if (fresh.order.isEmpty()) return
         // Its rule may have been changed while the server was asked
-        val keep = store.show(k.scope, k.id)?.keep ?: return
-        store.put(fresh.copy(scope = k.scope, keep = keep))
+        val now = store.show(k.scope, k.id) ?: return
+        val keep = count(now)
+        store.put(fresh.copy(scope = k.scope, keep = now.keep))
         val byId = fresh.order.associateBy { it.id }
         fun here() = store.saved.value.filter { it.scope == k.scope && it.item.showId == k.id }
         here().filter { it.id != playing }.forEach { r -> byId[r.id]?.let { seen(r, it) } }
@@ -300,7 +322,7 @@ class Offline private constructor(internal val ctx: Context, val app: AppContain
         for (e in todo.fetch) {
             val full = attempt { s.item(e.id) } ?: continue
             val r = record(full, byHand = false, scope = k.scope) ?: continue
-            if (store.show(k.scope, k.id)?.keep != keep) return
+            if (store.show(k.scope, k.id)?.let { count(it) } != keep) return
             store.put(r)
             pictures(s, full)
         }
@@ -342,6 +364,9 @@ class Offline private constructor(internal val ctx: Context, val app: AppContain
 
     /** Null when the server answered with an error; a lost connection goes on up. */
     private suspend fun <T> attempt(run: suspend () -> T?): T? = try { run() } catch (e: IOException) { if (e.isAnswer) null else throw e }
+
+    /** The same for a choice by hand, which has nothing to go on up to. */
+    private suspend fun <T> orNull(run: suspend () -> T?): T? = try { run() } catch (e: IOException) { null }
 
     internal fun pictures(s: MediaServer, m: Item) {
         for ((ref, size) in Store.picturesOf(m)) if (!store.picture(ref).isFile) {

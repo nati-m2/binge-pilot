@@ -134,10 +134,34 @@ class ScreensTest : Drawn() {
     }
     @Test fun downloadsNone() { open(Screen.Home, Downloads); shot("25-downloads-none") }
     @Test fun keepSome() {
-        open(Screen.Home, Screen.Show("caminandes")); rule.onNodeWithContentDescription("פרקים בטלפון").performClick(); rule.waitForIdle()
-        rule.onNodeWithContentDescription("פחות").performClick(); rule.onNodeWithText("4").assertIsDisplayed(); shot("26-keep")
-        rule.onNodeWithText("הורדה").performClick(); rule.waitUntil(5_000) { off.show("caminandes")?.keep == 4 }
+        open(Screen.Home, Screen.Show("caminandes")); showSheet(); shot("26-show-downloads")
+        rule.onNodeWithText("מצב אופליין").performClick(); rule.waitUntil(5_000) { off.show("caminandes")?.keep == Kept.BY_SETTING }
+        rule.waitForIdle(); shot("26-show-offline-mode")
+        rule.onNodeWithText("כמה פרקים").performClick(); rule.waitForIdle(); shot("26-show-number")
+        rule.onNodeWithText("4").performClick(); rule.waitUntil(5_000) { off.show("caminandes")?.keep == 4 }
     }
+    @Test fun wholeShow() {
+        off.paused = true
+        open(Screen.Home, Screen.Show("caminandes")); showSheet()
+        rule.onNodeWithText("הורדת כל הסדרה").performClick(); rule.waitUntil(5_000) { off.store.saved.value.count { it.byHand } == server.eps.size }
+    }
+    @Test fun oneSeason() {
+        off.paused = true
+        server.eps += (1..2).map { server.eps[it].copy(id = "f$it", title = "Episode $it", parentId = "s2", parentIndex = 2, index = it, resumeMs = null) }
+        open(Screen.Home, Screen.Show("caminandes")); showSheet(); shot("26-show-seasons")
+        rule.onNodeWithText("הורדת עונה 1").performClick(); rule.waitUntil(5_000) { off.store.saved.value.map { it.id } == listOf("e1", "e2", "e3") }
+        rule.onNodeWithText("עונה 2").performTouchInput { longClick() }; rule.waitForIdle()
+        rule.onNodeWithText("הורדת עונה 2").performClick(); rule.waitUntil(5_000) { off.store.saved.value.size == 5 }
+    }
+    @Test fun oneEpisode() {
+        off.paused = true
+        open(Screen.Home, Screen.Show("caminandes")); rule.onAllNodes(hasClickAction() and hasContentDescription(say(R.string.m_dl_get)))[0].performClick()
+        rule.waitUntil(5_000) { off.saved("e1")?.byHand == true }
+        rule.waitForIdle(); assertEquals(1, off.store.saved.value.size)
+    }
+    private fun say(id: Int) = app.context().createConfigurationContext(android.content.res.Configuration().apply { setLocale(java.util.Locale(app.prefs.language)) }).getString(id)
+    /** The download button of a show's page, under its episodes' own. */
+    private fun showSheet() { rule.onAllNodes(hasClickAction() and hasContentDescription(say(R.string.m_dl_get))).onLast().performClick(); rule.waitForIdle() }
     @Test fun titleHere() {
         fill(); open(Screen.Home, Screen.Detail("e3")); rule.onNodeWithText("42%").assertExists(); shot("27-title-coming")
         rule.onNodeWithText("42%").performScrollTo().performClick(); rule.waitForIdle(); shot("28-here")
@@ -145,6 +169,15 @@ class ScreensTest : Drawn() {
     @Test fun showHere() { fill(); open(Screen.Home, Screen.Show("caminandes")); shot("29-show-here") }
     @Test fun awayWithDownloads() { fill(away = true); val nav = open(Screen.Home); shot("30-away-downloads"); rule.onNodeWithText("להורדות").performClick(); rule.waitForIdle(); assertEquals(Downloads, nav.current) }
     @Test fun settingsDownloads() { fill(); open(Screen.Home, Screen.Settings); rule.onAllNodesWithText("הורדות")[0].performClick(); rule.waitForIdle(); shot("31-settings-downloads") }
+    @Test fun settingsNumber() {
+        open(Screen.Home, Screen.Settings); rule.onAllNodesWithText("הורדות")[0].performClick(); rule.waitForIdle()
+        rule.onNodeWithText(say(R.string.m_keep_setting)).performClick(); rule.waitForIdle(); shot("35-settings-number"); rule.onNodeWithText("8").performClick(); rule.waitForIdle()
+        assertEquals(8, off.keepCount); rule.onNodeWithText("8").assertIsDisplayed()
+    }
+    @Test fun settingsAddress() {
+        open(Screen.Home, Screen.Settings); rule.onNodeWithText("כתובת השרת").performScrollTo().performClick(); rule.waitForIdle(); shot("33-settings-address")
+    }
+    @Test fun settingsConnections() { open(Screen.Home, Screen.Settings); rule.onNodeWithText("חיבורים").performScrollTo().performClick(); rule.waitForIdle(); shot("34-settings-connections"); rule.onNodeWithText("כתובת השרת").assertExists() }
     @Test fun address() {
         app.tokens.serverToken = null; app.prefs.serverId = "demo"
         val c = Connection("plex", "demo", "Home", "http://192.0.2.1:32400", "t", address = "http://100.64.0.7:32400")
@@ -164,8 +197,7 @@ class ScreensTest : Drawn() {
         val nav = open(Screen.Home, Downloads); shot("$tag-downloads")
         rule.runOnIdle { nav.push(Screen.Detail("e3")) }; rule.waitForIdle(); shot("$tag-title-coming")
         rule.runOnIdle { nav.push(Screen.Show("caminandes")) }; rule.waitForIdle()
-        rule.onAllNodes(hasClickAction() and hasContentDescription(app.context().createConfigurationContext(android.content.res.Configuration().apply { setLocale(java.util.Locale(tag)) }).getString(R.string.m_keep)))[0].performClick()
-        rule.waitForIdle(); shot("$tag-keep")
+        shot("$tag-show-here"); showSheet(); shot("$tag-keep")
     }
     @Test @Config(qualifiers = "de-w360dp-h740dp-port-xhdpi") fun germanDownloads() = smallDownloads("de")
     @Test @Config(qualifiers = "fr-w360dp-h740dp-port-xhdpi") fun frenchDownloads() = smallDownloads("fr")
