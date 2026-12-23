@@ -49,6 +49,7 @@ fun SettingsScreen() {
     val nav = LocalNav.current
     var audioMode by remember { mutableStateOf(app.prefs.audioMode) }
     var speakers by remember { mutableIntStateOf(app.prefs.speakers) }
+    var subLangs by remember { mutableStateOf(app.prefs.subLangs) }
     var mem by remember { mutableStateOf(Mem.report(ctx)) }
     var cat by remember { mutableStateOf(Cat.General) }
     val firstCat = remember { FocusRequester() }
@@ -202,10 +203,10 @@ fun SettingsScreen() {
             }
             item { SubSection(stringResource(R.string.sub_group_langs)) }
             item {
-                var v by remember { mutableStateOf(app.prefs.subLangs) }
+                val v = subLangs
                 Column {
                 ChoiceRow(stringResource(R.string.sub_search_lang), SubLangs.codes.map { it to SubLangs.name(it) }, v.first()) {
-                    app.prefs.subLang = it; v = app.prefs.subLangs
+                    app.prefs.subLang = it; subLangs = app.prefs.subLangs
                 }
                 Spacer(Modifier.height(6.dp))
                 // More languages for the download list (‹ ›), after the default, in this order
@@ -213,7 +214,7 @@ fun SettingsScreen() {
                 MultiRow(stringResource(R.string.sub_more_langs), SubLangs.codes.filter { it != v.first() }.map { it to SubLangs.name(it) },
                     extra.toSet(), extra.joinToString(", ") { SubLangs.name(it) }.ifEmpty { stringResource(R.string.sub_langs_none) }) { code ->
                     val now = if (code in extra) extra - code else (extra + code).sortedBy { SubLangs.codes.indexOf(it) }
-                    app.prefs.subLangs = listOf(v.first()) + now; v = app.prefs.subLangs
+                    app.prefs.subLangs = listOf(v.first()) + now; subLangs = app.prefs.subLangs
                 }
                 }
             }
@@ -274,7 +275,7 @@ fun SettingsScreen() {
                 val recommended = stringResource(R.string.mt_model_recommended)
                 val v2 = stringResource(R.string.mt_model_version)
                 val uiLang = Languages.byCode(app.prefs.language).tag
-                val models = remember(cards, ready) { tr.models }
+                val models = remember(cards, ready, subLangs) { tr.models(subLangs) }
                 fun family(m: String) = tr.opus.family(m)
                 fun name(m: String) = SubLangs.name(family(m)).let { n ->
                     val own = tr.opus.name(m)
@@ -291,7 +292,8 @@ fun SettingsScreen() {
                         else -> null
                     }, c?.label(uiLang)).joinToString(" · ")
                 }
-                MultiRow(stringResource(R.string.mt_models), options, ready,
+                // None: subtitles only in a language nothing is translated into
+                if (models.isNotEmpty()) MultiRow(stringResource(R.string.mt_models), options, ready,
                     models.filter { it in ready }.joinToString(", ") { name(it) }.ifEmpty { stringResource(R.string.sub_langs_none) }) { m ->
                     if (m in busy) return@MultiRow
                     val want = m !in ready

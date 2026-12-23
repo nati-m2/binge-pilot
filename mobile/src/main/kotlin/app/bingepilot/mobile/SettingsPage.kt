@@ -278,16 +278,16 @@ private fun Subtitles() {
             names.filter { it.first in off }.joinToString(", ") { it.second }.ifEmpty { stringResource(R.string.mt_off_libs_none) }) { id ->
             pr.setMtOff(id, id !in off); off = if (id in off) off - id else off + id
         }
-        Models()
+        Models(langs)
     }
     Small(stringResource(R.string.mt_opus_note))
     Group { ResetSubs() }
     Small(stringResource(R.string.sub_delay_note))
 }
 
-/** The translation models: a tick downloads one, another removes it. */
+/** The translation models for the subtitle languages: a tick downloads one, another removes it. */
 @Composable
-private fun Models() {
+private fun Models(langs: List<String>) {
     val app = LocalContextApp(); val tr = app.translator
     val scope = LocalContextScope.current
     val busy by tr.opus.downloading.collectAsState()
@@ -297,14 +297,15 @@ private fun Models() {
     var failed by remember { mutableStateOf(emptySet<String>()) }
     LaunchedEffect(Unit) { tr.refreshLater(10 * 60_000L) }
     LaunchedEffect(changes) { ready = tr.opus.installed().toSet() }
-    val models = remember(cards, ready) { tr.models }
+    val models = remember(cards, ready, langs) { tr.models(langs) }
     val lang = Languages.byCode(app.prefs.language).tag
     val version = stringResource(R.string.mt_model_version)
     fun family(m: String) = tr.opus.family(m)
     fun name(m: String): String { val n = SubLangs.name(family(m)); val own = tr.opus.name(m)
         return if (own != null) "$n · $own" else if (tr.opus.version(m) > 1 || models.count { family(it) == family(m) } > 1) version.format(n, "${tr.opus.version(m)}") else n }
     var open by remember { mutableStateOf(false) }
-    val now = busy.entries.firstOrNull()
+    if (models.isEmpty()) return // subtitles only in a language nothing is translated into
+    val now = busy.entries.firstOrNull { it.key in models }
     Row2(stringResource(R.string.mt_models), if (now != null) "${name(now.key)} · ${stringResource(R.string.mt_downloading)} ${now.value}%"
         else models.filter { it in ready }.joinToString(", ") { name(it) }.ifEmpty { stringResource(R.string.sub_langs_none) }, { open = true })
     if (open) Sheet({ open = false }) {

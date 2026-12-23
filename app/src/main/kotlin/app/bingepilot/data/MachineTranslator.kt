@@ -29,8 +29,12 @@ class MachineTranslator(val opus: OpusMt) {
 
     fun supports(lang: String) = lang != "en" && lang in SubLangs.codes && opus.supports(lang)
 
-    /** Every model the settings list: those on offer, and on the device though no longer on offer. */
-    val models: List<String> get() = targets.flatMap { l -> (opus.offered(l) + opus.installed(l)).distinct() }
+    /**
+     * The models the settings list: those into the subtitle languages [langs] ([Prefs.subLangs]), and any on the
+     * device, on offer or not, so that it can be removed.
+     */
+    fun models(langs: List<String>): List<String> =
+        targets.flatMap { l -> ((if (l in langs) opus.offered(l) else emptyList()) + opus.installed(l)).distinct() }
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 

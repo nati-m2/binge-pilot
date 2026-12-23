@@ -54,12 +54,22 @@ class ModelChoiceTest {
         installed("he")
         folder["he.json"] = model("he"); folder["he2.json"] = model("he2", recommended = true)
         val tr = device(); tr.opus.refresh(0)
-        assertEquals(listOf("he2", "he"), tr.models)
+        assertEquals(listOf("he2", "he"), tr.models(listOf("he")))
         assertEquals(listOf("he"), tr.opus.installed()); assertEquals("he", tr.opus.model("he"))
         // Its card gone too
         folder.remove("he.json"); tr.opus.refresh(0)
-        assertEquals(listOf("he2", "he"), tr.models)
+        assertEquals(listOf("he2", "he"), tr.models(listOf("he")))
         assertTrue(tr.ready("he")); assertEquals("OpusSubPilot", tr.creditName("he"))
+    }
+
+    @Test fun onlyTheSubtitleLanguagesAreOffered() = runBlocking {
+        installed("fr")
+        for (id in listOf("he", "es", "fr", "fr2")) folder["$id.json"] = model(id)
+        val tr = device(); tr.opus.refresh(0)
+        assertEquals(listOf("he", "fr"), tr.models(listOf("he", "en")).sortedBy { it != "he" })
+        assertEquals(setOf("he", "es", "fr"), tr.models(listOf("es", "he")).toSet())
+        assertEquals(listOf("fr"), tr.models(listOf("en")))
+        tr.delete("fr"); assertEquals(emptyList<String>(), tr.models(listOf("en")))
     }
 
     @Test fun aDeviceWithNoneGetsTheRecommendedOne() = runBlocking {
