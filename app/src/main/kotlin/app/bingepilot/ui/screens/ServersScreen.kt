@@ -9,6 +9,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Text
+import app.bingepilot.AppContainer
 import app.bingepilot.LocalContextApp
 import app.bingepilot.R
 import app.bingepilot.plex.GdmServer
@@ -21,8 +22,35 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 
 /** An account server (res) or one only found by GDM on the LAN (lan). */
-private data class Found(val res: Resource?, val uri: String?, val lan: GdmServer? = null) {
+internal data class Found(val res: Resource?, val uri: String?, val lan: GdmServer? = null) {
     val name get() = res?.name ?: lan?.name.orEmpty()
+}
+
+/** The account's servers and those answering on the network, reachable ones first. */
+internal suspend fun findServers(app: AppContainer): List<Found> {
+    val token = app.plexAccount()!!
+    return coroutineScope {
+        val gdm = async { PlexGdm.discover() }
+        val servers = app.account.servers(token)
+        val known = servers.map { async { Found(it, app.picker.pick(it)) } }.awaitAll()
+        val lan = gdm.await()
+        // An account server the picker missed may still answer at its GDM address
+        val merged = known.map { f ->
+            if (f.uri != null) f else lan.firstOrNull { it.id == f.res?.clientIdentifier }
+                ?.let { f.copy(uri = it.uri) } ?: f
+        }
+        val extra = lan.filter { g -> servers.none { it.clientIdentifier == g.id } }
+            .map { Found(null, it.uri, it) }
+        (merged + extra).sortedByDescending { it.uri != null }
+    }
+}
+
+/** Connects to [f]; false when it can't. */
+internal suspend fun chooseServer(app: AppContainer, f: Found): Boolean {
+    val uri = f.uri ?: return false
+    if (f.res == null) return app.connectByAddress(uri)
+    app.choosePlex(f.res.clientIdentifier, f.res.name, uri, f.res.accessToken ?: app.plexAccount()!!)
+    return true
 }
 
 @Composable
@@ -33,36 +61,14 @@ fun ServersScreen() {
     var reload by remember { mutableIntStateOf(0) }
 
     val state by load(reload) {
-        val token = app.plexAccount()!!
-        coroutineScope {
-            val gdm = async { PlexGdm.discover() }
-            val servers = app.account.servers(token)
-            val known = servers.map { async { Found(it, app.picker.pick(it)) } }.awaitAll()
-            val lan = gdm.await()
-            // An account server the picker missed may still answer at its GDM address
-            val merged = known.map { f ->
-                if (f.uri != null) f else lan.firstOrNull { it.id == f.res?.clientIdentifier }
-                    ?.let { f.copy(uri = it.uri) } ?: f
-            }
-            val extra = lan.filter { g -> servers.none { it.clientIdentifier == g.id } }
-                .map { Found(null, it.uri, it) }
-            (merged + extra).sortedByDescending { it.uri != null }
-        }
+        findServers(app)
     }
 
     var failed by remember { mutableStateOf(false) }
 
     fun choose(f: Found) {
-        val uri = f.uri ?: return
-        if (f.res == null) {
-            scope.launch {
-                if (app.connectByAddress(uri)) nav.replaceAll(homeOrWizard(app)) else failed = true
-            }
-            return
-        }
-        val t = f.res.accessToken ?: app.plexAccount()!!
-        app.choosePlex(f.res.clientIdentifier, f.res.name, uri, t)
-        nav.replaceAll(homeOrWizard(app))
+        if (f.uri == null) return
+        scope.launch { if (chooseServer(app, f)) nav.replaceAll(homeOrWizard(app)) else failed = true }
     }
 
     var address by remember { mutableStateOf(false) }

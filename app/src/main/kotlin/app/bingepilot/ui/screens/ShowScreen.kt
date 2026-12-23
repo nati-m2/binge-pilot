@@ -179,7 +179,7 @@ internal suspend fun openSeason(server: MediaServer, season: Item): String? {
 }
 
 /** Episode Play starts on the show page: in progress, else first unwatched. */
-private suspend fun nextUp(server: MediaServer, showKey: String): Item? {
+internal suspend fun nextUp(server: MediaServer, showKey: String): Item? {
     val all = runCatching { server.episodes(showKey) }.getOrNull().orEmpty()
     return all.firstOrNull { (it.resumeMs ?: 0) > 0 } ?: all.firstOrNull { !it.isWatched } ?: all.firstOrNull()
 }

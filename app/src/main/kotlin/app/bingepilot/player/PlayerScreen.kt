@@ -346,7 +346,7 @@ private val FailRed = Color(0xFFFF8A80)
 
 /** Progress ring: the arc follows the stages, a faint comet circles while it works; full -> green tick. */
 @Composable
-private fun SyncRing(ui: PlayerUi) {
+internal fun SyncRing(ui: PlayerUi) {
     // Keep the last values while it fades out
     var last by remember { mutableStateOf(0f) }
     ui.syncProgress.value?.let { last = it }

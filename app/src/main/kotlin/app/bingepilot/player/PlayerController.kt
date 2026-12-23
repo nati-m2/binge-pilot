@@ -25,6 +25,11 @@ import app.bingepilot.core.StreamRequest
 import app.bingepilot.core.StreamSource
 import app.bingepilot.core.PreviewIndex
 import android.graphics.BitmapFactory
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.asImageBitmap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -42,7 +47,8 @@ import kotlinx.coroutines.launch
  *
  * [subLiftBy]: how far subtitles move up while the controls are on screen, as a fraction of the height.
  */
-class PlayerController(private val activity: ComponentActivity, private val subLiftBy: Float) {
+class PlayerController(private val activity: ComponentActivity, subLiftBy: Float) {
+    var subLiftBy by mutableFloatStateOf(subLiftBy)
     // The window's own things, under the names an Activity gives them
     private val app get() = activity.app
     private val lifecycleScope get() = activity.lifecycleScope
@@ -59,7 +65,7 @@ class PlayerController(private val activity: ComponentActivity, private val subL
     private var engine: PlaybackEngine? get() = session.engine; set(v) { session.engine = v }
     private lateinit var videoHost: FrameLayout
     private var server: MediaServer get() = session.server; set(v) { session.server = v }
-    private var item: Item? get() = session.item; set(v) { session.item = v }
+    var item: Item? get() = session.item; private set(v) { session.item = v }
     private var part: MediaVersion? get() = session.part; set(v) { session.part = v }
     private var route: AudioRoute get() = session.route; set(v) { session.route = v }
     private var tracksApplied = false
@@ -73,8 +79,8 @@ class PlayerController(private val activity: ComponentActivity, private val subL
     /** Debug: fail once after playback starts, to test the fallback. */
     var failOnce = false
     private var videoConvert = false
-    private var prevEp: Item? = null
-    private var nextEp: Item? = null
+    var prevEp by mutableStateOf<Item?>(null); private set
+    var nextEp by mutableStateOf<Item?>(null); private set
     private var autoSkipped: Long = -1
     // Skip button: the marker it acts on, a running auto-skip countdown, and one the user cancelled
     private var skipMarker: app.bingepilot.core.Marker? = null
@@ -111,9 +117,12 @@ class PlayerController(private val activity: ComponentActivity, private val subL
     init {
         // SubPilot's page follows each try
         session.onPilotMark = { activity.window.decorView.post { subWin.onPilotMark() } }
-        session.closePanel = { closePanel() }
+        session.closePanel = { if (stayInSubs && ui.panel.value == "subsearch") subWin.refreshSubPanel() else closePanel() }
         session.refreshSubs = { subWin.refreshSubPanel() }; session.refreshDelay = { if (ui.panel.value == "subdelay") ui.panelItems.value = delayItems() }
     }
+
+    /** The subtitles window stays open after a choice in it (the phone: the picture is beside it, not under it). */
+    var stayInSubs = false
 
     /** Before the screen is drawn: where the video goes, and the server it comes from. */
     fun attach(server: MediaServer, videoHost: FrameLayout) { this.server = server; this.videoHost = videoHost }
@@ -418,7 +427,7 @@ class PlayerController(private val activity: ComponentActivity, private val subL
             gone.forEach { attempt { server.removeSubtitle(m, it) } }
             if (item?.id == m.id && gone.isNotEmpty()) attempt { server.item(m.id) }?.let { item = it; part = it.version }
             ui.toast(getString(R.string.sub_forget_done))
-            if (ui.panel.value == "tracks") buildTracksPanel()
+            if (ui.panel.value in OPTION_PANELS) buildTracksPanel()
         }
     }
 
@@ -519,11 +528,12 @@ class PlayerController(private val activity: ComponentActivity, private val subL
 
     // ---- Sleep timer: kept across episodes while the player is open ----
 
-    private var sleepMinutes = 0
+    /** 0: off; [SLEEP_END]: when this item ends. */
+    var sleepMinutes by mutableIntStateOf(0); private set
     private var sleepAt = 0L
     private var sleepJob: Job? = null
 
-    private fun setSleep(min: Int) {
+    fun setSleep(min: Int) {
         sleepJob?.cancel(); sleepJob = null
         sleepMinutes = min
         if (min <= 0) { if (min == SLEEP_END) ui.toast(getString(R.string.sleep_end_item)); return }
@@ -563,7 +573,7 @@ class PlayerController(private val activity: ComponentActivity, private val subL
 
     fun openPanel(panel: String) {
         hideJob?.cancel()
-        if (panel == "tracks") {
+        if (panel in OPTION_PANELS) {
             buildTracksPanel()
             ui.panelIndex.value = ui.panelItems.value.indexOfFirst { it is PanelItem.Choice && it.selected }
                 .takeIf { it >= 0 } ?: ui.firstSelectable()
@@ -676,7 +686,7 @@ class PlayerController(private val activity: ComponentActivity, private val subL
     /** Next/previous episode in place: release this player, start the other item. */
     private var switchJob: Job? = null
 
-    fun switchTo(target: Item) {
+    fun switchTo(target: Item, at: Long = 0) {
         if (engine != null) report(PlayState.Stopped, posMs)
         // Same session id is reused: stop must finish before the next start, so it is awaited below
         val stopOld = transcoding && item != null
@@ -696,7 +706,7 @@ class PlayerController(private val activity: ComponentActivity, private val subL
             if (stopOld) attempt { server.stopStream(transcodeSession) }
             val full = attempt { server.item(target.id) }
             if (full == null) { ui.error.value = true; return@launch }
-            start(full, 0)
+            start(full, at)
         }
     }
 
@@ -717,16 +727,29 @@ class PlayerController(private val activity: ComponentActivity, private val subL
         }
     }
 
-    /** Ends a scrub: seek to the previewed point and play from there (also when paused before). */
-    fun commitScrub() {
+    /** A finger on the bar: the preview follows it to [ms]; [commitScrub] when it lifts, or [dropScrub]. */
+    fun dragTo(ms: Long) {
+        if (engine == null) return
+        scrubJob?.cancel()
+        val t = ms.coerceIn(0, maxOf(0, lenMs - 1000))
+        ui.scrubMs.value = t
+        requestPreview(t)
+    }
+
+    fun dropScrub() { scrubJob?.cancel(); ui.scrubMs.value = null; clearPreview() }
+
+    /** Ends a scrub: seek to the previewed point and, with [play], play from there (also when paused before). */
+    fun commitScrub(play: Boolean = true) {
         val t = ui.scrubMs.value ?: return
         scrubJob?.cancel()
         ui.scrubMs.value = null
         clearPreview()
         seekTo(t)
         val eng = engine ?: return
-        if (!eng.isPlaying) { eng.play(); showOverlay(keepFocus = true) }
+        if (play && !eng.isPlaying) { eng.play(); showOverlay(keepFocus = true) }
     }
+
+    fun pause() { engine?.pause() }
 
     fun togglePause() {
         val eng = engine ?: return
@@ -920,5 +943,7 @@ class PlayerController(private val activity: ComponentActivity, private val subL
         private const val SETTLE_MS = 450L
         private const val PREVIEW_SETTLE_MS = 900L
         private const val DEVICE_STEP_MS = 5_000L
+        /** The options window; on the phone its audio part and the rest are apart. */
+        private val OPTION_PANELS = setOf("tracks", "audio", "options")
     }
 }

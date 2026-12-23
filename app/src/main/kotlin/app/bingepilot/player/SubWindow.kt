@@ -44,9 +44,10 @@ class SubWindow(private val s: PlayerSession, private val tracks: PlayerTracks, 
 
     // ---- Online subtitle search, in the side panel ----
 
-    private var subLang = ""
+    /** The page shown: a language, or [PILOT]. */
+    var subLang = ""; private set
     /** [subLang] of SubPilot's page. */
-    private val PILOT = "pilot"
+    val PILOT = "pilot"
     private var subResults: List<SubtitleResult>? = null
     private var subStatus: String? = null
     private var subJob: Job? = null
@@ -455,7 +456,7 @@ class SubWindow(private val s: PlayerSession, private val tracks: PlayerTracks, 
     }
 
     /** The window's pages (‹ ›): SubPilot's (where search exists), then one per subtitle language, chosen by hand. */
-    private fun subPages() = (if (server.features.subtitleSearch) listOf(PILOT) else emptyList()) + app.prefs.subLangs
+    fun subPages() = (if (server.features.subtitleSearch) listOf(PILOT) else emptyList()) + app.prefs.subLangs
 
     private fun pilotPress() {
         val st = runner.pilotState()
@@ -482,7 +483,7 @@ class SubWindow(private val s: PlayerSession, private val tracks: PlayerTracks, 
         }
     }
 
-    private fun selectSub(id: Int) {
+    fun selectSub(id: Int) {
         val eng = engine ?: return
         sync.stopSync() // its offsets belong to the subtitle on screen now
         ui.syncBreaks.value = null; shiftedFrom = null

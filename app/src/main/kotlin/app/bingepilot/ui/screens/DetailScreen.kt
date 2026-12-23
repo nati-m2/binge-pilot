@@ -210,7 +210,7 @@ private fun play(ctx: Context, m: Item, offset: Long) = PlayerActivity.start(ctx
 @Composable
 /** What the audio track is ("English · AAC 5.1"): a track's own name in the file can say something else
  *  (an AAC track named "DTS-HD Master Audio / 5.1 / ...", Vikings S6E3). The full name is in the track dialog. */
-private fun audioShort(t: app.bingepilot.core.Track): String {
+internal fun audioShort(t: app.bingepilot.core.Track): String {
     val codec = when (val c = t.codec?.lowercase()) {
         null -> null; "dca", "dts" -> "DTS"; "dca-ma" -> "DTS-HD MA"; "truehd" -> "TrueHD"; "eac3" -> "E-AC3"; "pcm" -> "PCM"
         else -> c.uppercase()
@@ -301,14 +301,14 @@ private fun InfoDialog(m: Item, onDismiss: () -> Unit) {
 }
 
 @Composable
-private fun airDate(raw: String?): String? {
+internal fun airDate(raw: String?): String? {
     raw ?: return null
     val locale = LocalConfiguration.current.locales[0]
     return runCatching { LocalDate.parse(raw).format(DateTimeFormatter.ofLocalizedDate(FormatStyle.LONG).withLocale(locale)) }.getOrNull()
 }
 
 @Composable
-private fun metaLine(m: Item): String = listOfNotNull(
+internal fun metaLine(m: Item): String = listOfNotNull(
     m.durationMs?.let { d ->
         val min = (d / 60000).toInt()
         if (min >= 60) stringResource(R.string.hours_minutes, min / 60, min % 60) else stringResource(R.string.minutes, min)
@@ -318,7 +318,7 @@ private fun metaLine(m: Item): String = listOfNotNull(
     m.contentRating,
 ).joinToString(" · ")
 
-private fun techChip(m: Item): String? {
+internal fun techChip(m: Item): String? {
     val media = m.version ?: return null
     val v = media.video
     val hdr = when { v == null -> null; v.dolbyVision -> "DV"; v.isHdr10 -> "HDR10"; v.colorTransfer == "arib-std-b67" -> "HLG"; else -> "SDR" }

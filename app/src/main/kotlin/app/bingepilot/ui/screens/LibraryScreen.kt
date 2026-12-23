@@ -34,13 +34,13 @@ import androidx.compose.ui.focus.focusRequester
 
 private const val PAGE = 50
 
-private val MovieSorts = listOf(
+internal val MovieSorts = listOf(
     SortBy.Title to R.string.sort_title, SortBy.Added to R.string.sort_added,
     SortBy.Released to R.string.sort_release, SortBy.Year to R.string.sort_year,
     SortBy.Rating to R.string.sort_rating, SortBy.LastViewed to R.string.sort_viewed,
     SortBy.Duration to R.string.sort_duration,
 )
-private val ShowSorts = listOf(
+internal val ShowSorts = listOf(
     SortBy.Title to R.string.sort_title, SortBy.EpisodeAdded to R.string.sort_episode_added,
     SortBy.Added to R.string.sort_added, SortBy.Released to R.string.sort_release,
     SortBy.Year to R.string.sort_year, SortBy.Rating to R.string.sort_rating,
@@ -48,7 +48,7 @@ private val ShowSorts = listOf(
 )
 
 /** Saved filter: "all" | "unwatched" | "inprogress" | "genre:<id>:<title>". */
-private fun filterOf(f: String): Filter = when {
+internal fun filterOf(f: String): Filter = when {
     f == "unwatched" -> Filter.Unwatched
     f == "inprogress" -> Filter.InProgress
     f.startsWith("genre:") -> Filter.Genre(f.split(':')[1])

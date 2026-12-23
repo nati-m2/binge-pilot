@@ -23,9 +23,9 @@ object Updates {
     var checked = false // once per process
 }
 
-/** Checks once on start (release builds) and shows the dialog when there is an update. */
+/** Checks once on start (release builds) and shows [dialog] when there is an update. */
 @Composable
-fun UpdateHost() {
+fun UpdateHost(dialog: @Composable (Updater.Release, () -> Unit) -> Unit = { rel, dismiss -> UpdateDialog(rel, dismiss) }) {
     val app = LocalContextApp()
     // The translation models on offer, once a day
     LaunchedEffect(Unit) {
@@ -37,7 +37,7 @@ fun UpdateHost() {
         Updates.checked = true
         Updater.check(app.http).getOrNull()?.takeIf { it.code > app.prefs.updateSkipped }?.let { Updates.offer = it }
     }
-    Updates.offer?.let { UpdateDialog(it) { Updates.offer = null } }
+    Updates.offer?.let { dialog(it) { Updates.offer = null } }
 }
 
 @Composable

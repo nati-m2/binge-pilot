@@ -72,7 +72,7 @@ class PlayerUi {
     /** Auto-skip countdown: share of time left (1..0), null when not counting. */
     val skipLeft = mutableStateOf<Float?>(null)
     val skipSecs = mutableStateOf(0)
-    /** "tracks" | "episodes" | null */
+    /** "tracks" | "episodes" | "subsearch" | "subdelay" | null; the phone also has "audio", "options", "chapters" and "sleep". */
     val panel = mutableStateOf<String?>(null)
     val audioTracks = mutableStateOf<List<Pair<Int, String>>>(emptyList())
     val subTracks = mutableStateOf<List<Pair<Int, String>>>(emptyList())
