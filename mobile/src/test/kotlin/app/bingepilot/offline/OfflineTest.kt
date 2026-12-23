@@ -72,13 +72,16 @@ class OfflineTest {
     private inner class Home : MediaServer {
         @Volatile var there = true
         val seen = CopyOnWriteArrayList<String>()
+        /** The eight episodes in one season, or in two of four. */
+        @Volatile var seasons = 1
         val at = HashMap<String, Long>()
         val told = CopyOnWriteArrayList<String>()
         override val id = "home"; override val name = "Home"; override val kind = ServerKind.Plex
         override val features = Features(rememberTracks = true)
         override val personalList: PersonalList? = null
         private fun <T> up(v: () -> T): T { if (!there) throw IOException("no route"); return v() }
-        val eps get() = (1..8).map { n -> Item("e$n", ItemType.Episode, "Episode $n", showId = "s", showTitle = "Show", parentId = "s1", parentIndex = 1, index = n, durationMs = 100_000,
+        private fun of(n: Int) = if (seasons == 2 && n > 4) 2 else 1
+        val eps get() = (1..8).map { n -> Item("e$n", ItemType.Episode, "Episode $n", showId = "s", showTitle = "Show", parentId = "s${of(n)}", parentIndex = of(n), index = n, durationMs = 100_000,
             playCount = if ("e$n" in seen) 1 else 0, resumeMs = at["e$n"], versions = listOf(MediaVersion("v$n", container = "mkv", file = "/films/$n.mkv", sizeBytes = files["/e$n"]!!.size.toLong(),
                 tracks = listOf(Track("a", TrackType.Audio, selected = true), Track("x", TrackType.Subtitle, "srt", languageCode = "heb", external = true))))) }
         override suspend fun libraries() = up { emptyList<Library>() }
@@ -87,7 +90,7 @@ class OfflineTest {
         override suspend fun continueWatching(limit: Int) = up { eps }
         override suspend fun recentlyAdded(library: Library, limit: Int) = up { eps }
         override suspend fun item(id: String) = up { if (id == "s") Item("s", ItemType.Show, "Show", leafCount = 8) else eps.firstOrNull { it.id == id } }
-        override suspend fun children(id: String) = up { listOf(Item("s1", ItemType.Season, "Season 1", index = 1, parentId = "s")) }
+        override suspend fun children(id: String) = up { (1..seasons).map { Item("s$it", ItemType.Season, "Season $it", index = it, parentId = "s") } }
         override suspend fun episodes(showId: String) = up { eps }
         override suspend fun setWatched(id: String, watched: Boolean) = up { told += "$id $watched"; if (watched) seen += id else seen -= id; at.remove(id); Unit }
         override suspend fun refresh(id: String) {}
@@ -164,6 +167,18 @@ class OfflineTest {
         assertEquals(Kept.BY_SETTING, off.show("s")!!.keep)
         off.keep(home.item("s")!!, 3); until("its own three") { here() == listOf("e2", "e3", "e4") }
         off.keepCount = 1; Thread.sleep(400); assertEquals(listOf("e2", "e3", "e4"), here())
+    }
+
+    /** One season only: at its end nothing of the next one comes, until the whole show is chosen. */
+    @Test fun oneSeason() = runBlocking {
+        home.seasons = 2
+        val s = home.item("s")!!
+        off.keep(s, 3, "s2"); until("the second season") { here() == listOf("e5", "e6", "e7") }
+        home.seen += listOf("e5", "e6"); off.kick(); until("its last two") { here() == listOf("e7", "e8") }
+        off.keep(s, 3, "s1"); until("the first season") { here() == listOf("e1", "e2", "e3") }
+        home.seen += listOf("e1", "e2", "e3"); off.kick(); until("its last") { here() == listOf("e4") }
+        home.seen -= listOf("e5", "e6"); off.keep(s, 3); until("on to the next season") { here() == listOf("e4", "e5", "e6") }
+        assertNull(off.show("s")!!.season)
     }
 
     /** A whole show by hand: offline mode on and off again takes none of it. */

@@ -137,8 +137,23 @@ class ScreensTest : Drawn() {
         open(Screen.Home, Screen.Show("caminandes")); showSheet(); shot("26-show-downloads")
         rule.onNodeWithText("מצב אופליין").performClick(); rule.waitUntil(5_000) { off.show("caminandes")?.keep == Kept.BY_SETTING }
         rule.waitForIdle(); shot("26-show-offline-mode")
-        rule.onNodeWithText("כמה פרקים").performClick(); rule.waitForIdle(); shot("26-show-number")
-        rule.onNodeWithText("4").performClick(); rule.waitUntil(5_000) { off.show("caminandes")?.keep == 4 }
+        repeat(2) { rule.onNodeWithContentDescription("פחות").performClick() }
+        rule.onNodeWithText("3").assertIsDisplayed(); assertEquals(Kept.BY_SETTING, off.show("caminandes")?.keep) // not yet
+        rule.mainClock.advanceTimeBy(1500); rule.waitUntil(5_000) { off.show("caminandes")?.keep == 3 }
+        rule.onNodeWithText("רק לסדרה הזאת").assertIsDisplayed(); shot("26-show-number")
+        rule.onAllNodesWithText("עונה 2").onLast().performClick(); rule.waitUntil(5_000) { off.show("caminandes")?.season == "s2" }
+        repeat(2) { rule.onNodeWithContentDescription("יותר פרקים").performClick() }
+        rule.mainClock.advanceTimeBy(1500); rule.waitUntil(5_000) { off.show("caminandes")?.run { keep == Kept.BY_SETTING && season == "s2" } == true }
+    }
+    /** From the options menu of a show's page: the whole show, one season, and off. */
+    @Test fun offlineMenu() {
+        off.paused = true
+        open(Screen.Home, Screen.Show("caminandes")); rule.onAllNodesWithContentDescription(say(R.string.m_more)).onLast().performClick(); rule.waitForIdle(); shot("36-show-menu")
+        fun toggle(name: String) { rule.onNode(hasClickAction() and hasContentDescription(name)).performClick() }
+        toggle("מצב אופליין לכל הסדרה"); rule.waitUntil(5_000) { off.show("caminandes")?.run { on && season == null } == true }
+        rule.waitForIdle(); shot("36-show-menu-on")
+        toggle("מצב אופליין לעונה 1"); rule.waitUntil(5_000) { off.show("caminandes")?.season == "s1" }
+        rule.waitForIdle(); toggle("מצב אופליין לעונה 1"); rule.waitUntil(5_000) { off.show("caminandes")?.on != true }
     }
     @Test fun wholeShow() {
         off.paused = true
@@ -171,8 +186,12 @@ class ScreensTest : Drawn() {
     @Test fun settingsDownloads() { fill(); open(Screen.Home, Screen.Settings); rule.onAllNodesWithText("הורדות")[0].performClick(); rule.waitForIdle(); shot("31-settings-downloads") }
     @Test fun settingsNumber() {
         open(Screen.Home, Screen.Settings); rule.onAllNodesWithText("הורדות")[0].performClick(); rule.waitForIdle()
-        rule.onNodeWithText(say(R.string.m_keep_setting)).performClick(); rule.waitForIdle(); shot("35-settings-number"); rule.onNodeWithText("8").performClick(); rule.waitForIdle()
-        assertEquals(8, off.keepCount); rule.onNodeWithText("8").assertIsDisplayed()
+        repeat(3) { rule.onNodeWithContentDescription("יותר פרקים").performClick() }
+        rule.onNodeWithText("8").assertIsDisplayed(); assertEquals(5, off.keepCount)
+        rule.mainClock.advanceTimeBy(1500); rule.waitForIdle(); assertEquals(8, off.keepCount)
+        // Left at once: it counts too
+        rule.onNodeWithContentDescription("פחות").performClick(); rule.onNodeWithContentDescription(say(R.string.back)).performClick(); rule.waitForIdle()
+        assertEquals(7, off.keepCount)
     }
     @Test fun settingsAddress() {
         open(Screen.Home, Screen.Settings); rule.onNodeWithText("כתובת השרת").performScrollTo().performClick(); rule.waitForIdle(); shot("33-settings-address")
@@ -198,6 +217,8 @@ class ScreensTest : Drawn() {
         rule.runOnIdle { nav.push(Screen.Detail("e3")) }; rule.waitForIdle(); shot("$tag-title-coming")
         rule.runOnIdle { nav.push(Screen.Show("caminandes")) }; rule.waitForIdle()
         shot("$tag-show-here"); showSheet(); shot("$tag-keep")
+        rule.runOnIdle { nav.replaceAll(Screen.Home); nav.push(Screen.Show("caminandes")) }; rule.waitForIdle()
+        rule.onAllNodesWithContentDescription(say(R.string.m_more)).onLast().performClick(); rule.waitForIdle(); shot("$tag-show-menu")
     }
     @Test @Config(qualifiers = "de-w360dp-h740dp-port-xhdpi") fun germanDownloads() = smallDownloads("de")
     @Test @Config(qualifiers = "fr-w360dp-h740dp-port-xhdpi") fun frenchDownloads() = smallDownloads("fr")

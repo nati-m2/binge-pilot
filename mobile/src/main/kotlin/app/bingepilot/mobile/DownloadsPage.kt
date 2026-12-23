@@ -5,9 +5,14 @@ import android.os.Build
 import android.text.format.Formatter
 import android.widget.Toast
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
@@ -22,12 +27,14 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import app.bingepilot.LocalContextApp
 import app.bingepilot.R
@@ -38,6 +45,7 @@ import app.bingepilot.offline.Halt
 import app.bingepilot.offline.Kept
 import app.bingepilot.offline.Offline
 import app.bingepilot.offline.Saved
+import app.bingepilot.offline.ofSeason
 import app.bingepilot.offline.window
 import app.bingepilot.ui.Downloads
 import app.bingepilot.ui.LocalNav
@@ -107,7 +115,7 @@ fun download(ctx: Context, scope: CoroutineScope, off: Offline, m: Item) {
 /** A show here: its rule, if it has one, and its episodes. */
 private class Row(val show: Item, val rule: Kept?, val eps: List<Saved>, count: Int) {
     /** The next ones to watch by the rule, those watched here without the server left out. */
-    val next = rule?.takeIf { it.on }?.let { k -> val mine = eps.associate { it.id to it.item }; window(k.order.map { mine[it.id] ?: it }, count) }
+    val next = rule?.takeIf { it.on }?.let { k -> val mine = eps.associate { it.id to it.item }; window(k.follows.map { mine[it.id] ?: it }, count) }
     val ready = next?.count { n -> eps.any { it.id == n.id && it.done } } ?: 0
 }
 
@@ -269,12 +277,37 @@ private fun ShowHead(s: Row, onOpen: () -> Unit, onKeep: () -> Unit) =
         IconBtn(Lu.Sliders, stringResource(R.string.m_keep), onKeep, tint = P.Dim, iconSize = 20.dp)
     }
 
+/** Offline mode in a menu, of [show] or of one [season]: the switch works at once, the row opens the rest ([onOpen]). [name]: beside another such row. */
+@Composable
+private fun OfflineRow(show: Item, season: Item?, name: String, onOpen: () -> Unit) {
+    val ctx = LocalContext.current
+    val off = rememberOffline()
+    val scope = LocalContextScope.current
+    val rules by off.store.shows.collectAsState()
+    val all by off.store.saved.collectAsState()
+    val online by off.online.collectAsState()
+    val rule = remember(rules) { off.show(show.id) }
+    if (!online && rule == null) return
+    val on = rule?.on == true && rule.season == season?.id
+    val next = remember(rule, all, off.keepCount) { rule?.takeIf { on }?.let { k -> Row(show, k, all.filter { it.item.showId == show.id && off.mine(it.scope) }, off.count(k)) } }
+    SheetRow(Lu.Phone, name, onOpen, detail = when {
+        next?.next == null -> stringResource(R.string.m_keep_switch, off.keepCount)
+        next.next.isEmpty() -> stringResource(R.string.m_keep_none_left)
+        else -> stringResource(R.string.m_keep_state, next.ready, next.next.size)
+    }, end = {
+        Toggle(on, Modifier.semantics { contentDescription = name }) {
+            if (!on) askNotify(ctx, off)
+            scope.launch { if (!off.keep(show, if (on) 0 else Kept.BY_SETTING, season?.id)) Toast.makeText(ctx, R.string.m_dl_no_file, Toast.LENGTH_LONG).show() }
+        }
+    })
+}
+
 /**
- * A show's downloads: offline mode (its next episodes always on the phone), the season on its page ([season]), all of
- * it, and off the phone.
+ * A show's downloads: offline mode (the next episodes of the show or of one season always on the phone), the season on
+ * its page ([season]), all of it, and off the phone. [only]: opened for that season, so offline mode begins with it.
  */
 @Composable
-fun KeepSheet(show: Item, season: Item? = null, onDismiss: () -> Unit) {
+fun KeepSheet(show: Item, season: Item? = null, only: Boolean = false, onDismiss: () -> Unit) {
     val app = LocalContextApp()
     val ctx = LocalContext.current
     val off = rememberOffline()
@@ -284,82 +317,112 @@ fun KeepSheet(show: Item, season: Item? = null, onDismiss: () -> Unit) {
     val online by off.online.collectAsState()
     val rule = remember(rules) { off.show(show.id) }
     val here = remember(all) { all.filter { it.item.showId == show.id && off.mine(it.scope) } }
-    var on by remember { mutableStateOf(rule?.on == true) }
+    // What was chosen here, at once; the rule follows
+    var chosen by remember { mutableStateOf<Boolean?>(null) }
+    val on = chosen ?: (rule?.on == true)
     var number by remember { mutableIntStateOf(rule?.keep?.takeIf { it != 0 } ?: Kept.BY_SETTING) }
-    var sheet by remember { mutableStateOf<String?>(null) }
+    var among by remember { mutableStateOf(if (rule?.on == true) rule.season else season?.id?.takeIf { only }) }
+    var remove by remember { mutableStateOf(false) }
     val eps by load(show.id) { app.requireServer().episodes(show.id) }
+    val children by load("seasons " + show.id) { app.requireServer().children(show.id) }
     val free by produceState(Long.MAX_VALUE) { value = withContext(Dispatchers.IO) { off.store.freeBytes() - Fetcher.RESERVE } }
     val setting = off.keepCount
     val n = if (number == Kept.BY_SETTING) setting else number
 
     fun say(ok: Boolean) { if (!ok) Toast.makeText(ctx, R.string.m_dl_no_file, Toast.LENGTH_LONG).show() }
-    fun choose(turnOn: Boolean, count: Int) {
-        on = turnOn; number = count
+    fun apply(turnOn: Boolean = on) {
+        chosen = turnOn
         if (turnOn) askNotify(ctx, off)
-        scope.launch { val ok = off.keep(show, if (turnOn) count else 0); if (!ok) on = false; say(ok) }
+        val (count, part) = (if (turnOn) number else 0) to among
+        scope.launch { val ok = off.keep(show, count, part); if (!ok) chosen = null; say(ok) }
     }
-    if (sheet == "remove") { RemoveSheet(show.title, onDismiss) { off.removeShow(show.id) }; return }
-    if (sheet == "number") {
-        NumberSheet(stringResource(R.string.m_keep_count), number, { sheet = null }, stringResource(R.string.m_keep_by_setting, setting)) { choose(true, it) }
-        return
-    }
+    if (remove) { RemoveSheet(show.title, onDismiss) { off.removeShow(show.id) }; return }
     val list = eps?.getOrNull().orEmpty()
-    /** What of [some] is still to come: how many episodes and how much room, null when it is all here or on its way. */
-    @Composable fun left(some: List<Item>): String? {
-        val new = some.filter { e -> here.none { it.id == e.id } }.ifEmpty { return null }
-        val size = new.sumOf { it.version?.sizeBytes ?: 0 }
-        return listOfNotNull(episodesText(new.size), when { size == 0L -> null; size > free -> stringResource(R.string.m_dl_halt_space); else -> stringResource(R.string.m_keep_size, iso(sizeText(size))) }).joinToString(" · ")
-    }
-    fun fits(some: List<Item>) = some.filter { e -> here.none { it.id == e.id } }.sumOf { it.version?.sizeBytes ?: 0 } <= free
+    val seasons = children?.getOrNull() ?: rule?.seasons.orEmpty()
+    fun size(some: List<Item>) = some.sumOf { it.version?.sizeBytes ?: 0 }
     @Composable fun whole(name: String, some: List<Item>) {
-        val more = left(some)
-        SheetRow(if (more == null) Lu.CheckCircle else Lu.Download, name, {
-            if (more != null && fits(some)) { askNotify(ctx, off); scope.launch { say(off.addAll(show, some)) }; onDismiss() }
-        }, detail = more ?: stringResource(if (some.all { e -> here.any { it.id == e.id && it.done } }) R.string.m_dl_here else R.string.m_dl_wait))
+        val more = some.filter { e -> here.none { it.id == e.id } }
+        val fits = size(more) <= free
+        val detail = if (more.isEmpty()) stringResource(if (some.all { e -> here.any { it.id == e.id && it.done } }) R.string.m_dl_here else R.string.m_dl_wait)
+            else listOfNotNull(episodesText(more.size), if (!fits) stringResource(R.string.m_dl_halt_space) else size(more).takeIf { it > 0 }?.let { stringResource(R.string.m_keep_size, iso(sizeText(it))) }).joinToString(" · ")
+        SheetRow(if (more.isEmpty()) Lu.CheckCircle else Lu.Download, name, {
+            if (more.isNotEmpty() && fits) { askNotify(ctx, off); scope.launch { say(off.addAll(show, some)) }; onDismiss() }
+        }, detail = detail)
     }
     Sheet(onDismiss) {
-        SheetTitle(show.title, content = true)
+        SheetTitle(show.title.ifEmpty { rule?.show?.title.orEmpty() }, content = true)
         Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
-            if (online || rule != null) SheetRow(Lu.Phone, stringResource(R.string.m_keep), { choose(!on, number) }, detail = listOfNotNull(stringResource(R.string.m_keep_switch, n),
-                window(list, n).sumOf { it.version?.sizeBytes ?: 0 }.takeIf { it > 0 }?.let { stringResource(R.string.m_keep_size, iso(sizeText(it))) }).joinToString(" · "), end = { Toggle(on) })
+            if (online || rule != null) SheetRow(Lu.Phone, stringResource(R.string.m_keep), { apply(!on) }, end = { Toggle(on) }, detail = listOfNotNull(stringResource(R.string.m_keep_switch, n),
+                size(window(seasons.firstOrNull { it.id == among }?.let { ofSeason(list, it) } ?: list, n)).takeIf { it > 0 }?.let { stringResource(R.string.m_keep_size, iso(sizeText(it))) }).joinToString(" · "))
             if (on) {
-                SheetRow(Lu.Sliders, stringResource(R.string.m_keep_count), { sheet = "number" }, detail = if (number == Kept.BY_SETTING) stringResource(R.string.m_keep_by_setting, setting) else "$number", end = { Ico(Lu.Next, 18.dp, P.Dim) })
+                if (seasons.size > 1) LazyRow(Modifier.padding(vertical = 6.dp), rememberLazyListState(seasons.indexOfFirst { it.id == among }.coerceAtLeast(0)),
+                    contentPadding = PaddingValues(horizontal = 22.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    item { Pill(stringResource(R.string.m_keep_whole), { among = null; apply() }, selected = among == null) }
+                    items(seasons, key = { it.id }) { s -> Pill(seasonName(s), { among = s.id; apply() }, selected = among == s.id, content = true) }
+                }
+                Row(Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Txt(stringResource(R.string.m_keep_count), 16.5f, modifier = Modifier.fillMaxWidth())
+                        Txt(stringResource(if (number == Kept.BY_SETTING) R.string.m_keep_by_setting else R.string.m_keep_own), 13f, color = P.Dim, modifier = Modifier.fillMaxWidth())
+                    }
+                    Stepper(n, { number = if (it == setting) Kept.BY_SETTING else it }) { if (on) apply() }
+                }
                 Txt(stringResource(R.string.m_keep_note), 13.5f, color = P.Dim, line = 1.5f, modifier = Modifier.padding(horizontal = 22.dp, vertical = 6.dp).fillMaxWidth())
             }
             if (online && list.isNotEmpty()) {
                 SheetLine()
-                val part = season?.let { s -> list.filter { it.parentId == s.id }.ifEmpty { list.filter { it.parentIndex != null && it.parentIndex == s.index } } }.orEmpty()
+                val part = season?.let { ofSeason(list, it) }.orEmpty()
                 if (part.isNotEmpty() && part.size < list.size) whole(seasonText(season!!), part)
                 whole(stringResource(R.string.m_dl_show), list)
             }
-            if (here.isNotEmpty()) { SheetLine(); SheetRow(Lu.Trash, stringResource(R.string.m_dl_remove), { sheet = "remove" }, danger = true, detail = episodesText(here.size)) }
+            if (here.isNotEmpty()) { SheetLine(); SheetRow(Lu.Trash, stringResource(R.string.m_dl_remove), { remove = true }, danger = true, detail = episodesText(here.size)) }
         }
     }
 }
 
-/** How many episodes offline mode keeps: a number, or [setting], which says "as in Settings". A choice closes the sheet. */
+/**
+ * − n +, in this order in every language; held down it runs. [onSet] comes only when the finger has rested, or on
+ * leaving: on the way down to a number and up again nothing is deleted.
+ */
 @Composable
-fun NumberSheet(title: String, selected: Int, onDismiss: () -> Unit, setting: String? = null, onPick: (Int) -> Unit) = Sheet(onDismiss) {
-    fun pick(n: Int) { onPick(n); onDismiss() }
-    SheetTitle(title)
-    if (setting != null) SheetRow(null, setting, { pick(Kept.BY_SETTING) }, on = selected == Kept.BY_SETTING)
-    Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        KEEP_COUNTS.chunked(5).forEach { line ->
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                line.forEach { n ->
-                    val on = n == selected
-                    Box(Modifier.weight(1f).height(52.dp).background(if (on) P.Accent else P.Hi, RoundedCornerShape(14.dp)).tap(RoundedCornerShape(14.dp)) { pick(n) }
-                        .semantics { this.selected = on }, contentAlignment = Alignment.Center) { Txt("$n", 17f, 600, if (on) P.OnAccent else P.Text) }
-                }
-            }
+fun Stepper(n: Int, onChange: (Int) -> Unit, range: IntRange = 1..30, onSet: () -> Unit) {
+    val now by rememberUpdatedState(n)
+    val change by rememberUpdatedState(onChange)
+    val set by rememberUpdatedState(onSet)
+    var touched by remember { mutableIntStateOf(0) }
+    LaunchedEffect(touched) { if (touched > 0) { delay(900); touched = 0; set() } }
+    DisposableEffect(Unit) { onDispose { if (touched > 0) set() } }
+    fun step(by: Int) { val to = now + by; if (to in range) { change(to); touched++ } }
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            StepBtn(Lu.Minus, stringResource(R.string.m_keep_fewer), n > range.first) { step(-1) }
+            Txt("$n", 22f, 700, line = 1.1f, align = TextAlign.Center, modifier = Modifier.width(48.dp))
+            StepBtn(Lu.Plus, stringResource(R.string.m_keep_more), n < range.last) { step(1) }
         }
     }
 }
-private val KEEP_COUNTS = (1..10) + listOf(12, 15, 20, 25, 30)
+
+@Composable
+private fun StepBtn(icon: ImageVector, desc: String, can: Boolean, onStep: () -> Unit) {
+    val touch = remember { MutableInteractionSource() }
+    val held by touch.collectIsPressedAsState()
+    val step by rememberUpdatedState(onStep)
+    var ran by remember { mutableStateOf(false) }
+    LaunchedEffect(held) { if (held) { ran = false; delay(450); ran = true; while (true) { step(); delay(110) } } }
+    Box(Modifier.size(42.dp).clip(CircleShape).background(P.Hi).clickable(touch, LocalIndication.current, role = Role.Button) { if (!ran) step() }, contentAlignment = Alignment.Center) {
+        Ico(icon, 20.dp, if (can) P.Text else P.Faint, desc = desc)
+    }
+}
 
 /** The word for one is not the word for many. */
 @Composable
 private fun episodesText(n: Int) = if (n == 1) stringResource(R.string.m_one_episode) else stringResource(R.string.episodes_count, n)
+
+@Composable
+private fun seasonName(s: Item) = s.index?.takeIf { it > 0 }?.let { stringResource(R.string.season_n, it) } ?: s.title
+
+@Composable
+private fun keepName(s: Item) = s.index?.takeIf { it > 0 }?.let { stringResource(R.string.m_keep_season, it) } ?: "${stringResource(R.string.m_keep)} · ${iso(s.title)}"
 
 @Composable
 private fun seasonText(s: Item) = s.index?.takeIf { it > 0 }?.let { stringResource(R.string.m_dl_season, it) } ?: "${stringResource(R.string.m_dl_get)} · ${iso(s.title)}"
@@ -386,20 +449,30 @@ fun HereButton(m: Item, here: Here, onHere: () -> Unit, size: Dp = 40.dp) {
 private fun RemoveSheet(title: String, onDismiss: () -> Unit, onGo: () -> Unit) =
     ConfirmSheet(title, stringResource(R.string.m_dl_remove_note), stringResource(R.string.menu_delete), onDismiss, onGo)
 
-/** What can be done with a title's copy on this phone, as rows of its sheet. A choice closes it ([onDone]), or opens one of its own ([onKeep], [onRemove]). */
+/**
+ * What can be done with a title's copy on this phone, as rows of its sheet. A choice closes it ([onDone]), or opens one of its own ([onKeep]: of
+ * the show, or of the season given; [onRemove]). [season]: the one on the show's page.
+ */
 @Composable
-fun PhoneRows(m: Item, onKeep: () -> Unit, onRemove: () -> Unit, onDone: () -> Unit) {
+fun PhoneRows(m: Item, season: Item? = null, onKeep: (Item?) -> Unit, onRemove: () -> Unit, onDone: () -> Unit) {
     val off = rememberOffline()
     val ctx = LocalContext.current
     val scope = LocalContextScope.current
     val online by off.online.collectAsState()
-    if (m.type == ItemType.Show) { if (online || off.show(m.id) != null) SheetRow(Lu.Download, stringResource(R.string.m_dl_get), onKeep); return }
+    if (m.type == ItemType.Show) {
+        OfflineRow(m, null, stringResource(if (season != null) R.string.m_keep_show else R.string.m_keep)) { onKeep(null) }
+        if (season != null) OfflineRow(m, season, keepName(season)) { onKeep(season) }
+        if (online) SheetRow(Lu.Download, stringResource(R.string.m_dl_get), { onKeep(null) })
+        return
+    }
     if (m.type == ItemType.Season) {
         val app = LocalContextApp()
-        if (online && m.parentId != null) SheetRow(Lu.Download, seasonText(m), {
+        if (m.parentId == null) return
+        OfflineRow(showOf(m), m, keepName(m)) { onKeep(m) }
+        if (online) SheetRow(Lu.Download, seasonText(m), {
             askNotify(ctx, off); onDone()
             scope.launch {
-                val ok = runCatching { off.addAll(Item(m.parentId!!, ItemType.Show, m.parentTitle.orEmpty()), app.requireServer().children(m.id)) }.getOrDefault(false)
+                val ok = runCatching { off.addAll(showOf(m), app.requireServer().children(m.id)) }.getOrDefault(false)
                 if (!ok) Toast.makeText(ctx, R.string.m_dl_no_file, Toast.LENGTH_LONG).show()
             }
         })
@@ -407,11 +480,12 @@ fun PhoneRows(m: Item, onKeep: () -> Unit, onRemove: () -> Unit, onDone: () -> U
     }
     if (m.type != ItemType.Movie && m.type != ItemType.Episode) return
     val here = hereOf(m.id)
+    if (m.type == ItemType.Episode && m.showId != null) OfflineRow(showOf(m), null, stringResource(R.string.m_keep_show)) { onKeep(null) }
     if (here == Here.No) { if (online) SheetRow(Lu.Download, stringResource(R.string.m_dl_get), { download(ctx, scope, off, m); onDone() }); return }
     if (here == Here.Failed) SheetRow(Lu.Refresh, stringResource(R.string.retry), { off.retry(m.id); onDone() }, detail = hereText(here))
     // One that a show's rule brought would only come back: the rule is changed instead
-    if (off.saved(m.id)?.byHand == false && off.show(m.showId)?.on == true) SheetRow(Lu.Phone, stringResource(R.string.m_keep), onKeep, detail = hereText(here))
-    else SheetRow(Lu.Trash, stringResource(R.string.m_dl_remove), onRemove, detail = if (here == Here.Failed) null else hereText(here))
+    if (off.saved(m.id)?.byHand == false && off.show(m.showId)?.on == true) return
+    SheetRow(Lu.Trash, stringResource(R.string.m_dl_remove), onRemove, detail = if (here == Here.Failed) null else hereText(here))
 }
 
 /** The [PhoneRows] of [m], and the sheets they open, on their own: for the download button of a title's page. */
@@ -420,15 +494,19 @@ fun HereSheet(m: Item, onDismiss: () -> Unit) {
     val nav = LocalNav.current
     var next by remember { mutableStateOf<String?>(null) }
     when (next) {
-        "keep" -> KeepSheet(showOf(m), onDismiss = onDismiss)
+        "keep" -> KeepOf(m, null, onDismiss)
         "remove" -> { val off = rememberOffline(); RemoveSheet(m.title, onDismiss) { off.remove(m.id) } }
         else -> Sheet(onDismiss) {
             SheetTitle(m.title, content = true)
-            PhoneRows(m, { next = "keep" }, { next = "remove" }, onDismiss)
+            PhoneRows(m, onKeep = { next = "keep" }, onRemove = { next = "remove" }, onDone = onDismiss)
             SheetRow(Lu.Download, stringResource(R.string.m_dl_go), { onDismiss(); nav.toDownloads() })
         }
     }
 }
 
-/** The show of an episode, as far as the episode knows it. */
-fun showOf(m: Item) = if (m.type == ItemType.Show) m else Item(m.showId.orEmpty(), ItemType.Show, m.showTitle.orEmpty(), thumb = m.showThumb, art = m.showArt)
+/** [KeepSheet] from the menu of a show, a season or an episode. */
+@Composable
+fun KeepOf(m: Item, season: Item?, onDismiss: () -> Unit) = KeepSheet(showOf(m), season, only = season != null, onDismiss = onDismiss)
+
+/** The show of a season or an episode, as far as it knows it. */
+private fun showOf(m: Item) = if (m.type == ItemType.Show) m else if (m.type == ItemType.Season) Item(m.parentId.orEmpty(), ItemType.Show, m.parentTitle.orEmpty()) else Item(m.showId.orEmpty(), ItemType.Show, m.showTitle.orEmpty(), thumb = m.showThumb, art = m.showArt)

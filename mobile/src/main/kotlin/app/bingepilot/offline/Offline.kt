@@ -229,10 +229,10 @@ class Offline private constructor(internal val ctx: Context, val app: AppContain
         new.isNotEmpty() || eps.any { saved(it.id) != null }
     }
 
-    /** Offline mode of [show]: a number of its next unwatched episodes, [Kept.BY_SETTING], or 0 for off; then those that are here stay. */
-    suspend fun keep(show: Item, n: Int): Boolean = choosing.withLock { withContext(Dispatchers.IO) {
+    /** Offline mode of [show], or of one [season] of it: a number of the next unwatched episodes, [Kept.BY_SETTING], or 0 for off; then those that are here stay. */
+    suspend fun keep(show: Item, n: Int, season: String? = null): Boolean = choosing.withLock { withContext(Dispatchers.IO) {
         val old = show(show.id)
-        val k = old?.copy(keep = n) ?: server.live?.let { s -> orNull { read(s, show.id, n) } } ?: return@withContext false
+        val k = (old ?: server.live?.let { s -> orNull { read(s, show.id, n) } })?.copy(keep = n, season = season) ?: return@withContext false
         store.put(k)
         if (n == 0) store.saved.value.filter { it.item.showId == show.id && mine(it.scope) && !it.byHand && !it.done }.forEach { drop(it) }
         tidy()
@@ -312,17 +312,18 @@ class Offline private constructor(internal val ctx: Context, val app: AppContain
         // Its rule may have been changed while the server was asked
         val now = store.show(k.scope, k.id) ?: return
         val keep = count(now)
-        store.put(fresh.copy(scope = k.scope, keep = now.keep))
+        val rule = fresh.copy(scope = k.scope, keep = now.keep, season = now.season)
+        store.put(rule)
         val byId = fresh.order.associateBy { it.id }
         fun here() = store.saved.value.filter { it.scope == k.scope && it.item.showId == k.id }
         here().filter { it.id != playing }.forEach { r -> byId[r.id]?.let { seen(r, it) } }
-        val todo = steps(fresh.order, here(), keep, playing)
+        val todo = steps(fresh.order, here(), keep, playing, rule.follows)
         // The window moves only where the next ones may come down: a watched episode is better than none
         if (mayLoad()) todo.drop.forEach { drop(it) }
         for (e in todo.fetch) {
             val full = attempt { s.item(e.id) } ?: continue
             val r = record(full, byHand = false, scope = k.scope) ?: continue
-            if (store.show(k.scope, k.id)?.let { count(it) } != keep) return
+            if (store.show(k.scope, k.id)?.let { count(it) != keep || it.season != rule.season } != false) return
             store.put(r)
             pictures(s, full)
         }

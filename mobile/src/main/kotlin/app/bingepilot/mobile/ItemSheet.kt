@@ -40,9 +40,9 @@ private fun iconOf(label: Int): ImageVector = when (label) {
     else -> Lu.Info
 }
 
-/** What can be done with [item] (the TV's menu, as a sheet). [onInfo]: the file's details, on the title's own page. */
+/** What can be done with [item] (the TV's menu, as a sheet). [onInfo]: the file's details, on the title's own page; [season]: the one a show's page is at. */
 @Composable
-fun ItemSheet(item: Item, onDismiss: () -> Unit, onInfo: (() -> Unit)? = null, onChanged: () -> Unit) {
+fun ItemSheet(item: Item, onDismiss: () -> Unit, onInfo: (() -> Unit)? = null, season: Item? = null, onChanged: () -> Unit) {
     val app = LocalContextApp()
     val nav = LocalNav.current
     val server = app.requireServer()
@@ -54,7 +54,8 @@ fun ItemSheet(item: Item, onDismiss: () -> Unit, onInfo: (() -> Unit)? = null, o
     app.watchlist.keys.value // again once the list is known
     var phone by remember { mutableStateOf<String?>(null) }
     val off = rememberOffline()
-    if (phone == "keep") { KeepSheet(showOf(item), onDismiss = onDismiss); return }
+    var part by remember { mutableStateOf<Item?>(null) }
+    if (phone == "keep") { KeepOf(item, part, onDismiss); return }
     if (phone == "remove") { ConfirmSheet(item.title, stringResource(R.string.m_dl_remove_note), stringResource(R.string.menu_delete), onDismiss) { off.remove(item.id); onChanged() }; return }
     if (tracks) { TracksSheet(item, onDismiss = onDismiss, onChanged = onChanged); return }
     val rows = menuItems(app, nav, server, item, onChanged, onTracks = { tracks = true }, onDelete = { delete = true })
@@ -86,7 +87,7 @@ fun ItemSheet(item: Item, onDismiss: () -> Unit, onInfo: (() -> Unit)? = null, o
                 }, Modifier.weight(1f), danger = true)
             }
         } else Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
-            PhoneRows(item, { phone = "keep" }, { phone = "remove" }, onDismiss)
+            PhoneRows(item, season, { part = it; phone = "keep" }, { phone = "remove" }, onDismiss)
             rows.forEach { r ->
                 if (r.danger) SheetLine()
                 SheetRow(iconOf(r.label), stringResource(r.label), {

@@ -18,16 +18,18 @@ fun window(all: List<Item>, n: Int): List<Item> {
     return eps.drop(from).filter { !it.isWatched }.ifEmpty { eps.filter { !it.isWatched } }.take(n.coerceAtLeast(0))
 }
 
+fun ofSeason(all: List<Item>, s: Item) = all.filter { it.parentId == s.id }.ifEmpty { all.filter { it.parentId == null && it.parentIndex != null && it.parentIndex == s.index } }
+
 class Steps(val fetch: List<Item>, val drop: List<Saved>)
 
 /**
  * What a show's rule does now: [all] its episodes as the server has them (none: it said nothing, so nothing is done),
- * [have] what is here, [playing] the one on screen. Never removes what the user downloaded by hand, nor an unwatched
+ * [have] what is here, [playing] the one on screen, [among] the episodes the rule goes through (a season, or all). Never removes what the user downloaded by hand, nor an unwatched
  * episode the server no longer has.
  */
-fun steps(all: List<Item>, have: List<Saved>, keep: Int, playing: String?): Steps {
-    if (all.isEmpty() || keep <= 0) return Steps(emptyList(), emptyList())
-    val want = window(all, keep).map { it.id }.toSet()
+fun steps(all: List<Item>, have: List<Saved>, keep: Int, playing: String?, among: List<Item> = all): Steps {
+    if (among.isEmpty() || keep <= 0) return Steps(emptyList(), emptyList())
+    val want = window(among, keep).map { it.id }.toSet()
     val onServer = all.associateBy { it.id }
     return Steps(
         fetch = all.filter { e -> e.id in want && have.none { it.id == e.id } },

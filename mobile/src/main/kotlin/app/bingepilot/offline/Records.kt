@@ -60,9 +60,13 @@ data class Kept(
     val order: List<Item>,
     /** Offline mode: so many unwatched episodes are always here, the next ones to watch. [BY_SETTING]: as many as the setting says; 0: off. */
     val keep: Int,
+    /** Offline mode of this season only; null: of the whole show. */
+    val season: String? = null,
 ) {
     val id get() = show.id
     val on get() = keep != 0
+    /** The episodes offline mode goes through. */
+    val follows get() = if (season == null) order else seasons.firstOrNull { it.id == season }?.let { ofSeason(order, it) }.orEmpty()
     companion object { const val BY_SETTING = -1 }
 }
 
@@ -145,8 +149,8 @@ internal fun Saved.json() = obj("scope" to scope, "item" to item.json(), "byHand
 internal fun saved(o: JsonObject) = Saved(o.must("scope"), item(o["item"]!!.jsonObject), o.b("byHand"), o.n("addedAt") ?: 0, o.must("file"), o.n("size") ?: 0, o.b("done"),
     o.s("error"), o.l("subs") { SavedSub(track(it["track"]!!.jsonObject), it.must("file")) }, o.s("subsFor"), o.s("subPick"))
 
-internal fun Kept.json() = obj("scope" to scope, "show" to show.json(), "seasons" to seasons.map { it.json() }, "order" to order.map { it.json() }, "keep" to keep)
-internal fun kept(o: JsonObject) = Kept(o.must("scope"), item(o["show"]!!.jsonObject), o.l("seasons", ::item), o.l("order", ::item), o.i("keep") ?: 0)
+internal fun Kept.json() = obj("scope" to scope, "show" to show.json(), "seasons" to seasons.map { it.json() }, "order" to order.map { it.json() }, "keep" to keep, "season" to season)
+internal fun kept(o: JsonObject) = Kept(o.must("scope"), item(o["show"]!!.jsonObject), o.l("seasons", ::item), o.l("order", ::item), o.i("keep") ?: 0, o.s("season"))
 
 internal fun Owed.json() = obj("scope" to scope, "id" to id, "pos" to posMs, "dur" to durMs, "over" to over, "mark" to mark?.toString())
 internal fun owed(o: JsonObject) = Owed(o.must("scope"), o.must("id"), o.n("pos") ?: 0, o.n("dur") ?: 0, o.b("over"), o.s("mark")?.toBoolean())

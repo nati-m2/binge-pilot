@@ -18,6 +18,7 @@ import androidx.compose.ui.unit.dp
 import app.bingepilot.LocalContextApp
 import app.bingepilot.R
 import app.bingepilot.core.Item
+import app.bingepilot.core.ItemType
 import app.bingepilot.ui.LocalNav
 import app.bingepilot.ui.Screen
 import app.bingepilot.ui.ServerImage
@@ -111,17 +112,14 @@ fun ShowPage(id: String) {
                 val text = if (e.parentId != season?.id && show.seasons.size > 1) episodeText(e)
                     else stringResource(if ((e.resumeMs ?: 0) > 0) R.string.m_resume_episode else R.string.m_play_episode, e.index ?: 0)
                 MainBtn(text, { playItem(ctx, e) }, Modifier.weight(1f), Lu.Play)
-                val off = rememberOffline()
-                val rules by off.store.shows.collectAsState()
-                val on = remember(rules) { off.show(id)?.on == true }
                 Box(Modifier.size(52.dp).background(P.Hi, RoundedCornerShape(14.dp)).tap(RoundedCornerShape(14.dp)) { keep = true }, contentAlignment = Alignment.Center) {
-                    Ico(if (on) Lu.Phone else Lu.Download, 22.dp, if (on) P.Accent else P.Text, desc = stringResource(R.string.m_dl_get))
+                    Ico(Lu.Download, 22.dp, P.Text, desc = stringResource(R.string.m_dl_get))
                 }
             }
         }
         HeroBar { menu = m }
     }
-    menu?.let { ItemSheet(it, { menu = null }) { reload++ } }
+    menu?.let { ItemSheet(it, { menu = null }, season = season?.takeIf { _ -> it.type == ItemType.Show && show!!.seasons.size > 1 }) { reload++ } }
     if (keep && m != null) KeepSheet(m, season) { keep = false }
     here?.let { HereSheet(it) { here = null } }
 }

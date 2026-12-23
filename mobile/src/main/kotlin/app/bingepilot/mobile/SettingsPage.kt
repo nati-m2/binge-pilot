@@ -449,9 +449,13 @@ private fun OnPhone() {
     var remove by remember { mutableStateOf(false) }
     Group { Row2(stringResource(R.string.m_dl_go), stringResource(R.string.m_dl_space, iso(sizeText(size)), iso(sizeText(free))), { nav.toDownloads() }) }
     Label(stringResource(R.string.m_keep))
-    var number by remember { mutableStateOf(false) }
-    Group { Row2(stringResource(R.string.m_keep_setting), "${off.keepCount}", { number = true }) }
-    if (number) NumberSheet(stringResource(R.string.m_keep_setting), off.keepCount, { number = false }) { off.keepCount = it }
+    var number by remember { mutableIntStateOf(off.keepCount) }
+    Group {
+        Row(Modifier.fillMaxWidth().background(P.Surface).padding(horizontal = 16.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Txt(stringResource(R.string.m_keep_setting), 16f, 500, modifier = Modifier.weight(1f))
+            Stepper(number, { number = it }) { if (off.keepCount != number) off.keepCount = number }
+        }
+    }
     Small(stringResource(R.string.m_keep_setting_note))
     Group { Switch(stringResource(R.string.m_dl_mobile), off.mobileData) { off.mobileData = it } }
     Small(stringResource(R.string.m_dl_mobile_note))
