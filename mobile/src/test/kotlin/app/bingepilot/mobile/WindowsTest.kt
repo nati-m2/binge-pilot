@@ -39,7 +39,7 @@ class WindowsTest : Drawn() {
         w.turn(true); idle(); assertTrue(w.full)
         RuntimeEnvironment.setQualifiers("+land"); c.configurationChange(); idle()
         w.fill = true; w.locked = true; idle(); assertEquals(ActivityInfo.SCREEN_ORIENTATION_LOCKED, w.requestedOrientation)
-        w.locked = false; w.turn(false); RuntimeEnvironment.setQualifiers("+port"); c.configurationChange(); idle()
+        rule.waitForIdle(); w.locked = false; w.turn(false); RuntimeEnvironment.setQualifiers("+port"); c.configurationChange(); idle()
         assertFalse(w.full); assertFalse(w.fill)
         w.brightness = 0.7f; assertEquals(0.7f, w.brightness, 0.01f); w.volume = 1f; assertEquals(1f, w.volume, 0.01f)
         w.shrink(); idle(); assertTrue(w.isInPictureInPictureMode)
@@ -47,6 +47,17 @@ class WindowsTest : Drawn() {
         c.pause().stop().start().resume(); idle()
         w.onBackPressedDispatcher.onBackPressed(); idle(); assertTrue(w.isFinishing)
         c.pause().stop().destroy(); idle()
+    }
+
+    /** A film wider than the screen fills it at first; a choice by hand is kept, for films of that shape. */
+    @Test @Config(sdk = [35], qualifiers = "iw-ldrtl-w832dp-h384dp-land-xhdpi") fun filling() {
+        assertTrue(fills(2.4f, 2.17f)); assertFalse(fills(16f / 9, 2.17f)); assertFalse(fills(2.4f, 1.6f))
+        fun open(id: String) = Robolectric.buildActivity(PlayerActivity::class.java, Intent(app.context(), PlayerActivity::class.java).putExtra("key", id)).setup().also { idle() }
+        val a = open("sintel"); assertTrue(a.get().fill)
+        a.get().fill = false; assertFalse(a.get().fill); a.pause().stop().destroy()
+        val b = open("sintel"); assertFalse(b.get().fill); b.pause().stop().destroy()
+        val c = open("e2"); assertFalse(c.get().fill); c.get().fill = true; assertTrue(c.get().fill); c.pause().stop().destroy()
+        assertEquals(false, PhoneMemo(app.context()).fill(true)); assertEquals(true, PhoneMemo(app.context()).fill(false))
     }
 
     @Test fun nothingToPlay() {

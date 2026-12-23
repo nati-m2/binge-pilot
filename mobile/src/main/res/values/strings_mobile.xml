@@ -49,6 +49,7 @@
     <string name="m_later">Later</string>
     <string name="m_in_progress">In progress</string>
     <string name="m_fill">Fill the screen</string>
+    <string name="m_fit">Whole picture</string>
     <!-- In place of the TV's -->
     <string name="libraries_hint">Only these appear on Home, in this order. Drag ⋮⋮ to change it.</string>
     <string name="mt_opus_note">About 95 MB a language, downloaded once. The translation is made on this phone, with nothing sent anywhere. opus-mt © Helsinki-NLP (University of Helsinki), Apache-2.0 / CC-BY 4.0.</string>

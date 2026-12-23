@@ -170,6 +170,12 @@ class PlayerTest : Drawn() {
         assertTrue(win.fill); assertNull(player.ui.panel.value)
     }
 
+    /** A common phone, smaller than the one the player was drawn for. */
+    @Test @Config(qualifiers = "iw-ldrtl-w832dp-h384dp-land-xxhdpi") fun common() {
+        play("sintel", 340_000, "sintel-sunset", 2.35f, "סקיילס!"); shot("37-common")
+        rule.onNodeWithContentDescription("מילוי המסך").performClick(); assertTrue(win.fill)
+    }
+
     /** The longest texts, on a small phone. */
     @Test @Config(qualifiers = "de-w740dp-h360dp-land-xhdpi") fun german() {
         play("e2", 66_000, "cam-105", 1.78f) { setNext(runBlocking { server.item("e3") }); ui.skip.value = R.string.skip_intro; ui.skipLeft.value = 0.7f; ui.skipSecs.value = 4 }

@@ -19,10 +19,19 @@ class PhoneMemo(context: Context) {
     var gesturesSeen: Boolean
         get() = sp.getBoolean("gesturesSeen", false)
         set(v) = sp.edit().putBoolean("gesturesSeen", v).apply()
+    /** Whether the picture fills the screen, chosen by hand; null: as [fills] says. Apart for films [wider] than the screen. */
+    fun fill(wider: Boolean): Boolean? = (if (wider) "fillWide" else "fillTall").let { if (sp.contains(it)) sp.getBoolean(it, false) else null }
+    fun setFill(wider: Boolean, on: Boolean) = sp.edit().putBoolean(if (wider) "fillWide" else "fillTall", on).apply()
     var started: Boolean
         get() = sp.getBoolean("started", false)
         set(v) = sp.edit().putBoolean("started", v).apply()
 }
+
+/**
+ * Until chosen by hand: a [film] (width / height) wider than the [screen] fills it, when that cuts only a little of its
+ * sides. One less wide stays whole: filling would cut heads, and subtitles that are part of the picture.
+ */
+fun fills(film: Float, screen: Float) = film > screen && screen / film >= 0.85f
 
 @Composable fun rememberMemo(): PhoneMemo { val c = LocalContext.current; return remember { PhoneMemo(c) } }
 

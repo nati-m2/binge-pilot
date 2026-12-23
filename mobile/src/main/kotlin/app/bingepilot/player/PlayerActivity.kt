@@ -33,14 +33,17 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import app.bingepilot.BuildConfig
 import app.bingepilot.MainActivity
+import app.bingepilot.R
 import app.bingepilot.app
 import app.bingepilot.core.Item
 import app.bingepilot.core.ItemType
 import app.bingepilot.data.Locales
 import app.bingepilot.mobile.LocalContextScope
+import app.bingepilot.mobile.PhoneMemo
 import app.bingepilot.mobile.PhoneTheme
 import app.bingepilot.mobile.PlayerPage
 import app.bingepilot.mobile.PlayerWindow
+import app.bingepilot.mobile.fills
 import app.bingepilot.ui.LocalNav
 import app.bingepilot.ui.LocalServer
 import app.bingepilot.ui.Nav
@@ -94,6 +97,7 @@ class PlayerActivity : ComponentActivity(), PlayerWindow {
                 LaunchedEffect(nav) { snapshotFlow { nav.current }.distinctUntilChanged().drop(1).collect { player.leave() } }
                 val wide = full || lying
                 LaunchedEffect(wide) { bars(!wide) }
+                LaunchedEffect(full, ui.currentKey.value, ui.durationMs.value) { fit() } // another film, or turned by the button
             }
         }
         listen()
@@ -124,7 +128,7 @@ class PlayerActivity : ComponentActivity(), PlayerWindow {
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
         lying = newConfig.screenWidthDp > newConfig.screenHeightDp
-        if (!lying && !full) fill = false // upright the picture has its own frame
+        fit()
     }
 
     /** The button turned the screen: it stays so until the phone itself is held that way, and then follows it again. */
@@ -147,7 +151,6 @@ class PlayerActivity : ComponentActivity(), PlayerWindow {
         val tall = (v?.height ?: 0) > (v?.width ?: 0)
         requestedOrientation = if (!on) ActivityInfo.SCREEN_ORIENTATION_PORTRAIT else if (tall) ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
             else ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
-        if (!on) fill = false
         held.enable()
     }
 
@@ -161,10 +164,27 @@ class PlayerActivity : ComponentActivity(), PlayerWindow {
             if (v) { before = requestedOrientation; requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LOCKED } else requestedOrientation = before
         }
 
+    private val memo by lazy { PhoneMemo(this) }
     private var fillState by mutableStateOf(false)
     override var fill: Boolean
         get() = fillState
-        set(v) { fillState = v; host.fill = v }
+        set(v) {
+            if (v == fillState || !(full || lying)) return
+            memo.setFill(film() > screen(), v)
+            fit()
+            ui.toast(getString(if (v) R.string.m_fill else R.string.m_fit), 1500)
+        }
+
+    private fun film(): Float { val v = player.item?.version; val w = v?.width ?: 0; val h = v?.height ?: 0; return if (w > 0 && h > 0) w.toFloat() / h else 16f / 9f }
+    /** Of the whole screen lying down, also while it still turns. */
+    private fun screen(): Float = windowManager.maximumWindowMetrics.bounds
+        .let { maxOf(it.width(), it.height()).toFloat() / minOf(it.width(), it.height()).coerceAtLeast(1) }
+
+    /** Upright the picture has a frame of its own; on the whole screen as chosen for films of this shape. */
+    private fun fit() {
+        fillState = (full || lying) && film().let { f -> memo.fill(f > screen()) ?: fills(f, screen()) }
+        if (::host.isInitialized) host.fill = fillState
+    }
 
     override var brightness: Float
         get() = window.attributes.screenBrightness.takeIf { it >= 0 }

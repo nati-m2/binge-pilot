@@ -1,5 +1,9 @@
 package app.bingepilot.mobile
 
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
@@ -95,7 +99,9 @@ fun PlayerPage(video: android.view.View, player: PlayerController, win: PlayerWi
         val beside = wide && panel != null && !win.small
         val upright = !wide && !win.small
         val videoH = (w * 9f / 16f).coerceAtMost(h * 0.45f)
-        SideEffect { player.subLiftBy = if (wide) (108.dp / h - 0.08f).coerceIn(0f, 0.3f) else 0f }
+        // Drawn for a large phone; on a smaller one the controls shrink with it, so they cover no more of the picture
+        val k = (h / 412.dp).coerceIn(0.8f, 1f) * 0.92f
+        SideEffect { player.subLiftBy = if (wide) (104.dp * k / h - 0.08f).coerceIn(0f, 0.3f) else 0f }
         if (upright) {
             Glow(player.item?.takeIf { it.id == ui.currentKey.value }?.wide(), top + videoH + 288.dp, 0.35f)
             Box(Modifier.fillMaxWidth().height(top + videoH).background(Color.Black))
@@ -107,7 +113,7 @@ fun PlayerPage(video: android.view.View, player: PlayerController, win: PlayerWi
             else -> Modifier.fillMaxSize()
         })
         if (win.small) return@BoxWithConstraints
-        val side = maxOf(36.dp, cutout() + 12.dp)
+        val side = maxOf(28.dp, cutout() + 6.dp)
         if (upright) {
             Box(Modifier.padding(top = top).fillMaxWidth().height(videoH)) { UprightPicture(player, win, touch) }
             Box(Modifier.padding(top = top + videoH).fillMaxSize()) {
@@ -121,7 +127,7 @@ fun PlayerPage(video: android.view.View, player: PlayerController, win: PlayerWi
                 if (panel == "subsearch") SubDelay(player, Modifier.align(Alignment.BottomCenter).padding(start = side, end = 36.dp, bottom = 28.dp))
             }
             SidePanel(player, win, panel!!, Modifier.align(Alignment.CenterEnd).width(panelW))
-        } else Wide(player, win, touch, w, h, side)
+        } else Wide(player, win, touch, k, w, h, side)
     }
 }
 
@@ -140,7 +146,7 @@ private fun cutout(): Dp {
 // ---- On its side ----
 
 @Composable
-private fun BoxScope.Wide(player: PlayerController, win: PlayerWindow, touch: Touch, w: Dp, h: Dp, side: Dp) {
+private fun BoxScope.Wide(player: PlayerController, win: PlayerWindow, touch: Touch, k: Float, w: Dp, h: Dp, side: Dp) {
     val ui = player.ui
     val scrubbing = ui.scrubMs.value != null
     val memo = rememberMemo()
@@ -148,6 +154,18 @@ private fun BoxScope.Wide(player: PlayerController, win: PlayerWindow, touch: To
     if (win.locked) { Locked(win); Notices(player, wide = true, side = side); return }
 
     Box(Modifier.fillMaxSize().touch(touch, true))
+    val d = LocalDensity.current
+    CompositionLocalProvider(LocalDensity provides Density(d.density * k, d.fontScale)) { Controls(player, win, w / k, h / k, side / k) }
+    Notices(player, wide = true, side = side)
+    TouchEcho(touch)
+    if (hints && ui.playing.value) Hints { hints = false; memo.gesturesSeen = true }
+}
+
+/** Over the picture, in a density of their own: all of them together a little smaller or larger. */
+@Composable
+private fun BoxScope.Controls(player: PlayerController, win: PlayerWindow, w: Dp, h: Dp, side: Dp) {
+    val ui = player.ui
+    val scrubbing = ui.scrubMs.value != null
     val shown by animateFloatAsState(if ((ui.overlay.value || scrubbing) && !ui.error.value) 1f else 0f, tween(180), label = "controls")
     if (shown > 0.01f) Box(Modifier.fillMaxSize().graphicsLayer { alpha = shown }) {
         val rest by animateFloatAsState(if (scrubbing) 0f else 1f, tween(160), label = "rest")
@@ -158,9 +176,9 @@ private fun BoxScope.Wide(player: PlayerController, win: PlayerWindow, touch: To
         if (rest > 0.01f) Box(Modifier.fillMaxSize().graphicsLayer { alpha = rest }) {
             WideTop(player, win, side)
             Row(Modifier.align(Alignment.Center).offset(y = (-6).dp), verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.Absolute.spacedBy(if (w > 700.dp) 56.dp else 32.dp)) { Buttons(player, ends = ui.isEpisode.value, endSize = 44.dp) }
+                horizontalArrangement = Arrangement.Absolute.spacedBy(if (w > 700.dp) 52.dp else 32.dp)) { Buttons(player, ends = ui.isEpisode.value, endSize = 52.dp) }
             Times(player, Modifier.align(Alignment.BottomCenter).padding(start = side, end = side, bottom = 77.dp), Light, 14f)
-            WideBottom(player, win, Modifier.align(Alignment.BottomCenter).padding(start = side, end = side, bottom = 12.dp), w)
+            WideBottom(player, win, Modifier.align(Alignment.BottomCenter).padding(start = side, end = side, bottom = 8.dp), w)
         }
         val y by animateFloatAsState(if (scrubbing) 99f else 65f, tween(160), label = "bar")
         Timeline(player, Modifier.align(Alignment.BottomCenter).padding(horizontal = side).offset(y = (20f - y).dp))
@@ -170,30 +188,27 @@ private fun BoxScope.Wide(player: PlayerController, win: PlayerWindow, touch: To
         }
     }
     SkipPill(player, Modifier.align(Alignment.BottomEnd).padding(end = side, bottom = if (ui.overlay.value) 116.dp else 36.dp))
-    Notices(player, wide = true, side = side)
-    TouchEcho(touch)
-    if (hints && ui.playing.value) Hints { hints = false; memo.gesturesSeen = true }
 }
 
 @Composable
 private fun BoxScope.WideTop(player: PlayerController, win: PlayerWindow, side: Dp) {
     val m = player.item
-    Row(Modifier.align(Alignment.TopCenter).fillMaxWidth().padding(start = side, end = side, top = 14.dp), verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        IconBtn(Lu.Back, stringResource(R.string.back), { player.leave() }, Modifier.offset(x = (-10).dp))
-        Column(Modifier.weight(1f).offset(x = (-10).dp)) {
+    Row(Modifier.align(Alignment.TopCenter).fillMaxWidth().padding(start = side, end = side, top = 6.dp), verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        IconBtn(Lu.Back, stringResource(R.string.back), { player.leave() }, Modifier.offset(x = (-15).dp), size = 52.dp, iconSize = 22.dp)
+        Column(Modifier.weight(1f).offset(x = (-12).dp)) {
             Txt(m?.let { if (it.type == ItemType.Episode) it.showTitle ?: it.title else it.title }.orEmpty(), 18f, 700, lines = 1, content = true, modifier = Modifier.fillMaxWidth())
             if (m?.type == ItemType.Episode) Txt("${episodeText(m)} · ${iso(m.title)}", 13f, color = Soft, lines = 1, modifier = Modifier.fillMaxWidth())
         }
-        IconBtn(Lu.Unlock, stringResource(R.string.m_lock), { win.locked = true; player.hideOverlay() })
-        IconBtn(Lu.Sliders, stringResource(R.string.player_options), { player.openPanel("options") })
+        IconBtn(Lu.Unlock, stringResource(R.string.m_lock), { win.locked = true; player.hideOverlay() }, Modifier.offset(x = 15.dp), size = 52.dp, iconSize = 21.dp)
+        IconBtn(Lu.Sliders, stringResource(R.string.player_options), { player.openPanel("options") }, Modifier.offset(x = 15.dp), size = 52.dp, iconSize = 21.dp)
     }
 }
 
 @Composable
 private fun WideBottom(player: PlayerController, win: PlayerWindow, modifier: Modifier, w: Dp) {
     val ui = player.ui
-    Row(modifier.fillMaxWidth().height(41.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
         val words = w > 600.dp
         Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(if (words) 14.dp else 6.dp)) {
             Labelled(Lu.Captions, stringResource(R.string.subtitles), subsNow(player), words, Modifier.offset(x = (-8).dp)) { player.openSubs() }
@@ -205,7 +220,9 @@ private fun WideBottom(player: PlayerController, win: PlayerWindow, modifier: Mo
         val left = (ui.durationMs.value - ui.timeMs.value).coerceAtLeast(0)
         if (w > 760.dp && left > 0) Txt(stringResource(R.string.player_ends_at, DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(System.currentTimeMillis() + left))),
             13.5f, color = P.Dim, lines = 1, modifier = Modifier.padding(horizontal = 14.dp))
-        IconBtn(if (win.full) Lu.Minimize else Lu.Maximize, stringResource(R.string.m_upright), { win.turn(false) }, Modifier.offset(x = 11.dp), iconSize = 21.dp)
+        IconBtn(Lu.Aspect, stringResource(R.string.m_fill), { win.fill = !win.fill }, Modifier.offset(x = 14.dp).semantics { selected = win.fill }, size = 48.dp, iconSize = 22.dp,
+            tint = if (win.fill) P.Accent else P.Text)
+        IconBtn(if (win.full) Lu.Minimize else Lu.Maximize, stringResource(R.string.m_upright), { win.turn(false) }, Modifier.offset(x = 14.dp), size = 48.dp, iconSize = 20.dp)
     }
 }
 
@@ -227,7 +244,7 @@ private fun sleepNow(player: PlayerController): String? = when (val m = player.s
 
 @Composable
 private fun Labelled(icon: ImageVector, text: String, state: String?, words: Boolean, modifier: Modifier, onClick: () -> Unit) =
-    Row(modifier.height(41.dp).tap(RoundedCornerShape(12.dp), onClick = onClick).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically,
+    Row(modifier.height(48.dp).tap(RoundedCornerShape(12.dp), onClick = onClick).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Ico(icon, 21.dp, desc = text)
         if (words) Txt(text, 14.5f, 500, lines = 1)
@@ -241,24 +258,24 @@ private fun Labelled(icon: ImageVector, text: String, state: String?, words: Boo
 private fun RowScope.Buttons(player: PlayerController, ends: Boolean, endSize: Dp) {
     val ui = player.ui
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-        if (ends) IconBtn(Lu.SkipBack, stringResource(R.string.m_previous), { player.previous() }, size = endSize, iconSize = 28.dp)
+        if (ends) IconBtn(Lu.SkipBack, stringResource(R.string.m_previous), { player.previous() }, size = endSize, iconSize = 25.dp)
         Jump(player, -10)
         val playing = ui.playing.value
-        Box(Modifier.size(80.dp).background(Light, CircleShape).tap(CircleShape) { player.togglePause() }, contentAlignment = Alignment.Center) {
-            if (waiting(player)) Turning(Ink) else Ico(if (playing) Lu.Pause else Lu.Play, 36.dp, Ink, desc = stringResource(if (playing) R.string.m_pause else R.string.play))
+        Box(Modifier.size(70.dp).background(Light, CircleShape).tap(CircleShape) { player.togglePause() }, contentAlignment = Alignment.Center) {
+            if (waiting(player)) Turning(Ink) else Ico(if (playing) Lu.Pause else Lu.Play, 31.dp, Ink, desc = stringResource(if (playing) R.string.m_pause else R.string.play))
         }
         Jump(player, 10)
         if (ends) IconBtn(Lu.SkipForward, stringResource(R.string.next_episode), { player.next() }, Modifier.graphicsLayer { alpha = if (player.nextEp == null) 0.3f else 1f },
-            size = endSize, iconSize = 28.dp)
+            size = endSize, iconSize = 25.dp)
     }
 }
 
 @Composable
 private fun Jump(player: PlayerController, sec: Int) =
-    Box(Modifier.size(60.dp).background(PlateColor, CircleShape).tap(CircleShape) { player.seekTo(player.ui.timeMs.value + sec * 1000L); if (player.ui.overlay.value) player.showOverlay(keepFocus = true) },
+    Box(Modifier.size(54.dp).background(PlateColor, CircleShape).tap(CircleShape) { player.seekTo(player.ui.timeMs.value + sec * 1000L); if (player.ui.overlay.value) player.showOverlay(keepFocus = true) },
         contentAlignment = Alignment.Center) {
-        Ico(if (sec < 0) Lu.Back10 else Lu.Ahead10, 38.dp, desc = stringResource(if (sec < 0) R.string.m_back_10 else R.string.m_ahead_10))
-        Txt("10", 11.5f, 700, ltr = true, modifier = Modifier.offset(y = 1.5.dp))
+        Ico(if (sec < 0) Lu.Back10 else Lu.Ahead10, 33.dp, desc = stringResource(if (sec < 0) R.string.m_back_10 else R.string.m_ahead_10))
+        Txt("10", 10f, 700, ltr = true, modifier = Modifier.offset(y = 1.3.dp))
     }
 
 /** Loading or seeking for longer than a moment. */
@@ -274,7 +291,7 @@ private fun waiting(player: PlayerController): Boolean {
 private fun Turning(color: Color) {
     val turn by rememberInfiniteTransition(label = "spin").animateFloat(0f, 360f,
         infiniteRepeatable(tween(900, easing = LinearEasing)), label = "turn")
-    Canvas(Modifier.size(38.dp)) { drawArc(color, turn, 270f, false, style = Stroke(3.5.dp.toPx(), cap = StrokeCap.Round)) }
+    Canvas(Modifier.size(34.dp)) { drawArc(color, turn, 270f, false, style = Stroke(3.5.dp.toPx(), cap = StrokeCap.Round)) }
 }
 
 /** Where it is and how much is left, above or under the bar. */
@@ -360,16 +377,16 @@ private fun BoxScope.Notices(player: PlayerController, wide: Boolean, side: Dp) 
     val ui = player.ui
     val controls = ui.overlay.value && ui.panel.value == null && wide
     if (!controls && !ui.error.value && waiting(player)) Spinner(Modifier.align(Alignment.Center))
-    AnimatedVisibility(ui.syncProgress.value != null, Modifier.align(AbsoluteAlignment.TopLeft).absolutePadding(left = side, top = if (controls) 66.dp else 16.dp),
+    AnimatedVisibility(ui.syncProgress.value != null, Modifier.align(AbsoluteAlignment.TopLeft).absolutePadding(left = side, top = if (controls) 56.dp else 16.dp),
         enter = fadeIn(), exit = fadeOut()) { SyncRing(ui) }
     val seq = ui.osdSeqState.value
     LaunchedEffect(seq) { if (seq > 0) { delay(ui.osdMs); ui.osd.value = null } }
     ui.osd.value?.let { t ->
-        Txt(t, 14f, 500, align = TextAlign.Center, modifier = Modifier.align(Alignment.TopCenter).padding(top = if (wide) 66.dp else 12.dp, start = side + 50.dp, end = side + 50.dp)
+        Txt(t, 14f, 500, align = TextAlign.Center, modifier = Modifier.align(Alignment.TopCenter).padding(top = if (wide) 56.dp else 12.dp, start = side + 50.dp, end = side + 50.dp)
             .background(Color(0xD90F1115), RoundedCornerShape(18.dp)).padding(horizontal = 16.dp, vertical = 9.dp))
     }
     ui.stats.value?.let { lines ->
-        Column(Modifier.align(AbsoluteAlignment.TopLeft).absolutePadding(left = if (wide) side else 0.dp, top = if (controls) 62.dp else 0.dp).background(Color(0xB3000000), RoundedCornerShape(10.dp)).padding(10.dp)) {
+        Column(Modifier.align(AbsoluteAlignment.TopLeft).absolutePadding(left = if (wide) side else 0.dp, top = if (controls) 54.dp else 0.dp).background(Color(0xB3000000), RoundedCornerShape(10.dp)).padding(10.dp)) {
             lines.forEach { Txt(it, if (wide) 11f else 8.5f, color = Light, ltr = true, line = 1.4f, align = TextAlign.Left) }
         }
     }

@@ -48,6 +48,7 @@
     <string name="m_later">Позже</string>
     <string name="m_in_progress">Начата</string>
     <string name="m_fill">Заполнить экран</string>
+    <string name="m_fit">Весь кадр</string>
     <!-- In place of the TV's -->
     <string name="libraries_hint">Только они будут на главной, в этом порядке. Чтобы изменить его, перетащите ⋮⋮.</string>
     <string name="mt_opus_note">Около 95 МБ на язык, загружается один раз. Перевод выполняется на этом телефоне, ничего никуда не отправляется. opus-mt © Helsinki-NLP (Хельсинкский университет), Apache-2.0 / CC-BY 4.0.</string>

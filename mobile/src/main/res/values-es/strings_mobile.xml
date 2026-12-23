@@ -48,6 +48,7 @@
     <string name="m_later">Después</string>
     <string name="m_in_progress">En curso</string>
     <string name="m_fill">Llenar la pantalla</string>
+    <string name="m_fit">Imagen completa</string>
     <!-- In place of the TV's -->
     <string name="libraries_hint">Solo estas aparecen en Inicio, en este orden. Arrastra ⋮⋮ para cambiarlo.</string>
     <string name="mt_opus_note">Unos 95 MB por idioma, se descarga una vez. La traducción se hace en este teléfono, sin enviar nada. opus-mt © Helsinki-NLP (Universidad de Helsinki), Apache-2.0 / CC-BY 4.0.</string>

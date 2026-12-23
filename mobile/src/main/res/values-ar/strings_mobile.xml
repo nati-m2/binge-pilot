@@ -48,6 +48,7 @@
     <string name="m_later">تأخير</string>
     <string name="m_in_progress">قيد المشاهدة</string>
     <string name="m_fill">ملء الشاشة بالصورة</string>
+    <string name="m_fit">الصورة كاملة</string>
     <!-- In place of the TV's -->
     <string name="libraries_hint">ستظهر هذه فقط في الرئيسية، بهذا الترتيب. اسحب ⋮⋮ لتغييره.</string>
     <string name="mt_opus_note">نحو 95 ميغابايت لكل لغة، تُنزَّل مرة واحدة. تتم الترجمة على هذا الهاتف دون إرسال أي شيء. opus-mt © Helsinki-NLP (جامعة هلسنكي)، Apache-2.0 / CC-BY 4.0.</string>
