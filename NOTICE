@@ -12,4 +12,5 @@ attribution in the Appropriate Legal Notices that the work displays, or in its d
     Includes SubPilot, from Binge Pilot by natilab (https://github.com/nati-m2/binge-pilot)
 
 Software by others in Binge Pilot stays under its own licenses; for the Windows app they are listed in
-desktop/installer/licenses/THIRD-PARTY.txt. The translation models are covered in models/README.md.
+desktop/installer/licenses/THIRD-PARTY.txt. The phone app has the Heebo font (mobile/HEEBO-OFL.txt)
+and icons from Lucide (ISC License, https://lucide.dev/license). The translation models are covered in models/README.md.

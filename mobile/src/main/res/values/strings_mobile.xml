@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Texts of the phone app only. One with the name of a text in app/ replaces it on the phone. -->
+    <string name="m_search">Search</string>
+    <string name="m_left_one">1 min left</string>
+    <string name="m_left">%1$d min left</string>
+    <string name="m_from_start">From start</string>
+    <string name="m_resume_episode">Resume episode %1$d</string>
+    <string name="m_play_episode">Play episode %1$d</string>
+    <string name="m_titles_one">1 title in your libraries</string>
+    <string name="m_shown">%1$d shown</string>
+    <string name="m_subpilot_auto">SubPilot automatic</string>
+    <string name="m_file_info">File details</string>
+    <string name="m_more">More</string>
+    <string name="m_clear">Clear</string>
+    <string name="m_voice">Search by voice</string>
+    <string name="m_reorder">Drag to reorder</string>
+    <string name="m_delete_digit">Delete</string>
+    <string name="m_away_title">The server isn\'t on this network</string>
+    <string name="m_away_body">Binge Pilot plays from your server on your home network. As soon as this phone joins your home Wi-Fi, everything comes back by itself.</string>
+    <string name="m_wifi_settings">Wi-Fi settings</string>
+    <string name="m_plex_note">One approval in the browser, no code to type</string>
+    <string name="m_jellyfin_found">A server was found on your home network</string>
+    <string name="m_more_later">You can add more servers later</string>
+    <string name="m_plex_browser">The Plex page opened in your browser. Approve Binge Pilot there and come back here; the rest happens by itself.</string>
+    <string name="m_open_browser">Open the browser</string>
+    <string name="m_jf_address">Server address, e.g. 192.168.1.20:8096</string>
+    <string name="m_lock">Lock the screen</string>
+    <string name="m_unlock">Unlock</string>
+    <string name="m_full">Full screen</string>
+    <string name="m_upright">Leave full screen</string>
+    <string name="m_shrink">Keep playing in a small window</string>
+    <string name="m_pause">Pause</string>
+    <string name="m_previous">Previous episode</string>
+    <string name="m_up_next">Next episode</string>
+    <string name="m_gestures">Control the player with a finger</string>
+    <string name="m_brightness">Brightness</string>
+    <string name="m_volume">Volume</string>
+    <string name="m_drag">Drag up or down</string>
+    <string name="m_double_tap">Double tap</string>
+    <string name="m_back_10">10 seconds back</string>
+    <string name="m_ahead_10">10 seconds ahead</string>
+    <string name="m_one_tap">One tap</string>
+    <string name="m_one_tap_note">The controls, again to hide</string>
+    <string name="m_got_it">Got it</string>
+    <string name="m_position">Playback position</string>
+    <string name="m_seconds">%1$s s</string>
+    <string name="m_earlier">Earlier</string>
+    <string name="m_later">Later</string>
+    <string name="m_in_progress">In progress</string>
+    <string name="m_fill">Fill the screen</string>
+    <!-- In place of the TV's -->
+    <string name="libraries_hint">Only these appear on Home, in this order. Drag ⋮⋮ to change it.</string>
+    <string name="mt_opus_note">About 95 MB a language, downloaded once. The translation is made on this phone, with nothing sent anywhere. opus-mt © Helsinki-NLP (University of Helsinki), Apache-2.0 / CC-BY 4.0.</string>
+    <string name="dv_only_warning">Dolby Vision-only file: this phone has no Dolby Vision, so colours will be wrong. Get a \"DV HDR\" version.</string>
+    <string name="sub_more_langs">More subtitle languages</string>
+</resources>

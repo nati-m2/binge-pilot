@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="m_search">Suchen</string>
+    <string name="m_left_one">Noch 1 Min.</string>
+    <string name="m_left">Noch %1$d Min.</string>
+    <string name="m_from_start">Von Anfang an</string>
+    <string name="m_resume_episode">Folge %1$d fortsetzen</string>
+    <string name="m_play_episode">Folge %1$d abspielen</string>
+    <string name="m_titles_one">1 Titel in deinen Mediatheken</string>
+    <string name="m_shown">%1$d sichtbar</string>
+    <string name="m_subpilot_auto">SubPilot automatisch</string>
+    <string name="m_file_info">Dateidetails</string>
+    <string name="m_more">Mehr</string>
+    <string name="m_clear">Löschen</string>
+    <string name="m_voice">Sprachsuche</string>
+    <string name="m_reorder">Zum Umsortieren ziehen</string>
+    <string name="m_delete_digit">Löschen</string>
+    <string name="m_away_title">Der Server ist nicht in diesem Netzwerk</string>
+    <string name="m_away_body">Binge Pilot spielt von deinem Server in deinem Heimnetz. Sobald dieses Telefon im WLAN zu Hause ist, kommt alles von selbst zurück.</string>
+    <string name="m_wifi_settings">WLAN-Einstellungen</string>
+    <string name="m_plex_note">Einmal im Browser bestätigen, kein Code nötig</string>
+    <string name="m_jellyfin_found">In deinem Heimnetz wurde ein Server gefunden</string>
+    <string name="m_more_later">Weitere Server kannst du später hinzufügen</string>
+    <string name="m_plex_browser">Die Plex-Seite wurde in deinem Browser geöffnet. Bestätige dort Binge Pilot und komm hierher zurück; der Rest geht von selbst.</string>
+    <string name="m_open_browser">Browser öffnen</string>
+    <string name="m_jf_address">Serveradresse, z. B. 192.168.1.20:8096</string>
+    <string name="m_lock">Bildschirm sperren</string>
+    <string name="m_unlock">Entsperren</string>
+    <string name="m_full">Vollbild</string>
+    <string name="m_upright">Vollbild beenden</string>
+    <string name="m_shrink">In kleinem Fenster weiterspielen</string>
+    <string name="m_pause">Pause</string>
+    <string name="m_previous">Vorherige Folge</string>
+    <string name="m_up_next">Nächste Folge</string>
+    <string name="m_gestures">Den Player mit dem Finger steuern</string>
+    <string name="m_brightness">Helligkeit</string>
+    <string name="m_volume">Lautstärke</string>
+    <string name="m_drag">Nach oben oder unten ziehen</string>
+    <string name="m_double_tap">Doppeltippen</string>
+    <string name="m_back_10">10 Sekunden zurück</string>
+    <string name="m_ahead_10">10 Sekunden vor</string>
+    <string name="m_one_tap">Einmal tippen</string>
+    <string name="m_one_tap_note">Die Steuerung; nochmal blendet sie aus</string>
+    <string name="m_got_it">Verstanden</string>
+    <string name="m_position">Wiedergabeposition</string>
+    <string name="m_seconds">%1$s s</string>
+    <string name="m_earlier">Früher</string>
+    <string name="m_later">Später</string>
+    <string name="m_in_progress">Angefangen</string>
+    <string name="m_fill">Bildschirm ausfüllen</string>
+    <!-- In place of the TV's -->
+    <string name="libraries_hint">Nur diese erscheinen auf der Startseite, in dieser Reihenfolge. Ziehe an ⋮⋮, um sie zu ändern.</string>
+    <string name="mt_opus_note">Etwa 95 MB pro Sprache, einmal heruntergeladen. Übersetzt wird auf diesem Telefon, nichts wird gesendet. opus-mt © Helsinki-NLP (Universität Helsinki), Apache-2.0 / CC-BY 4.0.</string>
+    <string name="dv_only_warning">Reine Dolby-Vision-Datei: Dieses Telefon hat kein Dolby Vision, die Farben werden falsch sein. Besorge eine „DV HDR“-Version.</string>
+    <string name="sub_more_langs">Weitere Untertitelsprachen</string>
+    <string name="playback_settings">Wiedergabe</string>
+</resources>

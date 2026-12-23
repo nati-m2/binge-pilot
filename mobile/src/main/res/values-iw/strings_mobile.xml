@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="m_search">חיפוש</string>
+    <string name="m_left_one">נשארה דקה</string>
+    <string name="m_left">נשארו %1$d דק׳</string>
+    <string name="m_from_start">מההתחלה</string>
+    <string name="m_resume_episode">המשך את פרק %1$d</string>
+    <string name="m_play_episode">נגן את פרק %1$d</string>
+    <string name="m_titles_one">כותר אחד בספריות שלך</string>
+    <string name="m_shown">%1$d מוצגות</string>
+    <string name="m_subpilot_auto">SubPilot אוטומטי</string>
+    <string name="m_file_info">פרטי הקובץ</string>
+    <string name="m_more">עוד</string>
+    <string name="m_clear">ניקוי</string>
+    <string name="m_voice">חיפוש קולי</string>
+    <string name="m_reorder">גרירה לשינוי הסדר</string>
+    <string name="m_delete_digit">מחיקה</string>
+    <string name="m_away_title">השרת לא ברשת הזאת</string>
+    <string name="m_away_body">Binge Pilot מנגן מהשרת שלך ברשת הביתית. ברגע שהטלפון יתחבר ל-Wi-Fi של הבית, הכול יחזור לבד.</string>
+    <string name="m_wifi_settings">הגדרות Wi-Fi</string>
+    <string name="m_plex_note">אישור אחד בדפדפן, בלי להקליד קוד</string>
+    <string name="m_jellyfin_found">נמצא שרת ברשת הביתית</string>
+    <string name="m_more_later">אפשר להוסיף עוד שרתים אחר כך</string>
+    <string name="m_plex_browser">הדף של Plex נפתח בדפדפן. מאשרים שם את Binge Pilot וחוזרים לכאן, והשאר קורה לבד.</string>
+    <string name="m_open_browser">פתיחת הדפדפן</string>
+    <string name="m_jf_address">כתובת השרת, למשל 192.168.1.20:8096</string>
+    <string name="m_lock">נעילת המסך</string>
+    <string name="m_unlock">ביטול הנעילה</string>
+    <string name="m_full">מסך מלא</string>
+    <string name="m_upright">יציאה ממסך מלא</string>
+    <string name="m_shrink">המשך ניגון בחלון קטן</string>
+    <string name="m_pause">השהיה</string>
+    <string name="m_previous">לפרק הקודם</string>
+    <string name="m_up_next">הפרק הבא</string>
+    <string name="m_gestures">שולטים בנגן באצבע</string>
+    <string name="m_brightness">בהירות</string>
+    <string name="m_volume">עוצמה</string>
+    <string name="m_drag">גרירה למעלה או למטה</string>
+    <string name="m_double_tap">הקשה כפולה</string>
+    <string name="m_back_10">10 שניות אחורה</string>
+    <string name="m_ahead_10">10 שניות קדימה</string>
+    <string name="m_one_tap">הקשה אחת</string>
+    <string name="m_one_tap_note">הפקדים, ושוב להסתרה</string>
+    <string name="m_got_it">הבנתי</string>
+    <string name="m_position">מיקום הניגון</string>
+    <string name="m_seconds">%1$s שנ׳</string>
+    <string name="m_earlier">מוקדם יותר</string>
+    <string name="m_later">מאוחר יותר</string>
+    <string name="m_in_progress">בצפייה</string>
+    <string name="m_fill">מילוי המסך</string>
+    <!-- In place of the TV's -->
+    <string name="libraries_hint">רק אלה יופיעו במסך הבית, בסדר הזה. גוררים את ⋮⋮ כדי לשנות אותו.</string>
+    <string name="mt_opus_note">כ-95MB לכל שפה, הורדה חד-פעמית. התרגום נעשה בטלפון, ושום דבר לא נשלח החוצה. opus-mt © Helsinki-NLP (אוניברסיטת הלסינקי), Apache-2.0 / CC-BY 4.0.</string>
+    <string name="dv_only_warning">קובץ Dolby Vision בלבד: בטלפון הזה אין Dolby Vision, אז הצבעים יהיו שגויים. כדאי להוריד גרסת \"DV HDR\".</string>
+    <string name="sub_more_langs">שפות כתוביות נוספות</string>
+</resources>

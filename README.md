@@ -96,6 +96,7 @@ Downloaded subtitles are often made for another release, so their timing is off:
 | `plex/` | Pure Kotlin: the Plex implementation. Covers plex.tv sign-in, GDM discovery, local connection picking, the server API and HLS conversion. |
 | `jellyfin/` | Pure Kotlin: the Jellyfin implementation (no SDK). Covers Quick Connect and password sign-in, UDP discovery, the server API, favorites, media segments and subtitles through the server's plugin. |
 | `app/` | Android TV app: Compose for TV screens, the player and SubPilot (`player/`), diagnostics (`diag/`). Manual DI in `AppContainer`. |
+| `mobile/` | Android phone app (in development): its own screens and player window, made for a finger. Everything else is compiled from `app/` as it is (`sharedSources` in `mobile/build.gradle.kts`), so a fix there serves both, and `app/` knows nothing of the phone. |
 | `docs/` | `TRANSLATIONS.md` (adding an app language), release notes, mockups. |
 | `scripts/` | `install.ps1` (build, keep, install over ADB), `make_icons.py`. |
 
@@ -129,7 +130,7 @@ Each build is kept in `dist\` with a timestamp. The version code is the build ti
 
 **Signing:** debug and release builds are signed with the project's release key when `~/.gradle/gradle.properties` has `bp.keystore`, `bp.keyAlias` and `bp.keyPass`; otherwise with the machine's debug key, which can't install over a released version.
 
-**Releases:** push a tag `v<version>` and GitHub Actions (`.github/workflows/release.yml`) builds, signs and publishes `binge-pilot-<version>-<versionCode>.apk` as the latest release; the app's updater reads the versionCode from that name. Notes come from `docs/release-notes/v<version>.md` when it exists. Secrets: `BP_KEYSTORE_B64` (the keystore, base64) and `BP_KEY_PASS`.
+**Releases:** push a tag `v<version>` and GitHub Actions (`.github/workflows/release.yml`) builds, signs and publishes `binge-pilot-<version>-<versionCode>.apk` (TV) and `bingepilot-mobile-<version>-<versionCode>.apk` (phone) as the latest release; the app's updater reads the versionCode from that name. Notes come from `docs/release-notes/v<version>.md` when it exists. Secrets: `BP_KEYSTORE_B64` (the keystore, base64) and `BP_KEY_PASS`.
 
 Tests (no Android needed):
 

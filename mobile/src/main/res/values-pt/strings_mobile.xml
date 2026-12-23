@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="m_search">Buscar</string>
+    <string name="m_left_one">Falta 1 min</string>
+    <string name="m_left">Faltam %1$d min</string>
+    <string name="m_from_start">Do início</string>
+    <string name="m_resume_episode">Continuar o episódio %1$d</string>
+    <string name="m_play_episode">Reproduzir o episódio %1$d</string>
+    <string name="m_titles_one">1 título nas suas bibliotecas</string>
+    <string name="m_shown">%1$d visíveis</string>
+    <string name="m_subpilot_auto">SubPilot automático</string>
+    <string name="m_file_info">Detalhes do arquivo</string>
+    <string name="m_more">Mais</string>
+    <string name="m_clear">Limpar</string>
+    <string name="m_voice">Busca por voz</string>
+    <string name="m_reorder">Arraste para reordenar</string>
+    <string name="m_delete_digit">Apagar</string>
+    <string name="m_away_title">O servidor não está nesta rede</string>
+    <string name="m_away_body">O Binge Pilot reproduz do seu servidor na sua rede doméstica. Assim que este celular entrar no Wi-Fi de casa, tudo volta sozinho.</string>
+    <string name="m_wifi_settings">Configurações de Wi-Fi</string>
+    <string name="m_plex_note">Uma aprovação no navegador, sem digitar código</string>
+    <string name="m_jellyfin_found">Um servidor foi encontrado na sua rede doméstica</string>
+    <string name="m_more_later">Você pode adicionar mais servidores depois</string>
+    <string name="m_plex_browser">A página do Plex foi aberta no seu navegador. Aprove o Binge Pilot lá e volte aqui; o resto acontece sozinho.</string>
+    <string name="m_open_browser">Abrir o navegador</string>
+    <string name="m_jf_address">Endereço do servidor, ex.: 192.168.1.20:8096</string>
+    <string name="m_lock">Bloquear a tela</string>
+    <string name="m_unlock">Desbloquear</string>
+    <string name="m_full">Tela cheia</string>
+    <string name="m_upright">Sair da tela cheia</string>
+    <string name="m_shrink">Continuar em uma janela pequena</string>
+    <string name="m_pause">Pausar</string>
+    <string name="m_previous">Episódio anterior</string>
+    <string name="m_up_next">Próximo episódio</string>
+    <string name="m_gestures">Controle o player com o dedo</string>
+    <string name="m_brightness">Brilho</string>
+    <string name="m_volume">Volume</string>
+    <string name="m_drag">Arraste para cima ou para baixo</string>
+    <string name="m_double_tap">Toque duplo</string>
+    <string name="m_back_10">10 segundos para trás</string>
+    <string name="m_ahead_10">10 segundos para frente</string>
+    <string name="m_one_tap">Um toque</string>
+    <string name="m_one_tap_note">Os controles; outro toque os oculta</string>
+    <string name="m_got_it">Entendi</string>
+    <string name="m_position">Posição da reprodução</string>
+    <string name="m_seconds">%1$s s</string>
+    <string name="m_earlier">Mais cedo</string>
+    <string name="m_later">Mais tarde</string>
+    <string name="m_in_progress">Em andamento</string>
+    <string name="m_fill">Preencher a tela</string>
+    <!-- In place of the TV's -->
+    <string name="libraries_hint">Só estas aparecem no Início, nesta ordem. Arraste ⋮⋮ para mudar.</string>
+    <string name="mt_opus_note">Cerca de 95 MB por idioma, baixados uma vez. A tradução é feita neste celular, sem enviar nada. opus-mt © Helsinki-NLP (Universidade de Helsinque), Apache-2.0 / CC-BY 4.0.</string>
+    <string name="dv_only_warning">Arquivo só Dolby Vision: este celular não tem Dolby Vision, então as cores ficarão erradas. Procure uma versão “DV HDR”.</string>
+    <string name="sub_more_langs">Mais idiomas de legenda</string>
+</resources>

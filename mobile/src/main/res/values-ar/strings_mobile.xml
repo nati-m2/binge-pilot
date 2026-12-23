@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="m_search">بحث</string>
+    <string name="m_left_one">متبقية دقيقة واحدة</string>
+    <string name="m_left">متبقٍ %1$d د</string>
+    <string name="m_from_start">من البداية</string>
+    <string name="m_resume_episode">متابعة الحلقة %1$d</string>
+    <string name="m_play_episode">تشغيل الحلقة %1$d</string>
+    <string name="m_titles_one">عنوان واحد في مكتباتك</string>
+    <string name="m_shown">%1$d ظاهرة</string>
+    <string name="m_subpilot_auto">SubPilot تلقائي</string>
+    <string name="m_file_info">تفاصيل الملف</string>
+    <string name="m_more">المزيد</string>
+    <string name="m_clear">مسح</string>
+    <string name="m_voice">بحث صوتي</string>
+    <string name="m_reorder">اسحب لإعادة الترتيب</string>
+    <string name="m_delete_digit">حذف</string>
+    <string name="m_away_title">الخادم ليس على هذه الشبكة</string>
+    <string name="m_away_body">يشغّل Binge Pilot من خادمك على شبكتك المنزلية. ما إن يتصل هذا الهاتف بشبكة Wi-Fi المنزلية حتى يعود كل شيء وحده.</string>
+    <string name="m_wifi_settings">إعدادات Wi-Fi</string>
+    <string name="m_plex_note">موافقة واحدة في المتصفح، دون كتابة رمز</string>
+    <string name="m_jellyfin_found">عُثر على خادم في شبكتك المنزلية</string>
+    <string name="m_more_later">يمكنك إضافة خوادم أخرى لاحقًا</string>
+    <string name="m_plex_browser">فُتحت صفحة Plex في متصفحك. وافق على Binge Pilot هناك ثم عد إلى هنا، والباقي يتم وحده.</string>
+    <string name="m_open_browser">فتح المتصفح</string>
+    <string name="m_jf_address">عنوان الخادم، مثل 192.168.1.20:8096</string>
+    <string name="m_lock">قفل الشاشة</string>
+    <string name="m_unlock">إلغاء القفل</string>
+    <string name="m_full">ملء الشاشة</string>
+    <string name="m_upright">الخروج من ملء الشاشة</string>
+    <string name="m_shrink">متابعة التشغيل في نافذة صغيرة</string>
+    <string name="m_pause">إيقاف مؤقت</string>
+    <string name="m_previous">الحلقة السابقة</string>
+    <string name="m_up_next">الحلقة التالية</string>
+    <string name="m_gestures">تحكّم في المشغّل بإصبعك</string>
+    <string name="m_brightness">السطوع</string>
+    <string name="m_volume">مستوى الصوت</string>
+    <string name="m_drag">اسحب لأعلى أو لأسفل</string>
+    <string name="m_double_tap">نقرة مزدوجة</string>
+    <string name="m_back_10">10 ثوانٍ للخلف</string>
+    <string name="m_ahead_10">10 ثوانٍ للأمام</string>
+    <string name="m_one_tap">نقرة واحدة</string>
+    <string name="m_one_tap_note">أزرار التحكم، وأخرى لإخفائها</string>
+    <string name="m_got_it">فهمت</string>
+    <string name="m_position">موضع التشغيل</string>
+    <string name="m_seconds">%1$s ث</string>
+    <string name="m_earlier">تقديم</string>
+    <string name="m_later">تأخير</string>
+    <string name="m_in_progress">قيد المشاهدة</string>
+    <string name="m_fill">ملء الشاشة بالصورة</string>
+    <!-- In place of the TV's -->
+    <string name="libraries_hint">ستظهر هذه فقط في الرئيسية، بهذا الترتيب. اسحب ⋮⋮ لتغييره.</string>
+    <string name="mt_opus_note">نحو 95 ميغابايت لكل لغة، تُنزَّل مرة واحدة. تتم الترجمة على هذا الهاتف دون إرسال أي شيء. opus-mt © Helsinki-NLP (جامعة هلسنكي)، Apache-2.0 / CC-BY 4.0.</string>
+    <string name="dv_only_warning">ملف Dolby Vision فقط: هذا الهاتف لا يدعم Dolby Vision، لذا ستكون الألوان خاطئة. احصل على نسخة «DV HDR».</string>
+    <string name="sub_more_langs">لغات ترجمة إضافية</string>
+</resources>

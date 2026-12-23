@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="m_search">Поиск</string>
+    <string name="m_left_one">Осталась 1 мин</string>
+    <string name="m_left">Осталось %1$d мин</string>
+    <string name="m_from_start">С начала</string>
+    <string name="m_resume_episode">Продолжить серию %1$d</string>
+    <string name="m_play_episode">Смотреть серию %1$d</string>
+    <string name="m_titles_one">1 название в ваших медиатеках</string>
+    <string name="m_shown">Показано: %1$d</string>
+    <string name="m_subpilot_auto">SubPilot автоматически</string>
+    <string name="m_file_info">Сведения о файле</string>
+    <string name="m_more">Ещё</string>
+    <string name="m_clear">Очистить</string>
+    <string name="m_voice">Голосовой поиск</string>
+    <string name="m_reorder">Перетащите, чтобы изменить порядок</string>
+    <string name="m_delete_digit">Стереть</string>
+    <string name="m_away_title">Сервер не в этой сети</string>
+    <string name="m_away_body">Binge Pilot воспроизводит с вашего сервера в домашней сети. Как только телефон подключится к домашнему Wi-Fi, всё вернётся само.</string>
+    <string name="m_wifi_settings">Настройки Wi-Fi</string>
+    <string name="m_plex_note">Одно подтверждение в браузере, без ввода кода</string>
+    <string name="m_jellyfin_found">В домашней сети найден сервер</string>
+    <string name="m_more_later">Другие серверы можно добавить позже</string>
+    <string name="m_plex_browser">Страница Plex открылась в браузере. Подтвердите там Binge Pilot и вернитесь сюда, остальное произойдёт само.</string>
+    <string name="m_open_browser">Открыть браузер</string>
+    <string name="m_jf_address">Адрес сервера, например 192.168.1.20:8096</string>
+    <string name="m_lock">Заблокировать экран</string>
+    <string name="m_unlock">Разблокировать</string>
+    <string name="m_full">Во весь экран</string>
+    <string name="m_upright">Выйти из полноэкранного режима</string>
+    <string name="m_shrink">Продолжить в маленьком окне</string>
+    <string name="m_pause">Пауза</string>
+    <string name="m_previous">Предыдущая серия</string>
+    <string name="m_up_next">Следующая серия</string>
+    <string name="m_gestures">Управляйте плеером пальцем</string>
+    <string name="m_brightness">Яркость</string>
+    <string name="m_volume">Громкость</string>
+    <string name="m_drag">Проведите вверх или вниз</string>
+    <string name="m_double_tap">Двойное касание</string>
+    <string name="m_back_10">На 10 секунд назад</string>
+    <string name="m_ahead_10">На 10 секунд вперёд</string>
+    <string name="m_one_tap">Одно касание</string>
+    <string name="m_one_tap_note">Кнопки управления, ещё раз — скрыть</string>
+    <string name="m_got_it">Понятно</string>
+    <string name="m_position">Позиция воспроизведения</string>
+    <string name="m_seconds">%1$s с</string>
+    <string name="m_earlier">Раньше</string>
+    <string name="m_later">Позже</string>
+    <string name="m_in_progress">Начата</string>
+    <string name="m_fill">Заполнить экран</string>
+    <!-- In place of the TV's -->
+    <string name="libraries_hint">Только они будут на главной, в этом порядке. Чтобы изменить его, перетащите ⋮⋮.</string>
+    <string name="mt_opus_note">Около 95 МБ на язык, загружается один раз. Перевод выполняется на этом телефоне, ничего никуда не отправляется. opus-mt © Helsinki-NLP (Хельсинкский университет), Apache-2.0 / CC-BY 4.0.</string>
+    <string name="dv_only_warning">Файл только с Dolby Vision: этот телефон не поддерживает Dolby Vision, цвета будут неверными. Найдите версию «DV HDR».</string>
+    <string name="sub_more_langs">Ещё языки субтитров</string>
+</resources>
