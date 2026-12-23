@@ -45,6 +45,11 @@ class Prefs(context: Context) {
         get() = sp.getString("serverUri", null)
         set(v) = sp.edit().putString("serverUri", v).apply()
 
+    /** The address the user typed for this server ([Connection.address]); null: found by itself. */
+    var serverAddress: String?
+        get() = sp.getString("serverAddress", null)
+        set(v) = sp.edit().putString("serverAddress", v).apply()
+
     /** auto | dolby | dolby_dts | ac3 | pcm */
     var audioMode: String
         get() = sp.getString("audioMode", "auto") ?: "auto"

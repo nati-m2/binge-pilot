@@ -22,7 +22,7 @@ class ConnectionPickerTest {
     }
 
     @Test fun picksTheOneThatAnswers() = runBlocking {
-        val good = MockWebServer().apply { enqueue(MockResponse().setBody("{}")); start() }
+        val good = MockWebServer().apply { enqueue(identity("x")); start() }
         val dead = "http://127.0.0.1:1"
         val goodUri = good.url("/").toString().trimEnd('/')
         val r = Resource(name = "S", clientIdentifier = "x", provides = "server", accessToken = "t", connections = listOf(
@@ -30,6 +30,20 @@ class ConnectionPickerTest {
         assertEquals(goodUri, picker.pick(r))
         good.shutdown()
     }
+
+    @Test fun anotherServerAtTheAddressGetsNoToken() = runBlocking {
+        val other = MockWebServer().apply { repeat(3) { enqueue(identity("other")) }; start() }
+        val uri = other.url("/").toString().trimEnd('/')
+        val r = Resource(name = "S", clientIdentifier = "x", provides = "server", accessToken = "t",
+            connections = listOf(Connection(uri = uri, local = true)))
+        assertNull(picker.pick(r))
+        assertFalse(picker.isAt(uri, "x", far = true))
+        assertEquals("other", picker.identity(uri))
+        repeat(3) { assertNull(other.takeRequest().getHeader("X-Plex-Token")) }
+        other.shutdown()
+    }
+
+    private fun identity(id: String) = MockResponse().setBody("""{"MediaContainer":{"size":0,"machineIdentifier":"$id"}}""")
 
     @Test fun noneAnswers() = runBlocking {
         val r = Resource(name = "S", clientIdentifier = "x", provides = "server",

@@ -31,6 +31,8 @@ data class Connection(
     val userThumb: String? = null,
     /** Plex only: that profile's plex.tv uuid (Jellyfin's is [userId]). */
     val profileId: String? = null,
+    /** The address the user typed for this server, tried besides [uri] (the one found); null: found by itself. */
+    val address: String? = null,
 ) {
     /** A Plex server is one entry (its Home profiles switch inside it); a Jellyfin server has one per user. */
     val key get() = "$kind:$serverId:${if (kind == "jellyfin") userId.orEmpty() else ""}"
@@ -45,7 +47,7 @@ object Connections {
                 fun s(k: String) = o[k]?.jsonPrimitive?.contentOrNull
                 Connection(s("kind") ?: return@mapNotNull null, s("serverId") ?: return@mapNotNull null, s("serverName").orEmpty(),
                     s("uri") ?: return@mapNotNull null, s("token") ?: return@mapNotNull null,
-                    s("accountToken"), s("userId"), s("userName"), s("userThumb"), s("profileId"))
+                    s("accountToken"), s("userId"), s("userName"), s("userThumb"), s("profileId"), s("address"))
             }
         }.getOrDefault(emptyList())
     }
@@ -54,6 +56,7 @@ object Connections {
         JsonObject(listOfNotNull(
             "kind" to l.kind, "serverId" to l.serverId, "serverName" to l.serverName, "uri" to l.uri, "token" to l.token,
             l.accountToken?.let { "accountToken" to it }, l.userId?.let { "userId" to it }, l.userName?.let { "userName" to it }, l.userThumb?.let { "userThumb" to it }, l.profileId?.let { "profileId" to it },
+            l.address?.let { "address" to it },
         ).associate { (k, v) -> k to JsonPrimitive(v) })
     }).toString()
 
@@ -63,9 +66,9 @@ object Connections {
      */
     fun privateValues(prefs: Prefs, tokens: TokenStore): List<String?> {
         val saved = decode(tokens.connections)
-        return listOf(prefs.serverName, prefs.serverUri, prefs.serverId, prefs.jellyfinUser, prefs.profileName, prefs.profileId,
+        return listOf(prefs.serverName, prefs.serverUri, prefs.serverAddress, prefs.serverId, prefs.jellyfinUser, prefs.profileName, prefs.profileId,
             prefs.clientId, tokens.accountToken, tokens.serverToken, tokens.osUser, tokens.osPassword, tokens.osToken) +
-            saved.flatMap { listOf(it.serverName, it.uri, it.serverId, it.userName, it.userId, it.profileId, it.token, it.accountToken) }
+            saved.flatMap { listOf(it.serverName, it.uri, it.address, it.serverId, it.userName, it.userId, it.profileId, it.token, it.accountToken) }
     }
 
     /** [list] with [c] in place of the entry with its key (same position), or added at the end. */

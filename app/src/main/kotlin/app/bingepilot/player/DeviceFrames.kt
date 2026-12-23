@@ -23,7 +23,11 @@ class DeviceFrames(private val url: String, private val headers: Map<String, Str
         withContext(Dispatchers.IO) {
             try {
                 if (closed) return@withContext null
-                val r = mmr ?: MediaMetadataRetriever().also { it.setDataSource(url, headers); mmr = it }
+                val r = mmr ?: MediaMetadataRetriever().also {
+                    // A file on the device is opened by its path
+                    if (url.startsWith("file:")) it.setDataSource(android.net.Uri.parse(url).path) else it.setDataSource(url, headers)
+                    mmr = it
+                }
                 r.getScaledFrameAtTime(ms * 1000, MediaMetadataRetriever.OPTION_CLOSEST_SYNC, W, H)?.asImageBitmap()
             } catch (_: Exception) {
                 null

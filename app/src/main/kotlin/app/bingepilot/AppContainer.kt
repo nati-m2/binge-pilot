@@ -13,12 +13,16 @@ import app.bingepilot.core.LibraryType
 import app.bingepilot.core.MediaServer
 import app.bingepilot.core.SubtitleIndex
 import app.bingepilot.jellyfin.AuthResult
+import app.bingepilot.jellyfin.JellyfinAuth
+import app.bingepilot.jellyfin.JellyfinDiscovery
+import app.bingepilot.jellyfin.User
 import app.bingepilot.jellyfin.JellyfinApi
 import app.bingepilot.jellyfin.JellyfinClient
 import app.bingepilot.jellyfin.JellyfinMediaServer
 import app.bingepilot.plex.ClientInfo
 import app.bingepilot.plex.ConnectionPicker
 import app.bingepilot.plex.PlexAccount
+import app.bingepilot.plex.PlexGdm
 import app.bingepilot.plex.PlexMediaServer
 import app.bingepilot.plex.PlexServer
 import app.bingepilot.plex.PlexWatchlist
@@ -28,6 +32,7 @@ import app.bingepilot.data.Connections
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.ConnectionPool
 import okhttp3.OkHttpClient
@@ -80,12 +85,20 @@ class AppContainer(context: Context) {
     @Volatile var server: MediaServer? = null
         private set
 
+    /** This device is carried between networks (the phone). */
+    var roams = false
+
+    /** The address [server] is connected at: the one found on the network, or the typed one. */
+    @Volatile var serverAt: String? = null
+        private set
+
     val isJellyfin get() = prefs.serverKind == "jellyfin"
 
     fun connect(uri: String, serverToken: String): MediaServer {
         val api = PlexServer(http, clientInfo, uri, serverToken)
         // The Watchlist lives on plex.tv and uses the account token, not the server's
         val wl = tokens.accountToken?.let { PlexWatchlist(http, clientInfo, it) }
+        serverAt = uri
         return use(PlexMediaServer(api, prefs.serverId ?: uri, prefs.serverName ?: "", wl, subtitleIndex))
     }
 
@@ -98,11 +111,17 @@ class AppContainer(context: Context) {
         }
     }
 
+    /** Goes around every server that connects (the phone: its downloads). */
+    var around: (MediaServer) -> MediaServer = { it }
+
+    /** [s] in place of a server that can't be reached now, for what can be done without it. */
+    fun standIn(s: MediaServer) { if (server == null) server = s }
+
     private fun wrap(real: MediaServer): MediaServer {
         // Signed in to OpenSubtitles on this device: its downloads come first, on any server
         val subs = if (openSubtitles.signedIn) DeviceSubtitles(real, openSubtitles, ownSubs) else real
         // Debug tests on the user's own server: their positions and watched marks stay as they are
-        return if (BuildConfig.DEBUG && prefs.testQuiet) QuietServer(subs) { android.util.Log.i("BingePilot", "quiet: $it") } else subs
+        return around(if (BuildConfig.DEBUG && prefs.testQuiet) QuietServer(subs) { android.util.Log.i("BingePilot", "quiet: $it") } else subs)
     }
 
     /** After signing in or out of OpenSubtitles: the same server, with or without the account's subtitles. */
@@ -134,8 +153,11 @@ class AppContainer(context: Context) {
             accountToken = if (kind == "plex") tokens.accountToken else null,
             userId = if (kind == "jellyfin") prefs.jellyfinUser else null,
             userName = prefs.profileName, userThumb = prefs.profileThumb,
-            profileId = if (kind == "plex") prefs.profileId else null)
+            profileId = if (kind == "plex") prefs.profileId else null, address = prefs.serverAddress)
     }
+
+    /** [c] with the address typed for it before, when it is already kept here. */
+    private fun known(c: Connection) = c.copy(address = connections().firstOrNull { it.key == c.key }?.address)
 
     private fun rememberActive() {
         val a = activeConnection() ?: return
@@ -147,6 +169,7 @@ class AppContainer(context: Context) {
         prefs.serverId = c?.serverId
         prefs.serverName = c?.serverName
         prefs.serverUri = c?.uri
+        prefs.serverAddress = c?.address
         prefs.jellyfinUser = c?.userId
         prefs.profileName = c?.userName
         prefs.profileThumb = c?.userThumb
@@ -161,21 +184,61 @@ class AppContainer(context: Context) {
     /** Plex: the last address first, else the server looked up again on plex.tv (its address may have changed). */
     private suspend fun connectPlexSaved(): Boolean {
         val serverToken = tokens.serverToken
-        val saved = prefs.serverUri
-        if (saved != null && serverToken != null && picker.ping(saved, serverToken)) {
-            connect(saved, serverToken)
-            return true
-        }
-        val token = tokens.accountToken ?: return false
         val id = prefs.serverId ?: return false
-        val res = runCatching { account.servers(token) }.getOrNull()?.firstOrNull { it.clientIdentifier == id } ?: return false
-        val uri = picker.pick(res) ?: return false
-        val t = res.accessToken ?: token
-        prefs.serverUri = uri
-        tokens.serverToken = t
-        connect(uri, t)
+        val (uri, token) = typedOr({ a -> serverToken?.takeIf { picker.isAt(a, id, far = true) }?.let { a to it } }) {
+            val saved = prefs.serverUri
+            if (saved != null && serverToken != null && picker.isAt(saved, id)) saved to serverToken
+            else tokens.accountToken?.let { t ->
+                runCatching { account.servers(t) }.getOrNull()?.firstOrNull { it.clientIdentifier == id }
+                    ?.let { res -> picker.pick(res)?.let { it to (res.accessToken ?: t) } }
+            }
+        } ?: return false
+        // Another profile was chosen while this one's server was looked for
+        if (tokens.serverToken != serverToken) return false
+        if (uri != prefs.serverAddress) prefs.serverUri = uri
+        tokens.serverToken = token
+        connect(uri, token)
         return true
     }
+
+    /**
+     * The address the user typed for the active server ([typed] tries it), or what [home] finds. Both are tried
+     * at once, so an address that only works from outside doesn't hold up the home; when both answer, the typed one wins.
+     */
+    private suspend fun <T : Any> typedOr(typed: suspend (String) -> T?, home: suspend () -> T?): T? {
+        val address = prefs.serverAddress ?: return home()
+        return coroutineScope {
+            val a = async { typed(address) }
+            val b = async { home() }
+            select { a.onJoin {}; b.onJoin {} }
+            val own = withTimeoutOrNull(700) { a.await() }
+            (own ?: b.await() ?: a.await()).also { a.cancel(); b.cancel() }
+        }
+    }
+
+    /** The active server looked for on this network (GDM, or Jellyfin's own search), when its last address is gone. */
+    suspend fun connectNearby(): Boolean {
+        val id = prefs.serverId ?: return false
+        val before = tokens.serverToken ?: return false
+        val uri = (if (isJellyfin) JellyfinDiscovery.discover().firstOrNull { it.id == id }?.address?.trimEnd('/')
+            else PlexGdm.discover().firstOrNull { it.id == id }?.uri?.takeIf { picker.isAt(it, id) }) ?: return false
+        if (tokens.serverToken != before) return false
+        prefs.serverUri = uri
+        return connectSaved()
+    }
+
+    /** Sets the address [c]'s server is reached at besides the one found on the network; null: only that one. */
+    fun setAddress(c: Connection, address: String?) {
+        if (c.key == activeConnection()?.key) prefs.serverAddress = address
+        tokens.connections = Connections.encode(connections().map { if (it.key == c.key) it.copy(address = address) else it })
+    }
+
+    /** Whether [c]'s server answers at [uri]. */
+    suspend fun answers(c: Connection, uri: String): Boolean =
+        if (c.kind == "jellyfin") jellyfinId(uri) == c.serverId else picker.isAt(uri, c.serverId, far = true)
+
+    private suspend fun jellyfinId(uri: String): String? =
+        withTimeoutOrNull(6000) { runCatching { JellyfinAuth(http, jellyfinClient, uri).publicInfo().id }.getOrNull() }
 
     /**
      * Everyone who can watch on this device, connection by connection in the order they were added: the Home
@@ -280,11 +343,14 @@ class AppContainer(context: Context) {
      * false when the server is not there or the sign-in no longer holds.
      */
     suspend fun connectJellyfin(): Boolean {
-        val uri = prefs.serverUri ?: return false
+        val saved = prefs.serverUri ?: return false
         val token = tokens.serverToken ?: return false
         val user = prefs.jellyfinUser ?: return false
-        val api = JellyfinApi(http, jellyfinClient, uri, token, user)
-        val me = runCatching { api.me() }.getOrNull() ?: return false
+        // Away from home the address may be someone else's server: it says who it is before it gets the token
+        val careful = roams || prefs.serverAddress != null
+        val (uri, api, me) = typedOr({ a -> signIn(a, token, user, check = true) }) { signIn(saved, token, user, check = careful) } ?: return false
+        if (tokens.serverToken != token) return false
+        serverAt = uri
         val p = me.policy
         val admin = p?.isAdministrator == true
         // Subtitle downloads exist only with a server plugin: asked once per connection, not per episode
@@ -295,19 +361,25 @@ class AppContainer(context: Context) {
         return true
     }
 
+    private suspend fun signIn(uri: String, token: String, user: String, check: Boolean): Triple<String, JellyfinApi, User>? {
+        if (check && jellyfinId(uri) != prefs.serverId) return null
+        val api = JellyfinApi(http, jellyfinClient, uri, token, user)
+        return runCatching { api.me() }.getOrNull()?.let { Triple(uri, api, it) }
+    }
+
     /** A new Jellyfin connection (from [app.bingepilot.ui.screens.JellyfinScreen]): its user becomes the profile. */
     suspend fun signedInJellyfin(uri: String, serverId: String, serverName: String, auth: AuthResult): Boolean {
         val before = activeConnection()
         val thumb = auth.user?.id?.let { "${uri.trimEnd('/')}/Users/$it/Images/Primary?fillWidth=300&fillHeight=300&quality=80" }
             ?.takeIf { auth.user?.primaryImageTag != null }
-        setActive(Connection("jellyfin", serverId, serverName, uri, auth.accessToken,
-            userId = auth.user?.id, userName = auth.user?.name, userThumb = thumb))
+        setActive(known(Connection("jellyfin", serverId, serverName, uri, auth.accessToken,
+            userId = auth.user?.id, userName = auth.user?.name, userThumb = thumb)))
         return connectJellyfin().also { if (!it) setActive(before) }
     }
 
     /** A new Plex connection: a server chosen on the servers screen, with the account linked there (or the active one). */
     fun choosePlex(serverId: String, serverName: String, uri: String, serverToken: String) {
-        setActive(Connection("plex", serverId, serverName, uri, serverToken, accountToken = plexAccount()))
+        setActive(known(Connection("plex", serverId, serverName, uri, serverToken, accountToken = plexAccount())))
         pendingAccount = null
         connect(uri, serverToken)
     }
@@ -336,11 +408,11 @@ class AppContainer(context: Context) {
             catch (e: app.bingepilot.plex.PlexException) { if (e.code == 401 || e.code == 403) throw WrongPin() else throw e }
         val id = prefs.serverId ?: return false
         val res = account.servers(next).firstOrNull { it.clientIdentifier == id } ?: return false
-        val uri = picker.pick(res) ?: return false
+        val uri = typedOr({ a -> a.takeIf { picker.isAt(a, id, far = true) } }) { picker.pick(res) } ?: return false
         val serverToken = res.accessToken ?: next
         tokens.accountToken = next
         tokens.serverToken = serverToken
-        prefs.serverUri = uri
+        if (uri != prefs.serverAddress) prefs.serverUri = uri
         connect(uri, serverToken)
         return true
     }

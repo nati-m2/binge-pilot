@@ -17,6 +17,10 @@ class ConnectionPicker(http: OkHttpClient, private val info: ClientInfo) {
         .connectTimeout(2, TimeUnit.SECONDS)
         .readTimeout(3, TimeUnit.SECONDS)
         .build()
+    private val farProbe = http.newBuilder()
+        .connectTimeout(6, TimeUnit.SECONDS)
+        .readTimeout(6, TimeUnit.SECONDS)
+        .build()
 
     fun candidates(server: Resource): List<String> {
         val local = server.connections.filter { it.local && !it.relay && !it.ipv6 }
@@ -28,10 +32,9 @@ class ConnectionPicker(http: OkHttpClient, private val info: ClientInfo) {
     suspend fun pick(server: Resource, timeoutMs: Long = 5000): String? {
         val uris = candidates(server)
         if (uris.isEmpty()) return null
-        val token = server.accessToken
         return coroutineScope {
             val results = Channel<String?>(uris.size)
-            val jobs = uris.map { uri -> async { results.send(if (ping(uri, token)) uri else null) } }
+            val jobs = uris.map { uri -> async { results.send(if (isAt(uri, server.clientIdentifier)) uri else null) } }
             val winner = withTimeoutOrNull(timeoutMs) {
                 repeat(uris.size) { results.receive()?.let { return@withTimeoutOrNull it } }
                 null
@@ -41,8 +44,22 @@ class ConnectionPicker(http: OkHttpClient, private val info: ClientInfo) {
         }
     }
 
-    suspend fun ping(uri: String, token: String?): Boolean = runCatching {
-        val req = info.apply(Request.Builder(), token).url("$uri/identity").get().build()
-        probe.newCall(req).await().use { it.isSuccessful }
-    }.getOrDefault(false)
+    /**
+     * Whether server [id] is the one answering at [uri]. Asked without a token: on another network the same
+     * address may be someone else's server. [far]: more time, for an address outside the home network.
+     */
+    suspend fun isAt(uri: String, id: String, far: Boolean = false): Boolean {
+        val there = identity(uri, far) ?: return false
+        return there == id || "://" in id // a server saved by its address, which gave no id
+    }
+
+    /** The id of the Plex server at [uri]; null when none answers there. */
+    suspend fun identity(uri: String, far: Boolean = true): String? = runCatching {
+        val req = info.apply(Request.Builder(), null).url("$uri/identity").get().build()
+        MACHINE.find((if (far) farProbe else probe).fetch(req))?.groupValues?.get(1)
+    }.getOrNull()
+
+    private companion object {
+        val MACHINE = Regex("machineIdentifier\"?\\s*[:=]\\s*\"([^\"]+)\"")
+    }
 }

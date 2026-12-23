@@ -528,7 +528,7 @@ class PilotRunner(private val s: PlayerSession, private val tracks: PlayerTracks
         }
     }
 
-    private companion object {
+    internal companion object {
         /** Track names that mean signs/songs only, not the dialogue. */
         val SIGNS = Regex("\\b(signs?|songs?|forced)\\b|שלטים", RegexOption.IGNORE_CASE)
     }
