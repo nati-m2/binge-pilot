@@ -123,6 +123,7 @@ fun PlayerPage(video: android.view.View, player: PlayerController, win: PlayerWi
         } else if (beside) {
             Box(Modifier.align(Alignment.CenterStart).width(w - panelW).fillMaxHeight()) {
                 Notices(player, wide = true, side = 26.dp)
+                Failed(player, win)
                 IconBtn(Lu.X, stringResource(R.string.close), { player.closePanel() }, Modifier.padding(start = side - 10.dp, top = 14.dp), glass = true)
                 if (panel == "subsearch") SubDelay(player, Modifier.align(Alignment.BottomCenter).padding(start = side, end = 36.dp, bottom = 28.dp))
             }
@@ -151,12 +152,15 @@ private fun BoxScope.Wide(player: PlayerController, win: PlayerWindow, touch: To
     val scrubbing = ui.scrubMs.value != null
     val memo = rememberMemo()
     var hints by remember { mutableStateOf(!memo.gesturesSeen) }
-    if (win.locked) { Locked(win); Notices(player, wide = true, side = side); return }
+    if (win.locked) { Locked(win); Notices(player, wide = true, side = side); Failed(player, win); return }
 
     Box(Modifier.fillMaxSize().touch(touch, true))
     val d = LocalDensity.current
     CompositionLocalProvider(LocalDensity provides Density(d.density * k, d.fontScale)) { Controls(player, win, w / k, h / k, side / k) }
     Notices(player, wide = true, side = side)
+    // The controls are away then, and the way back with them
+    if (ui.error.value) IconBtn(Lu.Back, stringResource(R.string.back), { player.leave() }, Modifier.align(Alignment.TopStart).padding(start = side - 10.dp, top = 14.dp), glass = true)
+    Failed(player, win)
     TouchEcho(touch)
     if (hints && ui.playing.value) Hints { hints = false; memo.gesturesSeen = true }
 }

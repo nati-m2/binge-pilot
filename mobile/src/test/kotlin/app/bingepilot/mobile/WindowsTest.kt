@@ -4,11 +4,17 @@ import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
 import android.os.Looper
+import androidx.media3.common.Player
 import app.bingepilot.MainActivity
+import app.bingepilot.core.Item
+import app.bingepilot.core.ItemType
 import app.bingepilot.offline.DownloadService
 import app.bingepilot.offline.Going
 import app.bingepilot.offline.Saved
+import app.bingepilot.player.Media3Engine
 import app.bingepilot.player.PlayerActivity
+import app.bingepilot.player.PlayerController
+import app.bingepilot.player.PlayerSession
 import app.bingepilot.ui.Downloads
 import app.bingepilot.ui.Screen
 import org.junit.Assert.*
@@ -52,6 +58,25 @@ class WindowsTest : Drawn() {
         c.pause().stop().start().resume(); idle()
         w.onBackPressedDispatcher.onBackPressed(); idle(); assertTrue(w.isFinishing)
         c.pause().stop().destroy(); idle()
+    }
+
+    private fun plays(w: PlayerActivity): Boolean {
+        val s = PlayerController::class.java.getDeclaredField("session").apply { isAccessible = true }.get(w.player) as PlayerSession
+        val p = Media3Engine::class.java.getDeclaredField("player").apply { isAccessible = true }.get(s.engine!!) as Player
+        return p.playWhenReady
+    }
+
+    /** Left while it still opens: it waits, paused. Another try after a failure is of what failed, not of the one before it. */
+    @Test @Config(sdk = [35]) fun leftWhileOpening() {
+        fun ask(id: String) = Robolectric.buildActivity(PlayerActivity::class.java, Intent(RuntimeEnvironment.getApplication(), PlayerActivity::class.java).putExtra("key", id))
+        val a = ask("e2").setup(); idle(); assertTrue(plays(a.get())); a.pause().stop(); assertFalse(plays(a.get()))
+        a.get().player.switchTo(Item("e3", ItemType.Episode, "")); idle()
+        assertEquals("e3", a.get().ui.currentKey.value); assertFalse(plays(a.get()))
+        a.start().resume(); idle(); a.get().player.togglePause(); idle(); assertTrue(plays(a.get()))
+        a.get().player.switchTo(Item("nowhere", ItemType.Episode, ""), 5_000); idle()
+        assertTrue(a.get().ui.error.value); assertEquals("e3", a.get().ui.currentKey.value)
+        a.get().retry(); idle(); assertEquals("nowhere" to 5_000L, a.get().player.wanted)
+        a.pause().stop().destroy(); idle()
     }
 
     /** A film wider than the screen fills it at first; a choice by hand is kept, for films of that shape. */

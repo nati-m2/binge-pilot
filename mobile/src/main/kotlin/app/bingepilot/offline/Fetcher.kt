@@ -1,5 +1,6 @@
 package app.bingepilot.offline
 
+import app.bingepilot.core.Item
 import app.bingepilot.core.MediaServer
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
@@ -69,7 +70,17 @@ internal class Fetcher(private val off: Offline) {
 
     private suspend fun bring(s: MediaServer, was: Saved) {
         // The file as it is on the server now: it may have been replaced since
-        val m = try { s.item(was.id) } catch (e: IOException) { if (!e.isAnswer) { off.lost(); return }; null }
+        var m: Item? = null
+        var tries = 0
+        while (true) {
+            try { m = s.item(was.id); break } catch (e: IOException) {
+                if (!e.isAnswer) { off.lost(); return }
+                if (e.isGone) break
+                // Starting, or busy: asked again for about a minute, and then when the app looks at its downloads again
+                if (++tries > TRIES) { refuse(was, e.answer.toString()); return }
+                delay(RETRY_MS shl (tries - 1))
+            }
+        }
         val v = m?.version
         if (m == null || v == null) { refuse(was, "404"); return }
         val old = was.item.version
@@ -139,5 +150,8 @@ internal class Fetcher(private val off: Offline) {
     companion object {
         /** Left free on the phone. */
         const val RESERVE = 700L shl 20
+        private const val TRIES = 5
+        /** The first wait after an error; each one after it is twice as long. */
+        internal var RETRY_MS = 2_000L
     }
 }

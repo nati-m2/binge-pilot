@@ -67,6 +67,8 @@ internal class SubsPrep(private val off: Offline) {
         val s = off.server.live ?: return
         val m = s.item(r.id) ?: return
         val v = m.version ?: return
+        // Replaced on the server since: the one here keeps the tracks it came with, and their subtitles
+        if (!sameFile(r.item.version, v)) { put(r, r.item, r.subs, want); return }
         val lang = app.prefs.subLang
         var files = copies(s, r, v)
         put(r, m, files + r.subs.filter { it.own })
@@ -92,6 +94,11 @@ internal class SubsPrep(private val off: Offline) {
 
     private fun put(r: Saved, m: Item, subs: List<SavedSub>, ready: String? = null) = store.change(r.scope, r.id) {
         it.copy(item = it.item.copy(versions = m.versions.ifEmpty { it.item.versions }), subs = subs, subsFor = ready ?: it.subsFor)
+    }
+
+    private fun sameFile(here: MediaVersion?, there: MediaVersion): Boolean {
+        val a = here?.sizeBytes; val b = there.sizeBytes
+        return here == null || if (a != null && b != null) a == b else here.id == there.id
     }
 
     private fun language(t: Track) = TrackMatcher.language(t.languageCode ?: t.language)

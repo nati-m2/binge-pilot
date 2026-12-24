@@ -14,8 +14,6 @@ import app.bingepilot.core.TrackType
 import app.bingepilot.data.Connection
 import app.bingepilot.libraryScope
 import app.bingepilot.mobile.PhoneMemo
-import app.bingepilot.jellyfin.JellyfinException
-import app.bingepilot.plex.PlexException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
@@ -106,11 +104,9 @@ class Offline private constructor(internal val ctx: Context, val app: AppContain
     /** The profile's own, as [app.bingepilot.libraryScope]. */
     val scope get() = app.libraryScope().orEmpty()
 
-    /** Belongs to the profile watching now (one of the two may not know its profile yet). */
-    fun mine(s: String): Boolean {
-        val now = scope
-        return s == now || s.substringBefore('/') == now.substringBefore('/') && ('/' !in s || '/' !in now)
-    }
+    /** Belongs to the profile watching now, or to [now] (one of the two may not know its profile yet). */
+    fun mine(s: String, now: String = scope) =
+        s == now || s.substringBefore('/') == now.substringBefore('/') && ('/' !in s || '/' !in now)
 
     fun saved(id: String?) = store.saved.value.firstOrNull { it.id == id && mine(it.scope) }
     fun show(id: String?) = store.shows.value.firstOrNull { it.id == id && mine(it.scope) }
@@ -293,17 +289,24 @@ class Offline private constructor(internal val ctx: Context, val app: AppContain
     private suspend fun plan() = withContext(Dispatchers.IO) {
         if (store.saved.value.none { mine(it.scope) } && store.shows.value.none { mine(it.scope) } && store.owed.none { mine(it.scope) }) return@withContext
         if (!reach.value && !look()) { fetcher.kick(); return@withContext }
-        val s = server.live ?: return@withContext
+        // The server and whose it is, together: another profile may be chosen while this goes on
+        val (s, whose) = server.linked ?: return@withContext
+        val at = whose.takeIf { '/' in it } ?: scope
         try {
-            tell(s)
-            store.shows.value.filter { mine(it.scope) }.forEach { follow(s, it) }
-            store.saved.value.filter { mine(it.scope) && it.item.type != ItemType.Episode && it.id != playing }.forEach { r ->
+            tell(s, at)
+            forgive(at)
+            store.shows.value.filter { mine(it.scope, at) }.forEach { follow(s, it) }
+            store.saved.value.filter { mine(it.scope, at) && it.item.type != ItemType.Episode && it.id != playing }.forEach { r ->
                 attempt { s.item(r.id) }?.let { seen(r, it) }
             }
             tidy()
         } catch (e: IOException) { lost() }
         fetcher.kick(); subs.kick()
     }
+
+    /** What the server couldn't give then (it was starting, or busy) is asked for again; what it doesn't have is not. */
+    private fun forgive(at: String) = store.saved.value.filter { mine(it.scope, at) && it.error?.toIntOrNull()?.let { c -> c !in listOf(400, 404, 410) } == true }
+        .forEach { r -> store.change(r.scope, r.id) { it.copy(error = null) } }
 
     /** One show: what was watched meanwhile, on any device, and the window after it. */
     private suspend fun follow(s: MediaServer, k: Kept) {
@@ -345,8 +348,8 @@ class Offline private constructor(internal val ctx: Context, val app: AppContain
     }
 
     /** Tells the server what was watched without it. */
-    private suspend fun tell(s: MediaServer) {
-        for (o in store.owed.filter { mine(it.scope) }) {
+    private suspend fun tell(s: MediaServer, at: String) {
+        for (o in store.owed.filter { mine(it.scope, at) }) {
             try {
                 o.mark?.let { s.setWatched(o.id, it) }
                 if (o.over) s.setWatched(o.id, true)
@@ -356,8 +359,7 @@ class Offline private constructor(internal val ctx: Context, val app: AppContain
                 }
             } catch (e: IOException) {
                 if (!e.isAnswer) throw e
-                val code = (e as? PlexException)?.code ?: (e as? JellyfinException)?.code
-                if (code != 404 && code != 400) continue // it may do next time; a title that is gone never will
+                if (!e.isGone) continue // it may do next time; a title that is gone never will
             }
             store.owe(o.scope, o.id) { now -> now.takeIf { it != o } }
         }

@@ -365,7 +365,7 @@ fun KeepSheet(show: Item, season: Item? = null, only: Boolean = false, onDismiss
                         Txt(stringResource(R.string.m_keep_count), 16.5f, modifier = Modifier.fillMaxWidth())
                         Txt(stringResource(if (number == Kept.BY_SETTING) R.string.m_keep_by_setting else R.string.m_keep_own), 13f, color = P.Dim, modifier = Modifier.fillMaxWidth())
                     }
-                    Stepper(n, { number = if (it == setting) Kept.BY_SETTING else it }) { if (on) apply() }
+                    Stepper(n, { number = if (it == setting) Kept.BY_SETTING else it }) { if (chosen != false) apply() } // it leaves with the switch, which said off
                 }
                 Txt(stringResource(R.string.m_keep_note), 13.5f, color = P.Dim, line = 1.5f, modifier = Modifier.padding(horizontal = 22.dp, vertical = 6.dp).fillMaxWidth())
             }

@@ -48,6 +48,10 @@ class AddressTest {
         assertEquals(listOf("http://box.example.ts.net:1234"), addressesOf("box.example.ts.net:1234/", 32400))
         assertEquals(listOf("https://plex.example.com", "https://plex.example.com:32400"), addressesOf("https://plex.example.com", 32400))
         assertTrue(addressesOf("  ", 32400).isEmpty())
+        // Kept though nothing answers now: a site's own address as typed, else the server's port
+        assertEquals("https://plex.example.com", likeliest(addressesOf("https://plex.example.com", 32400)))
+        assertEquals("http://100.64.0.7:32400", likeliest(addressesOf("http://100.64.0.7", 32400)))
+        assertEquals("http://100.64.0.7:32400", likeliest(addressesOf("100.64.0.7", 32400)))
     }
 
     @Test fun connects() = runBlocking {

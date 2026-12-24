@@ -17,6 +17,10 @@ class NotReached : IOException("The server is not reachable")
 
 /** The server answered, with an error: not a lost connection. */
 val Throwable.isAnswer get() = this is PlexException || this is JellyfinException
+/** The error it answered with. */
+val Throwable.answer get() = (this as? PlexException)?.code ?: (this as? JellyfinException)?.code
+/** It has no such title, now or later. */
+val Throwable.isGone get() = answer.let { it == 404 || it == 400 }
 
 /**
  * The server as the pages and the player see it: the connected one ([live]), and when it can't be reached what was
@@ -24,7 +28,11 @@ val Throwable.isAnswer get() = this is PlexException || this is JellyfinExceptio
  * the connection comes or goes. A downloaded file is played from the phone also when the server is there.
  */
 class OfflineServer(private val off: Offline) : MediaServer {
-    @Volatile var live: MediaServer? = null
+    /** The connected server, and the profile it was connected for ([Offline.scope]): one is never read without the other. */
+    @Volatile var linked: Pair<MediaServer, String>? = null; private set
+    var live: MediaServer?
+        get() = linked?.first
+        set(v) { linked = v?.let { it to off.scope } }
 
     private val up get() = off.online.value && live != null
     private val store get() = off.store

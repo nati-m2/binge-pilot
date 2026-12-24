@@ -124,11 +124,18 @@ class PlayerController(private val activity: ComponentActivity, subLiftBy: Float
     /** The subtitles window stays open after a choice in it (the phone: the picture is beside it, not under it). */
     var stayInSubs = false
 
+    /** Out of sight (the phone): what is still opening waits there, paused. */
+    var away = false
+
+    /** The item asked for last, and from where; [ui] tells of the one before it until this one opens. */
+    var wanted: Pair<String, Long>? = null; private set
+
     /** Before the screen is drawn: where the video goes, and the server it comes from. */
     fun attach(server: MediaServer, videoHost: FrameLayout) { this.server = server; this.videoHost = videoHost }
 
     /** Plays item [key] from [offset]; the screen is up. */
     fun open(key: String, offset: Long) {
+        wanted = key to offset
         // Subtitles move up while the OSD bar covers the bottom
         lifecycleScope.launch {
             androidx.compose.runtime.snapshotFlow { subLift() }.collect { engine?.liftSubtitles(subLift()) }
@@ -230,7 +237,7 @@ class PlayerController(private val activity: ComponentActivity, subLiftBy: Float
         DisplayMode.match(activity, p.video?.frameRate)
         fpsMatched = p.video?.frameRate != null
         if (isFinishing || isDestroyed || engine !== eng) return
-        eng.play()
+        if (away) showOverlay(sticky = true) else eng.play()
     }
 
     /** Server preview images, or the device fallback (direct files up to 1080p, no AV1). */
@@ -334,7 +341,7 @@ class PlayerController(private val activity: ComponentActivity, subLiftBy: Float
             delay(500)
             if (engine !== eng) return@launch
             val at = posMs.takeIf { it > 0 } ?: startOffsetMs
-            if (openStream(eng, m, p, at) != null) eng.play() else if (engine === eng) ui.error.value = true
+            if (openStream(eng, m, p, at) != null) { if (!away) eng.play() } else if (engine === eng) ui.error.value = true
         }
         return true
     }
@@ -687,6 +694,7 @@ class PlayerController(private val activity: ComponentActivity, subLiftBy: Float
     private var switchJob: Job? = null
 
     fun switchTo(target: Item, at: Long = 0) {
+        wanted = target.id to at
         if (engine != null) report(PlayState.Stopped, posMs)
         // Same session id is reused: stop must finish before the next start, so it is awaited below
         val stopOld = transcoding && item != null

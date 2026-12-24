@@ -261,6 +261,7 @@ fun JellyfinPage() {
     var busy by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
     var reload by remember { mutableIntStateOf(0) }
+    var went by remember { mutableStateOf(false) } // went on by itself; back from there is to choose another
     val found by load(reload) { JellyfinDiscovery.discover() }
     var address by remember { mutableStateOf(app.prefs.serverUri?.takeIf { app.isJellyfin }?.substringAfter("://").orEmpty()) }
     fun reach(tries: List<String>, typed: Boolean = false) {
@@ -286,7 +287,7 @@ fun JellyfinPage() {
     }
     val list = found?.getOrNull().orEmpty()
     // One on the network and none typed: straight on
-    LaunchedEffect(found) { list.singleOrNull()?.takeIf { address.isEmpty() }?.let { reach(listOf(it.address)) } }
+    LaunchedEffect(found) { list.singleOrNull()?.takeIf { address.isEmpty() && !went }?.let { went = true; reach(listOf(it.address)) } }
     Step(stringResource(R.string.jf_find)) {
         when {
             found == null || busy -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {

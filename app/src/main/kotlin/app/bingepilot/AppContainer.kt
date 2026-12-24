@@ -413,6 +413,8 @@ class AppContainer(context: Context) {
         tokens.accountToken = next
         tokens.serverToken = serverToken
         if (uri != prefs.serverAddress) prefs.serverUri = uri
+        // Before the connection: what goes with it (the phone's downloads) is this member's from the start
+        if (!profile.id.startsWith("plex:")) prefs.profileId = profile.id
         connect(uri, serverToken)
         return true
     }

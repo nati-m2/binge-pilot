@@ -4,6 +4,7 @@ import app.bingepilot.AppContainer
 import app.bingepilot.app
 import app.bingepilot.core.*
 import app.bingepilot.mobile.MemoryKeys
+import app.bingepilot.plex.PlexException
 import kotlinx.coroutines.runBlocking
 import okhttp3.mockwebserver.Dispatcher
 import okhttp3.mockwebserver.MockResponse
@@ -72,6 +73,8 @@ class OfflineTest {
     private inner class Home : MediaServer {
         @Volatile var there = true
         val seen = CopyOnWriteArrayList<String>()
+        /** This many more questions about a title are answered with an error. */
+        val troubles = java.util.concurrent.atomic.AtomicInteger()
         /** The eight episodes in one season, or in two of four. */
         @Volatile var seasons = 1
         val at = HashMap<String, Long>()
@@ -89,7 +92,7 @@ class OfflineTest {
         override suspend fun genres(library: Library) = up { emptyList<Tag>() }
         override suspend fun continueWatching(limit: Int) = up { eps }
         override suspend fun recentlyAdded(library: Library, limit: Int) = up { eps }
-        override suspend fun item(id: String) = up { if (id == "s") Item("s", ItemType.Show, "Show", leafCount = 8) else eps.firstOrNull { it.id == id } }
+        override suspend fun item(id: String) = up { if (troubles.getAndUpdate { maxOf(0, it - 1) } > 0) throw PlexException(503, "starting"); if (id == "s") Item("s", ItemType.Show, "Show", leafCount = 8) else eps.firstOrNull { it.id == id } }
         override suspend fun children(id: String) = up { (1..seasons).map { Item("s$it", ItemType.Season, "Season $it", index = it, parentId = "s") } }
         override suspend fun episodes(showId: String) = up { eps }
         override suspend fun setWatched(id: String, watched: Boolean) = up { told += "$id $watched"; if (watched) seen += id else seen -= id; at.remove(id); Unit }
@@ -227,6 +230,45 @@ class OfflineTest {
         real.told.clear(); off.remove("e4"); assertNull(off.saved("e4"))
         off.add(m); until("it, after all") { here() == listOf("e4") }
         assertArrayEquals(gone, off.store.fileOf(off.saved("e4")!!).readBytes())
+    }
+
+    /** A server that is starting: asked again; given up only for now, and never taken for "no such title". */
+    @Test fun serverStarting() = runBlocking {
+        Fetcher.RETRY_MS = 10
+        val e1 = home.item("e1")!!; val e2 = home.item("e2")!!
+        off.paused = true; off.add(e1); off.add(e2)
+        home.troubles.set(3); off.paused = false
+        until("both, after a few errors") { here() == listOf("e1", "e2") }
+        off.paused = true; off.add(home.item("e3")!!)
+        home.troubles.set(6); off.paused = false
+        until("given up") { off.saved("e3")!!.error == "503" }
+        off.kick(); until("it, the next time") { here() == listOf("e1", "e2", "e3") }
+        Fetcher.RETRY_MS = 2_000
+    }
+
+    /** What was watched without the server goes to the account of who watched it, also when another profile comes next. */
+    @Test fun toldForTheRightProfile() = runBlocking {
+        off.add(home.item("e1")!!); until("it") { here() == listOf("e1") }
+        home.there = false; runCatching { off.server.libraries() }
+        off.server.report(off.server.item("e1")!!, PlayState.Stopped, 95_000, 100_000)
+        assertEquals("home/me", off.store.owed.single().scope)
+        home.there = true
+        val other = Home(); app.prefs.profileId = "kid"; app.around(other)
+        off.kick(); Thread.sleep(500)
+        assertTrue(other.told.isEmpty()); assertEquals(1, off.store.owed.size); assertEquals("home/kid", off.server.linked!!.second)
+        app.prefs.profileId = "me"; app.around(home)
+        until("told") { off.store.owed.isEmpty() }; assertEquals(listOf("e1 true"), home.told.toList())
+    }
+
+    /** Replaced on the server after it came down: the file here keeps its own tracks. */
+    @Test fun replacedOnTheServer() = runBlocking {
+        app.prefs.subLang = "he"; files["/sub"] = ByteArray(3)
+        off.add(home.item("e1")!!); until("it, prepared") { off.saved("e1")!!.subsFor != null }
+        val had = off.saved("e1")!!.item.version!!
+        files["/e1"] = ByteArray(500_000)
+        app.prefs.autoDownloadSub = true; off.kick()
+        until("looked at again") { off.saved("e1")!!.subsFor!!.endsWith("+") }
+        assertEquals(had.sizeBytes, off.saved("e1")!!.item.version!!.sizeBytes); assertEquals(1, off.saved("e1")!!.subs.size)
     }
 
     /** A film played from the server has the connection for itself; one played from here doesn't mind. */

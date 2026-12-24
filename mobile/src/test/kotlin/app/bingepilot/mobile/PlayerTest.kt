@@ -184,6 +184,14 @@ class PlayerTest : Drawn() {
     @Test @Config(qualifiers = "ru-w740dp-h360dp-land-xhdpi") fun russianHints() { play("sintel", 340_000, "sintel-market", 2.35f, hints = true) { ui.overlay.value = false }; shot("ru-hints") }
     @Test @Config(qualifiers = "ru-w360dp-h740dp-port-xhdpi") fun russianUpright() { play("e2", 66_000, "cam-105", 1.78f, wide = false) { setNext(runBlocking { server.item("e3") }) }; shot("ru-upright") }
 
+    /** On its side too: what happened, another try and the way back; also beside an open panel. */
+    @Test @Config(qualifiers = LAND) fun failed() {
+        play("sintel", 340_000, "sintel-sunset", 2.35f) { ui.error.value = true }
+        val c = app.context()
+        rule.onNodeWithText(c.getString(R.string.player_error)).assertIsDisplayed(); rule.onNodeWithText(c.getString(R.string.retry)).assertIsDisplayed()
+        rule.onNodeWithContentDescription(c.getString(R.string.back)).assertIsDisplayed(); shot("35-failed")
+    }
+
     @Test @Config(qualifiers = LAND) fun lock() {
         play("sintel", 340_000, "sintel-sunset", 2.35f); rule.onNodeWithContentDescription("נעילת המסך").performClick(); rule.waitForIdle()
         assertTrue(win.locked)

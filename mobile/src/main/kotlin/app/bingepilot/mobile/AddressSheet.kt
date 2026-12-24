@@ -27,6 +27,9 @@ fun addressesOf(text: String, port: Int): List<String> {
     return if ("://" in t && t != whole) listOf(t, whole) else listOf(whole)
 }
 
+/** Of those, the one to keep when none answers now: a site's own address as typed, else the one with the server's port. */
+fun likeliest(tries: List<String>) = tries.firstOrNull { it.startsWith("https://") } ?: tries.last()
+
 /** Where a server is reached: found by itself on the home network, or also at an address typed here. */
 @Composable
 fun AddressSheet(c: Connection, onDismiss: () -> Unit, onSaved: () -> Unit) {
@@ -51,7 +54,7 @@ fun AddressSheet(c: Connection, onDismiss: () -> Unit, onSaved: () -> Unit) {
         scope.launch {
             val there = tries.firstOrNull { app.answers(c, it) }
             busy = false
-            if (there != null) save(there) else silent = tries.last()
+            if (there != null) save(there) else silent = likeliest(tries)
         }
     }
     Sheet({ if (!busy) onDismiss() }) {

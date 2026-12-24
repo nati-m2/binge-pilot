@@ -112,12 +112,16 @@ class PlayerActivity : ComponentActivity(), PlayerWindow {
         setIntent(intent)
         val key = intent.getStringExtra(EXTRA_KEY) ?: return
         val at = intent.getLongExtra(EXTRA_OFFSET, 0)
-        if (key != ui.currentKey.value) player.switchTo(Item(key, ItemType.Movie, ""), at) else if (!ui.playing.value) player.togglePause()
+        when {
+            key != player.wanted?.first -> player.switchTo(Item(key, ItemType.Movie, ""), at)
+            ui.error.value -> retry()
+            !ui.playing.value -> player.togglePause()
+        }
     }
 
     override fun retry() {
-        val key = ui.currentKey.value.ifEmpty { intent.getStringExtra(EXTRA_KEY) ?: return }
-        player.switchTo(Item(key, ItemType.Movie, ""), ui.timeMs.value.takeIf { it > 0 } ?: intent.getLongExtra(EXTRA_OFFSET, 0))
+        val (key, at) = player.wanted ?: return
+        player.switchTo(Item(key, ItemType.Movie, ""), ui.timeMs.value.takeIf { it > 0 } ?: at)
     }
 
     // ---- The screen: which way, how bright, awake ----
@@ -226,13 +230,14 @@ class PlayerActivity : ComponentActivity(), PlayerWindow {
         else player.showOverlay(keepFocus = true)
     }
 
-    override fun onStart() { super.onStart(); Offline.of(this).shown(true) }
+    override fun onStart() { super.onStart(); player.away = false; Offline.of(this).shown(true) }
 
     /** Out of sight, also a small window when the screen goes off: nothing goes on playing. */
     override fun onStop() {
         super.onStop()
         Offline.of(this).shown(false)
-        if (!isChangingConfigurations) player.pause()
+        // Also what is still opening, and what another app's sound paused: neither starts by itself out of sight
+        if (!isChangingConfigurations) { player.away = true; paused = false; player.pause() }
     }
 
     override fun finish() {
