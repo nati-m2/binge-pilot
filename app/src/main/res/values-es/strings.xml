@@ -277,7 +277,7 @@
     <string name="mt_running">Traduciendo… %d%%</string>
     <string name="mt_done">Traducido del inglés: %s</string>
     <string name="mt_no_source">No hay un subtítulo en inglés que encaje con la película, nada que traducir</string>
-    <string name="pilot_refused">SubPilot intentó descargar «%1$s», pero no se descargó nada: probablemente se agotó el límite diario de OpenSubtitles. Inténtalo mañana</string>
+    <string name="pilot_refused">SubPilot intentó descargar «%1$s», pero el servicio de subtítulos del servidor no envió nada: puede estar caído o haberse agotado su límite diario. Inténtalo más tarde o inicia sesión con tu cuenta de OpenSubtitles en Ajustes</string>
     <string name="mt_error">Falló la traducción</string>
     <string name="sub_langs_none">Ninguno</string>
     <string name="pilot_ref">Leyendo los tiempos de los subtítulos del archivo…</string>
@@ -390,7 +390,7 @@
     <string name="mark_queue">En cola</string>
     <string name="mark_queue_en">En cola: solo si ningún subtítulo en %1$s encaja</string>
     <string name="mark_trying">Probando ahora: descargando y comprobando el tiempo…</string>
-    <string name="mark_refused">! No se descargó (límite diario)</string>
+    <string name="mark_refused">! No se descargó (no llegó nada)</string>
     <string name="mark_bad">✗ El tiempo no encaja con el vídeo</string>
     <string name="mark_unconfirmed">! Descargado, tiempo sin confirmar</string>
     <string name="mark_skipped">No probado: el nombre no es seguro para este episodio</string>

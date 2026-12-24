@@ -277,7 +277,7 @@
     <string name="mt_running">Übersetze… %d%%</string>
     <string name="mt_done">Aus dem Englischen übersetzt: %s</string>
     <string name="mt_no_source">Kein englischer Untertitel passt zum Film, nichts zu übersetzen</string>
-    <string name="pilot_refused">SubPilot wollte „%1$s“ laden, aber es wurde nichts geladen: Das tägliche Limit von OpenSubtitles ist wohl erreicht. Morgen erneut versuchen</string>
+    <string name="pilot_refused">SubPilot wollte „%1$s“ laden, aber der Untertiteldienst des Servers hat nichts geschickt: Vielleicht ist er gestört oder das Tageslimit erreicht. Später erneut versuchen oder in den Einstellungen mit dem eigenen OpenSubtitles-Konto anmelden</string>
     <string name="mt_error">Übersetzung fehlgeschlagen</string>
     <string name="sub_langs_none">Keine</string>
     <string name="pilot_ref">Lese die Untertitelzeiten aus der Datei…</string>
@@ -390,7 +390,7 @@
     <string name="mark_queue">In der Warteschlange</string>
     <string name="mark_queue_en">Wartet: nur wenn kein %1$s-Untertitel passt</string>
     <string name="mark_trying">Wird gerade versucht: Laden und Timing prüfen…</string>
-    <string name="mark_refused">! Nicht geladen (Tageslimit)</string>
+    <string name="mark_refused">! Nicht geladen (nichts erhalten)</string>
     <string name="mark_bad">✗ Timing passt nicht zum Video</string>
     <string name="mark_unconfirmed">! Geladen, Timing nicht bestätigt</string>
     <string name="mark_skipped">Nicht versucht: Name passt nicht sicher zur Folge</string>

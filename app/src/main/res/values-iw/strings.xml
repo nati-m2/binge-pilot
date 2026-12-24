@@ -277,7 +277,7 @@
     <string name="mt_running">מתרגם… %d%%</string>
     <string name="mt_done">תורגם מאנגלית: %s</string>
     <string name="mt_no_source">לא נמצאה כתובית באנגלית שמתאימה לסרט, אין מה לתרגם</string>
-    <string name="pilot_refused">SubPilot ניסה להוריד את \"%1$s\", אבל שום דבר לא ירד: כנראה נגמרה המכסה היומית של OpenSubtitles. אפשר לנסות שוב מחר</string>
+    <string name="pilot_refused">SubPilot ניסה להוריד את \"%1$s\", אבל שירות הכתוביות של השרת לא שלח כלום: אולי יש שם תקלה, ואולי נגמרה המכסה היומית. אפשר לנסות מאוחר יותר, או להתחבר לחשבון OpenSubtitles משלך בהגדרות</string>
     <string name="mt_error">התרגום נכשל</string>
     <string name="sub_langs_none">אין</string>
     <string name="pilot_ref">קורא את זמני הכתוביות שבקובץ…</string>
@@ -391,7 +391,7 @@
     <string name="mark_queue">בתור</string>
     <string name="mark_queue_en">בתור: רק אם אף כתובית ב%1$s לא מתאימה</string>
     <string name="mark_trying">מנסה עכשיו: מוריד ובודק תזמון…</string>
-    <string name="mark_refused">! לא ירדה (מכסה יומית)</string>
+    <string name="mark_refused">! לא ירדה (לא נשלח כלום)</string>
     <string name="mark_bad">✗ התזמון לא מתאים לסרט</string>
     <string name="mark_unconfirmed">! ירדה, התזמון לא אומת</string>
     <string name="mark_skipped">לא נוסתה: השם לא בטוח לפרק</string>

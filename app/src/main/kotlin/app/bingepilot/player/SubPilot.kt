@@ -65,7 +65,7 @@ class SubPilot(private val server: MediaServer, private val store: LocalStore, p
         data object NoHuman : Outcome
         /** No English that fits the film: nothing to translate. */
         data object NoEnglish : Outcome
-        /** The server downloaded none of the tries (OpenSubtitles' daily limit, through Plex): nothing was judged. [name]: the first it refused. */
+        /** The server downloaded none of the tries (its subtitle service is down or its daily limit used up; it doesn't say which): nothing was judged. [name]: the first it refused. */
         data class Refused(val name: String) : Outcome
     }
 

@@ -277,7 +277,7 @@
     <string name="mt_running">Перевод… %d%%</string>
     <string name="mt_done">Переведено с английского: %s</string>
     <string name="mt_no_source">Нет английских субтитров, подходящих к фильму, переводить нечего</string>
-    <string name="pilot_refused">SubPilot пытался скачать «%1$s», но ничего не скачалось: вероятно, исчерпан дневной лимит OpenSubtitles. Попробуйте завтра</string>
+    <string name="pilot_refused">SubPilot пытался скачать «%1$s», но служба субтитров сервера ничего не прислала: возможно, она не работает или исчерпан её дневной лимит. Попробуйте позже или войдите в свой аккаунт OpenSubtitles в настройках</string>
     <string name="mt_error">Перевод не удался</string>
     <string name="sub_langs_none">Нет</string>
     <string name="pilot_ref">Читаем тайминг субтитров из файла…</string>
@@ -390,7 +390,7 @@
     <string name="mark_queue">В очереди</string>
     <string name="mark_queue_en">В очереди: только если не подойдут субтитры (%1$s)</string>
     <string name="mark_trying">Пробует сейчас: скачивает и проверяет тайминг…</string>
-    <string name="mark_refused">! Не скачано (дневной лимит)</string>
+    <string name="mark_refused">! Не скачано (ничего не пришло)</string>
     <string name="mark_bad">✗ Тайминг не совпадает с видео</string>
     <string name="mark_unconfirmed">! Скачано, тайминг не подтверждён</string>
     <string name="mark_skipped">Не пробовал: имя не точно для этой серии</string>

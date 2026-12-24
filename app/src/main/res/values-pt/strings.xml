@@ -277,7 +277,7 @@
     <string name="mt_running">Traduzindo… %d%%</string>
     <string name="mt_done">Traduzido do inglês: %s</string>
     <string name="mt_no_source">Nenhuma legenda em inglês combina com o filme, nada para traduzir</string>
-    <string name="pilot_refused">O SubPilot tentou baixar “%1$s”, mas nada foi baixado: o limite diário do OpenSubtitles provavelmente acabou. Tente amanhã</string>
+    <string name="pilot_refused">O SubPilot tentou baixar “%1$s”, mas o serviço de legendas do servidor não enviou nada: pode estar fora do ar ou com o limite diário esgotado. Tente mais tarde ou entre na sua conta do OpenSubtitles nas configurações</string>
     <string name="mt_error">A tradução falhou</string>
     <string name="sub_langs_none">Nenhum</string>
     <string name="pilot_ref">Lendo os tempos das legendas do arquivo…</string>
@@ -390,7 +390,7 @@
     <string name="mark_queue">Na fila</string>
     <string name="mark_queue_en">Na fila: só se nenhuma legenda em %1$s servir</string>
     <string name="mark_trying">Tentando agora: baixando e verificando o tempo…</string>
-    <string name="mark_refused">! Não baixada (limite diário)</string>
+    <string name="mark_refused">! Não baixada (nada recebido)</string>
     <string name="mark_bad">✗ O tempo não bate com o vídeo</string>
     <string name="mark_unconfirmed">! Baixada, tempo não confirmado</string>
     <string name="mark_skipped">Não tentada: o nome não é seguro para este episódio</string>
