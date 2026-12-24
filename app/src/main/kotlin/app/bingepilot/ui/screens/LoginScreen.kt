@@ -54,18 +54,12 @@ fun LoginScreen() {
                 code = pin.code
                 qr = strong?.let { app.account.authUrl(it) }
                 status = R.string.login_waiting
-                // Pins live ~15 min; poll every 2s
-                val deadline = System.currentTimeMillis() + (pin.expiresIn ?: 900) * 1000L
-                while (System.currentTimeMillis() < deadline) {
-                    delay(2000)
-                    val token = app.account.checkPin(pin.id).authToken?.takeIf { it.isNotEmpty() }
-                        ?: strong?.let { runCatching { app.account.checkPin(it.id).authToken }.getOrNull() }
-                    if (!token.isNullOrEmpty()) {
-                        // Kept aside until a server is chosen: the active sign-in stays as it is until then
-                        app.pendingAccount = token
-                        nav.replaceAll(Screen.Servers)
-                        return@LaunchedEffect
-                    }
+                val token = app.account.awaitLink(listOfNotNull(pin, strong))
+                if (token != null) {
+                    // Kept aside until a server is chosen: the active sign-in stays as it is until then
+                    app.pendingAccount = token
+                    nav.replaceAll(Screen.Servers)
+                    return@LaunchedEffect
                 }
                 status = R.string.login_expired
             }

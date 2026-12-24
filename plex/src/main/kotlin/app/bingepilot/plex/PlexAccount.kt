@@ -1,10 +1,12 @@
 package app.bingepilot.plex
 
+import kotlinx.coroutines.delay
 import kotlinx.serialization.builtins.ListSerializer
 import okhttp3.FormBody
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import java.io.IOException
 
 /** plex.tv: PIN login and server discovery. */
 class PlexAccount(
@@ -36,6 +38,29 @@ class PlexAccount(
     suspend fun checkPin(id: Long): Pin {
         val req = info.apply(Request.Builder(), null).url("$baseUrl/api/v2/pins/$id").get().build()
         return PlexJson.decodeFromString(Pin.serializer(), http.fetch(req))
+    }
+
+    /**
+     * Waits until the user links one of [pins]: the account's token, or null when they have all run out.
+     * plex.tv takes 150 checks in 5 minutes from one address, so there is one check each [every] ms, the pins
+     * in turn. A check that failed (that limit, the network) doesn't end the sign-in: it goes on after [pause] ms.
+     */
+    suspend fun awaitLink(pins: List<Pin>, every: Long = 2500, pause: Long = 15_000): String? {
+        val until = System.currentTimeMillis() + (pins.minOfOrNull { it.expiresIn ?: 900 } ?: 0) * 1000L
+        val left = ArrayDeque(pins)
+        while (left.isNotEmpty() && System.currentTimeMillis() < until) {
+            delay(every)
+            val pin = left.removeFirst()
+            try {
+                checkPin(pin.id).authToken?.takeIf { it.isNotEmpty() }?.let { return it }
+                left.addLast(pin)
+            } catch (e: IOException) {
+                if ((e as? PlexException)?.code == 404) continue // this one has expired
+                left.addFirst(pin)
+                delay(pause)
+            }
+        }
+        return null
     }
 
     suspend fun user(token: String): PlexUser {
