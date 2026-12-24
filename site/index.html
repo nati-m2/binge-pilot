@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Binge Pilot · A light Plex and Jellyfin client for Android TV and Windows</title>
-<meta name="description" content="Binge Pilot is a light Plex and Jellyfin client for Android TV and Windows. Both servers in one app, at the same time: only your library, plays almost anything, and finds, syncs and translates subtitles by itself.">
+<title>Binge Pilot · A light Plex and Jellyfin client for Android TV, Android phones and Windows</title>
+<meta name="description" content="Binge Pilot is a light Plex and Jellyfin client for Android TV, Android phones and Windows. Both servers in one app, at the same time: only your library, plays almost anything, and finds, syncs and translates subtitles by itself.">
 <meta name="theme-color" content="#0F1115">
 <meta property="og:title" content="Binge Pilot">
-<meta property="og:description" content="A light Plex and Jellyfin client for Android TV and Windows. Both servers at the same time, only your library, plays almost anything, subtitles that sort themselves out.">
+<meta property="og:description" content="A light Plex and Jellyfin client for Android TV, Android phones and Windows. Both servers at the same time, only your library, plays almost anything, subtitles that sort themselves out.">
 <meta property="og:image" content="img/home.jpg">
 <link rel="icon" href="img/icon-fg.png">
 <style>
@@ -127,15 +127,38 @@
   .card:hover .t { color: var(--accent); }
   .card .s { color: var(--dim); font-size: 14px; }
 
+  /* The phone app: tall screens in a row, the player's wide ones under them */
+  .title-chip { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+  .title-chip h2 { margin: 0; }
+  .title-chip + .sub { margin-top: 8px; }
+  .badge.beta { background: #FFC83D; color: #231a00; }
+  .title-chip .badge.beta { font-size: 14px; padding: 4px 13px; }
+  .pill .badge.beta { margin-inline-end: -8px; }
+  .phones { display: flex; gap: 22px; overflow-x: auto; padding: 10px 6px 18px; scroll-snap-type: x mandatory; scrollbar-width: thin; scrollbar-color: var(--surface-hi) transparent; }
+  .phone { flex: 1 0 200px; max-width: 250px; scroll-snap-align: start; text-align: center; }
+  .phone .img { border-radius: 26px; overflow: hidden; border: 5px solid var(--surface-hi); box-shadow: 0 20px 50px rgba(0,0,0,.5); transition: transform .15s, box-shadow .15s; }
+  .phone:hover .img, .phone:focus-visible .img { transform: scale(1.02); box-shadow: var(--ring); }
+  .phone:focus-visible, .wide:focus-visible { outline: none; }
+  .phone .t, .wide .t { margin-top: 12px; font-weight: 500; }
+  .phone:hover .t, .wide:hover .t { color: var(--accent); }
+  .phone .s, .wide .s { color: var(--dim); font-size: 14px; }
+  .wides { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 22px; margin: 22px 6px 0; }
+  .wide { text-align: center; }
+  .wide .img { border-radius: 18px; overflow: hidden; border: 4px solid var(--surface-hi); transition: transform .15s, box-shadow .15s; }
+  .wide:hover .img, .wide:focus-visible .img { transform: scale(1.02); box-shadow: var(--ring); }
+  #phone .tiles { margin-top: 40px; }
+  #phone .actions { margin-top: 32px; }
+  @media (max-width: 900px) { .wides { grid-template-columns: 1fr; } .phone { flex-basis: 62vw; } }
+
   /* Releases */
-  .platforms { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+  .platforms { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px; }
   .plat {
     background: var(--surface); border-radius: var(--radius); padding: 28px; display: flex; flex-direction: column; gap: 10px;
     transition: transform .15s, box-shadow .15s;
   }
   .plat.live:hover { transform: scale(1.02); box-shadow: var(--ring); }
   .plat .head { display: flex; align-items: center; gap: 14px; }
-  .plat .ico { width: 54px; height: 54px; border-radius: 14px; display: grid; place-items: center; background: var(--surface-hi); }
+  .plat .ico { flex: none; width: 54px; height: 54px; border-radius: 14px; display: grid; place-items: center; background: var(--surface-hi); }
   .plat .ico svg { width: 30px; height: 30px; }
   .plat.live .ico { background: var(--accent); color: var(--on-accent); }
   .plat h3 { margin: 0; font-size: 20px; }
@@ -144,7 +167,7 @@
   .badge { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; letter-spacing: .04em; }
   .badge.soon { background: var(--surface-hi); color: var(--dim); }
   .badge.new { background: var(--accent); color: var(--on-accent); }
-  .plat .pill { justify-content: center; }
+  .plat .pill { justify-content: center; text-align: center; padding-inline: 16px; }
   .plat .pill[aria-disabled="true"] { opacity: .45; pointer-events: none; }
 
   .history { margin-top: 36px; background: var(--surface); border-radius: var(--radius); overflow: hidden; }
@@ -163,6 +186,7 @@
   .req dl { display: grid; grid-template-columns: 110px 1fr; gap: 8px 14px; margin: 0; font-size: 15px; }
   .req dt { color: var(--dim); }
   .req dd { margin: 0; }
+  @media (max-width: 1100px) { .platforms { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
   @media (max-width: 900px) { .req { grid-template-columns: 1fr; } }
   .install { margin-top: 28px; color: var(--dim); font-size: 15px; }
   code { background: var(--surface-hi); padding: 2px 7px; border-radius: 6px; font-size: 14px; color: var(--text); }
@@ -232,6 +256,8 @@
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <defs>
     <symbol id="i-tv" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="6.5" width="19" height="13" rx="2.5"/><path d="M8 2.5l4 4 4-4"/></symbol>
+    <symbol id="i-phone" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6.5" y="2.5" width="11" height="19" rx="2.5"/><path d="M11 18.5h2"/></symbol>
+    <symbol id="i-hand" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11V5.5a1.7 1.7 0 0 1 3.4 0V11"/><path d="M12.4 10.2a1.6 1.6 0 0 1 3.2 0v1.3a1.5 1.5 0 0 1 3 0V15a6 6 0 0 1-6 6c-2.5 0-3.9-1-5.1-3l-2.3-3.9a1.5 1.5 0 0 1 2.5-1.7L9 14"/><path d="M6 6.5a4.8 4.8 0 0 1 9.4 0"/></symbol>
     <symbol id="i-film" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2.5"/><path d="M7 3v18M17 3v18M3 8h4M3 12h4M3 16h4M17 8h4M17 12h4M17 16h4"/></symbol>
     <symbol id="i-cc" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="5" width="19" height="14" rx="2.5"/><path d="M10.5 10.2a2.2 2.2 0 1 0 0 3.6M17 10.2a2.2 2.2 0 1 0 0 3.6"/></symbol>
     <symbol id="i-home" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 10.5L12 3.5l8.5 7V20a1 1 0 0 1-1 1h-4.5v-6h-6v6H4.5a1 1 0 0 1-1-1z"/></symbol>
@@ -256,6 +282,7 @@
       <a href="#subtitles">Subtitles</a>
       <a href="#translate">Translation</a>
       <a href="#screens">Screens</a>
+      <a href="#phone">Phone</a>
       <a class="keep" href="#download">Download</a>
     </nav>
   </div>
@@ -265,15 +292,16 @@
   <div class="hero">
     <div class="wrap hero-grid">
       <div>
-        <div class="eyebrow">Plex + Jellyfin · Android TV and Windows</div>
+        <div class="eyebrow">Plex + Jellyfin · Android TV, phone and Windows</div>
         <h1>Your library.<br><em>Nothing else.</em></h1>
         <p class="lead">Binge Pilot is a light, fast player for the TV that works with <strong>Plex and Jellyfin, both at the same time</strong>. No ads, no free movies, no streaming offers: just your servers, playing almost anything, with subtitles that find, sync and translate themselves.</p>
         <div class="actions">
           <a class="pill primary" href="#download"><svg><use href="#i-down"/></svg>Download for Android TV</a>
           <a class="pill" href="#download"><svg><use href="#i-win"/></svg>Download for Windows</a>
+          <a class="pill" href="#phone"><svg><use href="#i-phone"/></svg>Android phone <span class="badge beta">BETA</span></a>
           <a class="pill" href="https://github.com/nati-m2/binge-pilot"><svg><use href="#i-gh"/></svg>Source on GitHub</a>
         </div>
-        <div class="meta" data-latest-line>Free and open source · Android TV 11 and later · Windows 10 and 11</div>
+        <div class="meta" data-latest-line>Free and open source · Android TV and phones, 11 and later · Windows 10 and 11</div>
       </div>
       <div class="tv">
         <div class="screen"><img src="img/home.jpg" alt="The Binge Pilot home screen: library tiles, continue watching and recently added" width="1600" height="900"></div>
@@ -404,6 +432,35 @@
     </div>
   </section>
 
+  <section id="phone">
+    <div class="wrap">
+      <div class="title-chip"><h2>And in your pocket</h2><span class="badge beta">BETA</span></div>
+      <p class="sub">The same libraries, profiles, subtitles and SubPilot, in an app of its own for Android phones: made for a finger, not a remote. It is new, so expect a rough edge here and there.</p>
+      <div class="phones">
+        <a class="phone" href="img/phone-home.jpg"><div class="img"><img src="img/phone-home.jpg" alt="The phone app: home screen" loading="lazy" width="640" height="1386"></div><div class="t">Home</div><div class="s">Continue watching · Recently added</div></a>
+        <a class="phone" href="img/phone-movie.jpg"><div class="img"><img src="img/phone-movie.jpg" alt="The phone app: a movie page" loading="lazy" width="640" height="1386"></div><div class="t">Movie page</div><div class="s">Audio and subtitles · Download</div></a>
+        <a class="phone" href="img/phone-show.jpg"><div class="img"><img src="img/phone-show.jpg" alt="The phone app: a show and its episodes" loading="lazy" width="640" height="1386"></div><div class="t">Show page</div><div class="s">Episodes · On the phone or coming</div></a>
+        <a class="phone" href="img/phone-library.jpg"><div class="img"><img src="img/phone-library.jpg" alt="The phone app: library grid" loading="lazy" width="640" height="1386"></div><div class="t">Library</div><div class="s">Filter · Sort · A–Z jump</div></a>
+        <a class="phone" href="img/phone-downloads.jpg"><div class="img"><img src="img/phone-downloads.jpg" alt="The phone app: downloads" loading="lazy" width="640" height="1386"></div><div class="t">Downloads</div><div class="s">Next episodes, by themselves</div></a>
+      </div>
+      <div class="wides">
+        <a class="wide" href="img/phone-player.jpg"><div class="img"><img src="img/phone-player.jpg" alt="The phone player on its side" loading="lazy" width="1400" height="647"></div><div class="t">Player</div><div class="s">Chapters · Sleep timer · Lock</div></a>
+        <a class="wide" href="img/phone-subtitles.jpg"><div class="img"><img src="img/phone-subtitles.jpg" alt="The subtitles panel beside the picture" loading="lazy" width="1400" height="647"></div><div class="t">SubPilot</div><div class="s">Find, sync and translate on the phone</div></a>
+        <a class="wide" href="img/phone-gestures.jpg"><div class="img"><img src="img/phone-gestures.jpg" alt="The gestures of the phone player" loading="lazy" width="1400" height="647"></div><div class="t">Gestures</div><div class="s">Brightness, volume and 10-second jumps</div></a>
+      </div>
+      <div class="tiles">
+        <div class="tile"><svg><use href="#i-down"/></svg><h3>Watch with no server</h3><p>Download an episode, a season or a film, as the original file. Watched offline? Your place goes back to the server when it is reachable again.</p></div>
+        <div class="tile"><svg><use href="#i-refresh"/></svg><h3>The next episodes, always there</h3><p>Turn on offline mode for a show and its next episodes wait on the phone. Watch one, and the one after it comes.</p></div>
+        <div class="tile"><svg><use href="#i-hand"/></svg><h3>Made for a finger</h3><p>Drag for brightness and volume, double tap to jump, lock the screen, or shrink the film to a small window over other apps.</p></div>
+        <div class="tile"><svg><use href="#i-cc"/></svg><h3>SubPilot comes along</h3><p>The same subtitle search, sync and on-device translation as on the TV, also for what you downloaded.</p></div>
+      </div>
+      <div class="actions">
+        <a class="pill primary" data-mob href="https://github.com/nati-m2/binge-pilot/releases/latest/download/bingepilot-mobile.apk"><svg><use href="#i-down"/></svg>Download for Android phone</a>
+        <a class="pill" href="https://github.com/nati-m2/binge-pilot/issues"><svg><use href="#i-gh"/></svg>Found a problem? Tell us</a>
+      </div>
+    </div>
+  </section>
+
   <section id="download">
     <div class="wrap">
       <h2>Download</h2>
@@ -413,6 +470,11 @@
           <div class="head"><div class="ico"><svg><use href="#i-tv"/></svg></div><div><h3>Android TV</h3><div class="ver" data-ver>Latest release</div></div></div>
           <p>NVIDIA Shield, Google TV and any Android TV 11 or later.</p>
           <a class="pill primary" data-apk href="https://github.com/nati-m2/binge-pilot/releases/latest"><svg><use href="#i-down"/></svg>Download APK</a>
+        </div>
+        <div class="plat live">
+          <div class="head"><div class="ico"><svg><use href="#i-phone"/></svg></div><div><h3>Android phone</h3><div class="ver" data-ver-mob><span class="badge beta">BETA</span></div></div></div>
+          <p>Its own screens for a phone, with downloads for watching offline. Android 11 or later, 64-bit.</p>
+          <a class="pill primary" data-mob href="https://github.com/nati-m2/binge-pilot/releases/latest/download/bingepilot-mobile.apk"><svg><use href="#i-down"/></svg>Download APK</a>
         </div>
         <div class="plat live">
           <div class="head"><div class="ico"><svg><use href="#i-win"/></svg></div><div><h3>Windows</h3><div class="ver" data-ver-win><span class="badge new">NEW</span></div></div></div>
@@ -457,6 +519,7 @@
         </div>
       </div>
       <p class="install">Installing on the TV for the first time, no computer needed: install <b>Downloader</b> (by AFTVnews) from the Play Store on the TV, type the code <b><code>6232092</code></b> (or the full address <code>https://github.com/nati-m2/binge-pilot/releases/latest/download/binge-pilot.apk</code>), allow it to install apps when Android asks, and press Install. A file manager or <code>adb install</code> work too. Allow "Install unknown apps" for Binge Pilot so it can install its own updates.<br>
+        On a phone: open this page in the phone's browser, press Download in the Android phone card, open the file, and allow the browser to install apps when Android asks. Later versions are offered inside the app.<br>
         On Windows: run the setup. It installs for your user only, no administrator needed, with everything it needs inside. Keyboard, mouse or remote: arrows and Enter like on the TV, Esc to go back, F11 for full screen.</p>
     </div>
   </section>
@@ -486,11 +549,21 @@
     const apk = latest.assets.find(a => a.name === 'binge-pilot.apk') || latest.assets.find(a => a.name.endsWith('.apk'));
     const v = latest.tag_name.replace(/^v/, '');
     document.querySelector('[data-ver]').innerHTML = `Version ${v} · ${fmt(latest.published_at)} <span class="badge new">LATEST</span>`;
-    document.querySelector('[data-latest-line]').textContent = `Version ${v} · Free and open source · Android TV 11 and later · Windows 10 and 11`;
+    document.querySelector('[data-latest-line]').textContent = `Version ${v} · Free and open source · Android TV and phones, 11 and later · Windows 10 and 11`;
     if (apk) {
       const a = document.querySelector('[data-apk]');
       a.href = apk.browser_download_url;
       a.lastChild.textContent = `Download APK · ${(apk.size / 1048576).toFixed(0)} MB`;
+    }
+    // The phone app, from the newest release that has it
+    const mobIn = all.find(x => x.assets.some(a => a.name === 'bingepilot-mobile.apk'));
+    const mob = mobIn && mobIn.assets.find(a => a.name === 'bingepilot-mobile.apk');
+    if (mob) {
+      document.querySelector('[data-ver-mob]').innerHTML = `Version ${mobIn.tag_name.replace(/^v/, '')} · ${fmt(mobIn.published_at)} <span class="badge beta">BETA</span>`;
+      document.querySelectorAll('[data-mob]').forEach(a => {
+        a.href = mob.browser_download_url;
+        a.lastChild.textContent = `Download ${a.closest('.plat') ? 'APK' : 'for Android phone'} · ${(mob.size / 1048576).toFixed(0)} MB`;
+      });
     }
     // Windows: the newest release that has the setup (it joins the release a few minutes after the APK)
     const win = all.find(x => x.assets.some(a => /\.exe$/i.test(a.name)));

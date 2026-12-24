@@ -1,6 +1,6 @@
 # Binge Pilot
 
-A light **Plex and Jellyfin** client for **Android TV / Google TV** (Android 11 or newer) and Windows. It runs on any Android TV device: tested on an NVIDIA Shield 2019 (2GB RAM) and a CHiQ TV, and tuned to stay light on low-memory boxes.
+A light **Plex and Jellyfin** client for **Android TV / Google TV** (Android 11 or newer), **Android phones** (beta) and Windows. It runs on any Android TV device: tested on an NVIDIA Shield 2019 (2GB RAM) and a CHiQ TV, and tuned to stay light on low-memory boxes.
 
 **Install on the TV (no computer needed):**
 1. Install **Downloader** (by AFTVnews) from the Play Store on the TV.
@@ -8,6 +8,8 @@ A light **Plex and Jellyfin** client for **Android TV / Google TV** (Android 11 
 3. Allow Downloader to install apps when Android asks, then press Install. You can delete the downloaded file afterwards.
 
 Or download the APK from [Releases](https://github.com/nati-m2/binge-pilot/releases) and install it with a file manager or `adb install`. After that the app **updates itself**: on start it offers a newer release, and Settings › Diagnostics has "Check for updates". Allow "Install unknown apps" for Binge Pilot once (or `adb shell appops set app.bingepilot REQUEST_INSTALL_PACKAGES allow`). On Android 12+ updates install without a question; on Android 11 the system asks to confirm.
+
+**On a phone (beta):** download [`bingepilot-mobile.apk`](https://github.com/nati-m2/binge-pilot/releases/latest/download/bingepilot-mobile.apk) in the phone's browser (Android 11 or newer, 64-bit), open it, and allow the browser to install apps when Android asks. It updates itself too.
 
 **Plex and Jellyfin, at the same time.** Connect a Plex server, a Jellyfin server, or both on the same device. Every profile from every server (Plex Home members and Jellyfin users) is on one "Who's watching?" screen: pick one and you are in its library. The player, subtitles and SubPilot are the same on both, and each profile keeps its own libraries.
 
@@ -20,6 +22,12 @@ It shows **only your own content**: no Discover, no free movies or Live TV from 
 <tr><td width="50%"><img src="docs/screenshots/player.jpg" alt="Player: chapters on the timeline, intro/credits skip, next episode"><br><sub>Player: chapters on the timeline, intro/credits skip, next episode</sub></td><td width="50%"><img src="docs/screenshots/context-menu.jpg" alt="Context menu (long OK or Menu)"><br><sub>Context menu (long OK or Menu)</sub></td></tr>
 <tr><td width="50%"><img src="docs/screenshots/library.jpg" alt="Library grid with filter, sort and A–Z jump"><br><sub>Library grid with filter, sort and A–Z jump</sub></td><td width="50%"><img src="docs/screenshots/search.jpg" alt="Search across movies, shows, episodes and actors"><br><sub>Search across movies, shows, episodes and actors</sub></td></tr>
 <tr><td width="50%"><img src="docs/screenshots/profiles.jpg" alt="Profiles from all your servers ("Who is watching?")"><br><sub>Profiles from all your servers ("Who is watching?")</sub></td><td width="50%"><img src="docs/screenshots/settings.jpg" alt="Settings"><br><sub>Settings</sub></td></tr>
+</table>
+
+**The phone app (beta)**
+
+<table>
+<tr><td width="25%"><img src="site/img/phone-home.jpg" alt="Phone: home"><br><sub>Home</sub></td><td width="25%"><img src="site/img/phone-movie.jpg" alt="Phone: movie page"><br><sub>Movie page</sub></td><td width="25%"><img src="site/img/phone-show.jpg" alt="Phone: show page"><br><sub>Show page</sub></td><td width="25%"><img src="site/img/phone-downloads.jpg" alt="Phone: downloads"><br><sub>Downloads</sub></td></tr>
 </table>
 
 <sub>The films in the screenshots are Blender Foundation open movies (CC BY).</sub>
@@ -96,7 +104,7 @@ Downloaded subtitles are often made for another release, so their timing is off:
 | `plex/` | Pure Kotlin: the Plex implementation. Covers plex.tv sign-in, GDM discovery, local connection picking, the server API and HLS conversion. |
 | `jellyfin/` | Pure Kotlin: the Jellyfin implementation (no SDK). Covers Quick Connect and password sign-in, UDP discovery, the server API, favorites, media segments and subtitles through the server's plugin. |
 | `app/` | Android TV app: Compose for TV screens, the player and SubPilot (`player/`), diagnostics (`diag/`). Manual DI in `AppContainer`. |
-| `mobile/` | Android phone app (in development): its own screens and player window, made for a finger. Everything else is compiled from `app/` as it is (`sharedSources` in `mobile/build.gradle.kts`), so a fix there serves both, and `app/` knows nothing of the phone. |
+| `mobile/` | Android phone app (beta): its own screens and player window, made for a finger. Everything else is compiled from `app/` as it is (`sharedSources` in `mobile/build.gradle.kts`), so a fix there serves both, and `app/` knows nothing of the phone. |
 | `docs/` | `TRANSLATIONS.md` (adding an app language), release notes, mockups. |
 | `scripts/` | `install.ps1` (build, keep, install over ADB), `make_icons.py`. |
 
