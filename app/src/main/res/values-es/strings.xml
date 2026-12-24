@@ -277,7 +277,7 @@
     <string name="mt_running">Traduciendo… %d%%</string>
     <string name="mt_done">Traducido del inglés: %s</string>
     <string name="mt_no_source">No hay un subtítulo en inglés que encaje con la película, nada que traducir</string>
-    <string name="pilot_refused">SubPilot intentó descargar «%1$s», pero el servicio de subtítulos del servidor no envió nada: puede estar caído o haberse agotado su límite diario. Inténtalo más tarde o inicia sesión con tu cuenta de OpenSubtitles en Ajustes</string>
+    <string name="pilot_refused">SubPilot intentó descargar «%1$s», pero el servicio de subtítulos no envió nada: puede estar caído o haberse agotado el límite diario. Inténtalo más tarde. Con tu propia cuenta de OpenSubtitles (en Ajustes) las descargas no pasan por el servidor</string>
     <string name="mt_error">Falló la traducción</string>
     <string name="sub_langs_none">Ninguno</string>
     <string name="pilot_ref">Leyendo los tiempos de los subtítulos del archivo…</string>

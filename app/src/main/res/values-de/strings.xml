@@ -277,7 +277,7 @@
     <string name="mt_running">Übersetze… %d%%</string>
     <string name="mt_done">Aus dem Englischen übersetzt: %s</string>
     <string name="mt_no_source">Kein englischer Untertitel passt zum Film, nichts zu übersetzen</string>
-    <string name="pilot_refused">SubPilot wollte „%1$s“ laden, aber der Untertiteldienst des Servers hat nichts geschickt: Vielleicht ist er gestört oder das Tageslimit erreicht. Später erneut versuchen oder in den Einstellungen mit dem eigenen OpenSubtitles-Konto anmelden</string>
+    <string name="pilot_refused">SubPilot wollte „%1$s“ laden, aber der Untertiteldienst hat nichts geschickt: Vielleicht ist er gestört oder das Tageslimit erreicht. Später erneut versuchen. Mit dem eigenen OpenSubtitles-Konto (in den Einstellungen) laufen Downloads nicht über den Server</string>
     <string name="mt_error">Übersetzung fehlgeschlagen</string>
     <string name="sub_langs_none">Keine</string>
     <string name="pilot_ref">Lese die Untertitelzeiten aus der Datei…</string>

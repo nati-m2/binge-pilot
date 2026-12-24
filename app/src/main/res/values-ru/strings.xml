@@ -277,7 +277,7 @@
     <string name="mt_running">Перевод… %d%%</string>
     <string name="mt_done">Переведено с английского: %s</string>
     <string name="mt_no_source">Нет английских субтитров, подходящих к фильму, переводить нечего</string>
-    <string name="pilot_refused">SubPilot пытался скачать «%1$s», но служба субтитров сервера ничего не прислала: возможно, она не работает или исчерпан её дневной лимит. Попробуйте позже или войдите в свой аккаунт OpenSubtitles в настройках</string>
+    <string name="pilot_refused">SubPilot пытался скачать «%1$s», но служба субтитров ничего не прислала: возможно, она не работает или исчерпан дневной лимит. Попробуйте позже. Со своим аккаунтом OpenSubtitles (в настройках) загрузки идут не через сервер</string>
     <string name="mt_error">Перевод не удался</string>
     <string name="sub_langs_none">Нет</string>
     <string name="pilot_ref">Читаем тайминг субтитров из файла…</string>

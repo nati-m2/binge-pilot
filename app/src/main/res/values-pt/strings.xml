@@ -277,7 +277,7 @@
     <string name="mt_running">Traduzindo… %d%%</string>
     <string name="mt_done">Traduzido do inglês: %s</string>
     <string name="mt_no_source">Nenhuma legenda em inglês combina com o filme, nada para traduzir</string>
-    <string name="pilot_refused">O SubPilot tentou baixar “%1$s”, mas o serviço de legendas do servidor não enviou nada: pode estar fora do ar ou com o limite diário esgotado. Tente mais tarde ou entre na sua conta do OpenSubtitles nas configurações</string>
+    <string name="pilot_refused">O SubPilot tentou baixar “%1$s”, mas o serviço de legendas não enviou nada: pode estar fora do ar ou com o limite diário esgotado. Tente mais tarde. Com a sua própria conta do OpenSubtitles (nas configurações), os downloads não passam pelo servidor</string>
     <string name="mt_error">A tradução falhou</string>
     <string name="sub_langs_none">Nenhum</string>
     <string name="pilot_ref">Lendo os tempos das legendas do arquivo…</string>
