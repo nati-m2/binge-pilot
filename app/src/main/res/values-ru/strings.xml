@@ -271,7 +271,7 @@
     <string name="mt_model_recommended">рекомендуется</string>
     <string name="mt_model_experimental">экспериментальная</string>
     <string name="mt_model_old">больше не предлагается</string>
-    <string name="mt_model_new">Что нового</string>
+    <string name="mt_model_credits">Авторы</string>
     <string name="mt_model_dl">Скачать</string>
     <string name="mt_opus_note">Загружается один раз; размер указан рядом с каждой моделью. Перевод выполняется на телевизоре, ничего не отправляется во внешние сервисы.</string>
     <string name="mt_downloading">загрузка…</string>
@@ -353,6 +353,8 @@
     <string name="update_downloading">Загрузка… %1$d%%</string>
     <string name="update_installing">Установка…</string>
     <string name="update_failed">Обновление не удалось. Попробуйте позже.</string>
+    <string name="update_beta">Получать бета-версии</string>
+    <string name="update_beta_note">Бета-версии выходят раньше и могут быть менее стабильными.</string>
     <string name="mt_off_show">Без автоперевода для этого сериала</string>
     <string name="mt_on_show">Снова включить автоперевод для сериала</string>
     <string name="mt_off_season">Без автоперевода для этого сезона</string>

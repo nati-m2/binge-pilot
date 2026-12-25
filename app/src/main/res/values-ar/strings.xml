@@ -271,7 +271,7 @@
     <string name="mt_model_recommended">موصى به</string>
     <string name="mt_model_experimental">تجريبي</string>
     <string name="mt_model_old">لم يعد متاحًا</string>
-    <string name="mt_model_new">ما الجديد</string>
+    <string name="mt_model_credits">شكر وتقدير</string>
     <string name="mt_model_dl">تنزيل</string>
     <string name="mt_opus_note">تُنزَّل مرة واحدة؛ الحجم مكتوب بجانب كل نموذج. تتم الترجمة على التلفاز ولا يُرسل أي شيء إلى خدمة خارجية.</string>
     <string name="mt_downloading">جارٍ التنزيل…</string>
@@ -353,6 +353,8 @@
     <string name="update_downloading">جارٍ التنزيل… %1$d%%</string>
     <string name="update_installing">جارٍ التثبيت…</string>
     <string name="update_failed">فشل التحديث. حاول لاحقًا.</string>
+    <string name="update_beta">تلقّي الإصدارات التجريبية</string>
+    <string name="update_beta_note">تصل الإصدارات التجريبية أبكر، وقد تكون أقل استقرارًا.</string>
     <string name="mt_off_show">بدون ترجمة آلية لهذا المسلسل</string>
     <string name="mt_on_show">إعادة الترجمة الآلية لهذا المسلسل</string>
     <string name="mt_off_season">بدون ترجمة آلية لهذا الموسم</string>

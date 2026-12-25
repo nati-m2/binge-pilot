@@ -146,7 +146,7 @@ private fun Front(onOpen: (Part) -> Unit) {
         row(Part.Downloads, if (here.second > 0) iso(sizeText(here.second)) else "")
         row(Part.Connections, app.connections().map { kindName(it.kind) }.distinct().joinToString(", ").ifEmpty { kindName(pr.serverKind) })
         row(Part.Diagnostics, "")
-        row(Part.About, stringResource(R.string.version, BuildConfig.VERSION_NAME))
+        row(Part.About, stringResource(R.string.version, iso(BuildConfig.VERSION_NAME)))
     }
 }
 
@@ -355,21 +355,23 @@ private fun Models(langs: List<String>) {
     ask?.let { c -> ModelSheet(c, name(c.id), listOfNotNull(mark(c), size(c.id)), lang, { ask = null }) { turn(c.id, true) } }
 }
 
-/** Before a model is downloaded: its number, [facts] (recommended, size) and what is new in it, in [lang]. */
+/** Before a model is downloaded: its number, [facts] (recommended, size), what it does and who made it, in [lang]; the download at the end of them. */
 @Composable
 internal fun ModelSheet(card: ModelCard, name: String, facts: List<String>, lang: String, onDismiss: () -> Unit, onGet: () -> Unit) = Sheet(onDismiss) {
     SheetTitle(name)
-    Column(Modifier.padding(horizontal = 22.dp).weight(1f, fill = false).verticalScroll(rememberScrollState())) {
-        Txt((listOf(card.generation) + facts).joinToString(" · "), 14f, color = P.Accent)
-        card.about(lang)?.let {
-            // The first one has nothing to be new beside
-            if (card.version > 1) Txt(stringResource(R.string.mt_model_new), 13.5f, color = P.Dim, modifier = Modifier.padding(top = 14.dp))
-            Txt(it, 15f, color = P.Body, line = 1.5f, modifier = Modifier.padding(top = 4.dp))
+    Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
+        Column(Modifier.padding(horizontal = 22.dp)) {
+            Txt((listOf(card.generation) + facts).joinToString(" · "), 14f, color = P.Accent)
+            card.about(lang)?.let { Txt(it, 15f, color = P.Body, line = 1.5f, modifier = Modifier.padding(top = 12.dp)) }
+            card.credits(lang)?.let {
+                Txt(stringResource(R.string.mt_model_credits), 14f, 600, P.Accent, Modifier.padding(top = 18.dp))
+                Txt(it, 13.5f, color = P.Dim, line = 1.6f, modifier = Modifier.padding(top = 4.dp))
+            }
         }
-    }
-    Row(Modifier.padding(start = 16.dp, end = 16.dp, top = 20.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        MainBtn(stringResource(R.string.cancel), onDismiss, Modifier.weight(1f), second = true)
-        MainBtn(stringResource(R.string.mt_model_dl), { onDismiss(); onGet() }, Modifier.weight(1f))
+        Row(Modifier.padding(start = 16.dp, end = 16.dp, top = 20.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            MainBtn(stringResource(R.string.cancel), onDismiss, Modifier.weight(1f), second = true)
+            MainBtn(stringResource(R.string.mt_model_dl), { onDismiss(); onGet() }, Modifier.weight(1f))
+        }
     }
 }
 
@@ -543,12 +545,14 @@ private fun Diagnostics() {
     var mem by remember { mutableStateOf(emptyList<String>()) }
     LaunchedEffect(Unit) { while (true) { mem = withContext(Dispatchers.Default) { Mem.report(ctx) }; delay(2000) } }
     Group {
-        Row2(stringResource(R.string.update_check), status?.let { stringResource(it) } ?: stringResource(R.string.version, "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})"), {
+        Row2(stringResource(R.string.update_check), status?.let { stringResource(it) } ?: stringResource(R.string.version, iso("${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")), {
             status = R.string.update_checking
-            scope.launch { Updater.check(app.http).fold({ rel -> status = if (rel == null) R.string.update_none else null; Updates.offer = rel }, { status = R.string.update_error }) }
+            scope.launch { Updater.check(app.http, app.prefs.betaUpdates).fold({ rel -> status = if (rel == null) R.string.update_none else null; Updates.offer = rel }, { status = R.string.update_error }) }
         })
-        if (Reports.available) Row2(stringResource(R.string.report_button_send), null, { report = true })
+        Switch(stringResource(R.string.update_beta), app.prefs.betaUpdates) { app.prefs.betaUpdates = it; status = null }
     }
+    Small(stringResource(R.string.update_beta_note))
+    if (Reports.available) Group { Row2(stringResource(R.string.report_button_send), null, { report = true }) }
     Column(Modifier.fillMaxWidth().background(P.Surface, RoundedCornerShape(18.dp)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         val tech = remember { Caps.hdrReport(ctx) + Caps.videoReport() }
         (mem + tech).forEach { Txt(it, 12.5f, color = P.Dim, ltr = true, modifier = Modifier.fillMaxWidth()) }
@@ -607,9 +611,9 @@ fun PhoneUpdates() = UpdateHost { rel, dismiss ->
     var progress by remember { mutableStateOf<Float?>(null) }
     var failed by remember { mutableStateOf(false) }
     Sheet({ if (progress == null) dismiss() }) {
-        SheetTitle(stringResource(R.string.update_title, rel.version))
+        SheetTitle(stringResource(R.string.update_title, iso(rel.version)))
         Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Small(stringResource(R.string.update_body, BuildConfig.VERSION_NAME))
+            Small(stringResource(R.string.update_body, iso(BuildConfig.VERSION_NAME)))
             val p = progress
             if (p != null) {
                 Txt(if (p >= 1f) stringResource(R.string.update_installing) else stringResource(R.string.update_downloading, (p * 100).toInt()), 15f, modifier = Modifier.padding(horizontal = 6.dp))

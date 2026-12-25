@@ -13,6 +13,7 @@ import app.bingepilot.BingePilotApp
 import app.bingepilot.R
 import app.bingepilot.RNames
 import app.bingepilot.core.*
+import app.bingepilot.ui.ModelDialog
 import app.bingepilot.ui.Nav
 import app.bingepilot.ui.Screen
 import org.junit.After
@@ -111,10 +112,10 @@ class BrowseTest {
         see("Continue watching"); waitForFocus()
         try {
             runOnIdle { app.bingepilot.ui.Updates.offer = app.bingepilot.data.Updater.Release("9.0.0", 9_000_000, "http://127.0.0.1:1/none", 1, "00") }
-            see("Version 9.0.0"); shot("update")
+            see("9.0.0"); shot("update")
             click("Update"); see("The update failed")
             click("Later")
-            waitUntil(timeoutMillis = 5000) { onAllNodesWithText("Version 9.0.0", substring = true).fetchSemanticsNodes().isEmpty() }
+            waitUntil(timeoutMillis = 5000) { onAllNodesWithText("9.0.0", substring = true).fetchSemanticsNodes().isEmpty() }
             assertEquals(9_000_000, pilot.container.prefs.updateSkipped)
         } finally { app.bingepilot.ui.Updates.offer = null }
     }
@@ -176,7 +177,30 @@ class BrowseTest {
         click(Strings.get(R.string.subtitles)); shot("settings-he")
         click(Strings.get(R.string.about)); see(Strings.get(R.string.about_opus)); shot("settings-about-he") }
 
-    /** A model is not downloaded before its window said what is new in it. */
+    /** Beta versions only for who asks for them. */
+    @Test fun betaSwitch() = screen(Screen.Settings, "iw") { _, _, app ->
+        waitForFocus(); click(Strings.get(R.string.diagnostics)); assertEquals(false, app.container.prefs.betaUpdates)
+        click(Strings.get(R.string.update_check)); see(Strings.get(R.string.update_none))
+        onAllNodes(hasScrollToNodeAction()).onLast().performScrollToNode(hasText(Strings.get(R.string.update_beta_note))); waitForIdle(); shot("settings-beta-he")
+        click(Strings.get(R.string.update_beta)); click(Strings.get(R.string.on)); assertEquals(true, app.container.prefs.betaUpdates)
+        assertTrue("the answer was for the other choice", onAllNodesWithText(Strings.get(R.string.update_none)).fetchSemanticsNodes().isEmpty())
+    }
+
+    /** What doesn't fit is scrolled with the arrows first; the download is at its end. */
+    @Test fun aLongModelTextIsReadFirst() = runDesktopComposeUiTest(1600, 900) {
+        val app = BingePilotApp(Config(File(dir, "config")))
+        val main = MainActivity().also { it.launch(app, Intent(app, MainActivity::class.java)) }
+        val card = ModelCard("he9", "he", 9, "Long", 1, "opus-mt-9", false, false, emptyMap(), emptyMap(),
+            about = mapOf("en" to "One more word. ".repeat(39)), credits = mapOf("en" to (1..8).joinToString("\n") { "Part $it: who made it" }))
+        var got = 0
+        setContent { TvFrame(main) { ModelDialog(card, "Long", listOf("9 MB"), "en", { got++ }) {} } }
+        waitForFocus(); press(Key.Enter); assertEquals("reading", 0, got); shot("model-window-long")
+        press(Key.DirectionDown); press(Key.Enter); assertEquals("not at the end yet", 0, got)
+        repeat(8) { press(Key.DirectionDown); mainClock.advanceTimeBy(500); waitForIdle() }
+        shot("model-window-long-end"); press(Key.Enter); assertEquals(1, got)
+    }
+
+    /** A model is not downloaded before its window said what it does, and who made it. */
     private fun modelWindow(lang: String, model: String, download: String) = screen(Screen.Settings, lang) { _, _, app ->
         // The cards of the repo as built in; the list on GitHub may be another by now
         val library = app.container.translator.opus.let { o -> o.javaClass.getDeclaredField("library").apply { isAccessible = true }.get(o) }
@@ -185,7 +209,8 @@ class BrowseTest {
         waitForFocus(); click(Strings.get(R.string.subtitles))
         onAllNodes(hasScrollToNodeAction()).onLast().performScrollToNode(hasText(Strings.get(R.string.mt_models))); waitForIdle()
         click(Strings.get(R.string.mt_models)); see(model); shot("models-$lang")
-        onAllNodesWithText(model, substring = true).onFirst().performClick(); see("OpusSubPilot Gen"); see(Strings.get(R.string.mt_model_new)); see(download); shot("model-window-$lang")
+        onAllNodesWithText(model, substring = true).onFirst().performClick(); see("OpusSubPilot Gen"); see(Strings.get(R.string.mt_model_credits)); see("Helsinki-NLP"); see(download); shot("model-window-$lang")
+        onAllNodesWithText("Helsinki-NLP", substring = true).onLast().performClick(); see("Helsinki-NLP") // a click on the text leaves it open
         untouched(); click(Strings.get(R.string.cancel)); see(model); untouched()
     }
     @Test fun modelWindowHebrew() = modelWindow("iw", "Nemo", "הורדה")

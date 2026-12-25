@@ -24,12 +24,12 @@ import java.security.MessageDigest
  * [steps]: what runs for a translation, in order ("translate", "tags"); none told: the translation alone.
  * [tagger]: the tag step's own models. [strength]: a translation by a stronger model replaces a weaker one's; none told: the version.
  * [labels]: any other word to show beside it, by UI language ("en", "he"...), so a new label needs no app version.
- * [about]: what is new in it, by UI language too, for the window before its download. */
+ * [about]: what it does, by UI language too, for the window before its download; [credits]: who made what it is built of, a line each. */
 class ModelCard(val id: String, val lang: String, val version: Int, val name: String?, val engine: Int, val release: String,
                 val recommended: Boolean, val experimental: Boolean, val labels: Map<String, String>, val files: Map<String, Part>,
                 val steps: List<String> = listOf("translate"), val tagger: Tagger? = null, val strength: Int = version,
                 /** The card as it was written, to keep beside the model. */
-                val json: String = "", val about: Map<String, String> = emptyMap()) {
+                val json: String = "", val about: Map<String, String> = emptyMap(), val credits: Map<String, String> = emptyMap()) {
     class Part(val size: Long, val sha256: String)
 
     /** The tag step's models: the languages' models that name the same [id] share one copy.
@@ -45,6 +45,7 @@ class ModelCard(val id: String, val lang: String, val version: Int, val name: St
     /** Its label in [lang], else in English, else none. */
     fun label(lang: String): String? = labels[lang] ?: labels["en"]
     fun about(lang: String): String? = about[lang] ?: about["en"]
+    fun credits(lang: String): String? = credits[lang] ?: credits["en"]
 
     /** Its number, told apart from its name: "OpusSubPilot Gen 3". */
     val generation: String get() = "${SubText.CREDIT_NAME} Gen $version"
@@ -77,16 +78,16 @@ class ModelCard(val id: String, val lang: String, val version: Int, val name: St
             val tagger = if ("tags" !in steps) null else o.getValue("tagger").jsonObject.let { t -> Tagger(text("id", ID, t), text("release", RELEASE, t), files(t, TAG_FILES), from(t["from"])) }
             ModelCard(text("id", ID), text("lang", LANG), num("version"), o["name"]?.jsonPrimitive?.contentOrNull?.takeIf { TITLE.matches(it) }, num("engine"), text("release", RELEASE),
                 o["recommended"]?.jsonPrimitive?.booleanOrNull == true, o["experimental"]?.jsonPrimitive?.booleanOrNull == true, labels(o["label"]), files(o, FILES),
-                steps, tagger, if ("strength" in o) num("strength") else num("version"), e.toString(), labels(o["about"], 600))
+                steps, tagger, if ("strength" in o) num("strength") else num("version"), e.toString(), labels(o["about"], 600), labels(o["credits"], 500, 8))
         }.getOrNull()
 
         /** Three shares; none told: the first tagger's. Odd ones make the card a bad one: a wrong threshold is a tag on every line. */
         private fun from(e: JsonElement?): List<Float> = if (e == null) LineTags.FROM else
             e.jsonArray.map { it.jsonPrimitive.content.toFloat() }.also { l -> require(l.size == 3 && l.all { it in 0.3f..1f }) }
 
-        /** Short plain texts only; an odd one is left out, not the card. */
-        private fun labels(e: JsonElement?, most: Int = 30): Map<String, String> = (e as? JsonObject).orEmpty().mapNotNull { (lang, v) ->
-            (v as? JsonPrimitive)?.contentOrNull?.trim()?.takeIf { t -> LANG.matches(lang) && t.length in 1..most && t.none { it.isISOControl() } }?.let { lang to it } }.toMap()
+        /** Plain texts only, up to [most] letters in [rows] lines; an odd one is left out, not the card. */
+        private fun labels(e: JsonElement?, most: Int = 30, rows: Int = 1): Map<String, String> = (e as? JsonObject).orEmpty().mapNotNull { (lang, v) ->
+            (v as? JsonPrimitive)?.contentOrNull?.trim()?.takeIf { t -> LANG.matches(lang) && t.length in 1..most && t.count { it == '\n' } < rows && t.none { it.isISOControl() && it != '\n' } }?.let { lang to it } }.toMap()
 
         /** Language and version of a model on the device that no card tells of: "he" is he, 1; "he2" is he, 2. */
         fun named(id: String): Pair<String, Int> = NAME.matchEntire(id)?.let { m ->

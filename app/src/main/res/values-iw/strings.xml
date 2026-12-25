@@ -271,7 +271,7 @@
     <string name="mt_model_recommended">מומלץ</string>
     <string name="mt_model_experimental">ניסיוני</string>
     <string name="mt_model_old">לא מוצע יותר</string>
-    <string name="mt_model_new">מה חדש</string>
+    <string name="mt_model_credits">קרדיטים</string>
     <string name="mt_model_dl">הורדה</string>
     <string name="mt_opus_note">הורדה חד-פעמית; הגודל כתוב ליד כל מודל. התרגום נעשה בטלוויזיה, ושום דבר לא נשלח לשירות חיצוני.</string>
     <string name="mt_downloading">מוריד…</string>
@@ -354,6 +354,8 @@
     <string name="update_downloading">מוריד… %1$d%%</string>
     <string name="update_installing">מתקין…</string>
     <string name="update_failed">העדכון נכשל. אפשר לנסות שוב מאוחר יותר.</string>
+    <string name="update_beta">קבלת גרסאות בטא</string>
+    <string name="update_beta_note">גרסאות בטא מגיעות מוקדם יותר, ועלולות להיות פחות יציבות.</string>
     <string name="mt_off_show">בלי תרגום אוטומטי לסדרה</string>
     <string name="mt_on_show">החזרת תרגום אוטומטי לסדרה</string>
     <string name="mt_off_season">בלי תרגום אוטומטי לעונה</string>

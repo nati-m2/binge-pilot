@@ -136,7 +136,7 @@ compose.desktop {
             targetFormats(TargetFormat.Msi)
             packageName = "Binge Pilot"
             modules("java.instrument", "jdk.unsupported") // gradlew :desktop:suggestRuntimeModules
-            packageVersion = verName
+            packageVersion = verName.substringBefore('-') // numbers only: a beta says the rest itself
             vendor = "Binge Pilot"
             // libmpv-2.dll goes in mpv/windows-x64 (scripts/get-mpv.ps1; not in git)
             appResourcesRootDir.set(layout.projectDirectory.dir("mpv"))

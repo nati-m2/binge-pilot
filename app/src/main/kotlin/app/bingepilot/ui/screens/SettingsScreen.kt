@@ -13,7 +13,9 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -310,6 +312,8 @@ fun SettingsScreen() {
                     // Only where there is something to choose from
                     else if (c.recommended && models.count { family(it) == c.lang } > 1) recommended else null
                 fun size(m: String) = size.format("${tr.opus.toDownload(m) / 1_000_000}")
+                // The row runs as the screen does, not as its first word, a language's own name
+                val way = if (LocalLayoutDirection.current == LayoutDirection.Rtl) "\u200F" else "\u200E"
                 val options = models.map { m ->
                     val c = cards.firstOrNull { it.id == m }
                     m to listOfNotNull(name(m), when {
@@ -317,7 +321,7 @@ fun SettingsScreen() {
                         m in failed -> fails[failed[m]]
                         c == null -> withdrawn
                         else -> mark(c)
-                    }, c?.label(uiLang), if (m in ready || m in busy) null else size(m)).joinToString(" · ")
+                    }, c?.label(uiLang), if (m in ready || m in busy) null else size(m)).joinToString(" · ", way)
                 }
                 fun turn(m: String, want: Boolean) {
                     failed = failed - m
@@ -371,8 +375,15 @@ fun SettingsScreen() {
                     (mem + Caps.audioReport(ctx) + Caps.hdrReport(ctx) + Caps.videoReport()).forEach { Text(it, style = Type.Small) }
                 }
             }
-            item { Text(stringResource(R.string.version, "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})"), style = Type.Small) }
-            item { UpdateCheckRow() }
+            item { Text(stringResource(R.string.version, "\u2068${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})\u2069"), style = Type.Small) }
+            item {
+                var beta by remember { mutableStateOf(app.prefs.betaUpdates) }
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    UpdateCheckRow(beta)
+                    OnOffRow(stringResource(R.string.update_beta), beta) { beta = it; app.prefs.betaUpdates = it }
+                }
+            }
+            item { Text(stringResource(R.string.update_beta_note), style = Type.Meta) }
             // Reports (data/Reports): only by hand, and only in a build with the address they go to
             if (Reports.available) item {
                 var open by remember { mutableStateOf(false) }
@@ -382,7 +393,7 @@ fun SettingsScreen() {
                 }
                 Cat.About -> {
             item { Text(stringResource(R.string.app_name), style = Type.Body) }
-            item { Text(stringResource(R.string.version, "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})"), style = Type.Meta) }
+            item { Text(stringResource(R.string.version, "\u2068${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})\u2069"), style = Type.Meta) }
             item { SubSection(stringResource(R.string.about_source)) }
             item { Text(stringResource(R.string.about_license), style = Type.Meta) }
             item { Text(SOURCE_URL, style = Type.Meta) }
@@ -419,17 +430,17 @@ private fun ResetSubsRow() {
     }
 }
 
-/** Manual check; an update opens the same dialog as on start. */
+/** Manual check, for [beta] versions too; an update opens the same dialog as on start. */
 @Composable
-private fun UpdateCheckRow() {
+private fun UpdateCheckRow(beta: Boolean) {
     val app = LocalContextApp()
     val scope = rememberCoroutineScope()
-    var status by remember { mutableStateOf<Int?>(null) }
+    var status by remember(beta) { mutableStateOf<Int?>(null) }
     Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
         PillButton(stringResource(R.string.update_check), {
             status = R.string.update_checking
             scope.launch {
-                Updater.check(app.http).fold(
+                Updater.check(app.http, beta).fold(
                     { rel -> status = if (rel == null) R.string.update_none else null; Updates.offer = rel },
                     { status = R.string.update_error })
             }
@@ -527,7 +538,7 @@ private fun <T> OptionsPanel(title: String, options: List<Pair<T, String>>, sele
     androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss,
         properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
         val first = remember { FocusRequester() }
-        val uiAlign = if (androidx.compose.ui.platform.LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl)
+        val uiAlign = if (LocalLayoutDirection.current == LayoutDirection.Rtl)
             androidx.compose.ui.text.style.TextAlign.Right else androidx.compose.ui.text.style.TextAlign.Left
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.CenterEnd) {
             LazyColumn(Modifier.fillMaxHeight().width(400.dp).background(androidx.compose.ui.graphics.Color(0xF70C0F16)),

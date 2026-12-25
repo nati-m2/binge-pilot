@@ -8,38 +8,33 @@ import android.content.pm.PackageInstaller
 import android.os.Build
 import android.util.Log
 import app.bingepilot.BuildConfig
+import app.bingepilot.core.AppReleases
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
-import org.json.JSONObject
 import java.io.File
 
 /**
- * Updates from the GitHub releases of the public repo (no token).
- * A release carries one APK named binge-pilot-<version>-<versionCode>.apk; the code decides "newer".
+ * Updates from the GitHub releases of the public repo (no token); which one is newer: [AppReleases].
+ * A release carries one APK named binge-pilot-<version>-<versionCode>.apk; Android takes only a higher code.
  */
 object Updater {
-    private const val API = "https://api.github.com/repos/nati-m2/binge-pilot/releases/latest"
     private val APK = Regex("""binge-pilot-.+-(\d+)\.apk""")
 
     data class Release(val version: String, val code: Long, val url: String, val size: Long)
 
-    /** The latest release if it is newer than this build; null when up to date or unreachable. */
-    suspend fun check(http: OkHttpClient): Result<Release?> = withContext(Dispatchers.IO) {
+    /** The newest release if it is newer than this build, a [beta] one too when asked; null when up to date. */
+    suspend fun check(http: OkHttpClient, beta: Boolean): Result<Release?> = withContext(Dispatchers.IO) {
         runCatching {
-            val req = Request.Builder().url(API).header("Accept", "application/vnd.github+json").build()
+            val req = Request.Builder().url(AppReleases.url(beta)).header("Accept", "application/vnd.github+json").build()
             val body = http.newCall(req).execute().use { r ->
                 if (!r.isSuccessful) error("HTTP ${r.code}")
                 r.body!!.string()
             }
-            val o = JSONObject(body)
-            val assets = o.getJSONArray("assets")
-            val rel = (0 until assets.length()).map { assets.getJSONObject(it) }.firstNotNullOfOrNull { a ->
-                val code = APK.matchEntire(a.getString("name"))?.groupValues?.get(1)?.toLongOrNull() ?: return@firstNotNullOfOrNull null
-                Release(o.getString("tag_name").removePrefix("v"), code, a.getString("browser_download_url"), a.optLong("size"))
-            }
-            rel?.takeIf { it.code > BuildConfig.VERSION_CODE }
+            AppReleases.above(BuildConfig.VERSION_NAME, body, beta, APK)
+                .map { Release(it.version, it.name.groupValues[1].toLongOrNull() ?: 0, it.url, it.size) }
+                .firstOrNull { it.code > BuildConfig.VERSION_CODE }
         }
     }
 

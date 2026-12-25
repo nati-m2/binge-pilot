@@ -104,12 +104,18 @@ class ScreensTest : Drawn() {
 
     @Test fun settings() { open(Screen.Home, Screen.Settings); rule.onNodeWithText("אבחון").assertIsDisplayed(); shot("14-settings") }
     @Test fun settingsSubtitles() { open(Screen.Home, Screen.Settings); rule.onNodeWithText("כתוביות").performClick(); rule.waitForIdle(); shot("20-settings-subtitles") }
-    /** A model is not downloaded before its sheet said what is new in it. */
+    /** Beta versions only for who asks for them. */
+    @Test fun settingsBeta() {
+        open(Screen.Home, Screen.Settings); rule.onNodeWithText("אבחון").performClick(); rule.waitForIdle()
+        assertEquals(false, app.prefs.betaUpdates); shot("39-settings-beta")
+        rule.onNodeWithText("קבלת גרסאות בטא").performClick(); rule.waitForIdle(); assertEquals(true, app.prefs.betaUpdates)
+    }
+    /** A model is not downloaded before its sheet said what it does, and who made it. */
     @Test fun settingsModel() {
         open(Screen.Home, Screen.Settings); rule.onNodeWithText("כתוביות").performClick(); rule.waitForIdle()
         rule.onNodeWithText(say(R.string.mt_models)).performScrollTo().performClick(); rule.waitForIdle(); shot("37-models")
         rule.onNodeWithText("Nemo", substring = true).performClick(); rule.waitForIdle()
-        rule.onNodeWithText("OpusSubPilot Gen 3", substring = true).assertIsDisplayed(); rule.onNodeWithText("הורדה").assertIsDisplayed(); shot("38-model")
+        rule.onNodeWithText("OpusSubPilot Gen 3", substring = true).assertIsDisplayed(); rule.onNodeWithText("הורדה").performScrollTo().assertIsDisplayed(); shot("38-model")
         assertEquals(emptyMap<String, Int>(), app.translator.opus.downloading.value)
     }
     @Test fun settingsPlayback() {

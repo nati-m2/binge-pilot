@@ -539,7 +539,7 @@
 // Latest release from GitHub (public API, no token); the page works without it
 (async () => {
   try {
-    const r = await fetch('https://api.github.com/repos/nati-m2/binge-pilot/releases?per_page=12');
+    const r = await fetch('https://api.github.com/repos/nati-m2/binge-pilot/releases?per_page=30');
     if (!r.ok) return;
     // App versions only (v<version>); opus-mt-* hold translation models
     const all = (await r.json()).filter(x => !x.draft && !x.prerelease && /^v\d/.test(x.tag_name));

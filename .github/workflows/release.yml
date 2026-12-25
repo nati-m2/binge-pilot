@@ -1,4 +1,5 @@
 # A tag v<version> builds a signed release APK and publishes it as the latest GitHub release.
+# v<version>-beta.<n> is a pre-release, never the latest: only who asked for beta versions (Settings > Diagnostics) gets it.
 # The app's updater (data/Updater.kt) reads the versionCode from the APK's name. A copy named binge-pilot.apk
 # gives one fixed link to the newest APK (releases/latest/download/binge-pilot.apk), for first installs.
 # The phone app (mobile/) goes out beside it as bingepilot-mobile-*.apk. Its name must never match binge-pilot-*-<code>.apk:
@@ -37,6 +38,7 @@ jobs:
           REPORT_URL: ${{ secrets.REPORT_URL }}
         run: |
           V="${GITHUB_REF_NAME#v}"
+          [[ "$V" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-beta\.[0-9]+)?$ ]] || { echo "::error::Not a version, nor a beta of one (1.2.3-beta.1): $V"; exit 1; }
           CODE=$(( $(date +%s) / 60 ))
           bash gradlew --no-daemon :app:assembleRelease :mobile:assembleRelease -PversionCode=$CODE -PversionName="$V" \
             -Pbp.keystore="$RUNNER_TEMP/release.jks" -Pbp.keyAlias=bingepilot -Pbp.keyPass="$BP_KEY_PASS"
@@ -50,6 +52,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          NOTES="docs/release-notes/v$V.md"
+          # A beta with no notes of its own shows those of its version
+          NOTES="docs/release-notes/v$V.md"; [ -f "$NOTES" ] || NOTES="docs/release-notes/v${V%%-*}.md"
           if [ -f "$NOTES" ]; then ARGS=(--notes-file "$NOTES"); else ARGS=(--generate-notes); fi
-          gh release create "$GITHUB_REF_NAME" binge-pilot-*.apk binge-pilot.apk bingepilot-mobile*.apk --title "Binge Pilot $V" --latest "${ARGS[@]}"
+          if [[ "$V" == *-* ]]; then ARGS+=(--prerelease --latest=false); else ARGS+=(--latest); fi
+          gh release create "$GITHUB_REF_NAME" binge-pilot-*.apk binge-pilot.apk bingepilot-mobile*.apk --title "Binge Pilot $V" "${ARGS[@]}"

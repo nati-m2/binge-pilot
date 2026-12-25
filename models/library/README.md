@@ -13,9 +13,11 @@ and when Settings › Subtitles opens), so a change here reaches devices with no
 - **`"experimental": true`** marks a version as such in Settings. It is never the recommended one, and comes last.
 - **`"label"`** is any other short text to show beside a version, by UI language, English for the rest:
   `"label": {"en": "For strong computers", "he": "למחשבים חזקים"}`. Up to 30 letters each.
-- **`"about"`** is what is new in it, by UI language too, up to 600 letters: the window that opens before a download shows
-  it, with the size and the number, `OpusSubPilot Gen <version>`. Apps up to 0.6.0 have no such window.
-- Both come from `models/texts.json`, by the generation's name; after a change there run `python models/cards.py texts`.
+- **`"about"`** is what it does, by UI language too, in a few sentences (up to 600 letters): the window that opens before a
+  download shows it, with the size and the number, `OpusSubPilot Gen <version>`. Apps up to 0.6.0 have no such window.
+- **`"credits"`** follows it there, above the download button: who made what the model is built of, `part: name, by whom`,
+  a line each (up to 8 lines, 500 letters). The licenses in full stay in `models/licenses` and Settings › About.
+- All three come from `models/texts.json`, by the generation's name; after a change there run `python models/cards.py texts`.
   Say only what was measured.
 - **A model with a tag step** has `"engine": 2`, `"steps": ["translate", "tags"]` and a `"tagger"` with its own `"id"`,
   `"release"` and `"files"`: a second model reads the English around each line, finds who is speaking to whom and the

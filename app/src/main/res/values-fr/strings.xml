@@ -271,7 +271,7 @@
     <string name="mt_model_recommended">recommandé</string>
     <string name="mt_model_experimental">expérimental</string>
     <string name="mt_model_old">n\'est plus proposé</string>
-    <string name="mt_model_new">Nouveautés</string>
+    <string name="mt_model_credits">Crédits</string>
     <string name="mt_model_dl">Télécharger</string>
     <string name="mt_opus_note">Téléchargé une fois ; la taille figure à côté de chaque modèle. La traduction se fait sur le téléviseur et rien n\'est envoyé à un service externe.</string>
     <string name="mt_downloading">téléchargement…</string>
@@ -353,6 +353,8 @@
     <string name="update_downloading">Téléchargement… %1$d%%</string>
     <string name="update_installing">Installation…</string>
     <string name="update_failed">La mise à jour a échoué. Réessayez plus tard.</string>
+    <string name="update_beta">Recevoir les versions bêta</string>
+    <string name="update_beta_note">Les versions bêta arrivent plus tôt et peuvent être moins stables.</string>
     <string name="mt_off_show">Pas de traduction automatique pour cette série</string>
     <string name="mt_on_show">Réactiver la traduction automatique pour cette série</string>
     <string name="mt_off_season">Pas de traduction automatique pour cette saison</string>

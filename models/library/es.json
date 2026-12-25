@@ -16,14 +16,24 @@
     "ar": "الجيل الأول"
   },
   "about": {
-    "en": "The first generation: opus-mt, an open translation model, made small enough to run on the device.",
-    "he": "הדור הראשון: opus-mt, מודל תרגום פתוח, שהוקטן כדי לרוץ על המכשיר.",
-    "es": "La primera generación: opus-mt, un modelo de traducción abierto, reducido para funcionar en el dispositivo.",
-    "fr": "La première génération : opus-mt, un modèle de traduction ouvert, réduit pour tourner sur l’appareil.",
-    "de": "Die erste Generation: opus-mt, ein offenes Übersetzungsmodell, verkleinert, damit es auf dem Gerät läuft.",
-    "pt": "A primeira geração: opus-mt, um modelo de tradução aberto, reduzido para funcionar no dispositivo.",
-    "ru": "Первое поколение: opus-mt, открытая модель перевода, уменьшенная для работы на устройстве.",
-    "ar": "الجيل الأول: opus-mt، نموذج ترجمة مفتوح، مصغّر ليعمل على الجهاز."
+    "en": "Translates the subtitles on the device itself. It is based on opus-mt, an open translation model, made small enough to run on it.",
+    "he": "מתרגם את הכתוביות על המכשיר עצמו. הבסיס הוא opus-mt, מודל תרגום פתוח, שהוקטן כדי לרוץ עליו.",
+    "es": "Traduce los subtítulos en el propio dispositivo. Se basa en opus-mt, un modelo de traducción abierto, reducido para funcionar en él.",
+    "fr": "Traduit les sous-titres sur l’appareil même. Sa base est opus-mt, un modèle de traduction ouvert, réduit pour y tourner.",
+    "de": "Übersetzt die Untertitel auf dem Gerät selbst. Grundlage ist opus-mt, ein offenes Übersetzungsmodell, verkleinert, damit es darauf läuft.",
+    "pt": "Traduz as legendas no próprio dispositivo. A base é o opus-mt, um modelo de tradução aberto, reduzido para funcionar nele.",
+    "ru": "Переводит субтитры на самом устройстве. В основе opus-mt, открытая модель перевода, уменьшенная для работы на нём.",
+    "ar": "يترجم نصوص الأفلام والمسلسلات إلى لغتك على الجهاز نفسه. أساسه opus-mt، نموذج ترجمة مفتوح، صُغّر ليعمل عليه."
+  },
+  "credits": {
+    "en": "Translation model: opus-mt, by Helsinki-NLP, University of Helsinki (CC BY 4.0)\nMade to fit the device: natilab",
+    "he": "מודל התרגום: opus-mt, מאת Helsinki-NLP, אוניברסיטת הלסינקי (CC BY 4.0)\nההתאמה למכשיר: natilab",
+    "es": "Modelo de traducción: opus-mt, de Helsinki-NLP, Universidad de Helsinki (CC BY 4.0)\nAdaptación al dispositivo: natilab",
+    "fr": "Modèle de traduction : opus-mt, de Helsinki-NLP, Université d’Helsinki (CC BY 4.0)\nAdaptation à l’appareil : natilab",
+    "de": "Übersetzungsmodell: opus-mt, von Helsinki-NLP, Universität Helsinki (CC BY 4.0)\nAnpassung an das Gerät: natilab",
+    "pt": "Modelo de tradução: opus-mt, de Helsinki-NLP, Universidade de Helsinque (CC BY 4.0)\nAdaptação ao dispositivo: natilab",
+    "ru": "Модель перевода: opus-mt, Helsinki-NLP, Хельсинкский университет (CC BY 4.0)\nАдаптация для устройства: natilab",
+    "ar": "نموذج الترجمة: opus-mt، من Helsinki-NLP، جامعة هلسنكي (CC BY 4.0)\nالملاءمة للجهاز: natilab"
   },
   "files": {
     "encoder_model.ort": {

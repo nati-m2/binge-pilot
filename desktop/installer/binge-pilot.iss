@@ -1,5 +1,5 @@
 ; The Windows setup wizard. Built by scripts/make-installer.ps1 with Inno Setup 7 (jrsoftware.org), which passes
-; AppVersion, AppDir (the packaged app) and OutputDir.
+; AppVersion, Numbers (the version without -beta.N, for Windows), AppDir (the packaged app) and OutputDir.
 #define Name "Binge Pilot"
 
 [Setup]
@@ -9,7 +9,7 @@ AppName={#Name}
 AppVersion={#AppVersion}
 AppVerName={#Name} {#AppVersion}
 AppPublisher={#Name}
-VersionInfoVersion={#AppVersion}
+VersionInfoVersion={#Numbers}
 SetupArchitecture=x64
 MinVersion=10.0.17763
 ; For this user only: no administrator question, and updates stay easy

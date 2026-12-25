@@ -17,14 +17,24 @@
     "ar": "أدق من Alice‏"
   },
   "about": {
-    "en": "The same model as Alice, made small with less lost on the way, so its translation stays closer to the full-size model. Same size, same speed.",
-    "he": "אותו מודל כמו Alice, אבל בהקטנה הלך לאיבוד פחות, ולכן התרגום קרוב יותר למודל המלא. אותו גודל ואותה מהירות.",
-    "es": "El mismo modelo que Alice, reducido con menos pérdidas, así que su traducción queda más cerca del modelo completo. Mismo tamaño y misma velocidad.",
-    "fr": "Le même modèle qu’Alice, réduit avec moins de pertes : sa traduction reste plus proche du modèle complet. Même taille, même vitesse.",
-    "de": "Dasselbe Modell wie Alice, aber mit weniger Verlust verkleinert: Die Übersetzung bleibt näher am vollen Modell. Gleiche Größe, gleiche Geschwindigkeit.",
-    "pt": "O mesmo modelo que Alice, reduzido com menos perdas, por isso a tradução fica mais perto do modelo completo. Mesmo tamanho, mesma velocidade.",
-    "ru": "Та же модель, что и Alice, но уменьшенная с меньшими потерями, поэтому перевод ближе к полной модели. Тот же размер и та же скорость.",
-    "ar": "النموذج نفسه مثل Alice، لكنه صُغّر بخسارة أقل، لذلك تبقى ترجمته أقرب إلى النموذج الكامل. الحجم نفسه والسرعة نفسها."
+    "en": "Translates on the device itself, like Alice, but more accurately: less was lost in making the model small, so its translation is closer to the full-size model’s. Same size, same speed.",
+    "he": "מתרגם על המכשיר עצמו, כמו Alice, אבל מדויק יותר: בהקטנה של המודל הלך לאיבוד פחות, והתרגום קרוב יותר לזה של המודל המלא. אותו גודל ואותה מהירות.",
+    "es": "Traduce en el propio dispositivo, como Alice, pero con más fidelidad: al reducir el modelo se perdió menos, y su traducción queda más cerca de la del modelo completo. Mismo tamaño y misma velocidad.",
+    "fr": "Traduit sur l’appareil même, comme Alice, mais plus fidèlement : le modèle a moins perdu en étant réduit, et sa traduction est plus proche de celle du modèle complet. Même taille, même vitesse.",
+    "de": "Übersetzt auf dem Gerät selbst, wie Alice, aber genauer: Beim Verkleinern ging weniger verloren, die Übersetzung ist näher an der des vollen Modells. Gleiche Größe, gleiche Geschwindigkeit.",
+    "pt": "Traduz no próprio dispositivo, como a Alice, mas com mais fidelidade: o modelo perdeu menos ao ser reduzido, e a tradução fica mais perto da do modelo completo. Mesmo tamanho, mesma velocidade.",
+    "ru": "Переводит на самом устройстве, как Alice, но точнее: при уменьшении модели потеряно меньше, и перевод ближе к переводу полной модели. Тот же размер и та же скорость.",
+    "ar": "يترجم على الجهاز نفسه، مثل Alice، لكن بدقة أكبر: ضاع أقل عند تصغير النموذج، فترجمته أقرب إلى ترجمة النموذج الكامل. الحجم نفسه والسرعة نفسها."
+  },
+  "credits": {
+    "en": "Translation model: opus-mt, by Helsinki-NLP, University of Helsinki (CC BY 4.0)\nMade to fit the device: natilab",
+    "he": "מודל התרגום: opus-mt, מאת Helsinki-NLP, אוניברסיטת הלסינקי (CC BY 4.0)\nההתאמה למכשיר: natilab",
+    "es": "Modelo de traducción: opus-mt, de Helsinki-NLP, Universidad de Helsinki (CC BY 4.0)\nAdaptación al dispositivo: natilab",
+    "fr": "Modèle de traduction : opus-mt, de Helsinki-NLP, Université d’Helsinki (CC BY 4.0)\nAdaptation à l’appareil : natilab",
+    "de": "Übersetzungsmodell: opus-mt, von Helsinki-NLP, Universität Helsinki (CC BY 4.0)\nAnpassung an das Gerät: natilab",
+    "pt": "Modelo de tradução: opus-mt, de Helsinki-NLP, Universidade de Helsinque (CC BY 4.0)\nAdaptação ao dispositivo: natilab",
+    "ru": "Модель перевода: opus-mt, Helsinki-NLP, Хельсинкский университет (CC BY 4.0)\nАдаптация для устройства: natilab",
+    "ar": "نموذج الترجمة: opus-mt، من Helsinki-NLP، جامعة هلسنكي (CC BY 4.0)\nالملاءمة للجهاز: natilab"
   },
   "files": {
     "encoder_model.ort": {

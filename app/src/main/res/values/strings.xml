@@ -273,7 +273,7 @@
     <string name="mt_model_recommended">recommended</string>
     <string name="mt_model_experimental">experimental</string>
     <string name="mt_model_old">no longer offered</string>
-    <string name="mt_model_new">What’s new</string>
+    <string name="mt_model_credits">Credits</string>
     <string name="mt_model_dl">Download</string>
     <string name="mt_opus_note">Downloaded once; the size is beside each model. The translation is made on the TV, and nothing is sent to any outside service.</string>
     <string name="mt_downloading">downloading…</string>
@@ -356,6 +356,8 @@
     <string name="update_downloading">Downloading… %1$d%%</string>
     <string name="update_installing">Installing…</string>
     <string name="update_failed">The update failed. Try again later.</string>
+    <string name="update_beta">Get beta versions</string>
+    <string name="update_beta_note">Beta versions come earlier, and may be less stable.</string>
     <string name="mt_off_show">No automatic translation for this show</string>
     <string name="mt_on_show">Automatic translation back on for this show</string>
     <string name="mt_off_season">No automatic translation for this season</string>

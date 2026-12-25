@@ -1,45 +1,98 @@
 package app.bingepilot.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.gestures.animateScrollBy
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.tv.material3.Text
 import app.bingepilot.R
 import app.bingepilot.core.ModelCard
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 
-/** Before a translation model is downloaded: its number, [facts] (recommended, size) and what is new in it, in [lang]. */
+/**
+ * Before a translation model is downloaded: its number, [facts] (recommended, size), what it does and who made it, in [lang];
+ * the download after them. Where they don't fit, the arrows scroll them first, and get to the download at their end.
+ */
 @Composable
 fun ModelDialog(card: ModelCard, name: String, facts: List<String>, lang: String, onGet: () -> Unit, onDismiss: () -> Unit) {
-    Dialog(onDismissRequest = onDismiss) {
+    // Wider than Android's own width for a dialog; on the PC a click on such a one goes to what is behind it, unless taken here
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        val text = remember { FocusRequester() }
         val first = remember { FocusRequester() }
-        Column(Modifier.width(520.dp).background(Pal.Surface, RoundedCornerShape(10.dp)).padding(22.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        val scroll = rememberScrollState()
+        val scope = rememberCoroutineScope()
+        val step = with(LocalDensity.current) { 96.dp.toPx() }
+        var reading by remember { mutableStateOf(false) }
+        // MAX_VALUE: not measured yet
+        fun long() = scroll.maxValue in 1 until Int.MAX_VALUE
+        Column(Modifier.width(600.dp).heightIn(max = 490.dp).background(Pal.Surface, RoundedCornerShape(10.dp))
+            .pointerInput(Unit) { detectTapGestures { } }.padding(22.dp)) {
             Text(name, style = Type.H2)
-            Text((listOf(card.generation) + facts).joinToString(" · "), style = Type.Meta.copy(color = Pal.Accent))
-            card.about(lang)?.let {
-                // The first one has nothing to be new beside
-                if (card.version > 1) Text(stringResource(R.string.mt_model_new), style = Type.Meta, modifier = Modifier.padding(top = 6.dp))
-                Text(it, style = Type.Body)
+            Text((listOf(card.generation) + facts).joinToString(" · "), style = Type.Meta.copy(color = Pal.Accent), modifier = Modifier.padding(top = 4.dp, bottom = 10.dp))
+            Column(Modifier.weight(1f, fill = false).fillMaxWidth()
+                .focusRequester(text).focusProperties { down = first }.onFocusChanged { reading = it.isFocused }
+                .onPreviewKeyEvent { e ->
+                    val by = when (e.key) { Key.DirectionDown -> step; Key.DirectionUp -> -step; else -> 0f }
+                    val more = if (by > 0) scroll.canScrollForward else scroll.canScrollBackward
+                    if (by == 0f || !more) return@onPreviewKeyEvent false
+                    if (e.type == KeyEventType.KeyDown) scope.launch { scroll.animateScrollBy(by) }
+                    true
+                }
+                .focusable(long()).then(if (long()) Modifier.border(1.dp, if (reading) Pal.Accent else Pal.SurfaceHi, RoundedCornerShape(6.dp)).padding(10.dp) else Modifier)
+                .verticalScroll(scroll), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                card.about(lang)?.let { Text(it, style = Type.Body) }
+                card.credits(lang)?.let {
+                    Text(stringResource(R.string.mt_model_credits), style = Type.Meta.copy(color = Pal.Accent), modifier = Modifier.padding(top = 8.dp))
+                    Text(it, style = Type.Meta.copy(color = Pal.Text, lineHeight = 21.sp, textDirection = TextDirection.Content))
+                }
             }
-            Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(Modifier.padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 PillButton(stringResource(R.string.mt_model_dl), { onDismiss(); onGet() }, Modifier.focusRequester(first))
                 PillButton(stringResource(R.string.cancel), onDismiss)
             }
         }
-        LaunchedEffect(Unit) { delay(50); runCatching { first.requestFocus() } }
+        LaunchedEffect(Unit) {
+            snapshotFlow { scroll.maxValue }.first { it < Int.MAX_VALUE }
+            delay(50); runCatching { (if (long()) text else first).requestFocus() }
+        }
     }
 }

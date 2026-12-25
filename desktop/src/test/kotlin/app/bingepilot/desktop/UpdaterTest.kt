@@ -19,8 +19,10 @@ class UpdaterTest {
     private val dir = Files.createTempDirectory("bp-update").toFile()
     private val file = ByteArray(300_000) { it.toByte() }
     private var assets = ""
+    private var more = "" // releases of the list before that one
     private val web = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0).apply {
         createContext("/latest") { x -> val b = """{"tag_name":"v1.2.0","assets":[$assets]}""".toByteArray(); x.sendResponseHeaders(200, b.size.toLong()); x.responseBody.use { it.write(b) } }
+        createContext("/list") { x -> val b = """[$more{"tag_name":"v1.2.0","assets":[$assets]}]""".toByteArray(); x.sendResponseHeaders(200, b.size.toLong()); x.responseBody.use { it.write(b) } }
         createContext("/setup") { x -> x.sendResponseHeaders(200, file.size.toLong()); x.responseBody.use { it.write(file) } }
         start()
     }
@@ -30,7 +32,7 @@ class UpdaterTest {
     @After fun clean() { web.stop(0); dir.deleteRecursively() }
 
     private fun asset(name: String, digest: String = "\"sha256:$sha\"") = """{"name":"$name","size":${file.size},"digest":$digest,"browser_download_url":"$url/setup"}"""
-    private fun check(current: String) = runBlocking { Updater.check(http, "$url/latest", current).getOrThrow() }
+    private fun check(current: String, beta: Boolean = false) = runBlocking { Updater.check(http, if (beta) "$url/list" else "$url/latest", current, beta).getOrThrow() }
 
     @Test fun onlyANewerWizardCounts() {
         assets = asset("binge-pilot-1.2.0-299.apk")
@@ -43,6 +45,18 @@ class UpdaterTest {
         assertNull("nothing to check it by", check("1.1.9"))
     }
 
+    /** A beta's wizard, for who asked for beta versions; from it, the finished version. */
+    @Test fun betaVersions() {
+        assets = asset("BingePilot-Setup-1.2.0.exe")
+        more = """{"tag_name":"v1.3.0-beta.2","prerelease":true,"assets":[${asset("BingePilot-Setup-1.3.0-beta.2.exe")}]},"""
+        assertEquals("1.2.0", check("1.1.9")!!.version)
+        val b = check("1.1.9", beta = true)!!
+        assertEquals("1.3.0-beta.2", b.version); assertTrue("put off: only a newer one is offered again", b.code > check("1.1.9")!!.code)
+        assertNull(check("1.3.0-beta.2", beta = true)); assertEquals("1.3.0-beta.2", check("1.3.0-beta.1", beta = true)!!.version)
+        more = """{"tag_name":"v1.3.0","assets":[${asset("BingePilot-Setup-1.3.0.exe")}]},""" + more
+        assertEquals("1.3.0", check("1.3.0-beta.2", beta = true)!!.version)
+    }
+
     @Test fun theFileIsChecked() = runBlocking {
         val app = BingePilotApp(Config(dir))
         assets = asset("BingePilot-Setup-1.2.0.exe")
@@ -53,5 +67,5 @@ class UpdaterTest {
         assertTrue(runCatching { Updater.download(http, app, rel.copy(sha256 = "00")) {} }.isFailure)
     }
 
-    @Test fun aRunFromTheCodeIsNotUpdated() = runBlocking { assertNull(Updater.check(http).getOrThrow()) }
+    @Test fun aRunFromTheCodeIsNotUpdated() = runBlocking { assertNull(Updater.check(http, beta = false).getOrThrow()) }
 }

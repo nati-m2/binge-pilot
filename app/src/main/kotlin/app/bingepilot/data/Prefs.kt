@@ -76,6 +76,11 @@ class Prefs(context: Context) {
         get() = sp.getLong("updateSkipped", 0)
         set(v) = sp.edit().putLong("updateSkipped", v).apply()
 
+    /** Beta versions (pre-releases on GitHub) are offered as updates too. */
+    var betaUpdates: Boolean
+        get() = sp.getBoolean("betaUpdates", false)
+        set(v) = sp.edit().putBoolean("betaUpdates", v).apply()
+
     var uiSounds: Boolean
         get() = sp.getBoolean("uiSounds", true)
         set(v) = sp.edit().putBoolean("uiSounds", v).apply()

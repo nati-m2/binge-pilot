@@ -140,12 +140,15 @@ class ModelLibraryTest {
         assertEquals("OpusSubPilot Gen 3", c.generation)
         assertEquals("יודע יותר", c.about("he")); assertEquals("too long: in English", "Knows more", c.about("fr")); assertEquals("Knows more", c.about("ru"))
         assertNull("an odd one costs its text, not the model", of("3").about("en"))
+        assertNull("in one line", of("""{"en":"a\nb"}""").about("en"))
+        fun credits(t: String) = of("""{"en":"x"},"credits":{"en":"$t"}""").credits("he")
+        assertEquals("a line each", "a\nb", credits("a\\nb")); assertNull("not a long list", credits("a\\n".repeat(9) + "a")); assertNull(credits("a\\tb"))
     }
 
     /** The cards in the repo, as an app has them on its first day: every text fits, in every language of the app. */
     @Test fun theRepoCardsSayWhatTheyAre() {
         val cards = File("../models/library").listFiles { f -> f.extension == "json" }!!.map { it.name to ModelCard.of(kotlinx.serialization.json.Json.parseToJsonElement(it.readText()))!! }
-        for ((n, c) in cards) for (l in listOf("en", "he", "es", "fr", "de", "pt", "ru", "ar")) { assertTrue("$n label $l", l in c.labels); assertTrue("$n about $l", l in c.about) }
+        for ((n, c) in cards) for (l in listOf("en", "he", "es", "fr", "de", "pt", "ru", "ar")) { assertTrue("$n label $l", l in c.labels); assertTrue("$n about $l", l in c.about); assertTrue("$n credits $l", l in c.credits) }
     }
 
     /** The tag step's own models come in the card; without them it can't run, so the card is a bad one. */

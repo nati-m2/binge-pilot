@@ -35,7 +35,7 @@ jobs:
         shell: bash
         run: |
           if [ "$GITHUB_REF_TYPE" = tag ]; then V="${GITHUB_REF_NAME#v}"; else V="0.1.$GITHUB_RUN_NUMBER"; fi
-          [[ "$V" =~ ^[0-9]+\.[0-9]+(\.[0-9]+)?$ ]] || { echo "::error::Windows needs a version of numbers only: $V"; exit 1; }
+          [[ "$V" =~ ^[0-9]+\.[0-9]+(\.[0-9]+)?(-beta\.[0-9]+)?$ ]] || { echo "::error::Not a version, nor a beta of one (1.2.3-beta.1): $V"; exit 1; }
           echo "version=$V" >> "$GITHUB_OUTPUT"
 
       - name: libmpv

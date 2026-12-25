@@ -35,7 +35,7 @@ fun UpdateHost(dialog: @Composable (Updater.Release, () -> Unit) -> Unit = { rel
     LaunchedEffect(Unit) {
         if (Updates.checked || BuildConfig.DEBUG) return@LaunchedEffect
         Updates.checked = true
-        Updater.check(app.http).getOrNull()?.takeIf { it.code > app.prefs.updateSkipped }?.let { Updates.offer = it }
+        Updater.check(app.http, app.prefs.betaUpdates).getOrNull()?.takeIf { it.code > app.prefs.updateSkipped }?.let { Updates.offer = it }
     }
     Updates.offer?.let { dialog(it) { Updates.offer = null } }
 }
@@ -51,8 +51,8 @@ private fun UpdateDialog(rel: Updater.Release, onDismiss: () -> Unit) {
         val first = remember { FocusRequester() }
         Column(Modifier.width(520.dp).background(Pal.Surface, RoundedCornerShape(10.dp)).padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(stringResource(R.string.update_title, rel.version), style = Type.H2)
-            Text(stringResource(R.string.update_body, BuildConfig.VERSION_NAME), style = Type.Meta)
+            Text(stringResource(R.string.update_title, "\u2068${rel.version}\u2069"), style = Type.H2)
+            Text(stringResource(R.string.update_body, "\u2068${BuildConfig.VERSION_NAME}\u2069"), style = Type.Meta)
             val p = progress
             when {
                 p != null && p >= 1f -> Text(stringResource(R.string.update_installing), style = Type.Body)
