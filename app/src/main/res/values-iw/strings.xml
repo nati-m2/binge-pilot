@@ -270,6 +270,8 @@
     <string name="mt_model_recommended">מומלץ</string>
     <string name="mt_model_experimental">ניסיוני</string>
     <string name="mt_model_old">לא מוצע יותר</string>
+    <string name="mt_model_new">מה חדש</string>
+    <string name="mt_model_dl">הורדה</string>
     <string name="mt_opus_note">הורדה חד-פעמית; הגודל כתוב ליד כל מודל. התרגום נעשה בטלוויזיה, ושום דבר לא נשלח לשירות חיצוני.</string>
     <string name="mt_downloading">מוריד…</string>
     <string name="mt_failed">ההורדה נכשלה</string>

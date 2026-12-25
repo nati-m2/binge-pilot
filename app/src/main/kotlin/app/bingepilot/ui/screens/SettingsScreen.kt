@@ -26,6 +26,7 @@ import app.bingepilot.R
 import app.bingepilot.data.SubLangs
 import app.bingepilot.core.Library
 import app.bingepilot.core.LibraryType
+import app.bingepilot.core.ModelCard
 import app.bingepilot.diag.Caps
 import app.bingepilot.diag.Mem
 import app.bingepilot.ui.*
@@ -305,23 +306,20 @@ fun SettingsScreen() {
                 fun name(m: String) = SubLangs.name(family(m)).let { n ->
                     val own = tr.opus.name(m)
                     if (own != null) "$n · $own" else if (tr.opus.version(m) > 1 || models.count { family(it) == family(m) } > 1) v2.format(n, "${tr.opus.version(m)}") else n }
+                fun mark(c: ModelCard) = if (c.experimental) experimental
+                    // Only where there is something to choose from
+                    else if (c.recommended && models.count { family(it) == c.lang } > 1) recommended else null
+                fun size(m: String) = size.format("${tr.opus.toDownload(m) / 1_000_000}")
                 val options = models.map { m ->
                     val c = cards.firstOrNull { it.id == m }
                     m to listOfNotNull(name(m), when {
                         m in busy -> downloading + (busy[m]?.takeIf { it > 0 }?.let { " $it%" } ?: "")
                         m in failed -> fails[failed[m]]
                         c == null -> withdrawn
-                        c.experimental -> experimental
-                        // Only where there is something to choose from
-                        c.recommended && models.count { family(it) == family(m) } > 1 -> recommended
-                        else -> null
-                    }, c?.label(uiLang), if (m in ready || m in busy) null else size.format("${tr.opus.toDownload(m) / 1_000_000}")).joinToString(" · ")
+                        else -> mark(c)
+                    }, c?.label(uiLang), if (m in ready || m in busy) null else size(m)).joinToString(" · ")
                 }
-                // None: subtitles only in a language nothing is translated into
-                if (models.isNotEmpty()) MultiRow(stringResource(R.string.mt_models), options, ready,
-                    models.filter { it in ready }.joinToString(", ") { name(it) }.ifEmpty { stringResource(R.string.sub_langs_none) }) { m ->
-                    if (m in busy) return@MultiRow
-                    val want = m !in ready
+                fun turn(m: String, want: Boolean) {
                     failed = failed - m
                     scope.launch {
                         // One version of a language at a time: the one ticked replaces the others once it is there
@@ -329,6 +327,14 @@ fun SettingsScreen() {
                         ready = tr.opus.installed().toSet()
                     }
                 }
+                var ask by remember { mutableStateOf<ModelCard?>(null) } // to download, once its window says so
+                // None: subtitles only in a language nothing is translated into
+                if (models.isNotEmpty()) MultiRow(stringResource(R.string.mt_models), options, ready,
+                    models.filter { it in ready }.joinToString(", ") { name(it) }.ifEmpty { stringResource(R.string.sub_langs_none) }) { m ->
+                    if (m in busy) return@MultiRow
+                    if (m in ready) turn(m, false) else ask = cards.firstOrNull { it.id == m }
+                }
+                ask?.let { c -> ModelDialog(c, name(c.id), listOfNotNull(mark(c), size(c.id)), uiLang, { turn(c.id, true) }) { ask = null } }
             }
             item { Text(stringResource(R.string.mt_opus_note), style = Type.Meta) }
             item { ResetSubsRow() }
@@ -382,6 +388,7 @@ fun SettingsScreen() {
             item { Text(SOURCE_URL, style = Type.Meta) }
             item { SubSection(stringResource(R.string.mt_models)) }
             item { Text(stringResource(R.string.about_opus), style = Type.Meta) }
+            item { Text(NEMO_CREDIT, style = Type.Meta) }
                 }
             }
         }
@@ -450,6 +457,8 @@ private fun CatRow(text: String, selected: Boolean, modifier: Modifier, onSelect
 
 /** Where the app's source is, as shown in About. */
 const val SOURCE_URL = "https://github.com/nati-m2/binge-pilot"
+/** Nemo is ours, and made of parts under several licenses: the file that lists them is in the source. */
+const val NEMO_CREDIT = "Nemo © 2026 natilab, CC BY-NC 4.0 (opus-mt, ModernBERT): models/licenses/Nemo.txt"
 
 private val SkipModes = listOf("button" to R.string.mode_button, "auto" to R.string.mode_auto, "off" to R.string.mode_off)
 

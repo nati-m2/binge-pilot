@@ -30,6 +30,7 @@ import app.bingepilot.LocalContextApp
 import app.bingepilot.R
 import app.bingepilot.core.Library
 import app.bingepilot.core.LibraryType
+import app.bingepilot.core.ModelCard
 import app.bingepilot.core.OpenSubtitles
 import app.bingepilot.data.Connection
 import app.bingepilot.data.Connections
@@ -46,6 +47,7 @@ import app.bingepilot.ui.ProfileAvatar
 import app.bingepilot.ui.Screen
 import app.bingepilot.ui.UpdateHost
 import app.bingepilot.ui.Updates
+import app.bingepilot.ui.screens.NEMO_CREDIT
 import app.bingepilot.ui.screens.SOURCE_URL
 import app.bingepilot.ui.screens.modelError
 import app.bingepilot.ui.screens.rememberLibraryEdit
@@ -300,7 +302,7 @@ private fun Subtitles() {
     Small(stringResource(R.string.sub_delay_note))
 }
 
-/** The translation models for the subtitle languages: a tick downloads one, another removes it. */
+/** The translation models for the subtitle languages: a tick downloads one, after a sheet that says what is new in it; another removes it. */
 @Composable
 private fun Models(langs: List<String>) {
     val app = LocalContextApp(); val tr = app.translator
@@ -318,6 +320,17 @@ private fun Models(langs: List<String>) {
     fun family(m: String) = tr.opus.family(m)
     fun name(m: String): String { val n = SubLangs.name(family(m)); val own = tr.opus.name(m)
         return if (own != null) "$n · $own" else if (tr.opus.version(m) > 1 || models.count { family(it) == family(m) } > 1) version.format(n, "${tr.opus.version(m)}") else n }
+    val experimental = stringResource(R.string.mt_model_experimental); val recommended = stringResource(R.string.mt_model_recommended); val size = stringResource(R.string.mt_size)
+    fun mark(c: ModelCard) = if (c.experimental) experimental else if (c.recommended && models.count { family(it) == c.lang } > 1) recommended else null
+    fun size(m: String) = size.format("${tr.opus.toDownload(m) / 1_000_000}")
+    fun turn(m: String, want: Boolean) {
+        failed = failed - m
+        scope.launch {
+            runCatching { if (want) tr.opus.install(m) else tr.delete(m) }.exceptionOrNull()?.let { failed = failed + (m to modelError(it)) }
+            ready = tr.opus.installed().toSet()
+        }
+    }
+    var ask by remember { mutableStateOf<ModelCard?>(null) }
     var open by remember { mutableStateOf(false) }
     if (models.isEmpty()) return // subtitles only in a language nothing is translated into
     val now = busy.entries.firstOrNull { it.key in models }
@@ -331,19 +344,32 @@ private fun Models(langs: List<String>) {
                 m in busy -> stringResource(R.string.mt_downloading) + (busy[m]?.takeIf { it > 0 }?.let { " $it%" } ?: "")
                 m in failed -> stringResource(failed.getValue(m))
                 c == null -> stringResource(R.string.mt_model_old)
-                c.experimental -> stringResource(R.string.mt_model_experimental)
-                c.recommended && models.count { family(it) == family(m) } > 1 -> stringResource(R.string.mt_model_recommended)
-                else -> null
-            }, c?.label(lang), if (m in ready || m in busy) null else stringResource(R.string.mt_size, "${tr.opus.toDownload(m) / 1_000_000}")).joinToString(" · ")
+                else -> mark(c)
+            }, c?.label(lang), if (m in ready || m in busy) null else size(m)).joinToString(" · ")
             SheetRow(null, name(m), {
-                if (m !in busy) { failed = failed - m; val want = m !in ready
-                    scope.launch {
-                        runCatching { if (want) tr.opus.install(m) else tr.delete(m) }.exceptionOrNull()?.let { failed = failed + (m to modelError(it)) }
-                        ready = tr.opus.installed().toSet()
-                    } }
+                if (m !in busy) { if (m in ready) turn(m, false) else ask = c }
             }, on = m in ready, detail = state.ifEmpty { null }, content = true,
                 end = if (m in busy) ({ Spinner(size = 20.dp) }) else if (m in ready) null else ({ Ico(Lu.Download, 20.dp, P.Dim) }))
         } }
+    }
+    ask?.let { c -> ModelSheet(c, name(c.id), listOfNotNull(mark(c), size(c.id)), lang, { ask = null }) { turn(c.id, true) } }
+}
+
+/** Before a model is downloaded: its number, [facts] (recommended, size) and what is new in it, in [lang]. */
+@Composable
+internal fun ModelSheet(card: ModelCard, name: String, facts: List<String>, lang: String, onDismiss: () -> Unit, onGet: () -> Unit) = Sheet(onDismiss) {
+    SheetTitle(name)
+    Column(Modifier.padding(horizontal = 22.dp).weight(1f, fill = false).verticalScroll(rememberScrollState())) {
+        Txt((listOf(card.generation) + facts).joinToString(" · "), 14f, color = P.Accent)
+        card.about(lang)?.let {
+            // The first one has nothing to be new beside
+            if (card.version > 1) Txt(stringResource(R.string.mt_model_new), 13.5f, color = P.Dim, modifier = Modifier.padding(top = 14.dp))
+            Txt(it, 15f, color = P.Body, line = 1.5f, modifier = Modifier.padding(top = 4.dp))
+        }
+    }
+    Row(Modifier.padding(start = 16.dp, end = 16.dp, top = 20.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        MainBtn(stringResource(R.string.cancel), onDismiss, Modifier.weight(1f), second = true)
+        MainBtn(stringResource(R.string.mt_model_dl), { onDismiss(); onGet() }, Modifier.weight(1f))
     }
 }
 
@@ -542,6 +568,7 @@ private fun About() {
     Group { Row2("GitHub", iso(SOURCE_URL.removePrefix("https://")), { runCatching { uri.openUri(SOURCE_URL) } }, icon = Lu.External) }
     Label(stringResource(R.string.mt_models))
     Small(stringResource(R.string.about_opus))
+    Small(iso(NEMO_CREDIT))
 }
 
 @Composable

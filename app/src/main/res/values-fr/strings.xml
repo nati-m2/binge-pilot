@@ -270,6 +270,8 @@
     <string name="mt_model_recommended">recommandé</string>
     <string name="mt_model_experimental">expérimental</string>
     <string name="mt_model_old">n\'est plus proposé</string>
+    <string name="mt_model_new">Nouveautés</string>
+    <string name="mt_model_dl">Télécharger</string>
     <string name="mt_opus_note">Téléchargé une fois ; la taille figure à côté de chaque modèle. La traduction se fait sur le téléviseur et rien n\'est envoyé à un service externe.</string>
     <string name="mt_downloading">téléchargement…</string>
     <string name="mt_failed">échec du téléchargement</string>

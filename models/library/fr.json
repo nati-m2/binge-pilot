@@ -5,6 +5,26 @@
   "name": "Alice",
   "engine": 1,
   "release": "opus-mt-1",
+  "label": {
+    "en": "the first generation",
+    "he": "הדור הראשון",
+    "es": "la primera generación",
+    "fr": "la première génération",
+    "de": "die erste Generation",
+    "pt": "a primeira geração",
+    "ru": "первое поколение",
+    "ar": "الجيل الأول"
+  },
+  "about": {
+    "en": "The first generation: opus-mt, an open translation model, made small enough to run on the device.",
+    "he": "הדור הראשון: opus-mt, מודל תרגום פתוח, שהוקטן כדי לרוץ על המכשיר.",
+    "es": "La primera generación: opus-mt, un modelo de traducción abierto, reducido para funcionar en el dispositivo.",
+    "fr": "La première génération : opus-mt, un modèle de traduction ouvert, réduit pour tourner sur l’appareil.",
+    "de": "Die erste Generation: opus-mt, ein offenes Übersetzungsmodell, verkleinert, damit es auf dem Gerät läuft.",
+    "pt": "A primeira geração: opus-mt, um modelo de tradução aberto, reduzido para funcionar no dispositivo.",
+    "ru": "Первое поколение: opus-mt, открытая модель перевода, уменьшенная для работы на устройстве.",
+    "ar": "الجيل الأول: opus-mt، نموذج ترجمة مفتوح، مصغّر ليعمل على الجهاز."
+  },
   "files": {
     "encoder_model.ort": {
       "size": 35888872,

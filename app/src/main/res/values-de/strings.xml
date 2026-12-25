@@ -270,6 +270,8 @@
     <string name="mt_model_recommended">empfohlen</string>
     <string name="mt_model_experimental">experimentell</string>
     <string name="mt_model_old">nicht mehr angeboten</string>
+    <string name="mt_model_new">Was ist neu</string>
+    <string name="mt_model_dl">Herunterladen</string>
     <string name="mt_opus_note">Einmal heruntergeladen; die Größe steht neben jedem Modell. Übersetzt wird auf dem Fernseher, nichts wird an einen externen Dienst gesendet.</string>
     <string name="mt_downloading">wird geladen…</string>
     <string name="mt_failed">Download fehlgeschlagen</string>

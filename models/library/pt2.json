@@ -6,6 +6,26 @@
   "engine": 1,
   "release": "opus-mt-3",
   "recommended": true,
+  "label": {
+    "en": "more accurate than Alice",
+    "he": "מדויק יותר מ-Alice‏",
+    "es": "más fiel que Alice",
+    "fr": "plus fidèle qu’Alice",
+    "de": "genauer als Alice",
+    "pt": "mais fiel que Alice",
+    "ru": "точнее, чем Alice",
+    "ar": "أدق من Alice‏"
+  },
+  "about": {
+    "en": "The same model as Alice, made small with less lost on the way, so its translation stays closer to the full-size model. Same size, same speed.",
+    "he": "אותו מודל כמו Alice, אבל בהקטנה הלך לאיבוד פחות, ולכן התרגום קרוב יותר למודל המלא. אותו גודל ואותה מהירות.",
+    "es": "El mismo modelo que Alice, reducido con menos pérdidas, así que su traducción queda más cerca del modelo completo. Mismo tamaño y misma velocidad.",
+    "fr": "Le même modèle qu’Alice, réduit avec moins de pertes : sa traduction reste plus proche du modèle complet. Même taille, même vitesse.",
+    "de": "Dasselbe Modell wie Alice, aber mit weniger Verlust verkleinert: Die Übersetzung bleibt näher am vollen Modell. Gleiche Größe, gleiche Geschwindigkeit.",
+    "pt": "O mesmo modelo que Alice, reduzido com menos perdas, por isso a tradução fica mais perto do modelo completo. Mesmo tamanho, mesma velocidade.",
+    "ru": "Та же модель, что и Alice, но уменьшенная с меньшими потерями, поэтому перевод ближе к полной модели. Тот же размер и та же скорость.",
+    "ar": "النموذج نفسه مثل Alice، لكنه صُغّر بخسارة أقل، لذلك تبقى ترجمته أقرب إلى النموذج الكامل. الحجم نفسه والسرعة نفسها."
+  },
   "files": {
     "encoder_model.ort": {
       "size": 36024168,

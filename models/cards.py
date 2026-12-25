@@ -2,6 +2,8 @@
 # Usage: python cards.py <work dir>/out [id ...]     (no id: every one there without a card)
 # The card goes to models/library: from the moment it is on master, the app offers that model beside the others.
 # To recommend it, move "recommended": true to it from the language's other card.
+# Its label and what is new in it come from texts.json, by its name. After a change there: python cards.py texts
+# (\u200f after a Latin name at the end of a Hebrew or Arabic text: without it the size that follows is drawn before the name.)
 # A model with a tag step has "tagger": {"id": ..., "release": ..., "from": [...]} in languages.json, and that id's files in out too.
 import sys, os, re, json, hashlib
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -9,6 +11,15 @@ NAMES = ["encoder_model.ort", "decoder_model_merged.ort", "src.vocab", "tgt.voca
 TAGS = ["tag.ort", "mlm.ort", "bpe.txt", "names.txt", "words.txt"]
 # The oldest ModelLibrary.ENGINE that runs a model: older apps leave its card out
 ENGINE, ENGINE_TAGS = 1, 2
+def write(card):
+    card.update(json.load(open(f"{HERE}/texts.json")).get(card["name"], {}))
+    # The files last, as before: the words are what people read
+    card["files"] = card.pop("files")
+    with open(f"{HERE}/library/{card['id']}.json", "w") as f: f.write(json.dumps(card, indent=2, ensure_ascii=False) + "\n")
+if sys.argv[1:] == ["texts"]:
+    for f in sorted(os.listdir(f"{HERE}/library")):
+        if f.endswith(".json"): write(json.load(open(f"{HERE}/library/{f}")))
+    sys.exit()
 out, ids = sys.argv[1], sys.argv[2:]
 cfg = json.load(open(f"{HERE}/languages.json"))
 has = lambda i: os.path.exists(f"{HERE}/library/{i}.json")
@@ -34,6 +45,6 @@ for i in ids:
         if k in cfg[i]: card[k] = cfg[i][k]
     if tagger: card.update(steps=["translate", "tags"], tagger={**{k: tagger[k] for k in ("id", "release", "from") if k in tagger}, "files": parts(tagger["id"], TAGS)})
     card["files"] = parts(i, NAMES)
-    with open(f"{HERE}/library/{i}.json", "w") as f: f.write(json.dumps(card, indent=2) + "\n")
+    write(card)
     print("library/" + i + ".json")
 with open(f"{HERE}/SHA256SUMS", "w") as f: f.write("".join(f"{sums[k]}  {k}\n" for k in sorted(sums)))

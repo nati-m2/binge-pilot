@@ -1,0 +1,68 @@
+{
+ "Alice": {
+  "label": {
+   "en": "the first generation",
+   "he": "הדור הראשון",
+   "es": "la primera generación",
+   "fr": "la première génération",
+   "de": "die erste Generation",
+   "pt": "a primeira geração",
+   "ru": "первое поколение",
+   "ar": "الجيل الأول"
+  },
+  "about": {
+   "en": "The first generation: opus-mt, an open translation model, made small enough to run on the device.",
+   "he": "הדור הראשון: opus-mt, מודל תרגום פתוח, שהוקטן כדי לרוץ על המכשיר.",
+   "es": "La primera generación: opus-mt, un modelo de traducción abierto, reducido para funcionar en el dispositivo.",
+   "fr": "La première génération : opus-mt, un modèle de traduction ouvert, réduit pour tourner sur l’appareil.",
+   "de": "Die erste Generation: opus-mt, ein offenes Übersetzungsmodell, verkleinert, damit es auf dem Gerät läuft.",
+   "pt": "A primeira geração: opus-mt, um modelo de tradução aberto, reduzido para funcionar no dispositivo.",
+   "ru": "Первое поколение: opus-mt, открытая модель перевода, уменьшенная для работы на устройстве.",
+   "ar": "الجيل الأول: opus-mt، نموذج ترجمة مفتوح، مصغّر ليعمل على الجهاز."
+  }
+ },
+ "Dracula": {
+  "label": {
+   "en": "more accurate than Alice",
+   "he": "מדויק יותר מ-Alice\u200f",
+   "es": "más fiel que Alice",
+   "fr": "plus fidèle qu’Alice",
+   "de": "genauer als Alice",
+   "pt": "mais fiel que Alice",
+   "ru": "точнее, чем Alice",
+   "ar": "أدق من Alice\u200f"
+  },
+  "about": {
+   "en": "The same model as Alice, made small with less lost on the way, so its translation stays closer to the full-size model. Same size, same speed.",
+   "he": "אותו מודל כמו Alice, אבל בהקטנה הלך לאיבוד פחות, ולכן התרגום קרוב יותר למודל המלא. אותו גודל ואותה מהירות.",
+   "es": "El mismo modelo que Alice, reducido con menos pérdidas, así que su traducción queda más cerca del modelo completo. Mismo tamaño y misma velocidad.",
+   "fr": "Le même modèle qu’Alice, réduit avec moins de pertes : sa traduction reste plus proche du modèle complet. Même taille, même vitesse.",
+   "de": "Dasselbe Modell wie Alice, aber mit weniger Verlust verkleinert: Die Übersetzung bleibt näher am vollen Modell. Gleiche Größe, gleiche Geschwindigkeit.",
+   "pt": "O mesmo modelo que Alice, reduzido com menos perdas, por isso a tradução fica mais perto do modelo completo. Mesmo tamanho, mesma velocidade.",
+   "ru": "Та же модель, что и Alice, но уменьшенная с меньшими потерями, поэтому перевод ближе к полной модели. Тот же размер и та же скорость.",
+   "ar": "النموذج نفسه مثل Alice، لكنه صُغّر بخسارة أقل، لذلك تبقى ترجمته أقرب إلى النموذج الكامل. الحجم نفسه والسرعة نفسها."
+  }
+ },
+ "Nemo": {
+  "label": {
+   "en": "notices who speaks to whom",
+   "he": "שם לב מי מדבר למי",
+   "es": "nota quién habla a quién",
+   "fr": "repère qui parle à qui",
+   "de": "merkt, wer mit wem spricht",
+   "pt": "nota quem fala com quem",
+   "ru": "замечает, кто с кем говорит",
+   "ar": "ينتبه لمن يخاطب من"
+  },
+  "about": {
+   "en": "A second model reads the scene around each line. When it is sure that a woman is speaking, or that a woman or several people are spoken to, the line is translated again to fit. It also spots a show’s own words, such as the name of a creature. It is careful, so most lines stay as they were. The wording itself is as good as Dracula’s, not better, and the full translation takes longer.",
+   "he": "מודל נוסף קורא את הסצנה סביב כל שורה. כשהוא בטוח שאישה מדברת, או שפונים לאישה או לכמה אנשים, השורה מתורגמת שוב בהתאם. הוא גם מזהה מילים מיוחדות של הסדרה, כמו שם של יצור. הוא זהיר, ולכן רוב השורות נשארות כמו שהן. הניסוח עצמו טוב כמו של Dracula, לא יותר, והתרגום המלא לוקח יותר זמן.",
+   "es": "Un segundo modelo lee la escena alrededor de cada línea. Cuando está seguro de que habla una mujer, o de que se habla a una mujer o a varias personas, la línea se traduce de nuevo. También detecta palabras propias de la serie, como el nombre de una criatura. Es prudente: la mayoría de las líneas no cambian. La redacción es tan buena como la de Dracula, no mejor, y la traducción completa tarda más.",
+   "fr": "Un second modèle lit la scène autour de chaque ligne. Quand il est sûr qu’une femme parle, ou qu’on s’adresse à une femme ou à plusieurs personnes, la ligne est retraduite. Il repère aussi les mots propres à la série, comme le nom d’une créature. Il est prudent : la plupart des lignes ne changent pas. Le style est aussi bon que celui de Dracula, pas meilleur, et la traduction complète prend plus de temps.",
+   "de": "Ein zweites Modell liest die Szene um jede Zeile. Ist es sicher, dass eine Frau spricht oder dass eine Frau oder mehrere Personen angesprochen werden, wird die Zeile neu übersetzt. Es erkennt auch eigene Wörter der Serie, etwa den Namen eines Wesens. Es ist vorsichtig: Die meisten Zeilen bleiben unverändert. Die Formulierungen sind so gut wie bei Dracula, nicht besser, und die ganze Übersetzung dauert länger.",
+   "pt": "Um segundo modelo lê a cena em volta de cada linha. Quando tem certeza de que uma mulher fala, ou de que se fala com uma mulher ou com várias pessoas, a linha é traduzida de novo. Também percebe palavras próprias da série, como o nome de uma criatura. É cauteloso: a maioria das linhas não muda. O texto em si é tão bom quanto o de Dracula, não melhor, e a tradução completa demora mais.",
+   "ru": "Вторая модель читает сцену вокруг каждой строки. Если она уверена, что говорит женщина или что обращаются к женщине или к нескольким людям, строка переводится заново. Она также замечает особые слова сериала, например название существа. Она осторожна: большинство строк не меняется. Сам текст не хуже, чем у Dracula, но и не лучше, а полный перевод занимает больше времени.",
+   "ar": "نموذج ثانٍ يقرأ المشهد حول كل سطر. عندما يتأكد أن امرأة تتكلم، أو أن الكلام موجّه إلى امرأة أو إلى عدة أشخاص، يُترجم السطر من جديد. وهو يلاحظ أيضًا كلمات المسلسل الخاصة، مثل اسم مخلوق. إنه حذر، لذلك تبقى معظم السطور كما هي. الصياغة بجودة Dracula وليست أفضل، والترجمة الكاملة تستغرق وقتًا أطول."
+  }
+ }
+}

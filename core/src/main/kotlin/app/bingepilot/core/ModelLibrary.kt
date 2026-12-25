@@ -23,12 +23,13 @@ import java.security.MessageDigest
  * [name]: its generation's, the same in every language ("Dracula"); null: shown by its version.
  * [steps]: what runs for a translation, in order ("translate", "tags"); none told: the translation alone.
  * [tagger]: the tag step's own models. [strength]: a translation by a stronger model replaces a weaker one's; none told: the version.
- * [labels]: any other word to show beside it, by UI language ("en", "he"...), so a new label needs no app version. */
+ * [labels]: any other word to show beside it, by UI language ("en", "he"...), so a new label needs no app version.
+ * [about]: what is new in it, by UI language too, for the window before its download. */
 class ModelCard(val id: String, val lang: String, val version: Int, val name: String?, val engine: Int, val release: String,
                 val recommended: Boolean, val experimental: Boolean, val labels: Map<String, String>, val files: Map<String, Part>,
                 val steps: List<String> = listOf("translate"), val tagger: Tagger? = null, val strength: Int = version,
                 /** The card as it was written, to keep beside the model. */
-                val json: String = "") {
+                val json: String = "", val about: Map<String, String> = emptyMap()) {
     class Part(val size: Long, val sha256: String)
 
     /** The tag step's models: the languages' models that name the same [id] share one copy.
@@ -43,6 +44,10 @@ class ModelCard(val id: String, val lang: String, val version: Int, val name: St
 
     /** Its label in [lang], else in English, else none. */
     fun label(lang: String): String? = labels[lang] ?: labels["en"]
+    fun about(lang: String): String? = about[lang] ?: about["en"]
+
+    /** Its number, told apart from its name: "OpusSubPilot Gen 3". */
+    val generation: String get() = "${SubText.CREDIT_NAME} Gen $version"
 
     companion object {
         /** The files every model has. */
@@ -72,7 +77,7 @@ class ModelCard(val id: String, val lang: String, val version: Int, val name: St
             val tagger = if ("tags" !in steps) null else o.getValue("tagger").jsonObject.let { t -> Tagger(text("id", ID, t), text("release", RELEASE, t), files(t, TAG_FILES), from(t["from"])) }
             ModelCard(text("id", ID), text("lang", LANG), num("version"), o["name"]?.jsonPrimitive?.contentOrNull?.takeIf { TITLE.matches(it) }, num("engine"), text("release", RELEASE),
                 o["recommended"]?.jsonPrimitive?.booleanOrNull == true, o["experimental"]?.jsonPrimitive?.booleanOrNull == true, labels(o["label"]), files(o, FILES),
-                steps, tagger, if ("strength" in o) num("strength") else num("version"), e.toString())
+                steps, tagger, if ("strength" in o) num("strength") else num("version"), e.toString(), labels(o["about"], 600))
         }.getOrNull()
 
         /** Three shares; none told: the first tagger's. Odd ones make the card a bad one: a wrong threshold is a tag on every line. */
@@ -80,8 +85,8 @@ class ModelCard(val id: String, val lang: String, val version: Int, val name: St
             e.jsonArray.map { it.jsonPrimitive.content.toFloat() }.also { l -> require(l.size == 3 && l.all { it in 0.3f..1f }) }
 
         /** Short plain texts only; an odd one is left out, not the card. */
-        private fun labels(e: JsonElement?): Map<String, String> = (e as? JsonObject).orEmpty().mapNotNull { (lang, v) ->
-            (v as? JsonPrimitive)?.contentOrNull?.trim()?.takeIf { t -> LANG.matches(lang) && t.length in 1..30 && t.none { it.isISOControl() } }?.let { lang to it } }.toMap()
+        private fun labels(e: JsonElement?, most: Int = 30): Map<String, String> = (e as? JsonObject).orEmpty().mapNotNull { (lang, v) ->
+            (v as? JsonPrimitive)?.contentOrNull?.trim()?.takeIf { t -> LANG.matches(lang) && t.length in 1..most && t.none { it.isISOControl() } }?.let { lang to it } }.toMap()
 
         /** Language and version of a model on the device that no card tells of: "he" is he, 1; "he2" is he, 2. */
         fun named(id: String): Pair<String, Int> = NAME.matchEntire(id)?.let { m ->
