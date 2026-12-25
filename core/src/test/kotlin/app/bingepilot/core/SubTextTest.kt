@@ -2,6 +2,7 @@ package app.bingepilot.core
 
 import org.junit.Test
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 
@@ -110,6 +111,25 @@ class SubTextTest {
         assertEquals(emptyList<SubText.Cue>(), SubText.withCredit(emptyList(), "he"))
     }
 
+    @Test fun ourOwnNameOnAServer() {
+        for (name in listOf("OpusSubPilot", "OpusSubPilot 2", "OpusSubPilot Nemo")) { assertEquals(name, SubText.uploadedBy(name)); assertEquals(name, SubText.uploadedBy("$name.srt")) }
+        for (t in listOf(null, "", "Show.S01E01.WEB", "by OpusSubPilot Nemo", "OpusSubPilot nemo", "OpusSubPilot Nemo.en")) assertNull(t, SubText.uploadedBy(t))
+    }
+
+    @Test fun aTranslationMadeAgainOverTheOld() {
+        fun c(from: Long, to: Long, t: String) = SubText.Cue(from, to, t)
+        val old = listOf(c(0, 3_000, "OpusSubPilot 2 x"), c(5_000, 7_000, "a"), c(7_100, 9_000, "b"), c(20_000, 24_000, "c"), c(30_000, 31_000, "d"))
+        assertEquals("none ready: the old one, without its credit", old.drop(1), SubText.over(old, emptyList()))
+        // The same English: line for line
+        assertEquals(listOf(old[1], c(7_100, 9_000, "B"), old[3], old[4]), SubText.over(old, listOf(c(7_100, 9_000, "B"))))
+        // Another English: times a little off, one line of two, two of one
+        assertEquals(listOf(c(5_100, 9_100, "AB"), c(20_200, 22_000, "C1"), c(22_100, 24_100, "C2"), old[4]),
+            SubText.over(old, listOf(c(20_200, 22_000, "C1"), c(5_100, 9_100, "AB"), c(22_100, 24_100, "C2"))))
+        // Next to each other, or over a little: both stay
+        assertEquals(listOf(c(3_000, 5_200, "z")) + old.drop(1), SubText.over(old, listOf(c(3_000, 5_200, "z"))))
+        assertEquals("all ready", old.drop(1).map { it.copy(text = "n") }, SubText.over(old, old.drop(1).map { it.copy(text = "n") }))
+    }
+
     @Test fun withoutSdh() {
         fun c(t: String) = SubText.Cue(0, 1000, t)
         val out = SubText.withoutSdh(listOf(
@@ -122,5 +142,79 @@ class SubTextTest {
             c("♪ La la la ♪"),
         )).map { it.text }
         assertEquals(listOf("This is medicine.", "-What?", "Wait, what did you just say?", "That's funny.", "I said (quietly) no.", "♪ La la la ♪"), out)
+    }
+
+    @Test fun sentences() {
+        assertEquals(listOf("Then who is?", "It's just the two of us."), SubText.sentences("Then who is? It's just the two of us."))
+        assertEquals(listOf("Mr. Haller called Dr. Berg.", "He's late."), SubText.sentences("Mr. Haller called Dr. Berg. He's late."))
+        assertEquals(listOf("J. Edgar was here."), SubText.sentences("J. Edgar was here."))
+        assertEquals(listOf("Wait... what?"), SubText.sentences("Wait... what?"))
+        assertEquals(listOf("Wait...", "What?"), SubText.sentences("Wait... What?"))
+        assertEquals(listOf("\"Go!\"", "He ran."), SubText.sentences("\"Go!\" He ran."))
+        assertEquals(listOf("It's 5 p.m. now."), SubText.sentences("It's 5 p.m. now."))
+        assertEquals(listOf("Just one punch!", "One punch!"), SubText.sentences("Just one punch! One punch!"))
+        assertEquals(emptyList<String>(), SubText.sentences("  "))
+        assertEquals(listOf("No.", "I don't know him."), SubText.sentences("No. I don't know him."))
+        assertEquals(listOf("He is No. 5 now."), SubText.sentences("He is No. 5 now."))
+        assertEquals(listOf("So am I.", "Let's go."), SubText.sentences("So am I. Let's go."))
+    }
+
+    @Test fun bySentenceJoinsBack() {
+        val out = SubText.bySentence(listOf("Go. Run.", "C?", "")) { all -> all.map { "<$it>" } }
+        val sep = SubText.SENTENCE_SEP
+        assertEquals(listOf("<Go.>$sep<Run.>", "<C?>", "<>"), out)
+    }
+
+    @Test fun unstutterBrokenOff() {
+        assertEquals("", SubText.unstutter("Wh-Wh-Wh-Wh-Wh\u2014"))
+        assertEquals("What do I do?", SubText.unstutter("Wh\u2014 What do I do?"))
+        assertEquals("the end", SubText.unstutter("Th- the end"))
+        assertEquals("I- I don't know", SubText.unstutter("I- I don't know"))
+        assertEquals("X-ray", SubText.unstutter("X-ray"))
+        // Words, not the rest of a stutter
+        listOf("He sold his TV\u2014 and left.", "Plan B-- we run.", "The 3D\u2014 thing", "until after the 19th-- only patients", "The T- shirt too.", "Dr\u2014 it's you?")
+            .forEach { assertEquals(it, SubText.unstutter(it)) }
+        assertEquals("Good to see you, boy!", SubText.unstutter("W-- Good to see you, boy!"))
+        assertEquals("Oh, What?", SubText.unstutter("Oh, W-- What?"))
+        assertEquals("my sister, she drove", SubText.unstutter("my sister, sh-- she drove"))
+    }
+
+    @Test fun captioningSponsor() {
+        assertTrue(SubText.isCredit("Captioning sponsored by CBS"))
+        assertTrue(SubText.isCredit("Captioning made possible by Warner Bros."))
+        assertFalse(SubText.isCredit("The show was sponsored by my uncle"))
+    }
+
+    @Test fun interjectionStaysWithASentence() {
+        assertEquals(listOf("Hmph. I don't care.", "He can go."), SubText.sentences("Hmph. I don't care. He can go."))
+        assertEquals(listOf("Fine. Tch."), SubText.sentences("Fine. Tch."))
+        assertEquals(listOf("Hmph."), SubText.sentences("Hmph."))
+        assertEquals(listOf("Huh?", "What?"), SubText.sentences("Huh? What?"))
+    }
+
+    @Test fun pieceBackBySentence() {
+        val sep = SubText.SENTENCE_SEP
+        val cues = listOf(SubText.Cue(0, 1000, "Yeah, when you work down here as long as I did,"),
+            SubText.Cue(1100, 2000, "you find a few secret spots. I got you a latte."))
+        val p = SubText.pieces(cues)
+        assertEquals(1, p.size)
+        // The second sentence lies in the second cue only: it goes there whole, only the first is cut
+        val t = SubText.assemble(cues, p, listOf("כן, כשעובדים פה כמוני, מוצאים כמה מקומות סודיים.${sep}הבאתי לך לאטה."))
+        assertEquals("כן, כשעובדים פה כמוני,", t[0])
+        assertTrue(t[1], t[1].endsWith("סודיים. הבאתי לך לאטה."))
+    }
+
+    @Test fun cutAtTheCommaWhereTheEnglishPauses() {
+        val he = "לא, אני אוכל להישאר איתך כל הזמן, כדי שנוכל לעשות עוד יותר דברים כיפיים ביחד."
+        assertEquals("לא, אני אוכל להישאר איתך כל הזמן,", SubText.split(he, listOf(46, 45), listOf(true))[0])
+        assertEquals("לא, אני אוכל להישאר איתך כל הזמן, כדי", SubText.split(he, listOf(46, 45))[0])
+    }
+
+    @Test fun romajiLyrics() {
+        listOf("Kowasunda bokura no tame ni", "kono sekai wo", "Arinomamade", "Susumunda tobira no saki ni")
+            .forEach { assertTrue(it, SubText.isRomaji(it)) }
+        listOf("Do you hate me?", "Take a minute", "Tanaka Hanako", "Minami!", "Ayamachi wa is it bitter?", "I see.",
+            "Yamada Taro", "No... Hanako Yamada?!", "Kagome is the Curse Lord.", "Go home now", "No, no, no!", "Hey You follow me",
+            "I see someone.", "Are you here to see someone?", "Take me to someone.", "Yo, are you here?", "I suppose so.", "A machine gun!", "Attention!", "Hiroshima!").forEach { assertFalse(it, SubText.isRomaji(it)) }
     }
 }

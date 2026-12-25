@@ -133,6 +133,7 @@ class OfflineServer(private val off: Offline) : MediaServer {
 
     override suspend fun searchSubtitles(item: Item, language: String) = if (up) ask { it.searchSubtitles(item, language) } else emptyList()
     override suspend fun downloadSubtitle(item: Item, result: SubtitleResult) = ask { it.downloadSubtitle(item, result) }
+    override suspend fun uploadSubtitle(item: Item, name: String, language: String, srt: String) = up && ask { it.uploadSubtitle(item, name, language, srt) }
     override suspend fun removeSubtitle(item: Item, track: Track) = up && ask { it.removeSubtitle(item, track) }
 
     override fun subtitleUrl(track: Track): String? {

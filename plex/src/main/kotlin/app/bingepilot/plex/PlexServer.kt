@@ -35,9 +35,8 @@ class PlexServer(
         return PlexJson.decodeFromString(ContainerResponse.serializer(), http.fetch(b.build())).container
     }
 
-    private suspend fun send(method: String, url: HttpUrl) {
-        val body = if (method == "GET" || method == "DELETE") null else ByteArray(0).toRequestBody()
-        val b = info.apply(Request.Builder(), token).url(url).method(method, body)
+    private suspend fun send(method: String, url: HttpUrl, body: ByteArray = ByteArray(0)) {
+        val b = info.apply(Request.Builder(), token).url(url).method(method, if (method == "GET" || method == "DELETE") null else body.toRequestBody())
         // A header wins over the URL: a conversion must carry the URL's profile (see transcode())
         url.queryParameter("X-Plex-Platform")?.let { b.header("X-Plex-Platform", it) }
         http.fetch(b.build())
@@ -122,7 +121,11 @@ class PlexServer(
     suspend fun downloadSubtitle(ratingKey: String, key: String) =
         send("PUT", url("/library/metadata/$ratingKey/subtitles", "key" to key))
 
-    /** Deletes a downloaded subtitle. */
+    /** Adds a subtitle of our own to an item; the server selects it. The [title] is a file name: with no ".srt" the server fails (500). */
+    suspend fun uploadSubtitle(ratingKey: String, title: String, language: String, srt: String) =
+        send("POST", url("/library/metadata/$ratingKey/subtitles", "title" to "$title.srt", "format" to "srt", "language" to language), srt.toByteArray())
+
+    /** Deletes a downloaded or uploaded subtitle. */
     suspend fun deleteStream(streamId: String) = send("DELETE", url("/library/streams/$streamId"))
 
     /** True when a stream's file can be fetched (a just-downloaded subtitle may still be replaced). */

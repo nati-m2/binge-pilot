@@ -32,9 +32,10 @@ import kotlinx.coroutines.withContext
  * file, or English that was itself confirmed), a hash match, two releases with the same times, or the
  * audio referee. The server keeps one download per item, so tries replace each other ([Run]); the
  * user's is put back unless a human subtitle was chosen (it stays, selected).
+ * [upload]: finished translations go to the server too ([publish]).
  */
 class SubPilot(private val server: MediaServer, private val store: LocalStore, private val tr: MachineTranslator,
-               private val audio: ServerAudio? = null) {
+               private val audio: ServerAudio? = null, private val upload: () -> Boolean = { false }) {
 
     /** The film's line times: [image] for an image subtitle (starts only). */
     class Ref(val times: List<LongRange>, val image: Boolean = false)
@@ -75,7 +76,7 @@ class SubPilot(private val server: MediaServer, private val store: LocalStore, p
 
     private fun mtKey(m: Item, lang: String) = "${m.id}-$lang"
 
-    /** A translation kept for [m]: text, the English it came from, and when it was made. */
+    /** A translation kept for [m]: text, the English it came from ("" when it was made on another device, [takeUpload]), and when it was made. */
     class Saved(val srt: String, val from: String, val at: Long, val checked: Boolean) {
         fun outcome() = Outcome.Machine(srt, from, checked)
 
@@ -88,13 +89,67 @@ class SubPilot(private val server: MediaServer, private val store: LocalStore, p
         Saved(s.substringAfter('\n'), head[0], head.getOrNull(1)?.toLongOrNull() ?: 0L, head.getOrNull(2) != "unchecked")
     }
 
+    /** The translation kept for [m] when the model on this device is stronger than the one that made it: to be made again. */
+    fun weaker(m: Item, lang: String): Saved? = savedMachine(m, lang)?.takeIf { tr.betterThan(it.by, lang) }
+
     private fun saveMachine(m: Item, lang: String, en: English, srt: String) =
         store.write("mt", mtKey(m, lang), oneLine(en.name) + "\t" + System.currentTimeMillis() +
             (if (en.checked) "" else "\tunchecked") + "\n" + srt)
 
-    fun dropMachine(m: Item, lang: String) {
-        store.delete("mt", mtKey(m, lang))
-        store.delete("mtpick", mtKey(m, lang))
+    fun dropMachine(m: Item, lang: String) = MT_KINDS.forEach { store.delete(it, mtKey(m, lang)) }
+
+    // ---- Our translations on the server ----
+
+    private fun uploads(all: List<Track>, lang: String) =
+        all.filter { ours(it) != null && TrackMatcher.language(it.languageCode ?: it.language) == TrackMatcher.language(lang) }
+
+    /** Every translation of [m] goes, made from an English the user replaced; those on the server are not taken from now on. */
+    private suspend fun dropAll(m: Item) {
+        SubLangs.codes.forEach { dropMachine(m, it) }
+        val there = attempt { server.item(m.id) }?.versions.orEmpty().flatMap { it.subtitles }.filter { ours(it) != null }
+        if (there.isNotEmpty()) store.write("mtold", m.id, there.joinToString("\n") { it.id })
+    }
+
+    /** The server's translation of ours into [lang] that is better than the one kept here (or there is none here); not where the user asked for one by hand. */
+    private fun better(m: Item, p: MediaVersion, lang: String): Track? {
+        val here = savedMachine(m, lang)
+        val old = store.read("mtold", m.id)?.lines().orEmpty()
+        val best = uploads(p.subtitles, lang).filter { it.id !in old }.maxByOrNull { tr.strength(ours(it)!!, lang) } ?: return null
+        return best.takeIf { !machinePicked(m, lang) && (here == null || tr.strength(ours(it)!!, lang) > tr.strength(here.by, lang)) }
+    }
+
+    fun hasBetterUpload(m: Item, p: MediaVersion, lang: String) = better(m, p, lang) != null
+
+    /** Takes [better]: it is kept here from now on, as one made here. False: there is none, or it can't be read. */
+    suspend fun takeUpload(m: Item, p: MediaVersion, lang: String): Boolean {
+        val t = better(m, p, lang) ?: return false
+        val srt = server.subtitleUrl(t)?.let { u -> withContext(Dispatchers.IO) { readUrl(u) } }?.takeIf { RefSync.cueTimes(it).size >= 20 } ?: return false
+        store.write("mt", mtKey(m, lang), "\t" + System.currentTimeMillis() + "\n" + srt)
+        store.write("mtup", mtKey(m, lang), ours(t)!!)
+        return true
+    }
+
+    /**
+     * Puts the translation kept for [m] on the server, in place of our weaker ones there: another device, or this one with
+     * the app gone, has it at once. Only one whose times were checked. [made]: just now, so it replaces its equal too; else
+     * it goes up once (deleted there by the user, it does not come back). Fails in silence: a shared server may not allow it.
+     */
+    suspend fun publish(m: Item, lang: String, made: Boolean = false) {
+        if (!upload() || !server.features.subtitleUpload) return
+        val mine = savedMachine(m, lang)?.takeIf { it.checked } ?: return
+        if (!made && store.read("mtup", mtKey(m, lang)) == mine.by) return
+        val there = uploads((attempt { server.item(m.id) } ?: return).versions.flatMap { it.subtitles }, lang)
+        val best = there.maxOfOrNull { tr.strength(ours(it)!!, lang) }
+        val own = tr.strength(mine.by, lang)
+        // The user's own choice of what it was made from goes before a stronger model's
+        if (best != null && if (made) best > own && !machinePicked(m, lang) else best >= own) {
+            if (best == own) store.write("mtup", mtKey(m, lang), mine.by)
+            return
+        }
+        val srt = if (tr.paint) mine.srt.replace(FONT, "") else mine.srt
+        if (attempt { server.uploadSubtitle(m, mine.by, lang, srt) } != true) return
+        store.write("mtup", mtKey(m, lang), mine.by)
+        there.forEach { attempt { server.removeSubtitle(m, it) } }
     }
 
     /** The user chose a translation of [m] into [lang] by hand: no automatic run replaces it with a human subtitle. */
@@ -131,7 +186,7 @@ class SubPilot(private val server: MediaServer, private val store: LocalStore, p
         val offs = ref?.let { match(RefSync.cueTimes(text), it) }
         if (ref != null && offs == null) return false
         keepEnglish(m, name, text, offs, "hand", verified = ref != null)
-        SubLangs.codes.forEach { dropMachine(m, it) }
+        dropAll(m)
         return true
     }
 
@@ -230,7 +285,7 @@ class SubPilot(private val server: MediaServer, private val store: LocalStore, p
         unreadable -= m.id
         keepEnglish(m, insideName(t), text, null, "inside")
         store.delete("enscore", m.id); store.delete("enjudge", m.id)
-        SubLangs.codes.forEach { dropMachine(m, it) }
+        dropAll(m)
         return true
     }
 
@@ -425,7 +480,8 @@ class SubPilot(private val server: MediaServer, private val store: LocalStore, p
 
     /**
      * [human]: try human subtitles first (off: translation only, the menu's choice). [useSaved]: a kept
-     * translation answers at once. The server is put back as it was unless a human subtitle was chosen.
+     * translation answers at once; one by a weaker model than this device's is made again, and answers when that can't be.
+     * The server is put back as it was unless a human subtitle was chosen; a translation then goes up to it ([publish]).
      * [ready] gets the outcome before that restore, so it can be shown without waiting for the server.
      * [force]: search for a human subtitle even where the show's record says to skip (the SubPilot button).
      * [mt] false: no translation, new or kept (translation is off for the library, show or season).
@@ -452,6 +508,7 @@ class SubPilot(private val server: MediaServer, private val store: LocalStore, p
                 step.on(Stage.Restore, 1f, 0, 0)
                 restore(m, run.orig, redownload = out !is Outcome.Machine)
             }
+            if (out is Outcome.Machine) withContext(NonCancellable) { publish(m, lang, run.made) }
         }
     }
 
@@ -467,6 +524,8 @@ class SubPilot(private val server: MediaServer, private val store: LocalStore, p
         var touched = false
         /** A human subtitle was chosen: it stays selected on the server. */
         var keepServer = false
+        /** The translation was made in this run. */
+        var made = false
         /** The result the server holds now (one download per item). */
         private var onServer: SubtitleResult? = null
 
@@ -481,13 +540,15 @@ class SubPilot(private val server: MediaServer, private val store: LocalStore, p
                           preview: (suspend (Outcome.Human) -> Unit)?): Outcome = coroutineScope {
             val canMt = mt && tr.supports(lang)
             val search = human && (force || !skipHuman(m, lang))
-            if (!search && canMt && useSaved) savedMachine(m, lang)?.let { return@coroutineScope it.outcome() }
+            val saved = if (canMt && useSaved) savedMachine(m, lang) else null
+            val good = saved?.takeUnless { tr.betterThan(it.by, lang) }
+            if (!search) good?.let { return@coroutineScope it.outcome() }
             step.on(Stage.Reference, 0f, 0, 0)
             // In a player, English that needs no download (kept, or inside the file) is translated at once,
             // beside the human search: a human one that fits still wins, and replaces it.
             // Only with the model on the device or already on its way (no 95MB download for a run a human one
             // may win), and its failure does not stop the search (it is tried again the usual way after)
-            val early = if (live != null && search && canMt && (tr.ready(lang) || tr.downloading(lang)) && !(useSaved && savedMachine(m, lang) != null)) readyEnglish() else null
+            val early = if (live != null && search && canMt && (tr.ready(lang) || tr.downloading(lang)) && good == null) readyEnglish() else null
             val mtJob = early?.let { e -> quiet = true; async { try { translate(e) } catch (c: CancellationException) { throw c } catch (x: Exception) { log("early translation failed: $x"); null } } }
             try {
                 var ref = reference(p)
@@ -509,10 +570,10 @@ class SubPilot(private val server: MediaServer, private val store: LocalStore, p
                 quiet = false
                 mtJob?.await()?.let { return@coroutineScope it }
                 if (!canMt) return@coroutineScope Outcome.NoHuman
-                if (useSaved) savedMachine(m, lang)?.let { return@coroutineScope it.outcome() }
+                good?.let { return@coroutineScope it.outcome() }
                 // Looked for already and none: the same search again would find none
                 val source = en ?: (if (looked) null else english(ref))
-                    ?: return@coroutineScope refused?.takeIf { downloaded == 0 }?.let { Outcome.Refused(it) } ?: Outcome.NoEnglish
+                    ?: return@coroutineScope saved?.outcome() ?: refused?.takeIf { downloaded == 0 }?.let { Outcome.Refused(it) } ?: Outcome.NoEnglish
                 translate(source)
             } finally {
                 // A human one won (or the run stopped): the translation beside it stops; what it did is thrown away
@@ -719,18 +780,18 @@ class SubPilot(private val server: MediaServer, private val store: LocalStore, p
             val cues = SubText.withoutSdh(SubText.parse(en.srt))
             val t1 = System.currentTimeMillis()
             var first = 0L
-            // A player: filled from where the viewer is, shown as it goes; the ring is lines done of all
-            val done = if (live != null) tr.stream(cues, lang, live.posMs, live.english) { ready, n, all ->
+            // A player: filled from where the viewer is, shown as it goes; the ring is the work done of all
+            val cast = m.cast.mapNotNull { c -> c.role?.let { r -> app.bingepilot.core.LineTags.Tag2(r, c.name) } }
+            val done = if (live != null) tr.stream(cues, lang, live.posMs, live.english, cast, { f -> step.on(Stage.Translate, f, 0, 0) }) { ready ->
                 if (first == 0L) first = System.currentTimeMillis()
-                step.on(Stage.Translate, n.toFloat() / all.coerceAtLeast(1), n, all)
                 if (ready.isNotEmpty()) live.show(ready)
-            } else tr.translate(cues, lang) { f -> step.on(Stage.Translate, f, 0, 0) }
+            } else tr.translate(cues, lang, cast) { f -> step.on(Stage.Translate, f, 0, 0) }
             if (DEBUG) log("translate $lang: ${cues.size} lines, model ${t1 - t0}ms, " +
                 (if (first > 0) "first lines ${first - t1}ms, " else "") + "all ${System.currentTimeMillis() - t1}ms${if (live != null) " (live)" else ""}")
             // The credit is added here, after the translation (which keeps one text per English cue)
             val out = SubText.withCredit(done, lang, by)
             val srt = SubText.toSrt(out)
-            saveMachine(m, lang, en, srt)
+            saveMachine(m, lang, en, srt); made = true
             return Outcome.Machine(srt, en.name, en.checked)
         }
     }
@@ -767,17 +828,25 @@ class SubPilot(private val server: MediaServer, private val store: LocalStore, p
 
     companion object {
         /** What is kept for one item (besides its translations, "mt"). */
-        private val ITEM_KINDS = listOf("entext", "enref", "subdelay", "enscore", "enjudge", "ensrc")
+        private val ITEM_KINDS = listOf("entext", "enref", "subdelay", "enscore", "enjudge", "ensrc", "mtold")
+        /** The same for a translation: its text, that the user asked for it, and that it went up to the server. */
+        private val MT_KINDS = listOf("mt", "mtpick", "mtup")
+
+        /** A translation this app put on the server ([publish]): what made it; null: any other subtitle. */
+        fun ours(t: Track): String? = SubText.uploadedBy(t.title).takeIf { t.external && !t.temporary }
+
+        /** On the server through this app: a download, or a translation of ours (a file beside the video is not). */
+        fun added(t: Track) = t.external && (t.temporary || ours(t) != null)
 
         /** What is kept on the device for one item (the player, or an episode's menu in its season). */
         fun forget(store: LocalStore, m: Item) {
-            SubLangs.codes.forEach { store.delete("mt", "${m.id}-$it"); store.delete("mtpick", "${m.id}-$it") }
+            SubLangs.codes.forEach { l -> MT_KINDS.forEach { store.delete(it, "${m.id}-$l") } }
             ITEM_KINDS.forEach { store.delete(it, m.id) }
         }
 
         /** Everything SubPilot keeps on the device, for every show and film (Settings > Subtitles). */
         fun forgetAll(store: LocalStore, cacheDir: java.io.File) {
-            (ITEM_KINDS + listOf("mt", "mtpick", "showsubs", "showfam")).forEach { store.deleteKind(it) }
+            (ITEM_KINDS + MT_KINDS + listOf("showsubs", "showfam")).forEach { store.deleteKind(it) }
             // Translations and synced copies the player made (none is playing while Settings is open)
             listOf("mt", "synced", "preview").forEach { java.io.File(cacheDir, it).deleteRecursively() }
         }
@@ -788,6 +857,7 @@ class SubPilot(private val server: MediaServer, private val store: LocalStore, p
         private val SIGNS = Regex("\\b(signs?|songs?|forced)\\b|שלטים", RegexOption.IGNORE_CASE)
         private val DEBUG = app.bingepilot.BuildConfig.DEBUG
         private fun log(s: String) = android.util.Log.d("BingePilot", s)
+        private val FONT = Regex("</?font[^>]*>")
         /** A name on one line, with no tabs (the store's header lines). */
         private fun oneLine(s: String) = s.replace(Regex("[\t\n]"), " ")
         /** A subtitle file's text, with timeouts: a stalled server must not hold the chain forever. */

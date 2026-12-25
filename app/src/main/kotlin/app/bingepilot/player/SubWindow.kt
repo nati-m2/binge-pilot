@@ -111,7 +111,8 @@ class SubWindow(private val s: PlayerSession, private val tracks: PlayerTracks, 
     private fun machineFrom(r: SubRow): String? {
         val m = item ?: return null
         if (r.src != R.string.src_device) return null
-        val from = pilot.savedMachine(m, mtLang)?.from ?: return null
+        val saved = pilot.savedMachine(m, mtLang) ?: return null
+        val from = saved.from.ifEmpty { return saved.by }
         val pct = pilot.englishScore(m)?.takeIf { from == pilot.englishScoreName(m) }
         return getString(R.string.mt_option_from, from) + (pct?.let { " · " + getString(R.string.sub_fit, it) } ?: "") +
             (if (from == pilot.judgedName(m)) " · " + getString(R.string.judge_chosen) else "")
@@ -137,6 +138,9 @@ class SubWindow(private val s: PlayerSession, private val tracks: PlayerTracks, 
             val name = names[t.id] ?: t.name
             when {
                 u != null && u == mtUrl -> SubRow(t.id, name, mtLang, R.string.src_device)
+                // The server's copy of the translation on screen
+                s != null && !active && mtUrl != null && SubPilot.ours(s) != null &&
+                    TrackMatcher.language(s.languageCode ?: s.language) == TrackMatcher.language(mtLang) -> null
                 s != null -> SubRow(t.id, name, s.languageCode ?: s.language, if (s.external) R.string.src_server else R.string.src_inside, runner.signsOnly(s))
                 u == null -> SubRow(t.id, name, t.info.language, R.string.src_inside, t.info.forced == true)
                 active -> SubRow(t.id, name, null, R.string.src_server)
@@ -322,7 +326,7 @@ class SubWindow(private val s: PlayerSession, private val tracks: PlayerTracks, 
                 val fail = m?.let { runner.lastFail[it.id] }
                 when {
                     st.inside != null -> card(getString(R.string.pilot_card_inside, name), file(trackName(st.inside)), trackFacts(st.inside, true), getString(R.string.btn_show))
-                    saved != null -> card(getString(R.string.pilot_card_saved), file(saved.from), machineFacts(saved, lang), getString(R.string.btn_show), if (timed(saved)) 0 else 1)
+                    saved != null -> card(getString(R.string.pilot_card_saved), file(saved.from.ifEmpty { saved.by }), machineFacts(saved, lang), getString(R.string.btn_show), if (timed(saved)) 0 else 1)
                     fail != null -> card(null, getString(R.string.pilot_card_failed), emptyList(), getString(R.string.btn_retry), 2, fail)
                     else -> card(null, getString(R.string.pilot_card_none, name), emptyList(), getString(R.string.btn_run))
                 }
@@ -330,7 +334,7 @@ class SubWindow(private val s: PlayerSession, private val tracks: PlayerTracks, 
             PilotState.Machine -> {
                 val saved = m?.let { pilot.savedMachine(it, mtLang) }
                 if (saved == null) card(null, onScreen, listOf(translatedFact(mtLang, app.translator.creditName(mtLang))), null)
-                else card(onScreen, file(saved.from), machineFacts(saved, mtLang), null, if (timed(saved)) 0 else 1)
+                else card(onScreen, file(saved.from.ifEmpty { saved.by }), machineFacts(saved, mtLang), null, if (timed(saved)) 0 else 1)
             }
             is PilotState.Unchecked -> card(onScreen, file(trackName(st.track)), trackFacts(st.track, false), getString(R.string.btn_check_sync), 1)
             is PilotState.Good -> card(onScreen, file(trackName(st.track)), trackFacts(st.track, true), null)
@@ -365,6 +369,8 @@ class SubWindow(private val s: PlayerSession, private val tracks: PlayerTracks, 
 
     private fun machineFacts(saved: SubPilot.Saved, lang: String): List<PanelItem.Fact> {
         val m = item; val p = part
+        // Made on another device: how is not known here
+        if (saved.from.isEmpty()) return listOf(fromFact(SubPilot.From.Side, lang), translatedFact(lang, saved.by))
         val from = if (m != null && p != null) pilot.englishFrom(m, p, saved.from) else SubPilot.From.Download
         val shift = m?.takeIf { pilot.englishName(it) == saved.from }?.let { pilot.englishShift(it) }
         return listOfNotNull(fromFact(from, "en"), timingFact(from, timed(saved), shift), translatedFact(lang, saved.by))
@@ -372,6 +378,7 @@ class SubWindow(private val s: PlayerSession, private val tracks: PlayerTracks, 
 
     /** A subtitle shown as it is, not translated. */
     private fun trackFacts(t: Track, checked: Boolean): List<PanelItem.Fact> {
+        SubPilot.ours(t)?.let { by -> return listOf(fromFact(SubPilot.From.Side, app.prefs.subLang), translatedFact(app.prefs.subLang, by)) }
         val from = if (!t.external) SubPilot.From.Inside else if (t.temporary) SubPilot.From.Download else SubPilot.From.Side
         val shift = ui.syncBreaks.value?.map { it.second }?.sorted()?.let { it[it.size / 2] }
         return listOfNotNull(fromFact(from, app.prefs.subLang), timingFact(from, checked, shift),
@@ -471,7 +478,7 @@ class SubWindow(private val s: PlayerSession, private val tracks: PlayerTracks, 
                 st.inside != null -> tracks.subPairs().firstOrNull { it.first.id == st.inside.id }?.let {
                     engine?.selectSubtitle(it.second.id); tracks.refresh()
                 } ?: runner.runPilot(lang, human = true, quiet = false, force = true)
-                else -> pilot.savedMachine(m, lang)?.takeIf { !runner.mtOff(m) }?.let { runner.showMachine(it.outcome(), lang) }
+                else -> pilot.savedMachine(m, lang)?.takeIf { !runner.mtOff(m) }?.let { runner.showKept(m, it, lang) }
                     ?: runner.runPilot(lang, human = true, quiet = false, force = true)
             }
             // Checked against the film; one that does not fit the file's own subtitle is replaced

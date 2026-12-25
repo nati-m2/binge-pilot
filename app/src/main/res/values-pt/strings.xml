@@ -212,6 +212,7 @@
     <string name="sub_only_other">Todos os %d resultados são de outra série ou episódio (ocultos nas Configurações)</string>
     <string name="smart_sync">Sincronia inteligente: as legendas se alinham ao vídeo sozinhas</string>
     <string name="mt_show_english">Durante a tradução por IA: linhas em inglês até serem traduzidas</string>
+    <string name="sub_upload">Guardar também no servidor cada tradução por IA concluída, para os outros dispositivos</string>
     <string name="sync_en_searching">Procurando legendas em inglês…</string>
     <string name="sync_en_running">Testando legendas em inglês (%1$d de %2$d)…</string>
     <string name="sync_en_restoring">Devolvendo sua legenda ao servidor…</string>
@@ -265,9 +266,11 @@
     <string name="mt_model_recommended">recomendado</string>
     <string name="mt_model_experimental">experimental</string>
     <string name="mt_model_old">não é mais oferecido</string>
-    <string name="mt_opus_note">Cerca de 95 MB por idioma, baixados uma vez. A tradução é feita na TV, sem enviar nada. opus-mt © Helsinki-NLP (Universidade de Helsinque), Apache-2.0 / CC-BY 4.0.</string>
+    <string name="mt_opus_note">Baixado uma vez; o tamanho aparece ao lado de cada modelo. A tradução é feita na TV e nada é enviado a serviços externos. opus-mt © Helsinki-NLP (Universidade de Helsinque), Apache-2.0 / CC-BY 4.0.</string>
     <string name="mt_downloading">baixando…</string>
     <string name="mt_failed">falha no download</string>
+    <string name="mt_no_space">espaço insuficiente no dispositivo</string>
+    <string name="mt_size">%s MB</string>
     <string name="mt_option">Tradução por IA do inglês</string>
     <string name="mt_option_detail">No aparelho · qualidade literal</string>
     <string name="mt_option_saved">Salva: aparece na hora</string>

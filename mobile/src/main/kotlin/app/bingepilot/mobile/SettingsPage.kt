@@ -45,6 +45,7 @@ import app.bingepilot.ui.ProfileAvatar
 import app.bingepilot.ui.Screen
 import app.bingepilot.ui.UpdateHost
 import app.bingepilot.ui.Updates
+import app.bingepilot.ui.screens.modelError
 import app.bingepilot.ui.screens.rememberLibraryEdit
 import app.bingepilot.ui.screens.save
 import app.bingepilot.ui.signOut
@@ -283,6 +284,7 @@ private fun Subtitles() {
         Switch(stringResource(R.string.auto_download_sub), pr.autoDownloadSub) { pr.autoDownloadSub = it }
         Switch(stringResource(R.string.smart_sync), pr.smartSync) { pr.smartSync = it }
         Switch(stringResource(R.string.mt_show_english), pr.mtShowEnglish) { pr.mtShowEnglish = it }
+        if (app.server?.features?.subtitleUpload == true) Switch(stringResource(R.string.sub_upload), pr.subUpload) { pr.subUpload = it }
         val libs by produceState(emptyList<Library>()) { value = runCatching { app.server?.libraries().orEmpty() }.getOrDefault(emptyList()).filter { it.type != LibraryType.PersonalList } }
         var off by remember { mutableStateOf(emptySet<String>()) }
         LaunchedEffect(libs) { off = libs.filter { pr.mtOff(it.id) }.map { it.id }.toSet() }
@@ -308,7 +310,7 @@ private fun Models(langs: List<String>) {
     val cards by tr.opus.cards.collectAsState()
     val changes by tr.opus.changes.collectAsState()
     var ready by remember { mutableStateOf(emptySet<String>()) }
-    var failed by remember { mutableStateOf(emptySet<String>()) }
+    var failed by remember { mutableStateOf(emptyMap<String, Int>()) } // what to say of each
     LaunchedEffect(Unit) { tr.refreshLater(10 * 60_000L) }
     LaunchedEffect(changes) { ready = tr.opus.installed().toSet() }
     val models = remember(cards, ready, langs) { tr.models(langs) }
@@ -328,16 +330,16 @@ private fun Models(langs: List<String>) {
             val m = models[i]; val c = cards.firstOrNull { it.id == m }
             val state = listOfNotNull(when {
                 m in busy -> stringResource(R.string.mt_downloading) + (busy[m]?.takeIf { it > 0 }?.let { " $it%" } ?: "")
-                m in failed -> stringResource(R.string.mt_failed)
+                m in failed -> stringResource(failed.getValue(m))
                 c == null -> stringResource(R.string.mt_model_old)
                 c.experimental -> stringResource(R.string.mt_model_experimental)
                 c.recommended && models.count { family(it) == family(m) } > 1 -> stringResource(R.string.mt_model_recommended)
                 else -> null
-            }, c?.label(lang)).joinToString(" · ")
+            }, c?.label(lang), if (m in ready || m in busy) null else stringResource(R.string.mt_size, "${tr.opus.toDownload(m) / 1_000_000}")).joinToString(" · ")
             SheetRow(null, name(m), {
                 if (m !in busy) { failed = failed - m; val want = m !in ready
                     scope.launch {
-                        if (runCatching { if (want) tr.opus.install(m) else tr.delete(m) }.isFailure) failed = failed + m
+                        runCatching { if (want) tr.opus.install(m) else tr.delete(m) }.exceptionOrNull()?.let { failed = failed + (m to modelError(it)) }
                         ready = tr.opus.installed().toSet()
                     } }
             }, on = m in ready, detail = state.ifEmpty { null }, content = true,

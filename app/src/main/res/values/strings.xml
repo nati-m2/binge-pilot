@@ -214,6 +214,7 @@
     <string name="sub_only_other">All %d results are of another show or episode (hidden in Settings)</string>
     <string name="smart_sync">Smart sync: subtitles line up with the video on their own</string>
     <string name="mt_show_english">While AI translation runs: English lines until each one is translated</string>
+    <string name="sub_upload">Save each finished AI translation on the server too, for your other devices</string>
     <string name="sync_en_searching">Looking for English subtitles…</string>
     <string name="sync_en_running">Trying English subtitles (%1$d of %2$d)…</string>
     <string name="sync_en_restoring">Putting your subtitle back on the server…</string>
@@ -267,9 +268,11 @@
     <string name="mt_model_recommended">recommended</string>
     <string name="mt_model_experimental">experimental</string>
     <string name="mt_model_old">no longer offered</string>
-    <string name="mt_opus_note">About 95 MB a language, downloaded once. The translation is made on the TV, with nothing sent anywhere. opus-mt © Helsinki-NLP (University of Helsinki), Apache-2.0 / CC-BY 4.0.</string>
+    <string name="mt_opus_note">Downloaded once; the size is beside each model. The translation is made on the TV, and nothing is sent to any outside service. opus-mt © Helsinki-NLP (University of Helsinki), Apache-2.0 / CC-BY 4.0.</string>
     <string name="mt_downloading">downloading…</string>
     <string name="mt_failed">download failed</string>
+    <string name="mt_no_space">not enough space on the device</string>
+    <string name="mt_size">%s MB</string>
     <string name="mt_option">AI translation from English</string>
     <string name="mt_option_detail">On the device · literal quality</string>
     <string name="mt_option_saved">Saved: shown at once</string>

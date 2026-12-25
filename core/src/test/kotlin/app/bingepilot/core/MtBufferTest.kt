@@ -35,6 +35,30 @@ class MtBufferTest {
         assertEquals(window.sortedBy { b.pieces[it].text.length }.take(MtBuffer.BATCH), far)
     }
 
+    @Test fun aBatchIsFullBySentences() {
+        // Every third line has three sentences: a row each
+        val cues = List(100) { SubText.Cue(it * 5_000L, it * 5_000L + 3_000, if (it % 3 == 0) "Go on number $it. You heard me. Leave now." else "Line number $it here.") }
+        val pieces = SubText.pieces(cues)
+        val b = MtBuffer(cues, pieces, pieces.map { false })
+        fun rows(batch: List<Int>) = batch.sumOf { SubText.sentences(pieces[it].text).size }
+        b.fill(0)
+        repeat(4) { assertTrue(rows(b.fill(0)) in MtBuffer.BATCH - 2..MtBuffer.BATCH) }
+        // All of them in the end
+        while (b.next(0).isNotEmpty()) b.fill(0)
+        assertTrue(b.complete)
+    }
+
+    @Test fun tellsHowLongTheViewerHas() {
+        val b = buffer(100)
+        assertEquals(0L, b.lead(0))
+        b.fill(0); b.fill(0) // 20 lines: the next starts at 1:40
+        assertEquals(100_000L, b.lead(0)); assertEquals(70_000L, b.lead(30_000))
+        // A jump to where nothing is ready: on screen now
+        assertEquals(-1_000L, b.lead(241_000))
+        while (!b.complete) b.fill(0)
+        assertEquals(Long.MAX_VALUE, b.lead(0))
+    }
+
     @Test fun afterTheEndGoesBackForWhatWasSkipped() {
         val b = buffer(40)
         while (b.next(150_000).isNotEmpty()) b.fill(150_000)

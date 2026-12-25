@@ -212,6 +212,7 @@
     <string name="sub_only_other">Les %d résultats concernent une autre série ou un autre épisode (masqués dans les Paramètres)</string>
     <string name="smart_sync">Synchro intelligente : les sous-titres s’alignent seuls sur la vidéo</string>
     <string name="mt_show_english">Pendant la traduction IA : lignes en anglais jusqu\'à leur traduction</string>
+    <string name="sub_upload">Enregistrer aussi sur le serveur chaque traduction IA terminée, pour vos autres appareils</string>
     <string name="sync_en_searching">Recherche de sous-titres anglais…</string>
     <string name="sync_en_running">Essai des sous-titres anglais (%1$d sur %2$d)…</string>
     <string name="sync_en_restoring">Remise de votre sous-titre sur le serveur…</string>
@@ -265,9 +266,11 @@
     <string name="mt_model_recommended">recommandé</string>
     <string name="mt_model_experimental">expérimental</string>
     <string name="mt_model_old">n\'est plus proposé</string>
-    <string name="mt_opus_note">Environ 95 Mo par langue, téléchargés une fois. La traduction se fait sur le téléviseur, rien n\'est envoyé. opus-mt © Helsinki-NLP (Université d\'Helsinki), Apache-2.0 / CC-BY 4.0.</string>
+    <string name="mt_opus_note">Téléchargé une fois ; la taille figure à côté de chaque modèle. La traduction se fait sur le téléviseur et rien n\'est envoyé à un service externe. opus-mt © Helsinki-NLP (Université d\'Helsinki), Apache-2.0 / CC-BY 4.0.</string>
     <string name="mt_downloading">téléchargement…</string>
     <string name="mt_failed">échec du téléchargement</string>
+    <string name="mt_no_space">pas assez d\'espace sur l\'appareil</string>
+    <string name="mt_size">%s Mo</string>
     <string name="mt_option">Traduction par IA depuis l’anglais</string>
     <string name="mt_option_detail">Sur l’appareil · qualité littérale</string>
     <string name="mt_option_saved">Enregistrée : affichée tout de suite</string>

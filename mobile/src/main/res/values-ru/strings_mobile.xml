@@ -107,7 +107,7 @@
     <string name="m_films">Фильмы</string>
     <!-- In place of the TV's -->
     <string name="libraries_hint">Только они будут на главной, в этом порядке. Чтобы изменить его, перетащите ⋮⋮.</string>
-    <string name="mt_opus_note">Около 95 МБ на язык, загружается один раз. Перевод выполняется на этом телефоне, ничего никуда не отправляется. opus-mt © Helsinki-NLP (Хельсинкский университет), Apache-2.0 / CC-BY 4.0.</string>
+    <string name="mt_opus_note">Загружается один раз; размер указан рядом с каждой моделью. Перевод выполняется на этом телефоне, ничего не отправляется во внешние сервисы. opus-mt © Helsinki-NLP (Хельсинкский университет), Apache-2.0 / CC-BY 4.0.</string>
     <string name="dv_only_warning">Файл только с Dolby Vision: этот телефон не поддерживает Dolby Vision, цвета будут неверными. Найдите версию «DV HDR».</string>
     <string name="sub_more_langs">Ещё языки субтитров</string>
 </resources>

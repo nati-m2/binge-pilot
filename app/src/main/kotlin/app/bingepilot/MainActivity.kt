@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import app.bingepilot.data.Locales
+import app.bingepilot.data.OpusMt
 import app.bingepilot.player.PlayerActivity
 import app.bingepilot.player.ServerAudio
 import app.bingepilot.player.SubPilot
@@ -38,14 +39,16 @@ class MainActivity : ComponentActivity() {
         // Debug: --es test_mt <file in Android/data/app.bingepilot/files, or "store" for every English kept in
         // store/entext> [--es test_mt_lang he]: translates as SubPilot would, writes <name>.en.srt and
         // <name>.mt-<lang>.srt in that folder (time per file in logcat, tag BP-MT)
-        // Debug: --es test_opus_dl <lang>: installs that opus model from Android/data/app.bingepilot/files/opus/<lang>-*
-        // (as the download would, checksums included); logcat BP-MT "opus <lang> ok" or the error
+        // Debug: --es test_opus_dl <id>: installs that opus model from Android/data/app.bingepilot/files/opus/<id>-*
+        // (as a tick in the settings would, checksums included); logcat BP-MT "opus <id> ok" or the error
         if (BuildConfig.DEBUG) intent.getStringExtra("test_opus_dl")?.let { l ->
             lifecycleScope.launch {
-                val r = runCatching { app.translator.opus.download(l) }
+                val r = runCatching { app.translator.opus.install(l) }
                 android.util.Log.i("BP-MT", "opus $l " + (r.exceptionOrNull()?.message ?: "ok"))
             }
         }
+        // Debug: --ei test_threads <n>: cores the translator and the tag step take, until the app is closed
+        if (BuildConfig.DEBUG) intent.getIntExtra("test_threads", 0).takeIf { it > 0 }?.let { OpusMt.threads = it }
         // Debug: --es test_judge <item id>: the audio referee on the .srt files in Android/data/app.bingepilot/files/judge
         // (no download); logcat BingePilot "judge ..." lines, then "test_judge <id>: <picked>"
         if (BuildConfig.DEBUG) intent.getStringExtra("test_judge")?.let { id ->

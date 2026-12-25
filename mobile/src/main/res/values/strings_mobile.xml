@@ -108,7 +108,7 @@
     <string name="m_films">Films</string>
     <!-- In place of the TV's -->
     <string name="libraries_hint">Only these appear on Home, in this order. Drag ⋮⋮ to change it.</string>
-    <string name="mt_opus_note">About 95 MB a language, downloaded once. The translation is made on this phone, with nothing sent anywhere. opus-mt © Helsinki-NLP (University of Helsinki), Apache-2.0 / CC-BY 4.0.</string>
+    <string name="mt_opus_note">Downloaded once; the size is beside each model. The translation is made on this phone, and nothing is sent to any outside service. opus-mt © Helsinki-NLP (University of Helsinki), Apache-2.0 / CC-BY 4.0.</string>
     <string name="dv_only_warning">Dolby Vision-only file: this phone has no Dolby Vision, so colours will be wrong. Get a \"DV HDR\" version.</string>
     <string name="sub_more_langs">More subtitle languages</string>
 </resources>

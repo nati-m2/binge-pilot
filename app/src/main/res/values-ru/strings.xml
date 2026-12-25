@@ -212,6 +212,7 @@
     <string name="sub_only_other">Все результаты (%d) относятся к другому сериалу или серии (скрыты в настройках)</string>
     <string name="smart_sync">Умная синхронизация: субтитры сами подстраиваются под видео</string>
     <string name="mt_show_english">Во время ИИ-перевода: строки на английском, пока они не переведены</string>
+    <string name="sub_upload">Сохранять каждый готовый ИИ-перевод и на сервере, для других устройств</string>
     <string name="sync_en_searching">Ищем английские субтитры…</string>
     <string name="sync_en_running">Пробуем английские субтитры (%1$d из %2$d)…</string>
     <string name="sync_en_restoring">Возвращаем ваши субтитры на сервер…</string>
@@ -265,9 +266,11 @@
     <string name="mt_model_recommended">рекомендуется</string>
     <string name="mt_model_experimental">экспериментальная</string>
     <string name="mt_model_old">больше не предлагается</string>
-    <string name="mt_opus_note">Около 95 МБ на язык, загружается один раз. Перевод выполняется на телевизоре, ничего никуда не отправляется. opus-mt © Helsinki-NLP (Хельсинкский университет), Apache-2.0 / CC-BY 4.0.</string>
+    <string name="mt_opus_note">Загружается один раз; размер указан рядом с каждой моделью. Перевод выполняется на телевизоре, ничего не отправляется во внешние сервисы. opus-mt © Helsinki-NLP (Хельсинкский университет), Apache-2.0 / CC-BY 4.0.</string>
     <string name="mt_downloading">загрузка…</string>
     <string name="mt_failed">ошибка загрузки</string>
+    <string name="mt_no_space">недостаточно места на устройстве</string>
+    <string name="mt_size">%s МБ</string>
     <string name="mt_option">ИИ-перевод с английского</string>
     <string name="mt_option_detail">На устройстве · дословное качество</string>
     <string name="mt_option_saved">Сохранён: показывается сразу</string>

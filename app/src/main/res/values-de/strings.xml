@@ -212,6 +212,7 @@
     <string name="sub_only_other">Alle %d Ergebnisse gehören zu einer anderen Serie oder Folge (in den Einstellungen ausgeblendet)</string>
     <string name="smart_sync">Smarte Synchronisierung: Untertitel passen sich von selbst an das Video an</string>
     <string name="mt_show_english">Während der KI-Übersetzung: englische Zeilen, bis sie übersetzt sind</string>
+    <string name="sub_upload">Jede fertige KI-Übersetzung auch auf dem Server speichern, für deine anderen Geräte</string>
     <string name="sync_en_searching">Suche englische Untertitel…</string>
     <string name="sync_en_running">Teste englische Untertitel (%1$d von %2$d)…</string>
     <string name="sync_en_restoring">Lege deinen Untertitel zurück auf den Server…</string>
@@ -265,9 +266,11 @@
     <string name="mt_model_recommended">empfohlen</string>
     <string name="mt_model_experimental">experimentell</string>
     <string name="mt_model_old">nicht mehr angeboten</string>
-    <string name="mt_opus_note">Etwa 95 MB pro Sprache, einmal heruntergeladen. Übersetzt wird auf dem Fernseher, nichts wird gesendet. opus-mt © Helsinki-NLP (Universität Helsinki), Apache-2.0 / CC-BY 4.0.</string>
+    <string name="mt_opus_note">Einmal heruntergeladen; die Größe steht neben jedem Modell. Übersetzt wird auf dem Fernseher, nichts wird an einen externen Dienst gesendet. opus-mt © Helsinki-NLP (Universität Helsinki), Apache-2.0 / CC-BY 4.0.</string>
     <string name="mt_downloading">wird geladen…</string>
     <string name="mt_failed">Download fehlgeschlagen</string>
+    <string name="mt_no_space">nicht genug Speicherplatz auf dem Gerät</string>
+    <string name="mt_size">%s MB</string>
     <string name="mt_option">KI-Übersetzung aus dem Englischen</string>
     <string name="mt_option_detail">Auf dem Gerät · wörtliche Qualität</string>
     <string name="mt_option_saved">Gespeichert: sofort angezeigt</string>

@@ -77,4 +77,6 @@ stops if the cut model differs from the original, prints int8-vs-fp32 samples, a
 New files go to a new release, never over the old assets: older app versions check the old checksums.
 A new model needs an id of its own in `languages.json` (`<lang><version>`, e.g. `he3`) with its `"release"`
 (`opus-mt-1` when missing). Order: build, create the release (`--latest=false`) with the files, then the card.
-`"engine"` in a card is the engine it needs (`ModelLibrary.ENGINE`): older apps do not show a newer one.
+`"engine"` in a card is the engine it needs (`ModelLibrary.ENGINE`): older apps do not show a newer one. `cards.py` sets
+it: 1, or 2 for a model with a tag step (`"tagger": {"id": ..., "release": ...}` in its `languages.json` entry, with
+the files `<tagger id>-<file>` in `<work dir>/out` beside the model's).

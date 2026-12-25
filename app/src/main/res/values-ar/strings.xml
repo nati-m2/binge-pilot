@@ -212,6 +212,7 @@
     <string name="sub_only_other">كل النتائج (%d) لمسلسل أو حلقة أخرى (مخفية في الإعدادات)</string>
     <string name="smart_sync">مزامنة ذكية: تتوافق الترجمة مع الفيديو تلقائيًا</string>
     <string name="mt_show_english">أثناء الترجمة بالذكاء الاصطناعي: سطور بالإنجليزية حتى تُترجم</string>
+    <string name="sub_upload">حفظ كل ترجمة مكتملة بالذكاء الاصطناعي على الخادم أيضًا، لأجهزتك الأخرى</string>
     <string name="sync_en_searching">جارٍ البحث عن ترجمات إنجليزية…</string>
     <string name="sync_en_running">تجربة ترجمات إنجليزية (%1$d من %2$d)…</string>
     <string name="sync_en_restoring">جارٍ إعادة ترجمتك إلى الخادم…</string>
@@ -265,9 +266,11 @@
     <string name="mt_model_recommended">موصى به</string>
     <string name="mt_model_experimental">تجريبي</string>
     <string name="mt_model_old">لم يعد متاحًا</string>
-    <string name="mt_opus_note">نحو 95 ميغابايت لكل لغة، تُنزَّل مرة واحدة. تتم الترجمة على التلفاز دون إرسال أي شيء. opus-mt © Helsinki-NLP (جامعة هلسنكي)، Apache-2.0 / CC-BY 4.0.</string>
+    <string name="mt_opus_note">تُنزَّل مرة واحدة؛ الحجم مكتوب بجانب كل نموذج. تتم الترجمة على التلفاز ولا يُرسل أي شيء إلى خدمة خارجية. opus-mt © Helsinki-NLP (جامعة هلسنكي)، Apache-2.0 / CC-BY 4.0.</string>
     <string name="mt_downloading">جارٍ التنزيل…</string>
     <string name="mt_failed">فشل التنزيل</string>
+    <string name="mt_no_space">لا توجد مساحة كافية على الجهاز</string>
+    <string name="mt_size">%s ميغابايت</string>
     <string name="mt_option">ترجمة بالذكاء الاصطناعي من الإنجليزية</string>
     <string name="mt_option_detail">على الجهاز · جودة حرفية</string>
     <string name="mt_option_saved">محفوظة: تظهر فورًا</string>

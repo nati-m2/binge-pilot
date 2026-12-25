@@ -53,7 +53,7 @@ internal fun menuItems(app: AppContainer, nav: Nav, server: MediaServer, item: I
     // As in the player: what is kept on the device for it, and the downloads on the server
     if (item.type == ItemType.Episode) add(MenuItem(R.string.sub_forget) {
         SubPilot.forget(app.store, item)
-        server.item(key)?.let { fresh -> fresh.version?.subtitles.orEmpty().filter { it.external && it.temporary }
+        server.item(key)?.let { fresh -> fresh.version?.subtitles.orEmpty().filter { SubPilot.added(it) }
             .forEach { t -> runCatching { server.removeSubtitle(fresh, t) } } }
         onChanged()
     })

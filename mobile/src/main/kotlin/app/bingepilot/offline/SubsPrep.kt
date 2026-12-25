@@ -74,7 +74,7 @@ internal class SubsPrep(private val off: Offline) {
         put(r, m, files + r.subs.filter { it.own })
         if (!app.prefs.autoDownloadSub || !s.features.subtitleSearch || !missing(m, v, lang)) { put(r, m, files, want); return }
         // Through the offline server: what it reads of the film comes from the file that is here
-        val pilot = SubPilot(off.server, app.store, app.translator, ServerAudio())
+        val pilot = SubPilot(off.server, app.store, app.translator, ServerAudio(), upload = { app.prefs.subUpload })
         val mt = !mtOff(m)
         val kept = pilot.savedMachine(m, lang)?.takeIf { mt }?.outcome()
         // A translation's model is a big download of its own

@@ -13,6 +13,13 @@ and when Settings › Subtitles opens), so a change here reaches devices with no
 - **`"experimental": true`** marks a version as such in Settings. It is never the recommended one, and comes last.
 - **`"label"`** is any other short text to show beside a version, by UI language, English for the rest:
   `"label": {"en": "For strong computers", "he": "למחשבים חזקים"}`. Up to 30 letters each.
+- **A model with a tag step** has `"engine": 2`, `"steps": ["translate", "tags"]` and a `"tagger"` with its own `"id"`,
+  `"release"` and `"files"`: a second model reads the English around each line, finds who is speaking to whom and the
+  show's own words, and those lines are translated again. Models that name the same tagger share one copy on the
+  device. Apps before engine 2 (0.5 and older) leave such a card out.
+- **`"strength"`** is how good a model is beside its language's others, a whole number; without it, the version counts.
+  A translation kept on a device or on the server by a weaker model is made again, while it plays, on a device that
+  has a stronger one. Give a new model a lower strength than its version when it is not better than the one before.
 - **A new model:** `models/cards.py` writes its card, without the mark.
 - **Taking a card out** only stops new downloads; who has the model keeps it.
 

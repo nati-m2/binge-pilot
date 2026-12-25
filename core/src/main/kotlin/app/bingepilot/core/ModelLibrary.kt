@@ -21,10 +21,24 @@ import java.security.MessageDigest
 
 /** A translation model's card (models/library/<id>.json in the repo): what it translates into, and its files.
  * [name]: its generation's, the same in every language ("Dracula"); null: shown by its version.
+ * [steps]: what runs for a translation, in order ("translate", "tags"); none told: the translation alone.
+ * [tagger]: the tag step's own models. [strength]: a translation by a stronger model replaces a weaker one's; none told: the version.
  * [labels]: any other word to show beside it, by UI language ("en", "he"...), so a new label needs no app version. */
 class ModelCard(val id: String, val lang: String, val version: Int, val name: String?, val engine: Int, val release: String,
-                val recommended: Boolean, val experimental: Boolean, val labels: Map<String, String>, val files: Map<String, Part>) {
+                val recommended: Boolean, val experimental: Boolean, val labels: Map<String, String>, val files: Map<String, Part>,
+                val steps: List<String> = listOf("translate"), val tagger: Tagger? = null, val strength: Int = version,
+                /** The card as it was written, to keep beside the model. */
+                val json: String = "") {
     class Part(val size: Long, val sha256: String)
+
+    /** The tag step's models: the languages' models that name the same [id] share one copy. */
+    class Tagger(val id: String, val release: String, val files: Map<String, Part>)
+
+    /** The tag step goes over its translation. */
+    val tags: Boolean get() = tagger != null
+
+    /** Everything to download. */
+    val size: Long get() = (files.values + tagger?.files?.values.orEmpty()).sumOf { it.size }
 
     /** Its label in [lang], else in English, else none. */
     fun label(lang: String): String? = labels[lang] ?: labels["en"]
@@ -32,6 +46,8 @@ class ModelCard(val id: String, val lang: String, val version: Int, val name: St
     companion object {
         /** The files every model has. */
         val FILES = listOf("encoder_model.ort", "decoder_model_merged.ort", "src.vocab", "tgt.vocab")
+        /** The files of the tag step. */
+        val TAG_FILES = listOf("tag.ort", "mlm.ort", "bpe.txt", "names.txt", "words.txt")
         // The id is a folder name on the device, the release a part of the address: nothing else gets in
         private val ID = Regex("[a-z][a-z0-9-]{1,30}")
         private val LANG = Regex("[a-z]{2,3}")
@@ -44,15 +60,18 @@ class ModelCard(val id: String, val lang: String, val version: Int, val name: St
         /** Null when anything is missing or odd: one bad card does not take the others with it. */
         fun of(e: JsonElement): ModelCard? = runCatching {
             val o = e.jsonObject
-            fun text(k: String, r: Regex) = o.getValue(k).jsonPrimitive.content.also { require(r.matches(it)) }
+            fun text(k: String, r: Regex, of: JsonObject = o) = of.getValue(k).jsonPrimitive.content.also { require(r.matches(it)) }
             fun num(k: String) = o.getValue(k).jsonPrimitive.intOrNull!!.also { require(it > 0) }
-            val files = o.getValue("files").jsonObject.let { f -> FILES.associateWith { n ->
+            fun files(of: JsonObject, names: List<String>) = of.getValue("files").jsonObject.let { f -> names.associateWith { n ->
                 val p = f.getValue(n).jsonObject
                 Part(p.getValue("size").jsonPrimitive.longOrNull!!.also { require(it in 1..1_000_000_000L) },
                     p.getValue("sha256").jsonPrimitive.content.also { require(SHA.matches(it)) })
             } }
+            val steps = (o["steps"] as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.contentOrNull }?.takeIf { it.isNotEmpty() } ?: listOf("translate")
+            val tagger = if ("tags" !in steps) null else o.getValue("tagger").jsonObject.let { t -> Tagger(text("id", ID, t), text("release", RELEASE, t), files(t, TAG_FILES)) }
             ModelCard(text("id", ID), text("lang", LANG), num("version"), o["name"]?.jsonPrimitive?.contentOrNull?.takeIf { TITLE.matches(it) }, num("engine"), text("release", RELEASE),
-                o["recommended"]?.jsonPrimitive?.booleanOrNull == true, o["experimental"]?.jsonPrimitive?.booleanOrNull == true, labels(o["label"]), files)
+                o["recommended"]?.jsonPrimitive?.booleanOrNull == true, o["experimental"]?.jsonPrimitive?.booleanOrNull == true, labels(o["label"]), files(o, FILES),
+                steps, tagger, if ("strength" in o) num("strength") else num("version"), e.toString())
         }.getOrNull()
 
         /** Short plain texts only; an odd one is left out, not the card. */
@@ -115,12 +134,13 @@ class ModelLibrary(private val cache: File?, private val listing: String = LISTI
     }?.getOrNull()
 
     companion object {
-        /** What this app's engine can run; a card that asks for more is for a newer app. */
-        const val ENGINE = 1
+        /** What this app's engine can run; a card that asks for more is for a newer app. 2: the tag step. */
+        const val ENGINE = 2
         const val LISTING = "https://api.github.com/repos/nati-m2/binge-pilot/contents/models/library?ref=master"
         const val RAW = "https://raw.githubusercontent.com/nati-m2/binge-pilot/master/models/library/"
         /** A model's file: an asset of its release, always in this repo. */
-        fun url(c: ModelCard, file: String) = "https://github.com/nati-m2/binge-pilot/releases/download/${c.release}/${c.id}-$file"
+        fun url(c: ModelCard, file: String) = url(c.release, c.id, file)
+        fun url(release: String, id: String, file: String) = "https://github.com/nati-m2/binge-pilot/releases/download/$release/$id-$file"
 
         private val FILE = Regex("[a-z0-9-]+\\.json")
         /** The file is named by its id, so a copy left behind under another name can't pass for a model. */

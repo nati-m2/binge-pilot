@@ -107,7 +107,7 @@
     <string name="m_films">Films</string>
     <!-- In place of the TV's -->
     <string name="libraries_hint">Seules celles-ci apparaissent sur l’Accueil, dans cet ordre. Faites glisser ⋮⋮ pour le changer.</string>
-    <string name="mt_opus_note">Environ 95 Mo par langue, téléchargés une fois. La traduction se fait sur ce téléphone, rien n\'est envoyé. opus-mt © Helsinki-NLP (Université d\'Helsinki), Apache-2.0 / CC-BY 4.0.</string>
+    <string name="mt_opus_note">Téléchargé une fois ; la taille figure à côté de chaque modèle. La traduction se fait sur ce téléphone et rien n\'est envoyé à un service externe. opus-mt © Helsinki-NLP (Université d\'Helsinki), Apache-2.0 / CC-BY 4.0.</string>
     <string name="dv_only_warning">Fichier Dolby Vision seul : ce téléphone n’a pas le Dolby Vision, les couleurs seront fausses. Prenez une version « DV HDR ».</string>
     <string name="sub_more_langs">Autres langues de sous-titres</string>
 </resources>

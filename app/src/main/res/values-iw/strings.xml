@@ -212,6 +212,7 @@
     <string name="sub_only_other">כל %d התוצאות הן של סדרה או פרק אחרים (מוסתרות לפי ההגדרות)</string>
     <string name="smart_sync">סנכרון חכם: הכתוביות מתיישרות לסרט מעצמן</string>
     <string name="mt_show_english">בזמן תרגום AI: שורות באנגלית עד שכל אחת מתורגמת</string>
+    <string name="sub_upload">שמירת כל תרגום AI שהסתיים גם בשרת, לשאר המכשירים</string>
     <string name="sync_en_searching">מחפש כתוביות באנגלית…</string>
     <string name="sync_en_running">בודק כתוביות באנגלית (%1$d מתוך %2$d)…</string>
     <string name="sync_en_restoring">מחזיר את הכתובית שלך לשרת…</string>
@@ -265,9 +266,11 @@
     <string name="mt_model_recommended">מומלץ</string>
     <string name="mt_model_experimental">ניסיוני</string>
     <string name="mt_model_old">לא מוצע יותר</string>
-    <string name="mt_opus_note">כ-95MB לכל שפה, הורדה חד-פעמית. התרגום נעשה בטלוויזיה, ושום דבר לא נשלח החוצה. opus-mt © Helsinki-NLP (אוניברסיטת הלסינקי), Apache-2.0 / CC-BY 4.0.</string>
+    <string name="mt_opus_note">הורדה חד-פעמית; הגודל כתוב ליד כל מודל. התרגום נעשה בטלוויזיה, ושום דבר לא נשלח לשירות חיצוני. opus-mt © Helsinki-NLP (אוניברסיטת הלסינקי), Apache-2.0 / CC-BY 4.0.</string>
     <string name="mt_downloading">מוריד…</string>
     <string name="mt_failed">ההורדה נכשלה</string>
+    <string name="mt_no_space">אין מספיק מקום במכשיר</string>
+    <string name="mt_size">%s MB</string>
     <string name="mt_option">תרגום AI מאנגלית</string>
     <string name="mt_option_detail">על המכשיר · איכות מילולית</string>
     <string name="mt_option_saved">שמור: מוצג מיד</string>

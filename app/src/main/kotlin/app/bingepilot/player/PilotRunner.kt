@@ -70,7 +70,7 @@ class PilotRunner(private val s: PlayerSession, private val tracks: PlayerTracks
             val url = sync.currentSubUrl() ?: return@launch
             sync.restoreManualDelay() // last time's fine tuning for this subtitle file
             // A machine translation has its English's times: checked already, or nothing to check it by
-            if (url == mtUrl) return@launch
+            if (url == mtUrl || tracks.serverFileFor(url)?.let { SubPilot.ours(it) } != null) return@launch
             if (app.prefs.smartSync) sync.smartSync(url)
         }
     }
@@ -106,9 +106,12 @@ class PilotRunner(private val s: PlayerSession, private val tracks: PlayerTracks
         // the run below skip itself, E20)
         waitingPrep = m.id
         pilotBusy = true
+        // A weaker model's translation is there already: it is on screen until the preparation's lines come
+        val weak = pilot.weaker(m, lang)?.takeIf { !mtOff(m) }
+        weak?.let { showMachine(it.outcome(), lang, quiet = true) }
         sync.clearSyncRing(); sync.syncStep(0.02f)
         adoptStep = pilotStep(lang)
-        adoptLive = live(m, lang)
+        adoptLive = live(m, lang, weak)
         adoptJob = lifecycleScope.launch {
             try {
                 pending.join()
@@ -152,21 +155,47 @@ class PilotRunner(private val s: PlayerSession, private val tracks: PlayerTracks
     private fun autoAfterPrep(m: Item, p: MediaVersion, lang: String, reload: Boolean) {
         if (BuildConfig.DEBUG) android.util.Log.d("BingePilot", "auto ${m.id}: saved ${pilot.savedMachine(m, lang) != null}, subs ${p.subtitles.map { it.languageCode }}")
         val want = TrackMatcher.language(lang)
-        // A translation kept for this item was chosen over a download on the server: it shows at once.
-        // An old one still looks for a human subtitle (upgrade), which replaces it only if one fits.
-        pilot.savedMachine(m, lang)?.takeIf { !mtOff(m) }?.let { saved ->
-            showMachine(saved.outcome(), lang)
-            // Not over a translation the user chose by hand
-            if (System.currentTimeMillis() - saved.at >= 6 * 3_600_000L && !pilot.machinePicked(m, lang)) runPilot(lang, human = true, quiet = true, upgrade = true)
+        // A download of another show or episode (its name says so) is no subtitle in this language
+        val others = p.subtitles.filter { TrackMatcher.language(it.languageCode ?: it.language) == want && !otherTitle(m, it) && SubPilot.ours(it) == null }
+        val saved = pilot.savedMachine(m, lang)?.takeIf { !mtOff(m) }
+        // Another device put a translation on the server, and there is none here, or a worse one. Not over another
+        // subtitle chosen there
+        if (!mtOff(m) && (saved != null || others.none { it.selected }) && pilot.hasBetterUpload(m, p, lang)) {
+            lifecycleScope.launch {
+                val got = pilot.takeUpload(m, p, lang)
+                if (item?.id != m.id || subBusy || pilotBusy) return@launch
+                val kept = if (got) pilot.savedMachine(m, lang) else saved
+                when {
+                    kept != null -> showKept(m, kept, lang)
+                    // Not read: the server's track is on screen as it is, when it is the one chosen there
+                    p.subtitles.any { it.selected && SubPilot.ours(it) != null && TrackMatcher.language(it.languageCode ?: it.language) == want } ->
+                        if (reload) { reloadServerSubtitle(); sync.clearSyncRing() }
+                    else -> autoDownloadNow(m, lang)
+                }
+            }
             return
         }
-        // A download of another show or episode (its name says so) is no subtitle in this language
-        if (p.subtitles.any { TrackMatcher.language(it.languageCode ?: it.language) == want && !otherTitle(m, it) }) {
+        // A translation kept for this item was chosen over a download on the server: it shows at once.
+        saved?.let { showKept(m, it, lang); return }
+        if (others.isNotEmpty()) {
             // The preparation found a human subtitle and left it selected on the server: show that one
             if (reload) { reloadServerSubtitle(); sync.clearSyncRing() }
             return
         }
         autoDownloadNow(m, lang)
+    }
+
+    /**
+     * A kept translation on screen. By a weaker model than this device's: it is made again meanwhile. An old one still
+     * looks for a human subtitle (upgrade), which replaces it only if one fits; not over one the user chose by hand.
+     */
+    fun showKept(m: Item, saved: SubPilot.Saved, lang: String) {
+        showMachine(saved.outcome(), lang)
+        val old = System.currentTimeMillis() - saved.at >= 6 * 3_600_000L && !pilot.machinePicked(m, lang)
+        val weak = pilot.weaker(m, lang) != null
+        if (old || weak) runPilot(lang, human = old, quiet = true, upgrade = !weak, kept = true)
+        // Made before the server took one, or while it was away
+        else lifecycleScope.launch { pilot.publish(m, lang) }
     }
 
     /** A downloaded subtitle whose release name belongs to another show or episode ([SubMatch]). */
@@ -201,7 +230,7 @@ class PilotRunner(private val s: PlayerSession, private val tracks: PlayerTracks
         if (url != null && url == mtUrl) return PilotState.Machine
         val t = if (id == PlaybackEngine.NONE) null else tracks.subPairs().firstOrNull { it.second.id == id }?.first
         if (t == null || TrackMatcher.language(t.languageCode ?: t.language) != want || otherTitle(m, t)) return PilotState.Missing(insideSub(p, lang))
-        if (!t.external) return PilotState.Good(t)
+        if (!t.external || SubPilot.ours(t) != null) return PilotState.Good(t)
         val file = server.subtitleUrl(t) ?: return PilotState.Good(t)
         return if (file.substringBefore('?') in checkedSubs || url?.let { "/synced/" in it } == true) PilotState.Good(t)
             else PilotState.Unchecked(file, t)
@@ -262,9 +291,12 @@ class PilotRunner(private val s: PlayerSession, private val tracks: PlayerTracks
      * [force]: search even where the show's record says to skip. [upgrade]: a translation is on screen and
      * only a human subtitle should replace it. [wrong]: the download on the server did not fit the file's
      * subtitle (another title's is found here).
+     * A kept translation by a weaker model than this device's is made again: its lines stay on screen until the
+     * new ones come, and it is back if the run stops or fails. [kept]: it was put on just now ([showKept]); the engine may
+     * still tell of the subtitle before it.
      */
     fun runPilot(lang: String, human: Boolean, quiet: Boolean, force: Boolean = false, upgrade: Boolean = false,
-                         wrong: Boolean = false) {
+                         wrong: Boolean = false, kept: Boolean = false) {
         val m = item ?: return; val p = part ?: return
         // A wrong download is not put back on the server, and leaves the screen with no better one
         val bad = p.subtitles.firstOrNull { it.selected && it.temporary }?.takeIf { wrong || otherTitle(m, it) }
@@ -277,9 +309,10 @@ class PilotRunner(private val s: PlayerSession, private val tracks: PlayerTracks
             return
         }
         // Automatic runs never interrupt; the user's choice replaces what runs
+        val weak = if (human && mtOff(m)) null else pilot.weaker(m, lang)
         // A subtitle in another language (the file's English) goes off while SubPilot works, unless the
         // setting wants English until the translation is ready; back if nothing comes
-        val hidden = engine?.takeIf { !upgrade && !app.prefs.mtShowEnglish && (!human || !mtOff(m)) && app.translator.supports(lang) }
+        val hidden = engine?.takeIf { !upgrade && !kept && !app.prefs.mtShowEnglish && (!human || !mtOff(m)) && app.translator.supports(lang) }
             ?.subtitleTrack?.takeIf { it != PlaybackEngine.NONE && pilotState() is PilotState.Missing }
         val prev = sync.syncJob
         sync.stopSync()
@@ -309,12 +342,16 @@ class PilotRunner(private val s: PlayerSession, private val tracks: PlayerTracks
                     pilot.run(m, p, lang, step, human = human, force = force, mt = !human || !mtOff(m),
                         // Shown while it is checked; the ring stays on until the outcome.
                         // Not over a translation being upgraded: it stays until something better is sure
-                        preview = if (upgrade) null else { h: SubPilot.Outcome.Human -> if (item?.id == m.id && engine != null) showPreview(h) },
+                        preview = if (upgrade || weak != null) null else { h: SubPilot.Outcome.Human -> if (item?.id == m.id && engine != null) showPreview(h) },
                         wrong = bad != null,
                         // Shown while it is made, from where the viewer is; not over a translation being upgraded
-                        live = if (upgrade) null else live(m, lang),
+                        live = if (upgrade) null else live(m, lang, weak),
                         ready = { o ->
-                            if (o is SubPilot.Outcome.Machine && !upgrade && item?.id == m.id && engine != null) { showMachine(o, lang); shown = true }
+                            if (o is SubPilot.Outcome.Machine && !upgrade && item?.id == m.id && engine != null) {
+                                // No English to make it again from: what is on screen stays
+                                if (o.srt == weak?.srt && liveUrl == null && onScreen(mtUrl)) sync.clearSyncRing() else showMachine(o, lang)
+                                shown = true
+                            }
                         })
                 } catch (e: kotlinx.coroutines.CancellationException) {
                     throw e
@@ -330,14 +367,21 @@ class PilotRunner(private val s: PlayerSession, private val tracks: PlayerTracks
                 if (upgrade && (out is SubPilot.Outcome.Machine || out == SubPilot.Outcome.NoHuman) && mtUrl != null && engine?.selectedSubtitleUrl == mtUrl) {
                     sync.clearSyncRing(); return@launch
                 }
-                applied = applyOutcome(lang, out, quiet)
+                if (weak == null || out != null) applied = applyOutcome(lang, out, quiet)
+                // Not made again this time: the one on screen, or put back below, is no failure to tell of. Asked for by
+                // hand over another subtitle: it is still a translation
+                else if (quiet || liveUrl != null || onScreen(mtUrl)) sync.clearSyncRing()
+                else { showMachine(weak.outcome(), lang); applied = true }
             } finally {
                 // The run is over: the screen shows what the server holds, not a preview or a wrong download
                 val onScreen = engine?.selectedSubtitleUrl
                 // A translation stopped half way is not kept: the same as a preview; its lines go, and the
                 // subtitle taken off at the start comes back if the server has none chosen
                 val half = liveUrl
-                if (half != null && !shown) {
+                if (half != null && weak != null && !shown && !applied && item?.id == m.id && onScreen(half)) {
+                    liveUrl = null
+                    showMachine(weak.outcome(), lang, quiet = true)
+                } else if (half != null && !shown) {
                     engine?.liveSubtitle(half, emptyList())
                     if (mtUrl == half) { mtUrl = null; ui.syncMt.value = false }
                 }
@@ -357,6 +401,8 @@ class PilotRunner(private val s: PlayerSession, private val tracks: PlayerTracks
             }
         }
     }
+
+    private fun onScreen(url: String?) = url != null && engine?.selectedSubtitleUrl == url
 
     /** The human subtitle shown while the chain checks it (a local copy), until the outcome. */
     private var previewUrl: String? = null
@@ -439,18 +485,25 @@ class PilotRunner(private val s: PlayerSession, private val tracks: PlayerTracks
     /** The track a translation is drawn on while it is made ([live]); its lines come from memory, the file is written at the end. */
     private var liveUrl: String? = null
 
-    /** The lines translated so far on screen (no empty screen for minutes on a weak TV). */
-    private fun live(m: Item, lang: String) = SubPilot.Live(posMs = { ui.timeMs.value }, english = app.prefs.mtShowEnglish) { cues ->
-        if (item?.id != m.id) return@Live
-        val eng = engine ?: return@Live
+    /** The lines translated so far on screen (no empty screen for minutes on a weak TV); [old]: the translation they replace, seen until then. */
+    private fun live(m: Item, lang: String, old: SubPilot.Saved?): SubPilot.Live {
+        val under = old?.let { SubText.parse(it.srt) }
+        return SubPilot.Live(posMs = { ui.timeMs.value }, english = under == null && app.prefs.mtShowEnglish) { cues ->
+            showLive(m, lang, if (under == null) cues else SubText.over(under, cues))
+        }
+    }
+
+    private suspend fun showLive(m: Item, lang: String, cues: List<SubText.Cue>) {
+        if (item?.id != m.id) return
+        val eng = engine ?: return
         // An engine that does not know the track (a new one after a fallback): a new track on it
-        liveUrl?.let { url -> if (eng.liveSubtitle(url, cues)) return@Live else liveUrl = null }
+        liveUrl?.let { url -> if (eng.liveSubtitle(url, cues)) return else liveUrl = null }
         // The first lines: a track for them (its file holds these few, for engines that read it), then memory only
         val f = withContext(Dispatchers.IO) {
             val dir = java.io.File(cacheDir, "mt").apply { mkdirs(); listFiles()?.forEach { it.delete() } }
             java.io.File(dir, "mt-${System.currentTimeMillis()}.srt").apply { writeText(SubText.toSrt(cues)) }
         }
-        if (item?.id != m.id || engine !== eng) return@Live
+        if (item?.id != m.id || engine !== eng) return
         val u = android.net.Uri.fromFile(f).toString()
         liveUrl = u
         mtUrl = u; mtLang = lang; shiftedFrom = null; ui.syncBreaks.value = null
@@ -464,8 +517,15 @@ class PilotRunner(private val s: PlayerSession, private val tracks: PlayerTracks
         ui.syncMt.value = true
     }
 
-    /** A translated subtitle into the engine, selected; nothing on the server. */
-    fun showMachine(out: SubPilot.Outcome.Machine, lang: String) {
+    /** A translated subtitle into the engine, selected; nothing on the server. [quiet]: with no word of it. */
+    fun showMachine(out: SubPilot.Outcome.Machine, lang: String, quiet: Boolean = false) {
+        fun tell() = when {
+            quiet -> sync.clearSyncRing()
+            // From the server: which English it was made of is not known
+            out.from.isEmpty() -> sync.syncNotice(getString(R.string.fact_translated, SubLangs.name(lang), SubText.creditedTo(out.srt)))
+            out.checked -> sync.syncNotice(getString(R.string.mt_done, out.from))
+            else -> sync.syncNotice(getString(R.string.mt_unchecked, out.from), warn = true)
+        }
         val srt = out.srt
         val eng = engine ?: return
         // Made while shown: its file gets the whole translation (and its credit), then the engine reads that
@@ -477,8 +537,7 @@ class PilotRunner(private val s: PlayerSession, private val tracks: PlayerTracks
             if (eng.liveSubtitle(live, null)) {
                 mtLang = lang
                 ui.syncMt.value = true
-                if (out.checked) sync.syncNotice(getString(R.string.mt_done, out.from))
-                else sync.syncNotice(getString(R.string.mt_unchecked, out.from), warn = true)
+                tell()
                 return
             }
         }
@@ -493,8 +552,7 @@ class PilotRunner(private val s: PlayerSession, private val tracks: PlayerTracks
         }
         tracks.refresh()
         ui.syncMt.value = true
-        if (out.checked) sync.syncNotice(getString(R.string.mt_done, out.from))
-        else sync.syncNotice(getString(R.string.mt_unchecked, out.from), warn = true)
+        tell()
     }
 
     private var prefetched: String? = null
@@ -514,7 +572,8 @@ class PilotRunner(private val s: PlayerSession, private val tracks: PlayerTracks
             val fresh = attempt { server.item(n.id) } ?: return@launch
             val v = fresh.version ?: return@launch
             // Another title's download is no subtitle in this language, as when the episode starts
-            if (v.subtitles.any { TrackMatcher.language(it.languageCode ?: it.language) == TrackMatcher.language(lang) && !otherTitle(fresh, it, v.file) }) return@launch
+            if (v.subtitles.any { TrackMatcher.language(it.languageCode ?: it.language) == TrackMatcher.language(lang) && !otherTitle(fresh, it, v.file) && SubPilot.ours(it) == null }) return@launch
+            if (!mtOff(fresh)) pilot.takeUpload(fresh, v, lang)
             val wrong = v.subtitles.any { it.selected && otherTitle(fresh, it, v.file) }
             val started = System.currentTimeMillis()
             // Joined by the player if the episode starts first (autoDownloadSub): the ring and the lines go there,

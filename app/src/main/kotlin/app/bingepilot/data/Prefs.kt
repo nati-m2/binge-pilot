@@ -166,6 +166,11 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("mtShowEnglish", false)
         set(v) = sp.edit().putBoolean("mtShowEnglish", v).apply()
 
+    /** A finished translation goes to the server too, for the other devices (servers that take one: [app.bingepilot.core.Features.subtitleUpload]). */
+    var subUpload: Boolean
+        get() = sp.getBoolean("subUpload", true)
+        set(v) = sp.edit().putBoolean("subUpload", v).apply()
+
     /** Subtitle results whose name says another show or episode: "hide" (default) or "dim" (grey, at the end). */
     var otherSubs: String
         get() = sp.getString("otherSubs", "hide") ?: "hide"

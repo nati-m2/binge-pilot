@@ -430,7 +430,7 @@ class PlayerController(private val activity: ComponentActivity, subLiftBy: Float
         pilot.forget(m)
         lifecycleScope.launch {
             val fresh = attempt { server.item(m.id) }
-            val gone = fresh?.version?.subtitles.orEmpty().filter { it.external && it.temporary }
+            val gone = fresh?.version?.subtitles.orEmpty().filter { SubPilot.added(it) }
             gone.forEach { attempt { server.removeSubtitle(m, it) } }
             if (item?.id == m.id && gone.isNotEmpty()) attempt { server.item(m.id) }?.let { item = it; part = it.version }
             ui.toast(getString(R.string.sub_forget_done))
@@ -491,7 +491,7 @@ class PlayerController(private val activity: ComponentActivity, subLiftBy: Float
                 sync.delayText(ui.subTotalMs())) { openDelay() })
             item?.let { m ->
                 // Downloads on the server too: a download replaces what was there, and can't be undone otherwise
-                val downloads = part?.subtitles.orEmpty().filter { it.external && it.temporary }
+                val downloads = part?.subtitles.orEmpty().filter { SubPilot.added(it) }
                 val has = pilot.hasLocal(m) || downloads.isNotEmpty()
                 add(PanelItem.Choice(getString(R.string.sub_forget), false, when {
                     downloads.isNotEmpty() -> getString(R.string.sub_forget_server, downloads.joinToString { it.title ?: it.label ?: "" })
@@ -782,6 +782,15 @@ class PlayerController(private val activity: ComponentActivity, subLiftBy: Float
     /** Menu/Info: the stats panel on or off for now; the player options' toggle keeps it on (Prefs). */
     fun toggleStats() = if (statsJob != null) stopStats() else startStats()
 
+    private var framesAt = 0 to 0
+    /** Debug builds: frames shown and dropped since the last time, to hold against what else ran then (BP-TAG, "translate"). */
+    private fun logFrames() {
+        val st = engine?.stats() ?: return
+        val (s0, d0) = framesAt.let { if (it.first > st.shownFrames) 0 to 0 else it }
+        framesAt = st.shownFrames to st.droppedFrames
+        android.util.Log.d("BingePilot", "frames 10s: shown ${st.shownFrames - s0} dropped ${st.droppedFrames - d0} buffered ${st.bufferMs / 1000}s playing ${engine?.isPlaying} ${st.video}")
+    }
+
     private fun stopStats() { statsJob?.cancel(); statsJob = null; ui.stats.value = null }
 
     private fun startStats() {
@@ -841,7 +850,7 @@ class PlayerController(private val activity: ComponentActivity, subLiftBy: Float
 
     private fun startReporter() {
         if (reporter?.isActive == true) return
-        reporter = lifecycleScope.launch { while (true) { delay(10_000); if (engine?.isPlaying == true) report(PlayState.Playing) } }
+        reporter = lifecycleScope.launch { while (true) { delay(10_000); if (engine?.isPlaying == true) report(PlayState.Playing); if (BuildConfig.DEBUG) logFrames() } }
     }
 
     @OptIn(kotlinx.coroutines.DelicateCoroutinesApi::class)

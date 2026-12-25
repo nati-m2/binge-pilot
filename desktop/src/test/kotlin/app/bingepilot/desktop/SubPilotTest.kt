@@ -39,7 +39,7 @@ class SubPilotTest {
 
     private inner class Server(val inFile: List<LongRange>? = null) : MediaServer {
         override val id = "s"; override val name = "Test"; override val kind = ServerKind.Plex
-        override val features = Features(subtitleSearch = true)
+        override val features = Features(subtitleSearch = true, subtitleUpload = true)
         override val personalList: PersonalList? = null
         val calls = mutableListOf<String>()
         /** Results by language, with the times of the file each one downloads. */
@@ -47,6 +47,22 @@ class SubPilotTest {
         /** The one download the server holds, selected. */
         var download: Track? = null
         private val files = mutableMapOf<String, File>()
+        /** Subtitles put there by this app ([put]) or beside the video; a shared server lets nobody add one. */
+        val placed = mutableListOf<Track>()
+        var locked = false
+        private var puts = 0
+        fun put(name: String, text: String, lang: String = "he", selected: Boolean = true): Track {
+            if (selected) placed.replaceAll { it.copy(selected = false) }
+            val id = "u${puts++}"
+            files[id] = File(dir, "$id.srt").apply { writeText(text) }
+            return Track(id, TrackType.Subtitle, "srt", lang, lang, title = name, selected = selected, external = true).also { placed += it }
+        }
+        fun textOf(t: Track) = files.getValue(t.id).readText()
+        override suspend fun uploadSubtitle(item: Item, name: String, language: String, srt: String): Boolean {
+            calls += "upload $name"
+            if (locked) throw java.io.IOException("403")
+            put(name, srt, language); return true
+        }
 
         fun add(lang: String, id: String, name: String, times: List<LongRange>, hash: Boolean = false, listed: Boolean? = null) {
             online += SubtitleResult(id, name, lang, sourceKey = id, perfectMatch = hash, listed = listed) to times
@@ -61,7 +77,7 @@ class SubPilotTest {
         private val audio = Track("a", TrackType.Audio, "aac", "Japanese", "jpn", selected = true, streamIndex = 1)
         fun item() = Item("e3", ItemType.Episode, "The Third", showTitle = show, showId = "sh", parentIndex = 1, index = 3,
             durationMs = 1_400_000, versions = listOf(MediaVersion("v", "ref", 1_400_000, container = "mkv",
-                file = "/tv/$show/Season 01/$show - S01E03.mkv", tracks = listOfNotNull(audio, ref.takeIf { inFile != null }, download) +
+                file = "/tv/$show/Season 01/$show - S01E03.mkv", tracks = listOfNotNull(audio, ref.takeIf { inFile != null }, download) + placed +
                     inside.keys.mapIndexed { i, id -> Track(id, TrackType.Subtitle, "srt", "English", "eng", streamIndex = 5 + i) })))
 
         override suspend fun item(id: String) = item()
@@ -80,7 +96,11 @@ class SubPilotTest {
             return Track(result.id, TrackType.Subtitle, "srt", result.languageCode, result.languageCode, selected = true,
                 external = true, temporary = true, sourceKey = result.sourceKey).also { download = it }
         }
-        override suspend fun removeSubtitle(item: Item, track: Track): Boolean { calls += "remove ${track.id}"; download = null; return true }
+        override suspend fun removeSubtitle(item: Item, track: Track): Boolean {
+            calls += "remove ${track.title ?: track.id}"
+            if (!placed.removeAll { it.id == track.id }) download = null
+            return true
+        }
         override fun subtitleUrl(track: Track) = files[track.id]?.toURI()?.toString()
         /** English inside the file by track id: line count, and how many reads fail before one works. */
         val inside = linkedMapOf<String, Int>()
@@ -116,6 +136,112 @@ class SubPilotTest {
 
     private fun pilot(s: Server) = SubPilot(s, LocalStore(File(dir, "files"), File(dir, "cache")) { 50 },
         MachineTranslator(OpusMt(File(dir, "opus"), OkHttpClient())))
+
+    // ---- Our translations on the server ----
+
+    private val store by lazy { LocalStore(File(dir, "files"), File(dir, "cache")) { 50 } }
+    private var uploads = true
+    private fun uploading(s: Server) = SubPilot(s, store, MachineTranslator(OpusMt(File(dir, "opus"), OkHttpClient())), upload = { uploads })
+    /** A model on this device, by its files alone: it is there, but can't run. */
+    private fun model(id: String) = app.bingepilot.core.ModelCard.FILES.forEach { File(dir, "opus/$id").apply { mkdirs() }.resolve(it).writeText("x") }
+    private fun srt(by: String, text: String = "שורה") = SubText.toSrt(SubText.withCredit(film.map { SubText.Cue(it.first, it.last, text) }, "he", by))
+    /** A translation kept on this device. */
+    private fun keep(by: String, checked: Boolean = true, text: String = "שורה") =
+        store.write("mt", "e3-he", "English\t${System.currentTimeMillis()}${if (checked) "" else "\tunchecked"}\n" + srt(by, text))
+    private fun titles(s: Server) = s.placed.map { it.title }
+
+    @Test fun aTranslationGoesUpOnceInPlaceOfAWeakerOne() {
+        val s = Server(); val p = uploading(s); val m = s.item()
+        s.put("OpusSubPilot Alice", srt("OpusSubPilot Alice")); s.put("A file of the user's", srt("x"), selected = false); s.put("OpusSubPilot Alice", srt("OpusSubPilot Alice"), "es")
+        keep("OpusSubPilot Dracula", text = "חדש")
+        runBlocking { p.publish(m, "he") }
+        assertEquals("the weaker one goes, nothing else", listOf("A file of the user's", "OpusSubPilot Alice", "OpusSubPilot Dracula"), titles(s))
+        assertTrue(s.placed.last().selected); assertEquals(srt("OpusSubPilot Dracula", "חדש"), s.textOf(s.placed.last()))
+        // Deleted there by the user: it does not come back
+        s.placed.removeAt(2); s.calls.clear()
+        runBlocking { p.publish(m, "he") }
+        assertEquals(emptyList<String>(), s.calls)
+        // Made again (of other English): its equal is replaced
+        s.put("OpusSubPilot Dracula", srt("OpusSubPilot Dracula", "ישן"))
+        runBlocking { p.publish(m, "he", made = true) }
+        assertEquals(listOf("A file of the user's", "OpusSubPilot Alice", "OpusSubPilot Dracula"), titles(s)); assertTrue("חדש" in s.textOf(s.placed.last()))
+    }
+
+    @Test fun whatDoesNotGoUp() {
+        val s = Server(); val p = uploading(s); val m = s.item()
+        fun left(why: String) = runBlocking { p.publish(m, "he", made = true); assertEquals(why, 0, s.calls.count { it.startsWith("upload") }) }
+        left("nothing kept")
+        keep("OpusSubPilot Dracula", checked = false); left("its times were not checked")
+        keep("OpusSubPilot Alice"); uploads = false; left("turned off"); uploads = true
+        s.put("OpusSubPilot Dracula", srt("OpusSubPilot Dracula")); left("a stronger one is there")
+        s.placed.clear(); s.put("OpusSubPilot Zeus", srt("OpusSubPilot Zeus")); left("one of a model this app does not know")
+        // The user's own choice of what it is made from goes before the model
+        p.pickMachine(m, "he"); runBlocking { p.publish(m, "he", made = true) }
+        assertEquals(listOf("OpusSubPilot Alice"), titles(s))
+    }
+
+    @Test fun aServerThatTakesNoneIsAskedAgainNextTime() {
+        val s = Server().apply { locked = true }; val p = uploading(s); val m = s.item()
+        s.put("OpusSubPilot Alice", srt("OpusSubPilot Alice")); keep("OpusSubPilot Dracula")
+        runBlocking { p.publish(m, "he") }
+        assertEquals("what was there stays", listOf("OpusSubPilot Alice"), titles(s))
+        s.locked = false; runBlocking { p.publish(m, "he") }
+        assertEquals(listOf("OpusSubPilot Dracula"), titles(s))
+    }
+
+    @Test fun aTranslationFromAnotherDeviceIsTaken() {
+        val s = Server(); val p = uploading(s)
+        fun take() = s.item().let { m -> runBlocking { p.takeUpload(m, m.version!!, "he") } }
+        fun has() = s.item().let { m -> p.hasBetterUpload(m, m.version!!, "he") }
+        assertFalse(has()); assertFalse(take())
+        s.put("A file of the user's", srt("OpusSubPilot Zeus")); s.put("OpusSubPilot Zeus", srt("OpusSubPilot Zeus"), "es"); assertFalse("not ours, or not in Hebrew", has())
+        s.put("OpusSubPilot Alice", srt("OpusSubPilot Alice")); s.put("OpusSubPilot Dracula", srt("OpusSubPilot Dracula", "טוב"))
+        assertTrue(has()); assertTrue(take())
+        val saved = p.savedMachine(s.item(), "he")!!
+        assertEquals("OpusSubPilot Dracula", saved.by); assertEquals("", saved.from); assertTrue("טוב" in saved.srt); assertTrue(saved.checked)
+        assertFalse("the same one again", has())
+        s.calls.clear(); runBlocking { p.publish(s.item(), "he") }; assertEquals("nor does it go back up", emptyList<String>(), s.calls)
+        // A better one came there; not over the user's own choice here
+        s.put("OpusSubPilot Zeus", srt("OpusSubPilot Zeus")); assertTrue(has())
+        p.pickMachine(s.item(), "he"); assertFalse(has())
+        p.dropMachine(s.item(), "he"); assertTrue(has())
+        // The user took other English to translate from: what was made of the old one does not come back from there
+        runBlocking { assertTrue(p.useEnglish(s.item(), s.item().version!!, "other", srt("x"))) }; assertFalse(has())
+        s.put("OpusSubPilot Zeus", srt("OpusSubPilot Zeus")); assertTrue("one made since", has())
+    }
+
+    /** A kept one by a weaker model than this device's is made again; with no English for it, it is still the answer. */
+    @Test fun aWeakerKeptOneIsMadeAgain() {
+        model("he2")
+        val s = Server(); val p = uploading(s); val m = s.item()
+        fun go(human: Boolean) = runBlocking { p.run(m, m.version!!, "he", { st, _, _, _ -> check(st != SubPilot.Stage.Translate) { "translating" } }, human = human) }
+        for (by in listOf("OpusSubPilot Dracula", "OpusSubPilot 2", "OpusSubPilot Zeus")) {
+            keep(by); assertNull(p.weaker(m, "he"))
+            assertEquals(srt(by), (go(human = false) as Outcome.Machine).srt); assertFalse("search en" in s.calls)
+        }
+        keep("OpusSubPilot Alice"); assertNotNull(p.weaker(m, "he"))
+        for (human in listOf(false, true)) {
+            s.calls.clear()
+            assertEquals(srt("OpusSubPilot Alice"), (go(human) as Outcome.Machine).srt); assertEquals(1, s.calls.count { it == "search en" })
+        }
+        // English that can be read: on to the translation (the model here can't run)
+        s.inside["full"] = 300
+        val n = s.item()
+        assertTrue(runCatching { runBlocking { p.run(n, n.version!!, "he", { _, _, _, _ -> }, human = false) } }.isFailure)
+        assertNotNull("kept until there is a better one", p.savedMachine(n, "he"))
+    }
+
+    /** A finished translation goes up as the run ends, after the server is back as it was. */
+    @Test fun aRunEndsWithTheUpload() {
+        model("he2"); keep("OpusSubPilot Dracula")
+        val s = Server(); s.add("he", "h1", name("WEB.NF"), other); s.inside["full"] = 300
+        val p = uploading(s); val m = s.item()
+        runBlocking { p.run(m, m.version!!, "he", { _, _, _, _ -> }, force = true) }
+        assertEquals(listOf("OpusSubPilot Dracula"), titles(s)); assertNull(s.download)
+        // The episode's reset takes it too
+        assertTrue(s.item().version!!.subtitles.filter { SubPilot.added(it) }.single().title == "OpusSubPilot Dracula")
+        p.forget(m); assertFalse(store.has("mtup", "e3-he"))
+    }
 
     /** One run into Hebrew, without translation unless [mt]; the previews it showed. */
     private fun run(s: Server, mt: Boolean = false, preview: Boolean = true, wrong: Boolean = false): Pair<Outcome, List<String>> {

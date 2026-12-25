@@ -14,7 +14,7 @@ class PlexMediaServer(
     override val kind = ServerKind.Plex
     override val features = Features(
         themeMusic = true, markers = true, delete = true, refresh = true,
-        rememberTracks = true, serverConversion = true, subtitleSearch = true,
+        rememberTracks = true, serverConversion = true, subtitleSearch = true, subtitleUpload = true,
     )
     override val personalList: PersonalList? = watchlist?.let { PlexWatchlistList(it, api) }
 
@@ -98,6 +98,11 @@ class PlexMediaServer(
         val part = version.ref ?: return null
         val number = (track.streamIndex ?: return null) + 1
         return api.fileText(part, number)
+    }
+
+    override suspend fun uploadSubtitle(item: Item, name: String, language: String, srt: String): Boolean {
+        api.uploadSubtitle(item.id, name, language, srt)
+        return true
     }
 
     override suspend fun removeSubtitle(item: Item, track: Track): Boolean =

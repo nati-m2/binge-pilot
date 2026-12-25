@@ -10,6 +10,7 @@ import okhttp3.OkHttpClient
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -37,14 +38,17 @@ class ModelChoiceTest {
     @After fun stop() { http.stop(0); dir.deleteRecursively() }
 
     /** The card of a made-up model, its files ready to be "downloaded". */
-    private fun model(id: String, good: Boolean = true, recommended: Boolean = false, name: String? = null): String {
+    private fun model(id: String, good: Boolean = true, recommended: Boolean = false, name: String? = null, tagger: String? = null): String {
         val (lang, version) = ModelCard.named(id)
-        return """{"id":"$id","lang":"$lang","version":$version,${name?.let { "\"name\":\"$it\"," } ?: ""}"engine":1,"release":"r","recommended":$recommended,"files":{""" + ModelCard.FILES.joinToString(",") { n ->
-            val text = "$id $n"
-            File(side, "$id-$n").writeText(if (good) text else "damaged")
-            val sha = MessageDigest.getInstance("SHA-256").digest(text.toByteArray()).joinToString("") { "%02x".format(it) }
-            """"$n":{"size":${text.length},"sha256":"$sha"}"""
-        } + "}}"
+        val tags = tagger?.let { """"steps":["translate","tags"],"tagger":{"id":"$it","release":"t","files":{${files(it, ModelCard.TAG_FILES, good)}}},""" } ?: ""
+        return """{"id":"$id","lang":"$lang","version":$version,${name?.let { "\"name\":\"$it\"," } ?: ""}"engine":1,"release":"r","recommended":$recommended,$tags"files":{""" +
+            files(id, ModelCard.FILES, good) + "}}"
+    }
+    private fun files(id: String, names: List<String>, good: Boolean) = names.joinToString(",") { n ->
+        val text = "$id $n"
+        File(side, "$id-$n").writeText(if (good) text else "damaged")
+        val sha = MessageDigest.getInstance("SHA-256").digest(text.toByteArray()).joinToString("") { "%02x".format(it) }
+        """"$n":{"size":${text.length},"sha256":"$sha"}"""
     }
 
     /** A model an older app version downloaded. */
@@ -70,6 +74,68 @@ class ModelChoiceTest {
         assertEquals(setOf("he", "es", "fr"), tr.models(listOf("es", "he")).toSet())
         assertEquals(listOf("fr"), tr.models(listOf("en")))
         tr.delete("fr"); assertEquals(emptyList<String>(), tr.models(listOf("en")))
+    }
+
+    /** A model on trial, its card and files put on the device by hand: offered last, never the default, and there to come back to. */
+    @Test fun oneOfItsOwn() = runBlocking {
+        folder["he2.json"] = model("he2", recommended = true, name = "Dracula")
+        File(side, "he3-try.json").writeText(model("he3-try", name = "Nemo", tagger = "tags-try").replace("\"lang\":\"he3-try\",\"version\":1", "\"lang\":\"he\",\"version\":3"))
+        File(side, "odd.json").writeText("{")
+        val own = OpusMt.ownCards(side); assertEquals(listOf("he3-try"), own.map { it.id })
+        val tr = MachineTranslator(OpusMt(File(dir, "opus"), OkHttpClient(), side, ModelLibrary(File(dir, "opus/models.json"), "$base/list", "$base/raw/"), own))
+        tr.opus.refresh(0)
+        assertEquals(listOf("he2", "he3-try"), tr.models(listOf("he"))); assertEquals("he2", tr.opus.model("he")); assertNull(tr.opus.tagModels("he"))
+        repeat(2) {
+            // Its translator stays in the side folder to come back to; the tag models are too big to keep twice
+            files("tags-try", ModelCard.TAG_FILES, true); tr.opus.install("he3-try")
+            assertFalse(File(side, "tags-try-tag.ort").exists()); assertTrue(File(side, "he3-try-src.vocab").exists())
+            assertEquals(listOf("he3-try"), tr.opus.installed("he")); assertEquals("tags-try", tr.opus.tagModels("he")?.name); assertEquals("OpusSubPilot Nemo", tr.creditName("he"))
+            model("he2"); tr.opus.install("he2")
+            assertEquals(listOf("he2"), tr.opus.installed("he")); assertNull(tr.opus.tagModels("he")); assertEquals("OpusSubPilot Dracula", tr.creditName("he"))
+        }
+    }
+
+    /** Two models that share a tag step: one copy, there as long as one of them is. */
+    @Test fun theTagModelsComeWithTheirTranslators() = runBlocking {
+        folder["he3.json"] = model("he3", name = "Nemo", tagger = "tags1"); folder["es3.json"] = model("es3", name = "Nemo", tagger = "tags1")
+        val tr = device(); tr.opus.refresh(0)
+        val both = tr.opus.toDownload("he3")
+        tr.opus.install("he3"); assertTrue(tr.ready("he")); assertEquals(0, tr.opus.toDownload("he3"))
+        val tags = File(dir, "opus/_tags/tags1"); assertEquals(ModelCard.TAG_FILES.toSet(), tags.list()!!.toSet())
+        assertTrue("less for the second", tr.opus.toDownload("es3") < both)
+        tr.opus.install("es3"); assertEquals(listOf("es3", "he3"), tr.opus.installed())
+        // No longer on offer: its name and its tag step are kept beside it, also in another run of the app
+        folder.remove("he3.json"); folder["he.json"] = model("he"); tr.opus.refresh(0)
+        for (t in listOf(tr, device())) { assertTrue(t.ready("he")); assertEquals("OpusSubPilot Nemo", t.creditName("he")); assertEquals(tags, t.opus.tagModels("he")) }
+        tr.delete("he3"); assertTrue(tags.exists()); assertTrue(tr.ready("es"))
+        tr.delete("es3"); assertFalse(tags.exists())
+    }
+
+    /** Half of it is no model: the one that was there goes on, and the next try brings only what is missing. */
+    @Test fun aTagStepThatDidNotCome() = runBlocking {
+        installed("he")
+        folder["he.json"] = model("he"); folder["he3.json"] = model("he3", name = "Nemo", tagger = "tags1")
+        File(side, "tags1-mlm.ort").writeText("damaged")
+        val tr = device(); tr.opus.refresh(0)
+        assertTrue(runCatching { tr.opus.install("he3") }.isFailure)
+        for (t in listOf(tr, device())) { assertFalse(t.opus.ready("he3")); assertEquals("he", t.opus.model("he")); assertEquals(listOf("he"), t.opus.installed()) }
+        assertEquals(emptyList<String>(), File(dir, "opus").walk().filter { it.name.endsWith(".part") }.map { it.name }.toList())
+        files("tags1", listOf("mlm.ort", "bpe.txt", "names.txt", "words.txt"), true)
+        tr.opus.install("he3"); assertEquals(listOf("he3"), tr.opus.installed())
+    }
+
+    /** Which translation is better, by the names in their credits. */
+    @Test fun strengthByTheCredit() = runBlocking {
+        installed("he2")
+        folder["he.json"] = model("he", name = "Alice"); folder["he2.json"] = model("he2", name = "Dracula"); folder["he3.json"] = model("he3", name = "Nemo")
+        folder["he4.json"] = model("he4", name = "Mini").replace("\"version\":4", "\"version\":4,\"strength\":1")
+        val tr = device(); tr.opus.refresh(0)
+        fun s(by: String) = tr.strength("OpusSubPilot$by", "he")
+        assertEquals(listOf(1, 1, 2, 2, 3, 1, 7), listOf("", " Alice", " 2", " Dracula", " Nemo", " Mini", " 7").map { s(it) })
+        assertEquals("made by a model this app never heard of", Int.MAX_VALUE, s(" Zeus"))
+        assertTrue(tr.betterThan("OpusSubPilot", "he"))
+        for (by in listOf(" Dracula", " 2", " Nemo", " Zeus")) assertFalse(by, tr.betterThan("OpusSubPilot$by", "he"))
+        tr.delete("he2"); assertFalse("no model here", tr.betterThan("OpusSubPilot", "he"))
     }
 
     @Test fun aDeviceWithNoneGetsTheRecommendedOne() = runBlocking {

@@ -3,6 +3,7 @@ package app.bingepilot.ui.screens
 import app.bingepilot.data.Reports
 import app.bingepilot.ui.ReportDialog
 import app.bingepilot.data.Languages
+import app.bingepilot.data.OpusMt
 import android.app.Activity
 import androidx.compose.foundation.layout.*
 import androidx.tv.material3.Icon
@@ -41,6 +42,9 @@ private enum class Cat(val title: Int) {
     Subtitles(R.string.subtitles), Audio(R.string.settings_audio), Libraries(R.string.choose_libraries),
     Connections(R.string.settings_connections), Diagnostics(R.string.diagnostics),
 }
+
+/** What to tell the user of a translation model that did not come. */
+fun modelError(e: Throwable): Int = if (e is OpusMt.NoSpace) R.string.mt_no_space else R.string.mt_failed
 
 @Composable
 fun SettingsScreen() {
@@ -251,6 +255,10 @@ fun SettingsScreen() {
                 var v by remember { mutableStateOf(app.prefs.mtShowEnglish) }
                 OnOffRow(stringResource(R.string.mt_show_english), v) { v = it; app.prefs.mtShowEnglish = it }
             }
+            if (app.server?.features?.subtitleUpload == true) item {
+                var v by remember { mutableStateOf(app.prefs.subUpload) }
+                OnOffRow(stringResource(R.string.sub_upload), v) { v = it; app.prefs.subUpload = it }
+            }
             item {
                 var v by remember { mutableStateOf(app.prefs.smartSync) }
                 OnOffRow(stringResource(R.string.smart_sync), v) { v = it; app.prefs.smartSync = it }
@@ -262,14 +270,15 @@ fun SettingsScreen() {
                 var ready by remember { mutableStateOf(emptySet<String>()) }
                 // Downloads outlive this screen: their progress comes from OpusMt (lang -> percent)
                 val busy by tr.opus.downloading.collectAsState()
-                var failed by remember { mutableStateOf(emptySet<String>()) }
+                var failed by remember { mutableStateOf(emptyMap<String, Int>()) } // what to say of each
                 val cards by tr.opus.cards.collectAsState()
                 val changes by tr.opus.changes.collectAsState()
                 LaunchedEffect(Unit) { tr.refreshLater(10 * 60_000L) }
                 // Again when a model came or left, also from outside this screen
                 LaunchedEffect(changes) { ready = tr.opus.installed().toSet() }
                 val downloading = stringResource(R.string.mt_downloading)
-                val fail = stringResource(R.string.mt_failed)
+                val fails = listOf(R.string.mt_failed, R.string.mt_no_space).associateWith { stringResource(it) }
+                val size = stringResource(R.string.mt_size)
                 val withdrawn = stringResource(R.string.mt_model_old)
                 val experimental = stringResource(R.string.mt_model_experimental)
                 val recommended = stringResource(R.string.mt_model_recommended)
@@ -284,13 +293,13 @@ fun SettingsScreen() {
                     val c = cards.firstOrNull { it.id == m }
                     m to listOfNotNull(name(m), when {
                         m in busy -> downloading + (busy[m]?.takeIf { it > 0 }?.let { " $it%" } ?: "")
-                        m in failed -> fail
+                        m in failed -> fails[failed[m]]
                         c == null -> withdrawn
                         c.experimental -> experimental
                         // Only where there is something to choose from
                         c.recommended && models.count { family(it) == family(m) } > 1 -> recommended
                         else -> null
-                    }, c?.label(uiLang)).joinToString(" · ")
+                    }, c?.label(uiLang), if (m in ready || m in busy) null else size.format("${tr.opus.toDownload(m) / 1_000_000}")).joinToString(" · ")
                 }
                 // None: subtitles only in a language nothing is translated into
                 if (models.isNotEmpty()) MultiRow(stringResource(R.string.mt_models), options, ready,
@@ -300,8 +309,7 @@ fun SettingsScreen() {
                     failed = failed - m
                     scope.launch {
                         // One version of a language at a time: the one ticked replaces the others once it is there
-                        val ok = runCatching { if (want) tr.opus.install(m) else tr.delete(m) }.isSuccess
-                        if (!ok) failed = failed + m
+                        runCatching { if (want) tr.opus.install(m) else tr.delete(m) }.exceptionOrNull()?.let { failed = failed + (m to modelError(it)) }
                         ready = tr.opus.installed().toSet()
                     }
                 }

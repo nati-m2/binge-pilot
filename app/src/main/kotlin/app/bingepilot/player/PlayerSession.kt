@@ -26,7 +26,7 @@ class PlayerSession(private val activity: ComponentActivity, val ui: PlayerUi) {
     val sub = SubState()
 
     /** The subtitle autopilot; [onPilotMark]: a try's mark changed (SubPilot's page follows it). */
-    val pilot by lazy { SubPilot(server, app.store, app.translator, ServerAudio()).also { it.onMark = { onPilotMark() } } }
+    val pilot by lazy { SubPilot(server, app.store, app.translator, ServerAudio(), upload = { app.prefs.subUpload }).also { it.onMark = { onPilotMark() } } }
     var onPilotMark: () -> Unit = {}
 
     /** Closes the side panel, focus back on its button (set by the controller). */

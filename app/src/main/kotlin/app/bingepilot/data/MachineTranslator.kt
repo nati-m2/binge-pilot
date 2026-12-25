@@ -1,14 +1,19 @@
 package app.bingepilot.data
 
 import app.bingepilot.core.Crumbs
+import app.bingepilot.core.LineTags
 import app.bingepilot.core.MtBuffer
 import app.bingepilot.core.SubText
+import app.bingepilot.core.TagHints
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.coroutines.coroutineContext
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
@@ -16,11 +21,15 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
 /**
- * English -> another app language on the device, with [OpusMt] (~95 MB a language, downloaded once,
- * from Settings › Subtitles or by SubPilot when it first needs one). No model ships inside the app.
+ * English -> another app language on the device, with [OpusMt] (~95 MB a language, more with a tag step, downloaded
+ * once, from Settings › Subtitles or by SubPilot when it first needs one). No model ships inside the app.
  * ML Kit is not used: its sentences often made no sense to a reader without English.
  */
 class MachineTranslator(val opus: OpusMt) {
+    /** The tag step's lines in colour, by what was changed (debug builds). */
+    var paint = false
+    var log: (String) -> Unit = {}
+
     /** One translation at a time (the player and the next episode's preparation). */
     private val busy = Mutex()
 
@@ -63,9 +72,21 @@ class MachineTranslator(val opus: OpusMt) {
     fun creditName(lang: String) = SubText.CREDIT_NAME + opus.model(lang).let { m ->
         opus.name(m)?.let { " $it" } ?: opus.version(m).let { if (it < 2) "" else " $it" } }
 
+    /**
+     * How strong the model is that made a translation into [lang], by its credit ([SubText.creditedTo]). One this app
+     * never heard of was made by a newer app or list: the strongest, so nothing here replaces it.
+     */
+    fun strength(by: String, lang: String): Int = by.removePrefix(SubText.CREDIT_NAME).trim().let { n ->
+        val version = if (n.isEmpty()) 1 else n.toIntOrNull()
+        opus.strength(lang, n.takeIf { version == null }, version) ?: Int.MAX_VALUE
+    }
+
+    /** This device can do better than the translation credited to [by]: its model is here, and stronger. */
+    fun betterThan(by: String, lang: String): Boolean = ready(lang) && strength(by, lang) < opus.strength(opus.model(lang))
+
     /** Each cue's text in [lang], times kept; [progress] 0..1. The model must be [ready]. */
-    suspend fun translate(cues: List<SubText.Cue>, lang: String, progress: (Float) -> Unit = {}): List<SubText.Cue> = busy.withLock {
-        crumb(lang, cues.size) { translateNow(cues, lang, progress) }
+    suspend fun translate(cues: List<SubText.Cue>, lang: String, cast: List<LineTags.Tag2> = emptyList(), progress: (Float) -> Unit = {}): List<SubText.Cue> = busy.withLock {
+        crumb(lang, cues.size) { translateNow(cues, lang, cast, progress) }
     }
 
     /** Marks a translation as running, for a crash report ([Crumbs]). */
@@ -74,53 +95,221 @@ class MachineTranslator(val opus: OpusMt) {
         try { return run() } finally { Crumbs.set("translate", null) }
     }
 
-    private suspend fun translateNow(cues: List<SubText.Cue>, lang: String, progress: (Float) -> Unit): List<SubText.Cue> {
+    /** The tag step follows the translation into [lang]. */
+    private fun improves(lang: String) = opus.code(lang) == "he" && opus.tagModels(lang) != null
+    private fun tagger(lang: String) = Tagger(opus.tagModels(lang) ?: error("no tag models"))
+
+    /** The ring: the lines, the show's words and the tags, each its share of the time; only the lines without a tag step. */
+    private class Ring(private val all: Boolean, private val show: (Float) -> Unit) {
+        var lines = 0f; set(v) { field = v; push() }
+        var words = 0f; set(v) { field = v; push() }
+        var tags = 0f; set(v) { field = v; push() }
+        private fun push() = show(if (all) 0.55f * lines + 0.1f * words + 0.35f * tags else lines)
+    }
+
+    private suspend fun translateNow(cues: List<SubText.Cue>, lang: String, cast: List<LineTags.Tag2>, progress: (Float) -> Unit): List<SubText.Cue> {
+        val ring = Ring(improves(lang), progress)
         // Speakers apart, a sentence cut over cues whole (SubText.pieces), then back onto the cues
         val pieces = SubText.pieces(cues)
-        // A credit or web address is kept as is: opus makes up credits for them
-        val keep = pieces.map { SubText.isCredit(it.text) }
+        // A credit or web address is kept as is: opus makes up credits for them; Japanese lyrics in Latin letters too
+        val keep = pieces.map { SubText.isCredit(it.text) || SubText.isRomaji(it.text) }
         val todo = pieces.indices.filter { !keep[it] }
         // A line repeated (signs redrawn frame by frame) once
         val texts = todo.map { pieces[it].text }.distinct()
-        val got = texts.zip(opus.translate(texts, lang, progress)).toMap()
+        // Sentence by sentence: given two, the model often drops one
+        val got = texts.zip(SubText.bySentence(texts) { opus.translate(it, lang) { f -> ring.lines = f } }).toMap()
         val out = pieces.map { it.text }.toMutableList()
         todo.forEach { i -> out[i] = got.getValue(pieces[i].text) }
-        return onto(cues, pieces, out, lang)
+        val marks = HashMap<Int, Mark>()
+        tagStep(lang) {
+            val ep = tagger(lang).episode(pieces.map { LineTags.Line(it.text, it.dash) }, cast, log)
+            val terms = ep.terms { ring.words = it }
+            ring.words = 1f
+            if (terms.isNotEmpty()) withContext(Dispatchers.Default) {
+                opus.open(lang).use { s -> withTerms(pieces, todo, terms, literals(terms) { s.batched(it) }, { out[it] }) { s.batched(it) } }
+            }.forEach { (i, t) -> out[i] = t; marks[i] = Mark.Term }
+            withTags(pieces, todo, terms, ep.tags { ring.tags = 0.9f * it }, out, marks) { opus.translate(it, lang) }
+            ring.tags = 1f
+        }
+        return painted(onto(cues, pieces, out, lang), pieces, marks)
     }
 
     /**
      * [translate] filled like a player's buffer ([MtBuffer]): from [posMs] (the viewer, English times)
      * forward. After each batch [update] gets the cues ready so far (the others: English when [english],
-     * else left out) and how many of all are ready. Returns the whole translation, as [translate] does.
+     * else left out); [progress] how much of the work is done, 0..1 (after the last line is shown the tag step still
+     * goes over them, and some may change). Returns the whole translation, as [translate] does.
      * Stopped half way, nothing is kept.
      */
     suspend fun stream(
-        cues: List<SubText.Cue>, lang: String, posMs: () -> Long, english: Boolean,
-        update: suspend (ready: List<SubText.Cue>, done: Int, total: Int) -> Unit,
-    ): List<SubText.Cue> = busy.withLock { crumb(lang, cues.size) { streamNow(cues, lang, posMs, english, update) } }
+        cues: List<SubText.Cue>, lang: String, posMs: () -> Long, english: Boolean, cast: List<LineTags.Tag2> = emptyList(),
+        progress: (Float) -> Unit = {}, update: suspend (ready: List<SubText.Cue>) -> Unit,
+    ): List<SubText.Cue> = busy.withLock { crumb(lang, cues.size) { streamNow(cues, lang, posMs, english, cast, progress, update) } }
 
     private suspend fun streamNow(
-        cues: List<SubText.Cue>, lang: String, posMs: () -> Long, english: Boolean,
-        update: suspend (ready: List<SubText.Cue>, done: Int, total: Int) -> Unit,
+        cues: List<SubText.Cue>, lang: String, posMs: () -> Long, english: Boolean, cast: List<LineTags.Tag2>,
+        progress: (Float) -> Unit, update: suspend (ready: List<SubText.Cue>) -> Unit,
     ): List<SubText.Cue> {
         val pieces = SubText.pieces(cues)
-        val keep = pieces.map { SubText.isCredit(it.text) }
+        val keep = pieces.map { SubText.isCredit(it.text) || SubText.isRomaji(it.text) }
+        val todo = pieces.indices.filter { !keep[it] }
         val buf = MtBuffer(cues, pieces, keep)
+        val ring = Ring(improves(lang), progress)
+        val marks = HashMap<Int, Mark>()
         suspend fun show() {
-            val texts = onto(cues, pieces, buf.out.map { it ?: "" }, lang)
-            update(cues.indices.mapNotNull { i -> if (buf.ready(i)) texts[i] else cues[i].takeIf { english } }, buf.done, buf.total)
+            val texts = painted(onto(cues, pieces, buf.out.map { it ?: "" }, lang), pieces, marks)
+            update(cues.indices.mapNotNull { i -> if (buf.ready(i)) texts[i] else cues[i].takeIf { english } })
+            ring.lines = buf.done.toFloat() / buf.total.coerceAtLeast(1)
         }
+        // The tag step's; [terms] null: not looked for yet
+        var ep: Tagger.Episode? = null
+        var terms: Map<String, String>? = if (improves(lang)) null else emptyMap()
+        var literals = emptyMap<String, String>()
+        var lead = TERMS_LEAD_MS
         // Not cancellable while it opens: a session dropped at that moment would keep ~100MB until the process ends
-        if (!buf.complete) withContext(Dispatchers.Default + NonCancellable) { opus.open(lang) }.use { s ->
-            while (true) {
+        suspend fun open() = withContext(Dispatchers.Default + NonCancellable) { opus.open(lang) }
+        var s = if (buf.complete) null else open()
+        try {
+            while (s != null) {
                 coroutineContext.ensureActive()
                 val batch = buf.next(posMs())
+                // The show's own words as soon as the viewer has lines for the time it takes: every line after that
+                // comes with them, and those before are set right. One model at a time in memory
+                if (terms == null && (batch.isEmpty() || buf.lead(posMs()) >= lead)) {
+                    s.close(); s = null
+                    var moved = false
+                    val found = tagStep(lang) {
+                        val e = ep ?: tagger(lang).episode(pieces.map { LineTags.Line(it.text, it.dash) }, cast, log).also { ep = it }
+                        unlessMoved({ buf.lead(posMs()) < MtBuffer.COLD_MS }) { e.terms { ring.words = it } } ?: run { moved = true; null }
+                    }
+                    if (moved) lead *= 2 // a slow device needs more lines ahead, not the same try again
+                    else if (found == null) { terms = emptyMap(); ep = null; ring.words = 1f; ring.tags = 1f } // it failed: the plain translation goes on
+                    else ring.words = 1f // with nothing to look for it never moved
+                    s = open()
+                    if (found != null) {
+                        terms = found
+                        val run = s
+                        val done = todo.filter { buf.out[it] != null }
+                        val better = tagStep(lang) { withContext(Dispatchers.Default) {
+                            literals = literals(found) { run.batched(it) }
+                            withTerms(pieces, done, found, literals, { buf.out[it]!! }) { run.batched(it) }
+                        } }.orEmpty()
+                        better.forEach { (i, t) -> buf.out[i] = t; marks[i] = Mark.Term }
+                        if (better.isNotEmpty()) show()
+                    }
+                    continue
+                }
                 if (batch.isEmpty()) break
-                withContext(Dispatchers.Default) { s.run(batch.map { pieces[it].text }) }.forEachIndexed { k, r -> buf.put(batch[k], r) }
+                val run = s
+                withContext(Dispatchers.Default) {
+                    val plain = SubText.bySentence(batch.map { pieces[it].text }) { run.batched(it) }
+                    val better = terms?.takeIf { it.isNotEmpty() }?.let { w -> withTerms(pieces, batch, w, literals, { plain[batch.indexOf(it)] }) { run.batched(it) } }.orEmpty()
+                    batch.mapIndexed { k, i -> better[i] ?: plain[k] } to better.keys
+                }.let { (texts, better) ->
+                    texts.forEachIndexed { k, t -> buf.put(batch[k], t) }
+                    if (better.isNotEmpty()) { val same = better.map { pieces[it].text }.toSet(); todo.forEach { if (pieces[it].text in same) marks[it] = Mark.Term } }
+                }
                 show()
             }
+        } finally { s?.close() }
+        // The viewer has every line by now; the tags then go over them, and the better ones replace what is shown
+        val out = buf.out.map { it ?: "" }.toMutableList()
+        val before = out.toList()
+        ep?.let { e -> tagStep(lang) { withTags(pieces, todo, terms.orEmpty(), e.tags { ring.tags = 0.9f * it }, out, marks) { opus.translate(it, lang) } }; ring.tags = 1f }
+        val all = painted(onto(cues, pieces, out, lang), pieces, marks)
+        if (out != before) update(all)
+        return all
+    }
+
+    private fun OpusMt.Session.batched(texts: List<String>) = texts.chunked(OpusMt.BATCH).flatMap { run(it) }
+
+    /** [work], given up (null) once [moved]: the viewer went where nothing is ready, and the translator is needed. */
+    private suspend fun <T : Any> unlessMoved(moved: () -> Boolean, work: suspend () -> T): T? = coroutineScope {
+        val job = async { work() }
+        while (job.isActive) {
+            if (moved()) { log("the viewer moved: later"); job.cancelAndJoin(); return@coroutineScope null }
+            withTimeoutOrNull(1_000) { job.join() }
         }
-        return onto(cues, pieces, buf.out.map { it ?: "" }, lang)
+        job.await()
+    }
+
+    /** The tag step ([Tagger]) only makes a translation better: when it fails, the plain one stays. */
+    private suspend fun <T : Any> tagStep(lang: String, work: suspend () -> T?): T? = if (!improves(lang)) null else try {
+        work()
+    } catch (e: kotlinx.coroutines.CancellationException) {
+        throw e
+    } catch (e: Throwable) {
+        log("tag step failed: $e"); null
+    }
+
+    /** What the tag step changed in a line. */
+    private enum class Mark(val colour: String) { Term("#8CF0A0"), She("#FF9AD5"), ToWoman("#FFC4E6"), Several("#FFE27A") }
+
+    /** One sentence of a piece, to be tried in other words. */
+    private class Again(val piece: Int, val at: Int, val now: String, val english: String, val ask: String)
+
+    /** The sentences of [idx] for which [other] gives other English to ask with; [now]: a piece's translation so far. */
+    private fun again(pieces: List<SubText.Piece>, idx: List<Int>, now: (Int) -> String, other: (piece: Int, sentence: String) -> String): List<Again> = idx.flatMap { i ->
+        val en = SubText.sentences(pieces[i].text); val he = now(i).split(SubText.SENTENCE_SEP)
+        if (en.size != he.size) emptyList() else en.indices.mapNotNull { k -> other(i, en[k]).takeIf { it != en[k] }?.let { Again(i, k, he[k], en[k], it) } }
+    }
+
+    private fun put(text: String, at: Int, sentence: String) =
+        text.split(SubText.SENTENCE_SEP).toMutableList().also { it[at] = sentence }.joinToString(SubText.SENTENCE_SEP.toString())
+
+    /** How the translator writes each of [terms] by its meaning -> the term ([TagHints.literal]). */
+    private suspend fun literals(terms: Map<String, String>, run: suspend (List<String>) -> List<String>): Map<String, String> {
+        val words = terms.keys.toList()
+        if (words.isEmpty()) return emptyMap()
+        return words.zip(run(words)).mapNotNull { (w, he) -> TagHints.literal(he, terms.getValue(w))?.let { it to terms.getValue(w) } }.toMap()
+    }
+
+    /**
+     * The pieces of [idx] with one of the show's own words ([terms]), written by its sound: in place of its meaning
+     * ([literals]) when the translation has it; only the other sentences are translated again, with a made-up name there.
+     */
+    private suspend fun withTerms(pieces: List<SubText.Piece>, idx: List<Int>, terms: Map<String, String>, literals: Map<String, String>,
+                                  now: (Int) -> String, run: suspend (List<String>) -> List<String>): Map<Int, String> {
+        val jobs = if (terms.isEmpty()) emptyList() else again(pieces, idx, now) { _, en -> TagHints.swap(en, terms) }
+        val placed = jobs.map { TagHints.inPlace(it.now, literals) }
+        val ask = jobs.filterIndexed { k, _ -> placed[k] == null }.map { it.ask }.distinct()
+        val got = if (ask.isEmpty()) emptyMap() else ask.zip(run(ask)).toMap()
+        val out = LinkedHashMap<Int, String>()
+        jobs.forEachIndexed { k, j -> (placed[k] ?: TagHints.back(got.getValue(j.ask), j.english, terms))?.takeIf { it != j.now }?.let {
+            out[j.piece] = put(out[j.piece] ?: now(j.piece), j.at, it)
+            log("${Mark.Term}\t${j.english}\t${j.now}\t$it")
+        } }
+        return out
+    }
+
+    /**
+     * Who speaks to whom ([tags], a tag per piece): only the sentences a tag can change ([TagHints.open]), translated again with a
+     * hint. The new one counts only when it changed what its tag is about ([TagHints.better]). Not one with two of the show's
+     * words, which could keep only one of them. Hebrew only.
+     */
+    private suspend fun withTags(pieces: List<SubText.Piece>, idx: List<Int>, terms: Map<String, String>, tags: List<LineTags.Tag>,
+                                 out: MutableList<String>, marks: MutableMap<Int, Mark>, run: suspend (List<String>) -> List<String>) {
+        val jobs = again(pieces, idx, { out[it] }) { i, en -> if (TagHints.count(en, terms) > 1) en else TagHints.swap(en, terms).let { s -> TagHints.hint(tags[i], s).let { h -> if (h == s) en else h } } }
+            .filter { TagHints.open(it.now, it.english, tags[it.piece]) }
+        val texts = jobs.map { it.ask }.distinct()
+        val got = if (texts.isEmpty()) emptyMap() else texts.zip(run(texts)).toMap()
+        var changed = 0
+        for (j in jobs) {
+            val tag = tags[j.piece]
+            val h = TagHints.cut(got.getValue(j.ask))?.let { if (TagHints.swap(j.english, terms) != j.english) TagHints.back(it, j.english, terms) else it }
+            if (h == null || !TagHints.better(j.now, h, tag)) continue
+            out[j.piece] = put(out[j.piece], j.at, h); changed++
+            marks[j.piece] = when { marks[j.piece] == Mark.Term -> Mark.Term; tag.to == LineTags.To.Several -> Mark.Several; tag.to == LineTags.To.Woman -> Mark.ToWoman; else -> Mark.She }
+            log("${marks[j.piece]}\t${j.english}\t${j.now}\t$h")
+        }
+        log("tags: ${jobs.size} sentences tried again, $changed changed")
+    }
+
+    private fun painted(cues: List<SubText.Cue>, pieces: List<SubText.Piece>, marks: Map<Int, Mark>): List<SubText.Cue> {
+        if (!paint || marks.isEmpty()) return cues
+        val of = HashMap<Int, Mark>()
+        marks.forEach { (p, m) -> pieces[p].cues.forEach { of[it] = m } }
+        return cues.mapIndexed { i, c -> of[i]?.let { m -> c.copy(text = "<font color=\"${m.colour}\">${c.text}</font>") } ?: c }
     }
 
     /** The pieces' texts back onto [cues]; right-to-left lines in the order their subtitle files use. */
@@ -130,5 +319,10 @@ class MachineTranslator(val opus: OpusMt) {
         return cues.mapIndexed { i, c ->
             c.copy(text = if (rtl) texts[i].lines().joinToString("\n") { SubText.ltrOrder(it) } else texts[i])
         }
+    }
+
+    private companion object {
+        /** Lines ready for this long ahead before the show's own words are looked for (28 s on a Shield while it plays). */
+        const val TERMS_LEAD_MS = 50_000L
     }
 }

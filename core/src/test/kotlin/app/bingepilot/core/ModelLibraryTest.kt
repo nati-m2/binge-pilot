@@ -133,6 +133,21 @@ class ModelLibraryTest {
         assertNull(ModelCard.of(kotlinx.serialization.json.Json.parseToJsonElement(card("he", lang = "../x"))))
     }
 
+    /** The tag step's own models come in the card; without them it can't run, so the card is a bad one. */
+    @Test fun aCardWithTheTagStep() {
+        fun of(s: String) = ModelCard.of(kotlinx.serialization.json.Json.parseToJsonElement(s))
+        val part = """{"size":100,"sha256":"${"b".repeat(64)}"}"""
+        fun tagger(files: List<String>) = """"steps":["translate","tags"],"tagger":{"id":"he-tags1","release":"opus-mt-4","files":{""" + files.joinToString(",") { "\"$it\":$part" } + "}},\"files\""
+        val plain = card("he3", version = 3, engine = 2)
+        val c = of(plain.replace("\"files\"", tagger(ModelCard.TAG_FILES)))!!
+        assertTrue(c.tags); assertEquals("he-tags1", c.tagger!!.id); assertEquals(540, c.size); assertEquals(3, c.strength)
+        assertEquals("read again from what is kept beside the model", c.tagger!!.files.keys, of(c.json)!!.tagger!!.files.keys)
+        assertNull(of(plain.replace("\"files\"", tagger(ModelCard.TAG_FILES.drop(1)))))
+        assertNull(of(plain.replace("\"files\"", "\"steps\":[\"translate\",\"tags\"],\"files\"")))
+        assertFalse(of(plain)!!.tags); assertEquals(40, of(plain)!!.size)
+        assertEquals("a newer one may be weaker, and says so", 1, of(plain.replace("\"files\"", "\"strength\":1,\"files\""))!!.strength)
+    }
+
     /** What this version can't read is kept as text, for the next version to read with no new download. */
     @Test fun anUnreadableCardIsKeptAsItIs() {
         folder["he.json"] = card("he"); folder["he9.json"] = """{"id":"he9","shape":"new"}"""

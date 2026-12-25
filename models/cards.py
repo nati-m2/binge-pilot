@@ -2,26 +2,38 @@
 # Usage: python cards.py <work dir>/out [id ...]     (no id: every one there without a card)
 # The card goes to models/library: from the moment it is on master, the app offers that model beside the others.
 # To recommend it, move "recommended": true to it from the language's other card.
+# A model with a tag step has "tagger": {"id": ..., "release": ...} in languages.json, and that id's files in out too.
 import sys, os, re, json, hashlib
 HERE = os.path.dirname(os.path.abspath(__file__))
 NAMES = ["encoder_model.ort", "decoder_model_merged.ort", "src.vocab", "tgt.vocab"]
-ENGINE = 1  # raise with ModelLibrary.ENGINE when a model needs a newer app
+TAGS = ["tag.ort", "mlm.ort", "bpe.txt", "names.txt", "words.txt"]
+# The oldest ModelLibrary.ENGINE that runs a model: older apps leave its card out
+ENGINE, ENGINE_TAGS = 1, 2
 out, ids = sys.argv[1], sys.argv[2:]
 cfg = json.load(open(f"{HERE}/languages.json"))
 has = lambda i: os.path.exists(f"{HERE}/library/{i}.json")
 if not ids: ids = [i for i in cfg if not has(i) and all(os.path.exists(f"{out}/{i}-{n}") for n in NAMES)]
 sums = dict(reversed(l.split()) for l in open(f"{HERE}/SHA256SUMS")) if os.path.exists(f"{HERE}/SHA256SUMS") else {}
+def parts(i, names):
+    d = {}
+    for n in names:
+        p = f"{out}/{i}-{n}"
+        d[n] = {"size": os.path.getsize(p), "sha256": hashlib.sha256(open(p, "rb").read()).hexdigest()}
+        # A tagger is shared: its released files never change either
+        if sums.get(f"{i}-{n}", d[n]["sha256"]) != d[n]["sha256"]: sys.exit(f"{i}-{n} is not the released file; new files need a new id")
+        sums[f"{i}-{n}"] = d[n]["sha256"]
+    return d
 for i in ids:
     # Devices keep what they downloaded: other files need another id
     if has(i): sys.exit(f"{i} has a card already; a new model gets a new id")
     lang, version = re.fullmatch(r"([a-z]+)(\d*)", i).groups()
-    files = {}
-    for n in NAMES:
-        p = f"{out}/{i}-{n}"
-        files[n] = {"size": os.path.getsize(p), "sha256": hashlib.sha256(open(p, "rb").read()).hexdigest()}
-        sums[f"{i}-{n}"] = files[n]["sha256"]
-    card = {"id": i, "lang": lang, "version": int(version or 1), "name": cfg[i].get("name", "Alice"), "engine": ENGINE,
-            "release": cfg[i].get("release", "opus-mt-1"), "files": files}
+    tagger = cfg[i].get("tagger")
+    card = {"id": i, "lang": lang, "version": int(version or 1), "name": cfg[i].get("name", "Alice"),
+            "engine": ENGINE_TAGS if tagger else ENGINE, "release": cfg[i].get("release", "opus-mt-1")}
+    for k in ("strength", "experimental"):
+        if k in cfg[i]: card[k] = cfg[i][k]
+    if tagger: card.update(steps=["translate", "tags"], tagger={"id": tagger["id"], "release": tagger["release"], "files": parts(tagger["id"], TAGS)})
+    card["files"] = parts(i, NAMES)
     with open(f"{HERE}/library/{i}.json", "w") as f: f.write(json.dumps(card, indent=2) + "\n")
     print("library/" + i + ".json")
 with open(f"{HERE}/SHA256SUMS", "w") as f: f.write("".join(f"{sums[k]}  {k}\n" for k in sorted(sums)))

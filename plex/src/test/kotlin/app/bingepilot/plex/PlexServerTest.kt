@@ -85,6 +85,15 @@ class PlexServerTest {
         assertTrue(web.takeRequest().path!!.startsWith("/:/scrobble?key=5"))
     }
 
+    @Test fun aSubtitleOfOursGoesUpAsAFile() = runTest {
+        web.enqueue(MockResponse())
+        server.uploadSubtitle("100", "OpusSubPilot Nemo", "he", "1\n00:00:01,000 --> 00:00:02,000\nשלום\n")
+        val r = web.takeRequest()
+        assertEquals("POST", r.method)
+        assertEquals("/library/metadata/100/subtitles?title=OpusSubPilot%20Nemo.srt&format=srt&language=he", r.path)
+        assertEquals("1\n00:00:01,000 --> 00:00:02,000\nשלום\n", r.body.readUtf8())
+    }
+
     @Test(expected = PlexException::class)
     fun httpErrorThrows() = runTest {
         web.enqueue(MockResponse().setResponseCode(401))

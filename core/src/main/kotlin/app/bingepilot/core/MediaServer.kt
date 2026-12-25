@@ -61,7 +61,12 @@ interface MediaServer {
     suspend fun searchSubtitles(item: Item, language: String): List<SubtitleResult> = emptyList()
     /** Saves [result] next to the file and selects it; returns the new track once the server lists it. */
     suspend fun downloadSubtitle(item: Item, result: SubtitleResult): Track? = null
-    /** Deletes a downloaded subtitle from the server. */
+    /**
+     * Puts a subtitle made on this device on the server ([Features.subtitleUpload]), selected, for every device that plays
+     * [item]: [srt] in [language] (ISO 639-1), shown as [name]. It stays until it is deleted. False: not supported.
+     */
+    suspend fun uploadSubtitle(item: Item, name: String, language: String, srt: String): Boolean = false
+    /** Deletes a downloaded or uploaded subtitle from the server. */
     suspend fun removeSubtitle(item: Item, track: Track): Boolean = false
     /** URL of an external subtitle track (one added after [stream] was made). */
     fun subtitleUrl(track: Track): String? = null
@@ -111,6 +116,8 @@ data class Features(
     val subtitleSearch: Boolean = false,
     /** Why this server can't search subtitles, when it could with a setup change (shown where downloads are). */
     val subtitleIssue: SubtitleIssue? = null,
+    /** Takes subtitles made on the device ([MediaServer.uploadSubtitle]). */
+    val subtitleUpload: Boolean = false,
 )
 
 /** Jellyfin downloads subtitles only through a plugin set up by its admin, for users allowed to manage them. */
