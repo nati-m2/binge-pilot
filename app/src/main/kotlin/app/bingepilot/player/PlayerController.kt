@@ -24,6 +24,7 @@ import app.bingepilot.core.PlayState
 import app.bingepilot.core.StreamRequest
 import app.bingepilot.core.StreamSource
 import app.bingepilot.core.PreviewIndex
+import app.bingepilot.core.ServerError
 import app.bingepilot.core.isAway
 import android.graphics.BitmapFactory
 import androidx.compose.runtime.getValue
@@ -239,7 +240,7 @@ class PlayerController(private val activity: ComponentActivity, subLiftBy: Float
         DisplayMode.match(activity, p.video?.frameRate)
         fpsMatched = p.video?.frameRate != null
         if (isFinishing || isDestroyed || engine !== eng) return
-        if (away) showOverlay(sticky = true) else eng.play()
+        if (away || held) showOverlay(sticky = true) else eng.play()
     }
 
     /** Server preview images, or the device fallback (direct files up to 1080p, no AV1). */
@@ -303,7 +304,7 @@ class PlayerController(private val activity: ComponentActivity, subLiftBy: Float
 
     /** Asks the server where to read from, then hands that to the engine. Null when the server failed. */
     private suspend fun openStream(eng: PlaybackEngine, m: Item, p: MediaVersion, offsetMs: Long): StreamSource? {
-        val src = reached { server.stream(m, request(p, offsetMs)) } ?: return null
+        val src = reached(refusals = LOST_TRIES) { server.stream(m, request(p, offsetMs)) } ?: return null
         if (engine !== eng) return null
         if (BuildConfig.DEBUG) android.util.Log.d("BingePilot", "play route=$route")
         eng.open(src, offsetMs, p.durationMs ?: 0)
@@ -316,20 +317,25 @@ class PlayerController(private val activity: ComponentActivity, subLiftBy: Float
     // ---- The connection to the server: a film waits for it; converting would need it as much ----
 
     private var waitJob: Job? = null
+    /** Paused by the user: what is opened again meanwhile (after a break, or converted by the server) stays paused. */
+    private var held = false
     /** Where the connection broke last, and how many times in a row it broke right there while the server answered. */
     private var lostAt = -1L
     private var lostTimes = 0
 
-    /** What [ask] gives, waiting while the server can't be reached. Null: it answered with an error, or has nothing. */
-    private suspend fun <T> reached(ask: suspend () -> T?): T? {
-        var told = false
+    /**
+     * What [ask] gives, waiting while the server can't be reached. Null: it answered with an error, or has nothing.
+     * [refusals]: how many answers of "not now" are taken for a server that is away; past them it is this it won't give.
+     */
+    private suspend fun <T> reached(refusals: Int = Int.MAX_VALUE, ask: suspend () -> T?): T? {
+        var told = false; var refused = 0
         while (true) {
             try { return ask() }
             catch (e: kotlinx.coroutines.CancellationException) { throw e }
             catch (e: Exception) {
                 if (!told) android.util.Log.w("BingePilot", "player call failed: $e")
                 told = true
-                if (!e.isAway) return null
+                if (!e.isAway || e is ServerError && ++refused > refusals) return null
             }
             ui.offline.value = true
             delay(LOST_WAIT_MS)
@@ -411,7 +417,7 @@ class PlayerController(private val activity: ComponentActivity, subLiftBy: Float
             delay(500)
             if (engine !== eng) return@launch
             val at = posMs.takeIf { it > 0 } ?: startOffsetMs
-            if (openStream(eng, m, p, at) != null) { if (!away) eng.play() } else if (engine === eng) ui.error.value = true
+            if (openStream(eng, m, p, at) != null) { if (!away && !held) eng.play() } else if (engine === eng) ui.error.value = true
         }
         return true
     }
@@ -436,7 +442,7 @@ class PlayerController(private val activity: ComponentActivity, subLiftBy: Float
             EngineEvent.Playing -> {
                 retried = false // playing again: a later failure (e.g. session expired in a long pause) may retry too
                 if (failOnce) { failOnce = false; activity.window.decorView.postDelayed({ engine?.let { onEvent(EngineEvent.Error) } }, 3000) }
-                ui.buffering.value = false; ui.offline.value = false
+                ui.buffering.value = false; ui.offline.value = false; held = false
                 ui.playing.value = true
                 // The hide timer ran out while it was loading, or waiting for the server
                 if (ui.overlay.value && hideJob?.isActive != true) showOverlay(keepFocus = true)
@@ -452,8 +458,7 @@ class PlayerController(private val activity: ComponentActivity, subLiftBy: Float
                 val n = nextEp
                 if (n != null && app.prefs.autoNext && sleepMinutes != SLEEP_END) switchTo(n) else leave()
             }
-            EngineEvent.Lost -> waitForServer()
-            EngineEvent.Error -> {
+            EngineEvent.Lost, EngineEvent.Error -> {
                 ui.buffering.value = false
                 // At the very end (Media3's "stuck playing without ending" timeout among others) the episode is
                 // over: converting from there on the server only failed again ("cannot play") instead of moving on
@@ -462,7 +467,7 @@ class PlayerController(private val activity: ComponentActivity, subLiftBy: Float
                     android.util.Log.w("BingePilot", "error at the end (${posMs} of ${len}ms): counts as ended")
                     onEvent(EngineEvent.Ended); return
                 }
-                checkFailure()
+                if (e == EngineEvent.Lost) waitForServer() else checkFailure()
             }
         }
     }
@@ -779,7 +784,7 @@ class PlayerController(private val activity: ComponentActivity, subLiftBy: Float
         tracksApplied = false; fpsMatched = false; retried = false; forceConvert = false; autoSkipped = -1
         countdownFor = -1; cancelledFor = -1; skipMarker = null; ui.skipLeft.value = null
         prevEp = null; nextEp = null
-        ui.skip.value = null; ui.panel.value = null; ui.error.value = false; ui.offline.value = false
+        ui.skip.value = null; ui.panel.value = null; ui.error.value = false; ui.offline.value = false; held = false
         ui.timeMs.value = 0; ui.subDelayMs.value = 0; ui.syncBreaks.value = null; shiftedFrom = null; ui.playing.value = false
         sync.syncJob?.cancel(); sync.clearSyncRing()
         seekTarget = null
@@ -827,7 +832,7 @@ class PlayerController(private val activity: ComponentActivity, subLiftBy: Float
         clearPreview()
         seekTo(t)
         val eng = engine ?: return
-        if (play && !eng.isPlaying) { eng.play(); showOverlay(keepFocus = true) }
+        if (play && !eng.isPlaying) { held = false; eng.play(); showOverlay(keepFocus = true) }
     }
 
     fun pause() { engine?.pause() }
@@ -838,6 +843,7 @@ class PlayerController(private val activity: ComponentActivity, subLiftBy: Float
         val waiting = ui.offline.value || waitJob?.isActive == true
         val on = if (waiting) ui.playing.value else eng.isPlaying
         if (on) eng.pause() else { eng.play(); showOverlay(keepFocus = true) }
+        held = on
         if (waiting) ui.playing.value = !on
     }
 

@@ -213,8 +213,7 @@ class PlayerTest {
         assertEquals(EngineEvent.Ended, MpvPlayback.ended(hour - 2_000, hour, -1))
         assertEquals(EngineEvent.Lost, MpvPlayback.ended(1_000_000, hour, -1))
         assertEquals(EngineEvent.Lost, MpvPlayback.ended(hour * 95 / 100, hour, -1))
-        assertEquals("another break, further on", EngineEvent.Lost, MpvPlayback.ended(1_200_000, hour, 1_000_000))
-        assertEquals("cut short there", EngineEvent.Error, MpvPlayback.ended(1_000_200, hour, 1_000_000))
+        assertEquals("again: the player counts", EngineEvent.Lost, MpvPlayback.ended(1_000_200, hour, 1_000_000))
         assertEquals("a length that is too long", EngineEvent.Ended, MpvPlayback.ended(hour * 95 / 100, hour, hour * 95 / 100))
         assertEquals("no length known", EngineEvent.Ended, MpvPlayback.ended(5_000, 0, -1))
     }

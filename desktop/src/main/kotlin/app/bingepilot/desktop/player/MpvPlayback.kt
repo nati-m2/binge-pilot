@@ -307,13 +307,12 @@ class MpvPlayback(ctx: Context, host: FrameLayout, private val config: EngineCon
 
         /**
          * What it means that mpv stopped at [at] of [length]: a dropped connection also ends the file, so before the end
-         * it is that. Not when it stopped there the last time too ([before]): there is no more in the file.
+         * it is that. Near the end, and where it stopped the last time too ([before]), the length is wrong.
          */
         internal fun ended(at: Long, length: Long, before: Long) = when {
             length <= 0 || at >= length - END_SLACK_MS -> EngineEvent.Ended
-            before < 0 || kotlin.math.abs(at - before) > 1_000 -> EngineEvent.Lost
-            at < length * 9 / 10 -> EngineEvent.Error
-            else -> EngineEvent.Ended
+            at >= length * 9 / 10 && before >= 0 && kotlin.math.abs(at - before) <= 1_000 -> EngineEvent.Ended
+            else -> EngineEvent.Lost
         }
         private val SPDIF = mapOf(Bitstream.AC3 to "ac3", Bitstream.EAC3 to "eac3", Bitstream.DTS to "dts", Bitstream.DTS_HD to "dts-hd", Bitstream.TRUEHD to "truehd")
         private val RTL = Regex("[֐-ࣿיִ-﷿ﹰ-ﻼ]")

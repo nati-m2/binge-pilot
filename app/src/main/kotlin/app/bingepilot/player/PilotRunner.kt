@@ -216,8 +216,8 @@ class PilotRunner(private val s: PlayerSession, private val tracks: PlayerTracks
         p.subtitles.firstOrNull { !it.external && !signsOnly(it) && TrackMatcher.language(it.languageCode ?: it.language) == want }
     }
 
-    /** Forced, or named as signs/songs only: not a subtitle to watch by. */
-    fun signsOnly(t: Track) = t.forced || listOfNotNull(t.title, t.label).any { SIGNS.containsMatchIn(it) }
+    /** Forced, or named as signs/songs only: not a subtitle to watch by. Not by our own names: they hold the film's. */
+    fun signsOnly(t: Track) = t.forced || SubPilot.ours(t) == null && listOfNotNull(t.title, t.label).any { SIGNS.containsMatchIn(it) }
 
     internal fun pilotState(): PilotState {
         if (subBusy || pilotBusy || sync.syncJob?.isActive == true) return PilotState.Busy

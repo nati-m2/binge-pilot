@@ -14,11 +14,14 @@ import androidx.media3.ui.SubtitleView
 import app.bingepilot.R
 import app.bingepilot.core.Item
 import app.bingepilot.core.ItemType
+import app.bingepilot.core.Track
+import app.bingepilot.core.TrackType
 import app.bingepilot.player.ChapterMark
 import app.bingepilot.player.EngineEvent
 import app.bingepilot.player.EngineStats
 import app.bingepilot.player.EngineTrack
 import app.bingepilot.player.Media3Engine
+import app.bingepilot.player.PilotRunner
 import app.bingepilot.player.PlaybackEngine
 import app.bingepilot.player.PanelItem
 import app.bingepilot.player.PlayerController
@@ -97,7 +100,7 @@ class PlayerTest : Drawn() {
         override fun play() { isPlaying = true; asked += "play" }
         override fun pause() { isPlaying = false; asked += "pause" }
         override var isPlaying = true
-        override val timeMs = 0L
+        override var timeMs = 0L
         override val lengthMs = 0L
         override fun seek(ms: Long) { asked += "seek ${ms / 1000}" }
         override fun stop() {}
@@ -240,6 +243,34 @@ class PlayerTest : Drawn() {
         repeat(5) { engineSays(EngineEvent.Lost); later(3); assertTrue("break ${it + 1}", !player.ui.error.value) }
         engineSays(EngineEvent.Lost); later(3)
         assertEquals(5, engine.asked.count { it == "reopen" }); assertTrue(player.ui.error.value)
+    }
+
+    /** At the very end a break is the end: the next one, not a wait for the last seconds. */
+    @Test @Config(qualifiers = LAND) fun lostAtTheEnd() {
+        play("sintel", 340_000, "sintel-sunset", 2.35f)
+        server.gone = true; engine.timeMs = player.ui.durationMs.value - 2_000
+        engineSays(EngineEvent.Lost); later(1)
+        assertTrue(!player.ui.offline.value && player.isLeaving())
+    }
+    private fun PlayerController.isLeaving() = PlayerController::class.java.getDeclaredField("leaving").apply { isAccessible = true }.get(this) as Boolean
+
+    /** The phone found the server at another address: its subtitle files are there too, the device's own stay. */
+    @Test fun aServerThatMoved() {
+        val now = Media3Engine.moved("http://192.0.2.7:32400/library/parts/5/film.mkv?X-Plex-Token=t", "https://203.0.113.7:4443/library/parts/5/film.mkv?X-Plex-Token=t")
+        assertEquals("https://203.0.113.7:4443/library/streams/9?X-Plex-Token=t", now("http://192.0.2.7:32400/library/streams/9?X-Plex-Token=t"))
+        assertEquals("file:///data/a.srt", now("file:///data/a.srt"))
+        val home = Media3Engine.moved("http://192.0.2.7:8096/Videos/5/stream.mkv", "https://home.example/jf/Videos/5/stream.mkv")
+        assertEquals("https://home.example/jf/Videos/5/Subtitles/2/0/Stream.srt", home("http://192.0.2.7:8096/Videos/5/Subtitles/2/0/Stream.srt"))
+        val other = Media3Engine.moved("file:///data/film.mkv", "http://192.0.2.7/film.mkv")
+        assertEquals("file:///data/a.srt", other("file:///data/a.srt"))
+    }
+
+    /** A film named Signs: a translation of ours carries its name, and is no "signs only" subtitle. */
+    @Test @Config(qualifiers = LAND) fun signsIsAlsoAFilm() {
+        play("sintel", 340_000, "sintel-sunset", 2.35f)
+        val runner = PlayerController::class.java.getDeclaredField("runner").apply { isAccessible = true }.get(player) as PilotRunner
+        fun track(title: String) = Track("1", TrackType.Subtitle, "srt", "Hebrew", "heb", title = title, external = true)
+        assertTrue(!runner.signsOnly(track("Signs (2002) - OpusSubPilot Dracula"))); assertTrue(runner.signsOnly(track("Signs & Songs")))
     }
 
     @Test fun whatIsALostConnection() {

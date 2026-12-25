@@ -333,7 +333,12 @@ class Media3Engine(
         val old = item ?: return
         if (source != null && Uri.parse(source.url) != old.localConfiguration?.uri) {
             http.setDefaultRequestProperties(source.headers)
-            item = old.buildUpon().setUri(Uri.parse(source.url)).build().also { p.setMediaItem(it, p.currentPosition) }
+            // The server's subtitle files moved with it
+            val now = moved(old.localConfiguration?.uri.toString(), source.url)
+            sideFiles.entries.forEach { it.setValue(now(it.value.first) to it.value.second) }
+            sideSubs.replaceAll { it.buildUpon().setUri(Uri.parse(now(it.uri.toString()))).build() }
+            item = old.buildUpon().setUri(Uri.parse(source.url)).setSubtitleConfigurations(sideSubs.toList()).build()
+                .also { p.setMediaItem(it, p.currentPosition) }
         }
         p.prepare() // from the position of the error
     }
@@ -747,6 +752,13 @@ class Media3Engine(
         /** Empty side files from the start, taken in order by [addSubtitle]: a new file without a reload. */
         private val SPARES = (990..997).map { "side:$it" }
         private fun String?.isReserved() = this == SLOT || this in SPARES
+
+        /** Addresses on a server that is now somewhere else, by one file's address [before] and [after]; others stay as they are. */
+        internal fun moved(before: String, after: String): (String) -> String {
+            val path = before.commonSuffixWith(after)
+            val old = before.removeSuffix(path); val new = after.removeSuffix(path)
+            return { if (path.isNotEmpty() && old.startsWith("http") && it.startsWith(old)) new + it.removePrefix(old) else it }
+        }
 
         /** The connection broke, or the server is away. An answer such as 404 is about the file. */
         internal fun isLost(error: PlaybackException): Boolean {

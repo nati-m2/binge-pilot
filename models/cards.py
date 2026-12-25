@@ -12,16 +12,16 @@ TAGS = ["tag.ort", "mlm.ort", "bpe.txt", "names.txt", "words.txt"]
 # The oldest ModelLibrary.ENGINE that runs a model: older apps leave its card out
 ENGINE, ENGINE_TAGS = 1, 2
 def write(card):
-    card.update(json.load(open(f"{HERE}/texts.json")).get(card["name"], {}))
+    card.update(json.load(open(f"{HERE}/texts.json", encoding="utf-8")).get(card["name"], {}))
     # The files last, as before: the words are what people read
     card["files"] = card.pop("files")
-    with open(f"{HERE}/library/{card['id']}.json", "w") as f: f.write(json.dumps(card, indent=2, ensure_ascii=False) + "\n")
+    with open(f"{HERE}/library/{card['id']}.json", "w", encoding="utf-8") as f: f.write(json.dumps(card, indent=2, ensure_ascii=False) + "\n")
 if sys.argv[1:] == ["texts"]:
     for f in sorted(os.listdir(f"{HERE}/library")):
-        if f.endswith(".json"): write(json.load(open(f"{HERE}/library/{f}")))
+        if f.endswith(".json"): write(json.load(open(f"{HERE}/library/{f}", encoding="utf-8")))
     sys.exit()
 out, ids = sys.argv[1], sys.argv[2:]
-cfg = json.load(open(f"{HERE}/languages.json"))
+cfg = json.load(open(f"{HERE}/languages.json", encoding="utf-8"))
 has = lambda i: os.path.exists(f"{HERE}/library/{i}.json")
 if not ids: ids = [i for i in cfg if not has(i) and all(os.path.exists(f"{out}/{i}-{n}") for n in NAMES)]
 sums = dict(reversed(l.split()) for l in open(f"{HERE}/SHA256SUMS")) if os.path.exists(f"{HERE}/SHA256SUMS") else {}
