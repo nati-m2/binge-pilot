@@ -36,6 +36,12 @@ class MpvPlayback(ctx: Context, host: FrameLayout, private val config: EngineCon
     private var audioId = PlaybackEngine.NONE
     private var subId = PlaybackEngine.NONE
     private var delayMs = 0L
+    /** This item was open once: failing to read it now is the connection. */
+    private var opened = false
+    /** Loading again after a lost connection: the tracks chosen before are chosen again. */
+    private var again = false
+    /** Where it ended before its end last. */
+    private var endedAt = -1L
     /** A subtitle mpv is still loading: turned on when it shows up in the track list, if it is still wanted then. */
     private var awaited: String? = null
     /** The copy on screen until [awaited] is selected: removed only then, so the lines do not blink. */
@@ -70,6 +76,17 @@ class MpvPlayback(ctx: Context, host: FrameLayout, private val config: EngineCon
     override val isPlaying get() = !paused
 
     override fun open(source: StreamSource, startMs: Long, durationMs: Long) {
+        opened = false; again = false; endedAt = -1
+        load(source, startMs, durationMs)
+    }
+
+    override fun reopen(source: StreamSource?) {
+        val s = source ?: this.source ?: return
+        again = opened
+        load(s, timeMs, serverMs)
+    }
+
+    private fun load(source: StreamSource, startMs: Long, durationMs: Long) {
         this.source = source
         loaded = false; timeMs = startMs
         tracks = emptyList(); awaited = null; retiring = null
@@ -125,15 +142,26 @@ class MpvPlayback(ctx: Context, host: FrameLayout, private val config: EngineCon
                 }
             }
             MpvEvent.Loaded -> {
-                loaded = true
-                audioId = tracks.firstOrNull { it.type == "audio" && it.selected }?.id ?: PlaybackEngine.NONE
+                loaded = true; opened = true
+                if (!again) audioId = tracks.firstOrNull { it.type == "audio" && it.selected }?.id ?: PlaybackEngine.NONE
+                else {
+                    if (audioId != PlaybackEngine.NONE) mpv { it.audio(audioId) }
+                    if (side == null && subId != PlaybackEngine.NONE) mpv { it.subtitle(subId) }
+                }
                 side?.let(::draw)
                 onEvent(if (paused) EngineEvent.Buffering(false) else EngineEvent.Playing)
             }
             MpvEvent.Restarted -> {}
-            // A dropped connection also ends the file: not the end of the film
-            MpvEvent.Ended -> onEvent(if (lengthMs > 0 && timeMs < lengthMs * 9 / 10) EngineEvent.Error else EngineEvent.Ended)
-            is MpvEvent.Failed -> { android.util.Log.w("BingePilot", "mpv: ${e.reason}"); onEvent(EngineEvent.Error) }
+            MpvEvent.Ended -> {
+                loaded = false
+                onEvent(ended(timeMs, lengthMs, endedAt))
+                endedAt = timeMs
+            }
+            is MpvEvent.Failed -> {
+                loaded = false
+                android.util.Log.w("BingePilot", "mpv: ${e.reason}")
+                onEvent(if (e.unread && opened) EngineEvent.Lost else EngineEvent.Error)
+            }
         }
     }
 
@@ -275,6 +303,18 @@ class MpvPlayback(ctx: Context, host: FrameLayout, private val config: EngineCon
 
     companion object {
         private const val SIDE = 100_000
+        private const val END_SLACK_MS = 10_000L
+
+        /**
+         * What it means that mpv stopped at [at] of [length]: a dropped connection also ends the file, so before the end
+         * it is that. Not when it stopped there the last time too ([before]): there is no more in the file.
+         */
+        internal fun ended(at: Long, length: Long, before: Long) = when {
+            length <= 0 || at >= length - END_SLACK_MS -> EngineEvent.Ended
+            before < 0 || kotlin.math.abs(at - before) > 1_000 -> EngineEvent.Lost
+            at < length * 9 / 10 -> EngineEvent.Error
+            else -> EngineEvent.Ended
+        }
         private val SPDIF = mapOf(Bitstream.AC3 to "ac3", Bitstream.EAC3 to "eac3", Bitstream.DTS to "dts", Bitstream.DTS_HD to "dts-hd", Bitstream.TRUEHD to "truehd")
         private val RTL = Regex("[֐-ࣿיִ-﷿ﹰ-ﻼ]")
 

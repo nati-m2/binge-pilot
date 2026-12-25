@@ -1,5 +1,6 @@
 package app.bingepilot.jellyfin
 
+import app.bingepilot.core.ServerError
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
@@ -13,7 +14,7 @@ import java.io.IOException
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
-class JellyfinException(val code: Int, message: String) : IOException(message)
+class JellyfinException(code: Int, message: String) : ServerError(code, message)
 
 internal val JfJson = Json {
     ignoreUnknownKeys = true

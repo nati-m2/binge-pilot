@@ -68,7 +68,8 @@ sealed interface MpvEvent {
     /** The first picture after a load or a seek. */
     data object Restarted : MpvEvent
     data object Ended : MpvEvent
-    data class Failed(val reason: String) : MpvEvent
+    /** [unread]: the address could not be read (a file mpv can't play fails otherwise). */
+    data class Failed(val reason: String, val unread: Boolean = false) : MpvEvent
 }
 
 /**
@@ -169,7 +170,7 @@ class MpvEngine(hwnd: Long?, extra: Map<String, String> = emptyMap(), private va
                 END_FILE -> e.getPointer(16)?.let { d ->
                     when (d.getInt(0)) {
                         0 -> emit(MpvEvent.Ended)
-                        4 -> emit(MpvEvent.Failed(lib.mpv_error_string(d.getInt(4))))
+                        4 -> emit(MpvEvent.Failed(lib.mpv_error_string(d.getInt(4)), unread = d.getInt(4) == LOADING_FAILED))
                     }
                 }
                 // struct mpv_event_property { char *name; int format; void *data; }
@@ -204,6 +205,7 @@ class MpvEngine(hwnd: Long?, extra: Map<String, String> = emptyMap(), private va
         private const val FILE_LOADED = 8
         private const val PLAYBACK_RESTART = 21
         private const val PROPERTY_CHANGE = 22
+        private const val LOADING_FAILED = -13
         private const val NONE = 0
         private const val STRING = 1
         private const val FLAG = 3

@@ -69,6 +69,7 @@
     <string name="player_subs">Sous-titres : %1$s</string>
     <string name="player_subs_off">Désactivés</string>
     <string name="player_error">Impossible de lire ce fichier</string>
+    <string name="player_offline">Pas de connexion au serveur. La lecture reprendra ici dès qu’elle sera rétablie.</string>
     <string name="libraries_title">Choisissez vos bibliothèques</string>
     <string name="libraries_hint">Seules celles-ci apparaîtront sur l’Accueil, dans cet ordre. OK en affiche ou masque une. Pour réordonner, allez à droite sur ⋮⋮ et appuyez sur OK.</string>
     <string name="libraries_moving">Déplacez avec ↑ ↓, puis OK pour déposer.</string>

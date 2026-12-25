@@ -2,8 +2,6 @@ package app.bingepilot.offline
 
 import android.net.Uri
 import app.bingepilot.core.*
-import app.bingepilot.jellyfin.JellyfinException
-import app.bingepilot.plex.PlexException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.withContext
@@ -16,9 +14,9 @@ import java.io.RandomAccessFile
 class NotReached : IOException("The server is not reachable")
 
 /** The server answered, with an error: not a lost connection. */
-val Throwable.isAnswer get() = this is PlexException || this is JellyfinException
+val Throwable.isAnswer get() = this is ServerError
 /** The error it answered with. */
-val Throwable.answer get() = (this as? PlexException)?.code ?: (this as? JellyfinException)?.code
+val Throwable.answer get() = (this as? ServerError)?.code
 /** It has no such title, now or later. */
 val Throwable.isGone get() = answer.let { it == 404 || it == 400 }
 

@@ -69,6 +69,7 @@
     <string name="player_subs">Legendas: %1$s</string>
     <string name="player_subs_off">Desativadas</string>
     <string name="player_error">Não é possível reproduzir este arquivo</string>
+    <string name="player_offline">Sem conexão com o servidor. A reprodução continuará daqui assim que ela voltar.</string>
     <string name="libraries_title">Escolha suas bibliotecas</string>
     <string name="libraries_hint">Só estas aparecem no Início, nesta ordem. OK mostra ou oculta uma. Para reordenar, vá para a direita até ⋮⋮ e pressione OK.</string>
     <string name="libraries_moving">Mova com ↑ ↓ e pressione OK para soltar.</string>

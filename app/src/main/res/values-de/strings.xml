@@ -69,6 +69,7 @@
     <string name="player_subs">Untertitel: %1$s</string>
     <string name="player_subs_off">Aus</string>
     <string name="player_error">Diese Datei kann nicht abgespielt werden</string>
+    <string name="player_offline">Keine Verbindung zum Server. Sobald sie wieder da ist, geht es hier weiter.</string>
     <string name="libraries_title">Mediatheken auswählen</string>
     <string name="libraries_hint">Nur diese erscheinen auf der Startseite, in dieser Reihenfolge. OK blendet eine ein oder aus. Zum Umsortieren nach rechts zu ⋮⋮ gehen und OK drücken.</string>
     <string name="libraries_moving">Mit ↑ ↓ verschieben, dann OK zum Ablegen.</string>

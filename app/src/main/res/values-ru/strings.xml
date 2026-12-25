@@ -69,6 +69,7 @@
     <string name="player_subs">Субтитры: %1$s</string>
     <string name="player_subs_off">Выкл.</string>
     <string name="player_error">Не удаётся воспроизвести этот файл</string>
+    <string name="player_offline">Нет связи с сервером. Воспроизведение продолжится с этого места, как только она появится.</string>
     <string name="libraries_title">Выберите медиатеки</string>
     <string name="libraries_hint">Только они будут на главной, в этом порядке. OK показывает или скрывает. Чтобы изменить порядок, перейдите вправо на ⋮⋮ и нажмите OK.</string>
     <string name="libraries_moving">Двигайте ↑ ↓, затем OK, чтобы отпустить.</string>

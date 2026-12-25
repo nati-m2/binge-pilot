@@ -1,5 +1,6 @@
 package app.bingepilot.plex
 
+import app.bingepilot.core.ServerError
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
@@ -12,7 +13,7 @@ import java.io.IOException
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
-class PlexException(val code: Int, message: String) : IOException(message)
+class PlexException(code: Int, message: String) : ServerError(code, message)
 
 internal val PlexJson = Json {
     ignoreUnknownKeys = true

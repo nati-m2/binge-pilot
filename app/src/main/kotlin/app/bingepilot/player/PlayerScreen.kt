@@ -76,6 +76,9 @@ fun PlayerScreen(video: android.view.View, ui: PlayerUi) {
             var show by remember { mutableStateOf(false) }
             LaunchedEffect(Unit) { delay(300); show = true }
             if (show) Spinner(Modifier.align(Alignment.Center))
+            if (ui.offline.value) Text(stringResource(R.string.player_offline), style = Type.Body,
+                modifier = Modifier.align(Alignment.Center).padding(top = 130.dp)
+                    .clip(RoundedCornerShape(8.dp)).background(Color(0xCC000000)).padding(horizontal = 18.dp, vertical = 10.dp))
         }
 
         if (ui.error.value) {

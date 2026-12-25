@@ -381,6 +381,9 @@ private fun BoxScope.Notices(player: PlayerController, wide: Boolean, side: Dp) 
     val ui = player.ui
     val controls = ui.overlay.value && ui.panel.value == null && wide
     if (!controls && !ui.error.value && waiting(player)) Spinner(Modifier.align(Alignment.Center))
+    if (ui.offline.value && !ui.error.value) Txt(stringResource(R.string.player_offline), 14f, 500, align = TextAlign.Center,
+        modifier = Modifier.align(if (wide) Alignment.Center else Alignment.TopCenter).padding(top = if (wide) 130.dp else 12.dp, start = side + 50.dp, end = side + 50.dp)
+            .background(Color(0xD90F1115), RoundedCornerShape(18.dp)).padding(horizontal = 16.dp, vertical = 9.dp))
     AnimatedVisibility(ui.syncProgress.value != null, Modifier.align(AbsoluteAlignment.TopLeft).absolutePadding(left = side, top = if (controls) 56.dp else 16.dp),
         enter = fadeIn(), exit = fadeOut()) { SyncRing(ui) }
     val seq = ui.osdSeqState.value

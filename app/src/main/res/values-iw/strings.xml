@@ -69,6 +69,7 @@
     <string name="player_subs">כתוביות: %1$s</string>
     <string name="player_subs_off">כבויות</string>
     <string name="player_error">לא ניתן לנגן את הקובץ</string>
+    <string name="player_offline">אין חיבור לשרת. הניגון ימשיך מכאן ברגע שהחיבור יחזור.</string>
     <string name="libraries_title">בחירת ספריות</string>
     <string name="libraries_hint">רק אלה יופיעו במסך הבית, בסדר הזה. OK מציג או מסתיר. כדי לשנות סדר, זזים שמאלה ל-⋮⋮ ולוחצים OK.</string>
     <string name="libraries_moving">מזיזים עם ↑ ↓, ולוחצים OK כדי להניח.</string>

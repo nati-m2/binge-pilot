@@ -11,6 +11,8 @@ class DemoServer(private val art: File?) : MediaServer {
     override val name = "Home"
     override val kind = ServerKind.Plex
     override val features = Features(themeMusic = true, markers = true, delete = true, refresh = true, rememberTracks = true, subtitleSearch = true)
+    /** Not reachable: a page or a player asking gets what a phone with no network gets. */
+    var gone = false
     private val listed = mutableSetOf("tears-of-steel")
     override val personalList = object : PersonalList {
         override val kind = ListKind.Watchlist
@@ -74,7 +76,7 @@ class DemoServer(private val art: File?) : MediaServer {
         "2" -> listOf(show) + listOf("the-daily-dweebs", "hero", "cowboi").map { i -> films.first { it.id == i } }
         else -> emptyList()
     }
-    override suspend fun item(id: String) = when (id) { show.id -> show; else -> (films + eps).firstOrNull { it.id == id }?.let { full(it) } }
+    override suspend fun item(id: String) = if (gone) throw java.io.IOException("no network") else when (id) { show.id -> show; else -> (films + eps).firstOrNull { it.id == id }?.let { full(it) } }
     override suspend fun children(id: String) = when (id) { show.id -> seasons; "s1", "s2" -> eps.filter { it.parentId == id }; else -> emptyList() }
     override suspend fun episodes(showId: String) = eps.map { it.copy(versions = full(it).versions) }
     override suspend fun search(query: String, limit: Int) = SearchResults(listOf("sintel", "elephants-dream", "tears-of-steel").map { i -> films.first { it.id == i } }, people = listOf(people[1]))

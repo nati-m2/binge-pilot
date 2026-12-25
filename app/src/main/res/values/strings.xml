@@ -71,6 +71,7 @@
     <string name="player_subs">Subtitles: %1$s</string>
     <string name="player_subs_off">Off</string>
     <string name="player_error">Can’t play this file</string>
+    <string name="player_offline">No connection to the server. It will go on from here once the connection is back.</string>
     <string name="libraries_title">Choose your libraries</string>
     <string name="libraries_hint">Only these will appear on Home, in this order. OK shows or hides one. To reorder, go right to ⋮⋮ and press OK.</string>
     <string name="libraries_moving">Move with ↑ ↓, then press OK to drop.</string>

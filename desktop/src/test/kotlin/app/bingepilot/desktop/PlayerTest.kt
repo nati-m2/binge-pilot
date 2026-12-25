@@ -8,6 +8,7 @@ import app.bingepilot.BingePilotApp
 import app.bingepilot.core.*
 import app.bingepilot.desktop.player.MpvPlayback
 import app.bingepilot.player.Btn
+import app.bingepilot.player.EngineEvent
 import app.bingepilot.player.Hit
 import app.bingepilot.player.PanelItem
 import app.bingepilot.player.PlayerActivity
@@ -33,7 +34,10 @@ import java.util.concurrent.CopyOnWriteArrayList
 import javax.swing.SwingUtilities
 import kotlin.concurrent.thread
 
-/** The TV's player and its subtitle flow against a made-up server, with the real mpv; skipped where the DLL is missing. */
+/**
+ * The TV's player and its subtitle flow against a made-up server, with the real mpv; skipped where the DLL is missing.
+ * On Linux, with the system's libmpv: BP_SYSTEM_MPV=1 xvfb-run sh gradlew -Pdesktop :desktop:test --tests '*PlayerTest*'
+ */
 class PlayerTest {
     private val dir = Files.createTempDirectory("bp-subs-test").toFile()
     private val random = java.util.Random(7)
@@ -47,21 +51,24 @@ class PlayerTest {
     private val inFile = Track("1", TrackType.Subtitle, "srt", "English", "eng", streamIndex = 2)
 
     /** One movie with English inside. Downloads replace each other, as on Plex. */
-    private inner class Server(first: Track?) : MediaServer {
+    private inner class Server(first: Track?, val line: Line? = null) : MediaServer {
         val calls = CopyOnWriteArrayList<String>()
         @Volatile var external = first
         val files = mutableMapOf<String, File>()
         var online = listOf<SubtitleResult>()
         override val id = "s"; override val name = "Test"; override val kind = ServerKind.Plex
-        override val features = Features(subtitleSearch = true)
+        override val features = Features(subtitleSearch = true, serverConversion = line != null)
         override val personalList: PersonalList? = null
         override suspend fun libraries() = emptyList<Library>()
         override suspend fun browse(library: Library, start: Int, size: Int, sort: SortBy, filter: Filter) = Page(emptyList<Item>(), 0)
         override suspend fun genres(library: Library) = emptyList<Tag>()
         override suspend fun continueWatching(limit: Int) = emptyList<Item>()
         override suspend fun recentlyAdded(library: Library, limit: Int) = emptyList<Item>()
-        override suspend fun item(id: String) = Item(id, ItemType.Movie, "Some Film", versions = listOf(
-            MediaVersion("v", "ref", 1_200_000, container = "mkv", tracks = listOfNotNull(inFile, external))))
+        override suspend fun item(id: String): Item {
+            if (line?.up == false) throw java.io.IOException("no network")
+            return Item(id, ItemType.Movie, "Some Film", versions = listOf(
+                MediaVersion("v", "ref", 1_200_000, container = "mkv", tracks = listOfNotNull(inFile, external))))
+        }
         override suspend fun children(id: String) = emptyList<Item>()
         override suspend fun episodes(showId: String) = emptyList<Item>()
         override suspend fun setWatched(id: String, watched: Boolean) {}
@@ -78,18 +85,57 @@ class PlayerTest {
         override suspend fun subtitleTimes(version: MediaVersion, track: Track) = film.takeIf { track.id == "1" }
         override fun imageUrl(ref: String?, width: Int, height: Int, blur: Int): String? = null
         override fun themeUrl(item: Item): String? = null
-        override suspend fun stream(item: Item, request: StreamRequest) = StreamSource("av://lavfi:color=c=navy:duration=1200:size=640x360:rate=25",
+        override suspend fun stream(item: Item, request: StreamRequest) = StreamSource(
+            line?.url?.also { if (request.convertVideo) calls += "convert" } ?: "av://lavfi:color=c=navy:duration=1200:size=640x360:rate=25",
             subtitleUrls = listOfNotNull(external).mapNotNull { t -> subtitleUrl(t)?.let { t.id to it } }.toMap())
         override suspend fun stopStream(session: String) {}
         override suspend fun report(item: Item, state: PlayState, positionMs: Long, durationMs: Long) { calls += "report $state" }
     }
 
+    /** Twenty minutes of silence over a connection that can break: until [mend], only [sent] bytes of it come through. */
+    private class Line(private val sent: Long) : AutoCloseable {
+        private val rate = 96_000 // bytes a second: 48 kHz, 16 bits
+        private val size = 44L + 1200 * rate
+        private val head = java.nio.ByteBuffer.allocate(44).order(java.nio.ByteOrder.LITTLE_ENDIAN).apply {
+            put("RIFF".toByteArray()); putInt((size - 8).toInt()); put("WAVEfmt ".toByteArray()); putInt(16); putShort(1); putShort(1)
+            putInt(rate / 2); putInt(rate); putShort(2); putShort(16); put("data".toByteArray()); putInt((size - 44).toInt())
+        }.array()
+        @Volatile var up = true; private set
+        @Volatile private var whole = false
+        private var door = java.net.ServerSocket(0, 50, java.net.InetAddress.getLoopbackAddress())
+        private val port = door.localPort
+        private val open = CopyOnWriteArrayList<java.net.Socket>()
+        val url = "http://127.0.0.1:$port/film.wav"
+        init { listen() }
+
+        private fun listen() { val d = door; thread(isDaemon = true) { runCatching { while (true) d.accept().let { s -> open += s; thread(isDaemon = true) { runCatching { answer(s) } } } } } }
+
+        private fun answer(s: java.net.Socket) {
+            val asked = s.inputStream.bufferedReader().lineSequence().takeWhile { it.isNotEmpty() }.toList()
+            val from = asked.firstNotNullOfOrNull { Regex("(?i)range: bytes=(\\d+)-.*").find(it) }?.groupValues?.get(1)?.toLong() ?: 0
+            val out = s.outputStream
+            out.write("HTTP/1.1 206 Partial Content\r\nContent-Type: audio/wav\r\nAccept-Ranges: bytes\r\nContent-Length: ${size - from}\r\nContent-Range: bytes $from-${size - 1}/$size\r\nConnection: close\r\n\r\n".toByteArray())
+            var at = from
+            while (at < size) {
+                if (!whole && at >= sent) { Thread.sleep(20); if (s.isClosed) return; continue }
+                val n = minOf(4096, size - at, if (whole) size else sent - at).toInt()
+                out.write(ByteArray(n) { i -> if (at + i < 44) head[(at + i).toInt()] else 0 }); at += n
+            }
+            s.close()
+        }
+
+        fun cut() { up = false; door.close(); open.forEach { it.close() } }
+        fun mend() { whole = true; door = java.net.ServerSocket(port, 50, java.net.InetAddress.getLoopbackAddress()); listen(); up = true }
+        override fun close() { door.close(); open.forEach { it.close() } }
+    }
+
     private fun hebrew(id: String, temporary: Boolean) =
         Track(id, TrackType.Subtitle, "srt", "Hebrew", "heb", selected = true, external = true, temporary = temporary)
 
+    private val systemMpv = System.getenv("BP_SYSTEM_MPV") != null
     @Before fun mpv() {
         val mpv = File("mpv/windows-x64").absoluteFile
-        assumeTrue(File(mpv, "libmpv-2.dll").isFile)
+        assumeTrue(File(mpv, "libmpv-2.dll").isFile || systemMpv)
         System.setProperty("bp.mpvDir", mpv.path)
     }
     @After fun clean() { dir.deleteRecursively() }
@@ -107,7 +153,11 @@ class PlayerTest {
         val frame = Frame("player test")
         val p = ui {
             PlayerActivity().also { p ->
-                app.open = { p.launch(app, it) }
+                app.open = {
+                    p.launch(app, it)
+                    // A made-up screen has no OpenGL and no sound
+                    if (systemMpv) p.surface.use { m -> m.set("vo", "null"); m.set("ao", "null") }
+                }
                 PlayerActivity.start(app, "m", 0)
                 frame.add(p.surface.canvas); frame.setSize(640, 400); frame.isVisible = true
             }
@@ -137,6 +187,36 @@ class PlayerTest {
         val until = System.currentTimeMillis() + 3000
         while ("report Stopped" !in server.calls && System.currentTimeMillis() < until) Thread.sleep(50)
         assertTrue("${server.calls}", "report Stopped" in server.calls)
+    }
+
+    /** The network goes and comes back: the same file from the same place, and nothing is asked of the server but to be there. */
+    @Test fun aBrokenConnectionIsWaitedFor() = Line(sent = 44 + 96_000 * 8).use { line ->
+        val server = Server(null, line)
+        play(server) { p ->
+            waitFor("playback", p) { p.ui.timeMs.value > 2_000 }
+            line.cut()
+            waitFor("the break", p) { p.ui.offline.value }
+            val at = ui { p.ui.timeMs.value }
+            assertTrue("broke at $at", at in 5_000..9_000)
+            Thread.sleep(5_000)
+            assertTrue(ui { p.ui.offline.value && p.ui.buffering.value && !p.ui.error.value })
+            line.mend()
+            waitFor("going on", p) { !p.ui.offline.value && p.ui.timeMs.value > at + 1_000 }
+            assertTrue("went on at ${p.ui.timeMs.value}, broke at $at", p.ui.timeMs.value < at + 4_000)
+            assertTrue("${server.calls}", "convert" !in server.calls)
+        }
+    }
+
+    /** mpv only says that the file ended. */
+    @Test fun whereAFileEndedTellsWhy() {
+        val hour = 3_600_000L
+        assertEquals(EngineEvent.Ended, MpvPlayback.ended(hour - 2_000, hour, -1))
+        assertEquals(EngineEvent.Lost, MpvPlayback.ended(1_000_000, hour, -1))
+        assertEquals(EngineEvent.Lost, MpvPlayback.ended(hour * 95 / 100, hour, -1))
+        assertEquals("another break, further on", EngineEvent.Lost, MpvPlayback.ended(1_200_000, hour, 1_000_000))
+        assertEquals("cut short there", EngineEvent.Error, MpvPlayback.ended(1_000_200, hour, 1_000_000))
+        assertEquals("a length that is too long", EngineEvent.Ended, MpvPlayback.ended(hour * 95 / 100, hour, hour * 95 / 100))
+        assertEquals("no length known", EngineEvent.Ended, MpvPlayback.ended(5_000, 0, -1))
     }
 
     @Test fun smartSyncMovesALateSubtitle() {

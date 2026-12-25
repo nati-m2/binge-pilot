@@ -69,6 +69,7 @@
     <string name="player_subs">الترجمة: %1$s</string>
     <string name="player_subs_off">متوقفة</string>
     <string name="player_error">تعذّر تشغيل هذا الملف</string>
+    <string name="player_offline">لا يوجد اتصال بالخادم. سيستمر التشغيل من هنا فور عودة الاتصال.</string>
     <string name="libraries_title">اختر مكتباتك</string>
     <string name="libraries_hint">ستظهر هذه فقط في الرئيسية، بهذا الترتيب. ‏OK يُظهر المكتبة أو يُخفيها. لإعادة الترتيب، انتقل إلى ⋮⋮ واضغط OK.</string>
     <string name="libraries_moving">حرّك بـ ↑ ↓ ثم اضغط OK للإفلات.</string>

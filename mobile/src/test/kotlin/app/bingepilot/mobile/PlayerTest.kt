@@ -15,8 +15,10 @@ import app.bingepilot.R
 import app.bingepilot.core.Item
 import app.bingepilot.core.ItemType
 import app.bingepilot.player.ChapterMark
+import app.bingepilot.player.EngineEvent
 import app.bingepilot.player.EngineStats
 import app.bingepilot.player.EngineTrack
+import app.bingepilot.player.Media3Engine
 import app.bingepilot.player.PlaybackEngine
 import app.bingepilot.player.PanelItem
 import app.bingepilot.player.PlayerController
@@ -73,7 +75,7 @@ class PlayerTest : Drawn() {
                         android.widget.FrameLayout.LayoutParams(-1, -1, android.view.Gravity.CENTER))
                     if (line != null) host.addView(SubtitleView(act).apply { setStyle(androidx.media3.ui.CaptionStyleCompat(-1, 0, 0, androidx.media3.ui.CaptionStyleCompat.EDGE_TYPE_OUTLINE, 0xFF000000.toInt(), null)); setCues(listOf(Cue.Builder().setText("\u200F$line\u200F").build())); setBottomPaddingFraction(if (panelOpen(before)) 0.08f else 0.262f) }, -1, -1)
                     val m = runBlocking { server.item(id) }!!
-                    session().item = m; session().engine = engine
+                    session().item = m; session().part = m.version; session().engine = engine
                     ui.currentKey.value = m.id; ui.isEpisode.value = m.type == ItemType.Episode
                     ui.durationMs.value = m.durationMs!!; ui.timeMs.value = at; ui.playing.value = true; ui.buffering.value = false
                     ui.subTracks.value = listOf(1 to "עברית (SRT)", 2 to "English (SRT)"); ui.subId.value = 1
@@ -91,6 +93,7 @@ class PlayerTest : Drawn() {
     private val engine = object : PlaybackEngine {
         val asked = mutableListOf<String>()
         override fun open(source: app.bingepilot.core.StreamSource, startMs: Long, durationMs: Long) {}
+        override fun reopen(source: app.bingepilot.core.StreamSource?) { asked += "reopen" }
         override fun play() { isPlaying = true; asked += "play" }
         override fun pause() { isPlaying = false; asked += "pause" }
         override var isPlaying = true
@@ -190,6 +193,63 @@ class PlayerTest : Drawn() {
         val c = app.context()
         rule.onNodeWithText(c.getString(R.string.player_error)).assertIsDisplayed(); rule.onNodeWithText(c.getString(R.string.retry)).assertIsDisplayed()
         rule.onNodeWithContentDescription(c.getString(R.string.back)).assertIsDisplayed(); shot("35-failed")
+    }
+
+    private fun engineSays(e: EngineEvent) {
+        PlayerController::class.java.getDeclaredMethod("onEvent", EngineEvent::class.java).apply { isAccessible = true }.invoke(player, e)
+        org.robolectric.shadows.ShadowLooper.idleMainLooper()
+    }
+    /** The server is looked for every two seconds. */
+    private fun later(seconds: Long) { org.robolectric.shadows.ShadowLooper.idleMainLooper(seconds, java.util.concurrent.TimeUnit.SECONDS); rule.waitForIdle() }
+
+    /** The network goes while playing: the film waits, says so, and goes on by itself; a pause meanwhile is kept. */
+    @Test @Config(qualifiers = LAND) fun lostConnection() {
+        play("sintel", 340_000, "sintel-sunset", 2.35f) { ui.overlay.value = false }
+        val said = app.context().getString(R.string.player_offline)
+        server.gone = true; engine.isPlaying = false
+        engineSays(EngineEvent.Lost); later(7)
+        rule.onNodeWithText(said).assertIsDisplayed(); shot("39-offline")
+        assertTrue("${engine.asked}", "reopen" !in engine.asked && !player.ui.error.value)
+        player.togglePause(); assertEquals("pause", engine.asked.last()); assertTrue(!player.ui.playing.value)
+        player.togglePause(); assertEquals("play", engine.asked.last()); assertTrue(player.ui.playing.value)
+        server.gone = false; later(3)
+        assertEquals("reopen", engine.asked.last())
+        engineSays(EngineEvent.Playing); rule.waitForIdle()
+        rule.onNodeWithText(said).assertDoesNotExist(); assertTrue(!player.ui.buffering.value)
+    }
+
+    @Test @Config(qualifiers = "de-w360dp-h740dp-port-xhdpi") fun lostUpright() {
+        play("e2", 66_000, "cam-105", 1.78f, wide = false); server.gone = true
+        engineSays(EngineEvent.Lost); later(3); shot("40-offline-upright-de")
+    }
+
+    /** What the engine can't play is told at once with the server there; without it, it may be the connection after all. */
+    @Test @Config(qualifiers = LAND) fun errorWithAndWithoutTheServer() {
+        play("sintel", 340_000, "sintel-sunset", 2.35f)
+        server.gone = true; engineSays(EngineEvent.Error); later(5)
+        assertTrue(player.ui.offline.value && !player.ui.error.value)
+        server.gone = false; later(3)
+        assertEquals("reopen", engine.asked.last())
+        engineSays(EngineEvent.Error); later(1)
+        assertTrue(player.ui.error.value && !player.ui.offline.value)
+    }
+
+    /** The server is there and the file breaks off at the same place every time: that is no lost connection. */
+    @Test @Config(qualifiers = LAND) fun breaksAtOnePlace() {
+        play("sintel", 340_000, "sintel-sunset", 2.35f)
+        repeat(5) { engineSays(EngineEvent.Lost); later(3); assertTrue("break ${it + 1}", !player.ui.error.value) }
+        engineSays(EngineEvent.Lost); later(3)
+        assertEquals(5, engine.asked.count { it == "reopen" }); assertTrue(player.ui.error.value)
+    }
+
+    @Test fun whatIsALostConnection() {
+        val spec = androidx.media3.datasource.DataSpec(android.net.Uri.parse("http://192.0.2.1/film.mkv"))
+        fun lost(cause: Throwable, code: Int = 0) = Media3Engine.isLost(androidx.media3.common.PlaybackException("Source error", java.io.IOException(cause), code))
+        fun broke(e: java.io.IOException) = androidx.media3.datasource.HttpDataSource.HttpDataSourceException.createForIOException(e, spec, 2)
+        fun answered(code: Int) = androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException(code, null, null, emptyMap(), spec, ByteArray(0))
+        assertTrue(lost(broke(java.net.UnknownHostException()))); assertTrue(lost(broke(java.net.SocketTimeoutException()))); assertTrue(lost(broke(java.net.ProtocolException("unexpected end of stream"))))
+        assertTrue(lost(answered(503)))
+        for (e in listOf(answered(404), answered(401), answered(500), java.io.FileNotFoundException(), IllegalStateException("decoder"))) assertTrue("$e", !lost(e))
     }
 
     @Test @Config(qualifiers = LAND) fun lock() {

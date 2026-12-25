@@ -103,6 +103,8 @@ class PlayerUi {
     val preview = mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null)
     /** Loading or seeking: the screen shows a spinner (after a short delay). */
     val buffering = mutableStateOf(true)
+    /** The server can't be reached, and the player waits for it (with [buffering]). */
+    val offline = mutableStateOf(false)
     val osd = mutableStateOf<String?>(null)
     private var osdSeq = 0
     val osdSeqState = mutableStateOf(0)

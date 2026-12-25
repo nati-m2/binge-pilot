@@ -27,6 +27,7 @@ import androidx.media3.common.text.CueGroup
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.datasource.HttpDataSource
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
@@ -54,6 +55,7 @@ import app.bingepilot.core.AssKaraoke
 import app.bingepilot.core.Bitstream
 import app.bingepilot.core.TrackInfo
 import app.bingepilot.core.StreamSource
+import app.bingepilot.core.awayCode
 import java.util.Locale
 
 /**
@@ -292,7 +294,8 @@ class Media3Engine(
             if (!playWhenReady) onEvent(EngineEvent.Paused)
         }
         override fun onPlaybackStateChanged(state: Int) {
-            onEvent(EngineEvent.Buffering(state == Player.STATE_BUFFERING))
+            // Idle: an error, told by itself
+            if (state != Player.STATE_IDLE) onEvent(EngineEvent.Buffering(state == Player.STATE_BUFFERING))
             when (state) {
                 Player.STATE_READY -> if (lengthMs > 0) onEvent(EngineEvent.Length(lengthMs))
                 Player.STATE_ENDED -> onEvent(EngineEvent.Ended)
@@ -302,7 +305,7 @@ class Media3Engine(
             Log.w(TAG, "playback error ${error.errorCodeName}", error)
             val cause = generateSequence(error.cause) { it.cause }.lastOrNull()
             lastError = error.errorCodeName + (cause?.let { " · ${it.javaClass.simpleName}: ${it.message.orEmpty().take(160)}" } ?: "")
-            onEvent(EngineEvent.Error)
+            onEvent(if (isLost(error)) EngineEvent.Lost else EngineEvent.Error)
         }
     }
 
@@ -323,6 +326,16 @@ class Media3Engine(
         p.setMediaItem(it, startMs)
         p.prepare()
         main.removeCallbacks(tick); main.post(tick)
+    }
+
+    override fun reopen(source: StreamSource?) {
+        val p = player ?: return
+        val old = item ?: return
+        if (source != null && Uri.parse(source.url) != old.localConfiguration?.uri) {
+            http.setDefaultRequestProperties(source.headers)
+            item = old.buildUpon().setUri(Uri.parse(source.url)).build().also { p.setMediaItem(it, p.currentPosition) }
+        }
+        p.prepare() // from the position of the error
     }
 
     override fun play() { player?.play() }
@@ -734,6 +747,17 @@ class Media3Engine(
         /** Empty side files from the start, taken in order by [addSubtitle]: a new file without a reload. */
         private val SPARES = (990..997).map { "side:$it" }
         private fun String?.isReserved() = this == SLOT || this in SPARES
+
+        /** The connection broke, or the server is away. An answer such as 404 is about the file. */
+        internal fun isLost(error: PlaybackException): Boolean {
+            val e = generateSequence<Throwable>(error) { it.cause }.filterIsInstance<HttpDataSource.HttpDataSourceException>().firstOrNull()
+            return when (e) {
+                null, is HttpDataSource.InvalidContentTypeException, is HttpDataSource.CleartextNotPermittedException -> false
+                is HttpDataSource.InvalidResponseCodeException -> awayCode(e.responseCode)
+                else -> e.reason != PlaybackException.ERROR_CODE_IO_READ_POSITION_OUT_OF_RANGE
+            }
+        }
+
         /** Dropped frames in a row before the video renderer reports them (Media3's own default). */
         private const val MAX_DROPPED_FRAMES = 50
 

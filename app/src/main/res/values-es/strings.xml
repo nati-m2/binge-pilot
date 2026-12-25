@@ -69,6 +69,7 @@
     <string name="player_subs">Subtítulos: %1$s</string>
     <string name="player_subs_off">Desactivados</string>
     <string name="player_error">No se puede reproducir este archivo</string>
+    <string name="player_offline">Sin conexión con el servidor. La reproducción seguirá desde aquí en cuanto vuelva.</string>
     <string name="libraries_title">Elige tus bibliotecas</string>
     <string name="libraries_hint">Solo estas aparecerán en Inicio, en este orden. OK muestra u oculta una. Para reordenar, ve a la derecha hasta ⋮⋮ y pulsa OK.</string>
     <string name="libraries_moving">Mueve con ↑ ↓ y pulsa OK para soltar.</string>

@@ -18,6 +18,11 @@ interface PlaybackEngine {
      * [durationMs] is the server's length, for streams whose container has none (MPEG-TS over HTTP).
      */
     fun open(source: StreamSource, startMs: Long, durationMs: Long = 0)
+    /**
+     * After [EngineEvent.Lost]: loads the same item again from where it stopped, with the same tracks, playing if it was.
+     * [source]: where the same file is now (null: where it was).
+     */
+    fun reopen(source: StreamSource?)
     fun play()
     fun pause()
     val isPlaying: Boolean
@@ -109,6 +114,8 @@ sealed interface EngineEvent {
     data object Paused : EngineEvent
     data object Ended : EngineEvent
     data object Error : EngineEvent
+    /** The connection to the server broke, which says nothing of the file: [PlaybackEngine.reopen] goes on. */
+    data object Lost : EngineEvent
     /** A side-loaded subtitle file is gone (the server replaced it); [url] was dropped from the item. */
     data class SubtitleGone(val url: String) : EngineEvent
 }

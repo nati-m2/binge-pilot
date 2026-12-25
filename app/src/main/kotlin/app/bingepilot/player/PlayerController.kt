@@ -24,6 +24,7 @@ import app.bingepilot.core.PlayState
 import app.bingepilot.core.StreamRequest
 import app.bingepilot.core.StreamSource
 import app.bingepilot.core.PreviewIndex
+import app.bingepilot.core.isAway
 import android.graphics.BitmapFactory
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -141,7 +142,7 @@ class PlayerController(private val activity: ComponentActivity, subLiftBy: Float
             androidx.compose.runtime.snapshotFlow { subLift() }.collect { engine?.liftSubtitles(subLift()) }
         }
         switchJob = lifecycleScope.launch {
-            val m = attempt { server.item(key) }
+            val m = reached { server.item(key) }
             if (m == null) { ui.error.value = true; return@launch }
             start(m, offset)
         }
@@ -149,6 +150,7 @@ class PlayerController(private val activity: ComponentActivity, subLiftBy: Float
 
     private suspend fun start(m: Item, offsetMs: Long) {
         item = m
+        ui.offline.value = false
         val p = m.version ?: run { ui.error.value = true; return }
         part = p
         crumb = Crumbs.describe(p) +
@@ -301,14 +303,82 @@ class PlayerController(private val activity: ComponentActivity, subLiftBy: Float
 
     /** Asks the server where to read from, then hands that to the engine. Null when the server failed. */
     private suspend fun openStream(eng: PlaybackEngine, m: Item, p: MediaVersion, offsetMs: Long): StreamSource? {
-        val src = attempt {
-            server.stream(m, StreamRequest(p, offsetMs, convertAudio = route == AudioRoute.TranscodeAc3,
-                convertVideo = videoConvert, session = transcodeSession))
-        } ?: return null
+        val src = reached { server.stream(m, request(p, offsetMs)) } ?: return null
         if (engine !== eng) return null
         if (BuildConfig.DEBUG) android.util.Log.d("BingePilot", "play route=$route")
         eng.open(src, offsetMs, p.durationMs ?: 0)
         return src
+    }
+
+    private fun request(p: MediaVersion, offsetMs: Long) = StreamRequest(p, offsetMs,
+        convertAudio = route == AudioRoute.TranscodeAc3, convertVideo = videoConvert, session = transcodeSession)
+
+    // ---- The connection to the server: a film waits for it; converting would need it as much ----
+
+    private var waitJob: Job? = null
+    /** Where the connection broke last, and how many times in a row it broke right there while the server answered. */
+    private var lostAt = -1L
+    private var lostTimes = 0
+
+    /** What [ask] gives, waiting while the server can't be reached. Null: it answered with an error, or has nothing. */
+    private suspend fun <T> reached(ask: suspend () -> T?): T? {
+        var told = false
+        while (true) {
+            try { return ask() }
+            catch (e: kotlinx.coroutines.CancellationException) { throw e }
+            catch (e: Exception) {
+                if (!told) android.util.Log.w("BingePilot", "player call failed: $e")
+                told = true
+                if (!e.isAway) return null
+            }
+            ui.offline.value = true
+            delay(LOST_WAIT_MS)
+        }
+    }
+
+    /**
+     * The connection broke while playing: once the server answers, the same file goes on from the same place.
+     * A file that breaks off at one place each time, with the server there, is a file that does not play ([failed]).
+     */
+    private fun waitForServer() {
+        val eng = engine ?: return; val m = item ?: return; val p = part ?: return
+        val at = posMs
+        if (kotlin.math.abs(at - lostAt) > SAME_PLACE_MS) lostTimes = 0
+        lostAt = at
+        if (lostTimes >= LOST_TRIES) { lostTimes = 0; failed(); return }
+        android.util.Log.w("BingePilot", "connection lost at ${at}ms (${lostTimes + 1}): waiting for the server")
+        // Said when the server doesn't answer, or this did not help: a short break is only a moment's loading
+        if (lostTimes > 0) ui.offline.value = true
+        ui.buffering.value = true
+        waitJob?.cancel()
+        waitJob = lifecycleScope.launch {
+            if (lostTimes > 0) delay(LOST_WAIT_MS)
+            reached { server.item(m.id) }
+            // The phone may have found the server at another address
+            val src = if (transcoding) null else attempt { server.stream(m, request(p, 0)) }
+            if (engine !== eng) return@launch
+            lostTimes++
+            android.util.Log.i("BingePilot", "the server answers: going on from ${posMs}ms")
+            eng.reopen(src)
+        }
+    }
+
+    /** The engine gave up on the file. Without the server that may be the connection after all, and nobody could convert. */
+    private fun checkFailure() {
+        val eng = engine ?: return; val m = item ?: return
+        ui.buffering.value = true
+        waitJob?.cancel()
+        waitJob = lifecycleScope.launch {
+            val away = try { server.item(m.id); false }
+                catch (e: kotlinx.coroutines.CancellationException) { throw e }
+                catch (e: Exception) { e.isAway }
+            if (engine === eng) if (away) waitForServer() else failed()
+        }
+    }
+
+    private fun failed() {
+        ui.offline.value = false; ui.buffering.value = false
+        if (!retryTranscode() && !fallbackToServer()) { issue(if (transcoding) "could not play (server conversion)" else "could not play"); ui.error.value = true }
     }
 
     /**
@@ -362,12 +432,14 @@ class PlayerController(private val activity: ComponentActivity, subLiftBy: Float
                 runner.prefetchNext(t, nextEp, lenMs)
             }
             is EngineEvent.Length -> if (e.ms > 0 && !transcoding) ui.durationMs.value = e.ms
-            is EngineEvent.Buffering -> ui.buffering.value = e.on
+            is EngineEvent.Buffering -> { ui.buffering.value = e.on; if (!e.on) ui.offline.value = false }
             EngineEvent.Playing -> {
                 retried = false // playing again: a later failure (e.g. session expired in a long pause) may retry too
                 if (failOnce) { failOnce = false; activity.window.decorView.postDelayed({ engine?.let { onEvent(EngineEvent.Error) } }, 3000) }
-                ui.buffering.value = false
+                ui.buffering.value = false; ui.offline.value = false
                 ui.playing.value = true
+                // The hide timer ran out while it was loading, or waiting for the server
+                if (ui.overlay.value && hideJob?.isActive != true) showOverlay(keepFocus = true)
                 if (!tracksApplied) applyServerTracks()
                 tracks.refresh()
                 if (!fpsMatched) matchStreamFps()
@@ -380,6 +452,7 @@ class PlayerController(private val activity: ComponentActivity, subLiftBy: Float
                 val n = nextEp
                 if (n != null && app.prefs.autoNext && sleepMinutes != SLEEP_END) switchTo(n) else leave()
             }
+            EngineEvent.Lost -> waitForServer()
             EngineEvent.Error -> {
                 ui.buffering.value = false
                 // At the very end (Media3's "stuck playing without ending" timeout among others) the episode is
@@ -389,7 +462,7 @@ class PlayerController(private val activity: ComponentActivity, subLiftBy: Float
                     android.util.Log.w("BingePilot", "error at the end (${posMs} of ${len}ms): counts as ended")
                     onEvent(EngineEvent.Ended); return
                 }
-                if (!retryTranscode() && !fallbackToServer()) { issue(if (transcoding) "could not play (server conversion)" else "could not play"); ui.error.value = true }
+                checkFailure()
             }
         }
     }
@@ -706,13 +779,13 @@ class PlayerController(private val activity: ComponentActivity, subLiftBy: Float
         tracksApplied = false; fpsMatched = false; retried = false; forceConvert = false; autoSkipped = -1
         countdownFor = -1; cancelledFor = -1; skipMarker = null; ui.skipLeft.value = null
         prevEp = null; nextEp = null
-        ui.skip.value = null; ui.panel.value = null; ui.error.value = false
+        ui.skip.value = null; ui.panel.value = null; ui.error.value = false; ui.offline.value = false
         ui.timeMs.value = 0; ui.subDelayMs.value = 0; ui.syncBreaks.value = null; shiftedFrom = null; ui.playing.value = false
         sync.syncJob?.cancel(); sync.clearSyncRing()
         seekTarget = null
         switchJob = lifecycleScope.launch {
             if (stopOld) attempt { server.stopStream(transcodeSession) }
-            val full = attempt { server.item(target.id) }
+            val full = reached { server.item(target.id) }
             if (full == null) { ui.error.value = true; return@launch }
             start(full, at)
         }
@@ -761,7 +834,11 @@ class PlayerController(private val activity: ComponentActivity, subLiftBy: Float
 
     fun togglePause() {
         val eng = engine ?: return
-        if (eng.isPlaying) eng.pause() else { eng.play(); showOverlay(keepFocus = true) }
+        // Waiting for the server nothing plays: the button goes by whether it will
+        val waiting = ui.offline.value || waitJob?.isActive == true
+        val on = if (waiting) ui.playing.value else eng.isPlaying
+        if (on) eng.pause() else { eng.play(); showOverlay(keepFocus = true) }
+        if (waiting) ui.playing.value = !on
     }
 
     /** Controls up; the hide timer restarts on every key and never runs while paused. */
@@ -895,6 +972,7 @@ class PlayerController(private val activity: ComponentActivity, subLiftBy: Float
         val eng = engine
         engine = null
         reporter?.cancel(); reporter = null
+        waitJob?.cancel(); lostTimes = 0
         eng?.release()
     }
 
@@ -947,6 +1025,11 @@ class PlayerController(private val activity: ComponentActivity, subLiftBy: Float
     companion object {
         /** An error this close to the end ends the item instead of a retry or a server conversion. */
         private const val END_ERROR_MS = 5_000L
+        /** Between two looks for a server that can't be reached. */
+        private const val LOST_WAIT_MS = 2_000L
+        /** This close to the last break it is the same place, and after this many there the file is to blame. */
+        private const val SAME_PLACE_MS = 1_000L
+        private const val LOST_TRIES = 5
         /** Sleep timer value: stop when this item ends. */
         const val SLEEP_END = -1
         /** Bottom OSD (gradient ~170dp of 540dp) as a fraction of the height. */
