@@ -1,0 +1,82 @@
+{
+  "id": "he3",
+  "lang": "he",
+  "version": 3,
+  "name": "Nemo",
+  "engine": 2,
+  "release": "opus-mt-4",
+  "experimental": true,
+  "steps": [
+    "translate",
+    "tags"
+  ],
+  "tagger": {
+    "id": "he-tags2",
+    "release": "opus-mt-4",
+    "from": [
+      0.8612,
+      0.8098,
+      0.7209
+    ],
+    "files": {
+      "tag.ort": {
+        "size": 150862000,
+        "sha256": "9205183c61b241f9fe8afbeb7d8cda1d1463694bc4acd388319ce8f9bbf6d899"
+      },
+      "mlm.ort": {
+        "size": 190622760,
+        "sha256": "88c55a1099f3e15b2889b43cf5fff5d6bed66731201405602dd0fd6923bce906"
+      },
+      "bpe.txt": {
+        "size": 865144,
+        "sha256": "9dd3b068b65b59db58588bd99d19ce9ee6ef85c633c598ffbb6041e644903f65"
+      },
+      "names.txt": {
+        "size": 356011,
+        "sha256": "752205a581edc73432dc84a269cc5002fdb938347a24c637d243104cd2b328d1"
+      },
+      "words.txt": {
+        "size": 559082,
+        "sha256": "c7ee5a3330b98ec5dab1f4363ac4e5ec21c06a484aab1d32cba971c854b1ea8e"
+      }
+    }
+  },
+  "label": {
+    "en": "notices who speaks to whom",
+    "he": "שם לב מי מדבר למי",
+    "es": "nota quién habla a quién",
+    "fr": "repère qui parle à qui",
+    "de": "merkt, wer mit wem spricht",
+    "pt": "nota quem fala com quem",
+    "ru": "замечает, кто с кем говорит",
+    "ar": "ينتبه لمن يخاطب من"
+  },
+  "about": {
+    "en": "A second model reads the scene around each line. When it is sure that a woman is speaking, or that a woman or several people are spoken to, the line is translated again to fit. It also spots a show’s own words, such as the name of a creature. It is careful, so most lines stay as they were. The wording itself is as good as Dracula’s, not better, and the full translation takes longer.",
+    "he": "מודל נוסף קורא את הסצנה סביב כל שורה. כשהוא בטוח שאישה מדברת, או שפונים לאישה או לכמה אנשים, השורה מתורגמת שוב בהתאם. הוא גם מזהה מילים מיוחדות של הסדרה, כמו שם של יצור. הוא זהיר, ולכן רוב השורות נשארות כמו שהן. הניסוח עצמו טוב כמו של Dracula, לא יותר, והתרגום המלא לוקח יותר זמן.",
+    "es": "Un segundo modelo lee la escena alrededor de cada línea. Cuando está seguro de que habla una mujer, o de que se habla a una mujer o a varias personas, la línea se traduce de nuevo. También detecta palabras propias de la serie, como el nombre de una criatura. Es prudente: la mayoría de las líneas no cambian. La redacción es tan buena como la de Dracula, no mejor, y la traducción completa tarda más.",
+    "fr": "Un second modèle lit la scène autour de chaque ligne. Quand il est sûr qu’une femme parle, ou qu’on s’adresse à une femme ou à plusieurs personnes, la ligne est retraduite. Il repère aussi les mots propres à la série, comme le nom d’une créature. Il est prudent : la plupart des lignes ne changent pas. Le style est aussi bon que celui de Dracula, pas meilleur, et la traduction complète prend plus de temps.",
+    "de": "Ein zweites Modell liest die Szene um jede Zeile. Ist es sicher, dass eine Frau spricht oder dass eine Frau oder mehrere Personen angesprochen werden, wird die Zeile neu übersetzt. Es erkennt auch eigene Wörter der Serie, etwa den Namen eines Wesens. Es ist vorsichtig: Die meisten Zeilen bleiben unverändert. Die Formulierungen sind so gut wie bei Dracula, nicht besser, und die ganze Übersetzung dauert länger.",
+    "pt": "Um segundo modelo lê a cena em volta de cada linha. Quando tem certeza de que uma mulher fala, ou de que se fala com uma mulher ou com várias pessoas, a linha é traduzida de novo. Também percebe palavras próprias da série, como o nome de uma criatura. É cauteloso: a maioria das linhas não muda. O texto em si é tão bom quanto o de Dracula, não melhor, e a tradução completa demora mais.",
+    "ru": "Вторая модель читает сцену вокруг каждой строки. Если она уверена, что говорит женщина или что обращаются к женщине или к нескольким людям, строка переводится заново. Она также замечает особые слова сериала, например название существа. Она осторожна: большинство строк не меняется. Сам текст не хуже, чем у Dracula, но и не лучше, а полный перевод занимает больше времени.",
+    "ar": "نموذج ثانٍ يقرأ المشهد حول كل سطر. عندما يتأكد أن امرأة تتكلم، أو أن الكلام موجّه إلى امرأة أو إلى عدة أشخاص، يُترجم السطر من جديد. وهو يلاحظ أيضًا كلمات المسلسل الخاصة، مثل اسم مخلوق. إنه حذر، لذلك تبقى معظم السطور كما هي. الصياغة بجودة Dracula وليست أفضل، والترجمة الكاملة تستغرق وقتًا أطول."
+  },
+  "files": {
+    "encoder_model.ort": {
+      "size": 36028776,
+      "sha256": "5c6ddd19a0914f1812691712f8453e94a5d0fa15c1d244bff096b58d64999a25"
+    },
+    "decoder_model_merged.ort": {
+      "size": 59859752,
+      "sha256": "75501989108b40d34f676be2936654723df3fcda7dc4c7cb6d4eb9c0f04f3243"
+    },
+    "src.vocab": {
+      "size": 1118330,
+      "sha256": "18eddb4b688010b8fe6fa669d88bb0eb53f72d16ca66fd8865b219475c37f067"
+    },
+    "tgt.vocab": {
+      "size": 396489,
+      "sha256": "81f68e74b9585bd1c19a6c1a791ce1ae6665f3634827fa3e3fc5e55ce303e0e6"
+    }
+  }
+}

@@ -12,5 +12,6 @@
   "de2": {"repo": "Helsinki-NLP/opus-mt-en-de", "revision": "6183067f769a302e3861815543b9f312c71b0ca4", "prefix": null, "per_channel": true, "name": "Dracula", "release": "opus-mt-3"},
   "ru2": {"repo": "Helsinki-NLP/opus-mt-en-ru", "revision": "bb09c99d180016eac6819df3dae68edb1690fdee", "prefix": null, "per_channel": true, "name": "Dracula", "release": "opus-mt-3"},
   "ar2": {"repo": "Helsinki-NLP/opus-mt-en-ar", "revision": "03087980e8ce753d64b3248ed0a912444545b840", "prefix": ">>ara<<", "per_channel": true, "name": "Dracula", "release": "opus-mt-3"},
-  "pt2": {"repo": "Helsinki-NLP/opus-mt-en-ROMANCE", "revision": "f8f3a28e8b6272d0ccc0290b832f699e154ae431", "prefix": ">>pt_BR<<", "per_channel": true, "name": "Dracula", "release": "opus-mt-3"}
+  "pt2": {"repo": "Helsinki-NLP/opus-mt-en-ROMANCE", "revision": "f8f3a28e8b6272d0ccc0290b832f699e154ae431", "prefix": ">>pt_BR<<", "per_channel": true, "name": "Dracula", "release": "opus-mt-3"},
+  "he3": {"name": "Nemo", "release": "opus-mt-4", "experimental": true, "tagger": {"id": "he-tags2", "release": "opus-mt-4", "from": [0.8612, 0.8098, 0.7209]}}
 }

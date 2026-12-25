@@ -104,6 +104,14 @@ class ScreensTest : Drawn() {
 
     @Test fun settings() { open(Screen.Home, Screen.Settings); rule.onNodeWithText("אבחון").assertIsDisplayed(); shot("14-settings") }
     @Test fun settingsSubtitles() { open(Screen.Home, Screen.Settings); rule.onNodeWithText("כתוביות").performClick(); rule.waitForIdle(); shot("20-settings-subtitles") }
+    /** A model is not downloaded before its sheet said what is new in it. */
+    @Test fun settingsModel() {
+        open(Screen.Home, Screen.Settings); rule.onNodeWithText("כתוביות").performClick(); rule.waitForIdle()
+        rule.onNodeWithText(say(R.string.mt_models)).performScrollTo().performClick(); rule.waitForIdle(); shot("37-models")
+        rule.onNodeWithText("Nemo", substring = true).performClick(); rule.waitForIdle()
+        rule.onNodeWithText("OpusSubPilot Gen 3", substring = true).assertIsDisplayed(); rule.onNodeWithText("הורדה").assertIsDisplayed(); shot("38-model")
+        assertEquals(emptyMap<String, Int>(), app.translator.opus.downloading.value)
+    }
     @Test fun settingsPlayback() {
         open(Screen.Home, Screen.Settings); rule.onNodeWithText("ניגון").performClick(); rule.waitForIdle()
         rule.onNodeWithText("פתיח וקרדיטים").assertIsDisplayed(); shot("36-settings-playback")

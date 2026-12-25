@@ -3,7 +3,7 @@
 Binge Pilot translates English subtitles on the device with opus-mt (Helsinki-NLP, University of Helsinki).
 This folder holds what is needed to rebuild the app's model files from the original models, and to check them.
 The model files themselves are not in git (about 95 MB per language): they are assets of GitHub releases of this
-repo (`opus-mt-1`, `opus-mt-2`, `opus-mt-3`): regular public releases, never marked Latest, so the app updater
+repo (`opus-mt-1` to `opus-mt-4`): regular public releases, never marked Latest, so the app updater
 (`releases/latest`, which looks for the APK) never takes one for an app version.
 What the app offers is the folder [`library`](library): a small card per model, with its release, sizes and
 SHA-256. The app reads the folder itself and downloads `<id>-<file>` from the card's release. How to add or
@@ -17,9 +17,10 @@ recommend one: [`library/README.md`](library/README.md).
 | `build.py` | Builds one language (steps below) |
 | `add_argmax.py` | Adds the greedy pick to the decoder graph |
 | `cards.py` | Writes a new model's card into `library`, and `SHA256SUMS` |
+| `texts.json` | What the app says of each generation, in its languages; `cards.py` puts it in the cards |
 | `library/` | The cards of the models on offer |
 | `SHA256SUMS` | Checksums of the release assets |
-| `licenses/` | License texts of the original models |
+| `licenses/` | License texts of the original models; `Nemo.txt`: Nemo's, part by part |
 
 ## Languages
 
@@ -34,6 +35,7 @@ recommend one: [`library/README.md`](library/README.md).
 | pt | Helsinki-NLP/opus-mt-en-ROMANCE | Apache-2.0 | `>>pt_BR<<` (Brazilian, like the UI; `>>pt<<` gives European) |
 | he2 | Helsinki-NLP/opus-mt-en-he (same as he) | Apache-2.0 | Hebrew version 2, the recommended one: int8 per channel (`per_channel`), release `opus-mt-2` |
 | es2, fr2, de2, ru2, ar2, pt2 | same as the language's first | same | Version 2, int8 per channel as `he2`, release `opus-mt-3` |
+| he3 | Nemo: a translator based on Helsinki-NLP/opus-mt-en-he, and a tag step based on answerdotai/ModernBERT-base | CC BY-NC 4.0 for the two trained models, others for the rest: [`licenses/Nemo.txt`](licenses/Nemo.txt) | Release `opus-mt-4`; not built by `build.py` |
 
 The OPUS-MT project releases its models under CC-BY 4.0. Both licenses allow changing and redistributing
 the models, with credit and a note that they were changed: the app shows "opus-mt © Helsinki-NLP" in
@@ -41,7 +43,9 @@ Settings › About, and this file lists the changes.
 
 ## Changes made to the original models
 
-The weights are the original ones; nothing was retrained.
+In Alice and Dracula the weights are the original ones; nothing was retrained. Nemo's translator was trained further, on
+subtitle lines with marks for who speaks to whom, and then went through the same steps; its licenses and credits, part by
+part, are in [`licenses/Nemo.txt`](licenses/Nemo.txt), which is also in its release.
 
 1. **Vocabulary cut per side.** The original shares one vocabulary (58–66k pieces) between the encoder and
    the decoder. The encoder keeps only the pieces of `source.spm` (plus the target-language token), the

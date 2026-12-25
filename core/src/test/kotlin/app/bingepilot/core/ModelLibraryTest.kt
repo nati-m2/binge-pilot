@@ -43,7 +43,7 @@ class ModelLibraryTest {
 
     @Test fun beforeAnyReadTheCardsBuiltIntoTheApp() {
         val l = library(null)
-        assertEquals(listOf("ar2", "ar", "de2", "de", "es2", "es", "fr2", "fr", "he2", "he", "pt2", "pt", "ru2", "ru"), ids(l))
+        assertEquals(listOf("ar2", "ar", "de2", "de", "es2", "es", "fr2", "fr", "he2", "he", "he3", "pt2", "pt", "ru2", "ru"), ids(l))
         val he = l.cards.first { it.lang == "he" }
         assertEquals(2, he.version); assertEquals("Dracula", he.name)
         assertEquals("https://github.com/nati-m2/binge-pilot/releases/download/opus-mt-2/he2-src.vocab", ModelLibrary.url(he, "src.vocab"))
@@ -131,6 +131,21 @@ class ModelLibraryTest {
         val l = library(); l.refresh(0)
         assertEquals(listOf("he"), ids(l))
         assertNull(ModelCard.of(kotlinx.serialization.json.Json.parseToJsonElement(card("he", lang = "../x"))))
+    }
+
+    /** What the window before a download says. */
+    @Test fun aCardThatTellsWhatIsNew() {
+        fun of(about: String) = ModelCard.of(kotlinx.serialization.json.Json.parseToJsonElement(card("he3", version = 3).replace("\"files\"", "\"about\":$about,\"files\"")))!!
+        val c = of("""{"en":"Knows more","he":"יודע יותר","fr":"${"x".repeat(601)}"}""")
+        assertEquals("OpusSubPilot Gen 3", c.generation)
+        assertEquals("יודע יותר", c.about("he")); assertEquals("too long: in English", "Knows more", c.about("fr")); assertEquals("Knows more", c.about("ru"))
+        assertNull("an odd one costs its text, not the model", of("3").about("en"))
+    }
+
+    /** The cards in the repo, as an app has them on its first day: every text fits, in every language of the app. */
+    @Test fun theRepoCardsSayWhatTheyAre() {
+        val cards = File("../models/library").listFiles { f -> f.extension == "json" }!!.map { it.name to ModelCard.of(kotlinx.serialization.json.Json.parseToJsonElement(it.readText()))!! }
+        for ((n, c) in cards) for (l in listOf("en", "he", "es", "fr", "de", "pt", "ru", "ar")) { assertTrue("$n label $l", l in c.labels); assertTrue("$n about $l", l in c.about) }
     }
 
     /** The tag step's own models come in the card; without them it can't run, so the card is a bad one. */

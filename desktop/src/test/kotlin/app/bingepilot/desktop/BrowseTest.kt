@@ -176,6 +176,21 @@ class BrowseTest {
         click(Strings.get(R.string.subtitles)); shot("settings-he")
         click(Strings.get(R.string.about)); see(Strings.get(R.string.about_opus)); shot("settings-about-he") }
 
+    /** A model is not downloaded before its window said what is new in it. */
+    private fun modelWindow(lang: String, model: String, download: String) = screen(Screen.Settings, lang) { _, _, app ->
+        // The cards of the repo as built in; the list on GitHub may be another by now
+        val library = app.container.translator.opus.let { o -> o.javaClass.getDeclaredField("library").apply { isAccessible = true }.get(o) }
+        library.javaClass.getDeclaredField("readAt").apply { isAccessible = true }.setLong(library, System.currentTimeMillis())
+        fun untouched() = assertEquals(emptyMap<String, Int>(), app.container.translator.opus.downloading.value)
+        waitForFocus(); click(Strings.get(R.string.subtitles))
+        onAllNodes(hasScrollToNodeAction()).onLast().performScrollToNode(hasText(Strings.get(R.string.mt_models))); waitForIdle()
+        click(Strings.get(R.string.mt_models)); see(model); shot("models-$lang")
+        onAllNodesWithText(model, substring = true).onFirst().performClick(); see("OpusSubPilot Gen"); see(Strings.get(R.string.mt_model_new)); see(download); shot("model-window-$lang")
+        untouched(); click(Strings.get(R.string.cancel)); see(model); untouched()
+    }
+    @Test fun modelWindowHebrew() = modelWindow("iw", "Nemo", "הורדה")
+    @Test fun modelWindowGerman() = modelWindow("de", "Dracula", "Herunterladen")
+
     @Test fun everyTextOfTheTvIsHere() {
         for (l in app.bingepilot.data.Languages.all) {
             Strings.use(l.code)
