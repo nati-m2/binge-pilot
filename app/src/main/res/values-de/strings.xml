@@ -111,7 +111,7 @@
     <string name="skip_credits">Abspann überspringen</string>
     <string name="next_episode">Nächste Folge</string>
     <string name="settings_general">Oberfläche</string>
-    <string name="settings_player">Player</string>
+    <string name="settings_player">Wiedergabe</string>
     <string name="wrap_rows">Reihen im Kreis (auf der letzten Karte erneut drücken, um zur ersten zu springen)</string>
     <string name="ui_sounds">Navigationstöne</string>
     <string name="theme_music">Titelmusik auf Serienseiten</string>

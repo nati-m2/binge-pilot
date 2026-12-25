@@ -111,7 +111,7 @@
     <string name="skip_credits">Passer le générique</string>
     <string name="next_episode">Épisode suivant</string>
     <string name="settings_general">Interface</string>
-    <string name="settings_player">Lecteur</string>
+    <string name="settings_player">Lecture</string>
     <string name="wrap_rows">Rangées circulaires (sur la dernière carte, appuyez encore pour revenir à la première)</string>
     <string name="ui_sounds">Sons de navigation</string>
     <string name="theme_music">Musique de la série sur sa page</string>

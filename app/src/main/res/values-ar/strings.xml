@@ -111,7 +111,7 @@
     <string name="skip_credits">تخطي الشارة</string>
     <string name="next_episode">الحلقة التالية</string>
     <string name="settings_general">الواجهة</string>
-    <string name="settings_player">المشغّل</string>
+    <string name="settings_player">التشغيل</string>
     <string name="wrap_rows">صفوف دائرية (عند البطاقة الأخيرة، اضغط مرة أخرى للعودة إلى الأولى)</string>
     <string name="ui_sounds">أصوات التنقل</string>
     <string name="theme_music">موسيقى المسلسل في صفحته</string>

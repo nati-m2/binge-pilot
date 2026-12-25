@@ -120,7 +120,7 @@ class Prefs(context: Context) {
         get() = sp.getInt("skipEarlySec", if (sp.getBoolean("skipEarly", false)) 2 else 0)
         set(v) = sp.edit().putInt("skipEarlySec", v).remove("skipEarly").apply()
 
-    /** Player options shown in the audio & subtitles panel (Settings > Player); off hides them. */
+    /** Player options shown in the audio & subtitles panel (Settings > Playback); off hides them. */
     var sleepTimerOption: Boolean
         get() = sp.getBoolean("sleepTimerOption", false)
         set(v) = sp.edit().putBoolean("sleepTimerOption", v).apply()

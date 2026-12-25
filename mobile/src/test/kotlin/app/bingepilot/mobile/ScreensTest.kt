@@ -104,6 +104,10 @@ class ScreensTest : Drawn() {
 
     @Test fun settings() { open(Screen.Home, Screen.Settings); rule.onNodeWithText("אבחון").assertIsDisplayed(); shot("14-settings") }
     @Test fun settingsSubtitles() { open(Screen.Home, Screen.Settings); rule.onNodeWithText("כתוביות").performClick(); rule.waitForIdle(); shot("20-settings-subtitles") }
+    @Test fun settingsPlayback() {
+        open(Screen.Home, Screen.Settings); rule.onNodeWithText("ניגון").performClick(); rule.waitForIdle()
+        rule.onNodeWithText("פתיח וקרדיטים").assertIsDisplayed(); shot("36-settings-playback")
+    }
     @Test fun settingsAbout() {
         open(Screen.Home, Screen.Settings); rule.onNodeWithText("אודות").performScrollTo().performClick(); rule.waitForIdle()
         rule.onNodeWithText("Helsinki-NLP", substring = true).performScrollTo().assertIsDisplayed(); shot("35-settings-about")

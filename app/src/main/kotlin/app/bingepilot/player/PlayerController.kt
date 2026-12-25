@@ -502,7 +502,7 @@ class PlayerController(private val activity: ComponentActivity, subLiftBy: Float
                 })
             }
             add(PanelItem.Header(getString(R.string.player_options)))
-            // Sleep timer and night mode only when turned on in Settings > Player
+            // Sleep timer and night mode only when turned on in Settings > Playback
             if (app.prefs.sleepTimerOption) {
                 val value = when (sleepMinutes) {
                     0 -> getString(R.string.off)

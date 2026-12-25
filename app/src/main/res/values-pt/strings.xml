@@ -111,7 +111,7 @@
     <string name="skip_credits">Pular créditos</string>
     <string name="next_episode">Próximo episódio</string>
     <string name="settings_general">Interface</string>
-    <string name="settings_player">Player</string>
+    <string name="settings_player">Reprodução</string>
     <string name="wrap_rows">Fileiras circulares (no último cartão, pressione de novo para voltar ao primeiro)</string>
     <string name="ui_sounds">Sons de navegação</string>
     <string name="theme_music">Música tema nas páginas de séries</string>

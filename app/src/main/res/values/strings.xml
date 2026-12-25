@@ -113,7 +113,7 @@
     <string name="skip_credits">Skip credits</string>
     <string name="next_episode">Next episode</string>
     <string name="settings_general">Interface</string>
-    <string name="settings_player">Player</string>
+    <string name="settings_player">Playback</string>
     <string name="wrap_rows">Round robin in rows (at the last card, press again to go back to the first)</string>
     <string name="ui_sounds">Navigation sounds</string>
     <string name="theme_music">Theme music on show pages</string>

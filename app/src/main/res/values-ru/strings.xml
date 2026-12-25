@@ -111,7 +111,7 @@
     <string name="skip_credits">Пропустить титры</string>
     <string name="next_episode">Следующая серия</string>
     <string name="settings_general">Интерфейс</string>
-    <string name="settings_player">Плеер</string>
+    <string name="settings_player">Воспроизведение</string>
     <string name="wrap_rows">Ряды по кругу (на последней карточке нажмите ещё раз, чтобы вернуться к первой)</string>
     <string name="ui_sounds">Звуки навигации</string>
     <string name="theme_music">Музыкальная тема на страницах сериалов</string>

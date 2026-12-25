@@ -61,7 +61,7 @@ import app.bingepilot.watchlistEntry
 import app.bingepilot.ui.listRes
 
 private enum class Part(val title: Int, val icon: ImageVector) {
-    General(R.string.settings_general, Lu.Palette), Playback(R.string.settings_player, Lu.MonitorPlay), Skip(R.string.settings_skip, Lu.SkipOutline),
+    General(R.string.settings_general, Lu.Palette), Playback(R.string.settings_player, Lu.MonitorPlay),
     Subtitles(R.string.subtitles, Lu.Captions), Libraries(R.string.choose_libraries, Lu.Library), Downloads(R.string.m_downloads, Lu.Download),
     Connections(R.string.settings_connections, Lu.Server),
     Diagnostics(R.string.diagnostics, Lu.Stethoscope), About(R.string.about, Lu.Info),
@@ -76,7 +76,7 @@ fun SettingsPage() {
     val nav = LocalNav.current
     BackHandler(open != null) { open = null }
     AnimatedContent(open, label = "part", transitionSpec = { fadeIn(tween(160)) togetherWith fadeOut(tween(100)) }) { o ->
-        val part = o?.let { Part.valueOf(it) }
+        val part = Part.entries.find { it.name == o }
         Column(Modifier.fillMaxSize().imePadding()) {
             Row(Modifier.padding(top = topBar() + 4.dp, start = 6.dp, end = 16.dp).fillMaxWidth().height(52.dp), verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -89,7 +89,6 @@ fun SettingsPage() {
                     null -> Front { open = it.name }
                     Part.General -> General()
                     Part.Playback -> Playback()
-                    Part.Skip -> Skips()
                     Part.Subtitles -> Subtitles()
                     Part.Libraries -> Libraries()
                     Part.Downloads -> OnPhone()
@@ -129,7 +128,6 @@ private fun Front(onOpen: (Part) -> Unit) {
     Group {
         row(Part.General, "${iso(Languages.byCode(pr.language).nativeName)} · ${stringResource(Accents.byId(pr.accent).name)}")
         row(Part.Playback, if (pr.autoNext) stringResource(R.string.auto_next) else "")
-        row(Part.Skip, stringResource(SkipModes.firstOrNull { it.first == pr.skipIntro }?.second ?: R.string.mode_button))
         row(Part.Subtitles, listOfNotNull(iso(SubLangs.name(pr.subLang)), if (pr.autoDownloadSub) stringResource(R.string.m_subpilot_auto) else null).joinToString(" · "))
     }
     // The one in use; those of the other connections are in their part
@@ -239,11 +237,7 @@ private fun Playback() {
             "off" to stringResource(R.string.off)), pr.seekPreviews) { pr.seekPreviews = it }
         Switch(stringResource(R.string.av1_convert), pr.av1Convert) { pr.av1Convert = it }
     }
-}
-
-@Composable
-private fun Skips() {
-    val pr = LocalContextApp().prefs
+    Label(stringResource(R.string.settings_skip))
     val modes = SkipModes.map { it.first to stringResource(it.second) }
     Group {
         Pick(stringResource(R.string.skip_intro_setting), modes, pr.skipIntro) { pr.skipIntro = it }

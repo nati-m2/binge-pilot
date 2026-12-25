@@ -155,8 +155,8 @@ class BrowseTest {
     /** Every group of the TV's settings, its panel of choices, and a choice that is kept. */
     @Test fun allSettings() = screen(Screen.Settings) { _, nav, app ->
         waitForFocus()
-        for ((i, id) in listOf(R.string.settings_general, R.string.settings_player, R.string.settings_skip, R.string.subtitles,
-            R.string.settings_audio, R.string.choose_libraries, R.string.settings_connections, R.string.diagnostics, R.string.about).withIndex()) {
+        for ((i, id) in listOf(R.string.settings_general, R.string.settings_player, R.string.subtitles,
+            R.string.choose_libraries, R.string.settings_connections, R.string.diagnostics, R.string.about).withIndex()) {
             click(Strings.get(id)); shot("settings-$i")
         }
         see(Strings.get(R.string.about_opus)) // the credit the models' license asks for
@@ -172,7 +172,8 @@ class BrowseTest {
     @Test fun hebrew() = screen(Screen.Home, "iw") { _, _, _ ->
         see(Strings.get(R.string.continue_watching)); waitForFocus(); shot("home-he")
     }
-    @Test fun hebrewSettings() = screen(Screen.Settings, "iw") { _, _, _ -> waitForFocus(); click(Strings.get(R.string.subtitles)); shot("settings-he")
+    @Test fun hebrewSettings() = screen(Screen.Settings, "iw") { _, _, _ -> waitForFocus(); click(Strings.get(R.string.settings_player)); shot("settings-playback-he")
+        click(Strings.get(R.string.subtitles)); shot("settings-he")
         click(Strings.get(R.string.about)); see(Strings.get(R.string.about_opus)); shot("settings-about-he") }
 
     @Test fun everyTextOfTheTvIsHere() {

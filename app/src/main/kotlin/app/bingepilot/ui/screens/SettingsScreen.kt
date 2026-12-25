@@ -38,8 +38,8 @@ import kotlinx.coroutines.withContext
 
 /** Settings groups, shown as a list on the side; the focused one fills the pane next to it. */
 private enum class Cat(val title: Int) {
-    General(R.string.settings_general), Playback(R.string.settings_player), Skip(R.string.settings_skip),
-    Subtitles(R.string.subtitles), Audio(R.string.settings_audio), Libraries(R.string.choose_libraries),
+    General(R.string.settings_general), Playback(R.string.settings_player),
+    Subtitles(R.string.subtitles), Libraries(R.string.choose_libraries),
     Connections(R.string.settings_connections), Diagnostics(R.string.diagnostics),
     About(R.string.about),
 }
@@ -151,8 +151,7 @@ fun SettingsScreen() {
                 var v by remember { mutableStateOf(app.prefs.av1Convert) }
                 OnOffRow(stringResource(R.string.av1_convert), v) { v = it; app.prefs.av1Convert = it }
             }
-                }
-                Cat.Skip -> {
+            item { SubSection(stringResource(R.string.settings_skip)) }
             item {
                 var v by remember { mutableStateOf(app.prefs.skipIntro) }
                 ChoiceRow(stringResource(R.string.skip_intro_setting), SkipModes.map { it.first to stringResource(it.second) }, v) {
@@ -174,6 +173,22 @@ fun SettingsScreen() {
                 var v by remember { mutableIntStateOf(app.prefs.skipEarlySec) }
                 ChoiceRow(stringResource(R.string.skip_early), listOf(0 to stringResource(R.string.off)) +
                     listOf(2, 5, 10).map { it to stringResource(R.string.seconds_n, it) }, v) { v = it; app.prefs.skipEarlySec = it }
+            }
+            item { SubSection(stringResource(R.string.settings_audio)) }
+            item {
+                ChoiceRow(stringResource(R.string.speakers), listOf(2 to stringResource(R.string.speakers_stereo),
+                    6 to stringResource(R.string.speakers_surround)), speakers) { speakers = it; app.prefs.speakers = it }
+            }
+            if (speakers > 2) item {
+                var v by remember { mutableStateOf(app.prefs.surroundVia) }
+                ChoiceRow(stringResource(R.string.surround_via), listOf("server" to stringResource(R.string.surround_server),
+                    "device" to stringResource(R.string.surround_device)), v) { v = it; app.prefs.surroundVia = it }
+            }
+            item { Text(stringResource(if (speakers > 2) R.string.speakers_note_surround else R.string.speakers_note_stereo), style = Type.Meta) }
+            item {
+                ChoiceRow(stringResource(R.string.audio_passthrough), listOf("auto" to R.string.audio_auto, "dolby" to R.string.audio_dolby,
+                    "dolby_dts" to R.string.audio_dolby_dts, "ac3" to R.string.audio_ac3, "pcm" to R.string.audio_pcm,
+                ).map { it.first to stringResource(it.second) }, audioMode) { audioMode = it; app.prefs.audioMode = it }
             }
                 }
                 Cat.Subtitles -> {
@@ -318,23 +333,6 @@ fun SettingsScreen() {
             item { Text(stringResource(R.string.mt_opus_note), style = Type.Meta) }
             item { ResetSubsRow() }
                     item { Text(stringResource(R.string.sub_delay_note), style = Type.Meta) }
-                }
-                Cat.Audio -> {
-            item {
-                ChoiceRow(stringResource(R.string.speakers), listOf(2 to stringResource(R.string.speakers_stereo),
-                    6 to stringResource(R.string.speakers_surround)), speakers) { speakers = it; app.prefs.speakers = it }
-            }
-            if (speakers > 2) item {
-                var v by remember { mutableStateOf(app.prefs.surroundVia) }
-                ChoiceRow(stringResource(R.string.surround_via), listOf("server" to stringResource(R.string.surround_server),
-                    "device" to stringResource(R.string.surround_device)), v) { v = it; app.prefs.surroundVia = it }
-            }
-            item { Text(stringResource(if (speakers > 2) R.string.speakers_note_surround else R.string.speakers_note_stereo), style = Type.Meta) }
-            item {
-                ChoiceRow(stringResource(R.string.audio_passthrough), listOf("auto" to R.string.audio_auto, "dolby" to R.string.audio_dolby,
-                    "dolby_dts" to R.string.audio_dolby_dts, "ac3" to R.string.audio_ac3, "pcm" to R.string.audio_pcm,
-                ).map { it.first to stringResource(it.second) }, audioMode) { audioMode = it; app.prefs.audioMode = it }
-            }
                 }
                 Cat.Libraries -> {
             // The profile's own choices, saved as they change; Home reads them when it opens again
