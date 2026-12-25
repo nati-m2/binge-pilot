@@ -167,6 +167,17 @@ class SubPilotTest {
         assertEquals(listOf("A file of the user's", "OpusSubPilot Alice", "OpusSubPilot Dracula"), titles(s)); assertTrue("חדש" in s.textOf(s.placed.last()))
     }
 
+    /** The colours of a tag model's check: off in what is committed, and one kept with them is shown and sent without. */
+    @Test fun coloursOfATagCheckStayBehind() {
+        assertFalse("PAINT_TAGS is for a local debug build", app.bingepilot.data.PAINT_TAGS)
+        val s = Server(); val p = uploading(s); val m = s.item()
+        val own = "<font color=\"#112233\">שלט</font>"
+        keep("OpusSubPilot Dracula", text = "<font color=\"#FF9AD5\">היא $own\nאמרה</font>")
+        assertEquals(srt("OpusSubPilot Dracula", "היא $own\nאמרה"), p.savedMachine(m, "he")!!.srt)
+        runBlocking { p.publish(m, "he") }
+        assertEquals(srt("OpusSubPilot Dracula", "היא $own\nאמרה"), s.textOf(s.placed.last()))
+    }
+
     @Test fun whatDoesNotGoUp() {
         val s = Server(); val p = uploading(s); val m = s.item()
         fun left(why: String) = runBlocking { p.publish(m, "he", made = true); assertEquals(why, 0, s.calls.count { it.startsWith("upload") }) }

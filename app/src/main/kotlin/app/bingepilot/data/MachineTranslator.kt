@@ -21,12 +21,18 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
 /**
+ * Colours the lines the tag step changed, to check a new tag model by eye. Off in everything a viewer gets;
+ * for a check set it to true and make a debug build (release builds never colour).
+ */
+const val PAINT_TAGS = false
+
+/**
  * English -> another app language on the device, with [OpusMt] (~95 MB a language, more with a tag step, downloaded
  * once, from Settings › Subtitles or by SubPilot when it first needs one). No model ships inside the app.
  * ML Kit is not used: its sentences often made no sense to a reader without English.
  */
 class MachineTranslator(val opus: OpusMt) {
-    /** The tag step's lines in colour, by what was changed (debug builds). */
+    /** The tag step's lines in colour, by what was changed ([PAINT_TAGS]). */
     var paint = false
     var log: (String) -> Unit = {}
 
@@ -321,8 +327,12 @@ class MachineTranslator(val opus: OpusMt) {
         }
     }
 
-    private companion object {
+    companion object {
         /** Lines ready for this long ahead before the show's own words are looked for (28 s on a Shield while it plays). */
-        const val TERMS_LEAD_MS = 50_000L
+        private const val TERMS_LEAD_MS = 50_000L
+        private val PAINTED by lazy { Regex("<font color=\"(?:${Mark.entries.joinToString("|") { it.colour }})\">(.*?)</font>(?=\\n\\n|\\s*$)", RegexOption.DOT_MATCHES_ALL) }
+
+        /** [srt] without the colours of [PAINT_TAGS], which go around a whole cue; a file's own stay. */
+        fun plain(srt: String) = srt.replace(PAINTED, "$1")
     }
 }

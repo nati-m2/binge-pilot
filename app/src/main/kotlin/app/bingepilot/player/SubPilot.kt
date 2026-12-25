@@ -86,7 +86,8 @@ class SubPilot(private val server: MediaServer, private val store: LocalStore, p
 
     fun savedMachine(m: Item, lang: String): Saved? = store.read("mt", mtKey(m, lang))?.let { s ->
         val head = s.substringBefore('\n').split('\t')
-        Saved(s.substringAfter('\n'), head[0], head.getOrNull(1)?.toLongOrNull() ?: 0L, head.getOrNull(2) != "unchecked")
+        // One kept by a build that coloured the tagged lines is shown without the colours
+        Saved(s.substringAfter('\n').let { if (tr.paint) it else MachineTranslator.plain(it) }, head[0], head.getOrNull(1)?.toLongOrNull() ?: 0L, head.getOrNull(2) != "unchecked")
     }
 
     /** The translation kept for [m] when the model on this device is stronger than the one that made it: to be made again. */
@@ -146,8 +147,7 @@ class SubPilot(private val server: MediaServer, private val store: LocalStore, p
             if (best == own) store.write("mtup", mtKey(m, lang), mine.by)
             return
         }
-        val srt = if (tr.paint) mine.srt.replace(FONT, "") else mine.srt
-        if (attempt { server.uploadSubtitle(m, mine.by, lang, srt) } != true) return
+        if (attempt { server.uploadSubtitle(m, mine.by, lang, MachineTranslator.plain(mine.srt)) } != true) return
         store.write("mtup", mtKey(m, lang), mine.by)
         there.forEach { attempt { server.removeSubtitle(m, it) } }
     }
@@ -857,7 +857,6 @@ class SubPilot(private val server: MediaServer, private val store: LocalStore, p
         private val SIGNS = Regex("\\b(signs?|songs?|forced)\\b|שלטים", RegexOption.IGNORE_CASE)
         private val DEBUG = app.bingepilot.BuildConfig.DEBUG
         private fun log(s: String) = android.util.Log.d("BingePilot", s)
-        private val FONT = Regex("</?font[^>]*>")
         /** A name on one line, with no tabs (the store's header lines). */
         private fun oneLine(s: String) = s.replace(Regex("[\t\n]"), " ")
         /** A subtitle file's text, with timeouts: a stalled server must not hold the chain forever. */
