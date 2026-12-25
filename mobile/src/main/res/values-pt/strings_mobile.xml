@@ -107,7 +107,7 @@
     <string name="m_films">Filmes</string>
     <!-- In place of the TV's -->
     <string name="libraries_hint">Só estas aparecem no Início, nesta ordem. Arraste ⋮⋮ para mudar.</string>
-    <string name="mt_opus_note">Baixado uma vez; o tamanho aparece ao lado de cada modelo. A tradução é feita neste celular e nada é enviado a serviços externos. opus-mt © Helsinki-NLP (Universidade de Helsinque), Apache-2.0 / CC-BY 4.0.</string>
+    <string name="mt_opus_note">Baixado uma vez; o tamanho aparece ao lado de cada modelo. A tradução é feita neste celular e nada é enviado a serviços externos.</string>
     <string name="dv_only_warning">Arquivo só Dolby Vision: este celular não tem Dolby Vision, então as cores ficarão erradas. Procure uma versão “DV HDR”.</string>
     <string name="sub_more_langs">Mais idiomas de legenda</string>
 </resources>

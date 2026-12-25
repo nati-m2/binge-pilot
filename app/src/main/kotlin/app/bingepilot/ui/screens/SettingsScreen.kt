@@ -41,6 +41,7 @@ private enum class Cat(val title: Int) {
     General(R.string.settings_general), Playback(R.string.settings_player), Skip(R.string.settings_skip),
     Subtitles(R.string.subtitles), Audio(R.string.settings_audio), Libraries(R.string.choose_libraries),
     Connections(R.string.settings_connections), Diagnostics(R.string.diagnostics),
+    About(R.string.about),
 }
 
 /** What to tell the user of a translation model that did not come. */
@@ -375,6 +376,15 @@ fun SettingsScreen() {
                 if (open) ReportDialog { open = false }
             }
                 }
+                Cat.About -> {
+            item { Text(stringResource(R.string.app_name), style = Type.Body) }
+            item { Text(stringResource(R.string.version, "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})"), style = Type.Meta) }
+            item { SubSection(stringResource(R.string.about_source)) }
+            item { Text(stringResource(R.string.about_license), style = Type.Meta) }
+            item { Text(SOURCE_URL, style = Type.Meta) }
+            item { SubSection(stringResource(R.string.mt_models)) }
+            item { Text(stringResource(R.string.about_opus), style = Type.Meta) }
+                }
             }
         }
     }
@@ -439,6 +449,9 @@ private fun CatRow(text: String, selected: Boolean, modifier: Modifier, onSelect
         Text(text, Modifier.padding(horizontal = 14.dp, vertical = 10.dp), style = Type.Body.copy(color = androidx.compose.ui.graphics.Color.Unspecified))
     }
 }
+
+/** Where the app's source is, as shown in About. */
+const val SOURCE_URL = "https://github.com/nati-m2/binge-pilot"
 
 private val SkipModes = listOf("button" to R.string.mode_button, "auto" to R.string.mode_auto, "off" to R.string.mode_off)
 

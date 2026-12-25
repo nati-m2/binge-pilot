@@ -59,6 +59,10 @@
     <string name="sign_out">התנתק</string>
     <string name="diagnostics">אבחון</string>
     <string name="version">גרסה %1$s</string>
+    <string name="about">אודות</string>
+    <string name="about_source">רישיון וקוד מקור</string>
+    <string name="about_license">© 2026 natilab. כולל את SubPilot. תוכנה חופשית ברישיון GNU GPL גרסה 3, ללא אחריות כלשהי.</string>
+    <string name="about_opus">opus-mt © Helsinki-NLP (אוניברסיטת הלסינקי), Apache-2.0 / CC-BY 4.0.</string>
 
     <string name="player_ends_at">מסתיים ב-%1$s</string>
     <string name="player_audio">שמע: %1$s</string>
@@ -266,7 +270,7 @@
     <string name="mt_model_recommended">מומלץ</string>
     <string name="mt_model_experimental">ניסיוני</string>
     <string name="mt_model_old">לא מוצע יותר</string>
-    <string name="mt_opus_note">הורדה חד-פעמית; הגודל כתוב ליד כל מודל. התרגום נעשה בטלוויזיה, ושום דבר לא נשלח לשירות חיצוני. opus-mt © Helsinki-NLP (אוניברסיטת הלסינקי), Apache-2.0 / CC-BY 4.0.</string>
+    <string name="mt_opus_note">הורדה חד-פעמית; הגודל כתוב ליד כל מודל. התרגום נעשה בטלוויזיה, ושום דבר לא נשלח לשירות חיצוני.</string>
     <string name="mt_downloading">מוריד…</string>
     <string name="mt_failed">ההורדה נכשלה</string>
     <string name="mt_no_space">אין מספיק מקום במכשיר</string>

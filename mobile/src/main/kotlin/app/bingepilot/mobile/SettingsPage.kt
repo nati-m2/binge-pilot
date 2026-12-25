@@ -19,6 +19,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
@@ -45,6 +46,7 @@ import app.bingepilot.ui.ProfileAvatar
 import app.bingepilot.ui.Screen
 import app.bingepilot.ui.UpdateHost
 import app.bingepilot.ui.Updates
+import app.bingepilot.ui.screens.SOURCE_URL
 import app.bingepilot.ui.screens.modelError
 import app.bingepilot.ui.screens.rememberLibraryEdit
 import app.bingepilot.ui.screens.save
@@ -61,7 +63,8 @@ import app.bingepilot.ui.listRes
 private enum class Part(val title: Int, val icon: ImageVector) {
     General(R.string.settings_general, Lu.Palette), Playback(R.string.settings_player, Lu.MonitorPlay), Skip(R.string.settings_skip, Lu.SkipOutline),
     Subtitles(R.string.subtitles, Lu.Captions), Libraries(R.string.choose_libraries, Lu.Library), Downloads(R.string.m_downloads, Lu.Download),
-    Connections(R.string.settings_connections, Lu.Server),    Diagnostics(R.string.diagnostics, Lu.Stethoscope),
+    Connections(R.string.settings_connections, Lu.Server),
+    Diagnostics(R.string.diagnostics, Lu.Stethoscope), About(R.string.about, Lu.Info),
 }
 
 private val SkipModes = listOf("button" to R.string.mode_button, "auto" to R.string.mode_auto, "off" to R.string.mode_off)
@@ -92,6 +95,7 @@ fun SettingsPage() {
                     Part.Downloads -> OnPhone()
                     Part.Connections -> Servers()
                     Part.Diagnostics -> Diagnostics()
+                    Part.About -> About()
                 }
             }
         }
@@ -141,7 +145,8 @@ private fun Front(onOpen: (Part) -> Unit) {
         row(Part.Libraries, shown?.let { stringResource(R.string.m_shown, it) }.orEmpty())
         row(Part.Downloads, if (here.second > 0) iso(sizeText(here.second)) else "")
         row(Part.Connections, app.connections().map { kindName(it.kind) }.distinct().joinToString(", ").ifEmpty { kindName(pr.serverKind) })
-        row(Part.Diagnostics, stringResource(R.string.version, BuildConfig.VERSION_NAME))
+        row(Part.Diagnostics, "")
+        row(Part.About, stringResource(R.string.version, BuildConfig.VERSION_NAME))
     }
 }
 
@@ -529,6 +534,20 @@ private fun Diagnostics() {
         (mem + tech).forEach { Txt(it, 12.5f, color = P.Dim, ltr = true, modifier = Modifier.fillMaxWidth()) }
     }
     if (report) ReportSheet { report = false }
+}
+
+@Composable
+private fun About() {
+    val uri = LocalUriHandler.current
+    Column(Modifier.fillMaxWidth().background(P.Surface, RoundedCornerShape(18.dp)).padding(16.dp)) {
+        Txt(stringResource(R.string.app_name), 19f, 700, modifier = Modifier.fillMaxWidth())
+        Txt(stringResource(R.string.version, iso("${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")), 14f, color = P.Dim, modifier = Modifier.fillMaxWidth())
+    }
+    Label(stringResource(R.string.about_source))
+    Small(stringResource(R.string.about_license))
+    Group { Row2("GitHub", iso(SOURCE_URL.removePrefix("https://")), { runCatching { uri.openUri(SOURCE_URL) } }, icon = Lu.External) }
+    Label(stringResource(R.string.mt_models))
+    Small(stringResource(R.string.about_opus))
 }
 
 @Composable

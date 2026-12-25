@@ -37,7 +37,7 @@ recommend one: [`library/README.md`](library/README.md).
 
 The OPUS-MT project releases its models under CC-BY 4.0. Both licenses allow changing and redistributing
 the models, with credit and a note that they were changed: the app shows "opus-mt © Helsinki-NLP" in
-Settings › Subtitles, and this file lists the changes.
+Settings › About, and this file lists the changes.
 
 ## Changes made to the original models
 

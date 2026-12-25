@@ -61,6 +61,10 @@
     <string name="sign_out">Sign out</string>
     <string name="diagnostics">Diagnostics</string>
     <string name="version">Version %1$s</string>
+    <string name="about">About</string>
+    <string name="about_source">License and source code</string>
+    <string name="about_license">© 2026 natilab. Includes SubPilot. Free software under the GNU General Public License, version 3, without any warranty.</string>
+    <string name="about_opus">opus-mt © Helsinki-NLP (University of Helsinki), Apache-2.0 / CC-BY 4.0.</string>
 
     <string name="player_ends_at">Ends at %1$s</string>
     <string name="player_audio">Audio: %1$s</string>
@@ -268,7 +272,7 @@
     <string name="mt_model_recommended">recommended</string>
     <string name="mt_model_experimental">experimental</string>
     <string name="mt_model_old">no longer offered</string>
-    <string name="mt_opus_note">Downloaded once; the size is beside each model. The translation is made on the TV, and nothing is sent to any outside service. opus-mt © Helsinki-NLP (University of Helsinki), Apache-2.0 / CC-BY 4.0.</string>
+    <string name="mt_opus_note">Downloaded once; the size is beside each model. The translation is made on the TV, and nothing is sent to any outside service.</string>
     <string name="mt_downloading">downloading…</string>
     <string name="mt_failed">download failed</string>
     <string name="mt_no_space">not enough space on the device</string>

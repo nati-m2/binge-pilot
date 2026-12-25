@@ -59,6 +59,10 @@
     <string name="sign_out">Sair</string>
     <string name="diagnostics">Diagnóstico</string>
     <string name="version">Versão %1$s</string>
+    <string name="about">Sobre</string>
+    <string name="about_source">Licença e código-fonte</string>
+    <string name="about_license">© 2026 natilab. Inclui o SubPilot. Software livre sob a Licença Pública Geral GNU (GPL), versão 3, sem nenhuma garantia.</string>
+    <string name="about_opus">opus-mt © Helsinki-NLP (Universidade de Helsinque), Apache-2.0 / CC-BY 4.0.</string>
 
     <string name="player_ends_at">Termina às %1$s</string>
     <string name="player_audio">Áudio: %1$s</string>
@@ -266,7 +270,7 @@
     <string name="mt_model_recommended">recomendado</string>
     <string name="mt_model_experimental">experimental</string>
     <string name="mt_model_old">não é mais oferecido</string>
-    <string name="mt_opus_note">Baixado uma vez; o tamanho aparece ao lado de cada modelo. A tradução é feita na TV e nada é enviado a serviços externos. opus-mt © Helsinki-NLP (Universidade de Helsinque), Apache-2.0 / CC-BY 4.0.</string>
+    <string name="mt_opus_note">Baixado uma vez; o tamanho aparece ao lado de cada modelo. A tradução é feita na TV e nada é enviado a serviços externos.</string>
     <string name="mt_downloading">baixando…</string>
     <string name="mt_failed">falha no download</string>
     <string name="mt_no_space">espaço insuficiente no dispositivo</string>

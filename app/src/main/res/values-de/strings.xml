@@ -59,6 +59,10 @@
     <string name="sign_out">Abmelden</string>
     <string name="diagnostics">Diagnose</string>
     <string name="version">Version %1$s</string>
+    <string name="about">Über die App</string>
+    <string name="about_source">Lizenz und Quellcode</string>
+    <string name="about_license">© 2026 natilab. Enthält SubPilot. Freie Software unter der GNU General Public License (GPL), Version 3, ohne jede Gewährleistung.</string>
+    <string name="about_opus">opus-mt © Helsinki-NLP (Universität Helsinki), Apache-2.0 / CC-BY 4.0.</string>
 
     <string name="player_ends_at">Endet um %1$s</string>
     <string name="player_audio">Audio: %1$s</string>
@@ -266,7 +270,7 @@
     <string name="mt_model_recommended">empfohlen</string>
     <string name="mt_model_experimental">experimentell</string>
     <string name="mt_model_old">nicht mehr angeboten</string>
-    <string name="mt_opus_note">Einmal heruntergeladen; die Größe steht neben jedem Modell. Übersetzt wird auf dem Fernseher, nichts wird an einen externen Dienst gesendet. opus-mt © Helsinki-NLP (Universität Helsinki), Apache-2.0 / CC-BY 4.0.</string>
+    <string name="mt_opus_note">Einmal heruntergeladen; die Größe steht neben jedem Modell. Übersetzt wird auf dem Fernseher, nichts wird an einen externen Dienst gesendet.</string>
     <string name="mt_downloading">wird geladen…</string>
     <string name="mt_failed">Download fehlgeschlagen</string>
     <string name="mt_no_space">nicht genug Speicherplatz auf dem Gerät</string>

@@ -107,7 +107,7 @@
     <string name="m_films">סרטים</string>
     <!-- In place of the TV's -->
     <string name="libraries_hint">רק אלה יופיעו במסך הבית, בסדר הזה. גוררים את ⋮⋮ כדי לשנות אותו.</string>
-    <string name="mt_opus_note">הורדה חד-פעמית; הגודל כתוב ליד כל מודל. התרגום נעשה בטלפון, ושום דבר לא נשלח לשירות חיצוני. opus-mt © Helsinki-NLP (אוניברסיטת הלסינקי), Apache-2.0 / CC-BY 4.0.</string>
+    <string name="mt_opus_note">הורדה חד-פעמית; הגודל כתוב ליד כל מודל. התרגום נעשה בטלפון, ושום דבר לא נשלח לשירות חיצוני.</string>
     <string name="dv_only_warning">קובץ Dolby Vision בלבד: בטלפון הזה אין Dolby Vision, אז הצבעים יהיו שגויים. כדאי להוריד גרסת \"DV HDR\".</string>
     <string name="sub_more_langs">שפות כתוביות נוספות</string>
 </resources>

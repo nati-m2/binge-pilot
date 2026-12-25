@@ -59,6 +59,10 @@
     <string name="sign_out">تسجيل الخروج</string>
     <string name="diagnostics">التشخيص</string>
     <string name="version">الإصدار %1$s</string>
+    <string name="about">حول التطبيق</string>
+    <string name="about_source">الترخيص والشفرة المصدرية</string>
+    <string name="about_license">© 2026 natilab. يتضمن SubPilot. برنامج حر بموجب رخصة GNU GPL، الإصدار 3، دون أي ضمان.</string>
+    <string name="about_opus">opus-mt © Helsinki-NLP (جامعة هلسنكي)، Apache-2.0 / CC-BY 4.0.</string>
 
     <string name="player_ends_at">ينتهي عند %1$s</string>
     <string name="player_audio">الصوت: %1$s</string>
@@ -266,7 +270,7 @@
     <string name="mt_model_recommended">موصى به</string>
     <string name="mt_model_experimental">تجريبي</string>
     <string name="mt_model_old">لم يعد متاحًا</string>
-    <string name="mt_opus_note">تُنزَّل مرة واحدة؛ الحجم مكتوب بجانب كل نموذج. تتم الترجمة على التلفاز ولا يُرسل أي شيء إلى خدمة خارجية. opus-mt © Helsinki-NLP (جامعة هلسنكي)، Apache-2.0 / CC-BY 4.0.</string>
+    <string name="mt_opus_note">تُنزَّل مرة واحدة؛ الحجم مكتوب بجانب كل نموذج. تتم الترجمة على التلفاز ولا يُرسل أي شيء إلى خدمة خارجية.</string>
     <string name="mt_downloading">جارٍ التنزيل…</string>
     <string name="mt_failed">فشل التنزيل</string>
     <string name="mt_no_space">لا توجد مساحة كافية على الجهاز</string>
