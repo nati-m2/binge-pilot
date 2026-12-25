@@ -103,7 +103,7 @@ class MachineTranslator(val opus: OpusMt) {
 
     /** The tag step follows the translation into [lang]. */
     private fun improves(lang: String) = opus.code(lang) == "he" && opus.tagModels(lang) != null
-    private fun tagger(lang: String) = Tagger(opus.tagModels(lang) ?: error("no tag models"))
+    private fun tagger(lang: String) = opus.tagger(lang) ?: error("no tag models")
 
     /** The ring: the lines, the show's words and the tags, each its share of the time; only the lines without a tag step. */
     private class Ring(private val all: Boolean, private val show: (Float) -> Unit) {

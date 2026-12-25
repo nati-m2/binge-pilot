@@ -54,7 +54,8 @@ class Bpe(lines: Iterator<String>) {
  * show's own term. Pure logic; the models run in the app ([Scorer]). English only, one episode at a time, nothing kept.
  * Unsure means no tag, and the line is translated as without tags.
  */
-class LineTags(private val bpe: Bpe, private val names: Map<String, Char>, private val kinds: Map<String, Char>, private val terms: Map<String, String>) {
+class LineTags(private val bpe: Bpe, private val names: Map<String, Char>, private val kinds: Map<String, Char>, private val terms: Map<String, String>,
+               private val from: List<Float> = FROM) {
     /** A line to tag; [dash]: another speaker than the line before. */
     data class Line(val text: String, val dash: Boolean)
     enum class To { Woman, Several }
@@ -132,7 +133,8 @@ class LineTags(private val bpe: Bpe, private val names: Map<String, Char>, priva
         return FloatArray(e.size) { e[it] / s }
     }
 
-    fun tag(s: FloatArray) = Tag(s[0] >= SHE, if (s[1] >= TO_WOMAN) To.Woman else if (s[2] >= TO_SEVERAL) To.Several else null)
+    /** [s]: a line's [scores]. Each counts from its own threshold up, which belongs to the model ([ModelCard.Tagger.from]). */
+    fun tag(s: FloatArray) = Tag(s[0] >= from[0], if (s[1] >= from[1]) To.Woman else if (s[2] >= from[2]) To.Several else null)
 
     /**
      * The show's own words: used here as a living being, though the dictionary knows no such sense ("slime" is only a
@@ -194,8 +196,8 @@ class LineTags(private val bpe: Bpe, private val names: Map<String, Char>, priva
         private const val NAME_M = 50287; private const val NAME_F = 50288
         private const val CLS = 50281; private const val SEP = 50282; private const val MASK = 50284
         private const val WINDOW = 32; private const val LINE_MAX = 24
-        // Set on held-out titles for 93% right (dev-docs TRAINING.md, tag model v3)
-        private const val SHE = 0.901f; private const val TO_WOMAN = 0.825f; private const val TO_SEVERAL = 0.737f
+        /** She speaks, to a woman, to several: for a tagger whose card tells none. Those of the first one, which was made before cards told them. */
+        val FROM = listOf(0.901f, 0.825f, 0.737f)
         // Terms, on 348 films and episodes: 2 ordinary words taken for terms at 0.6
         private const val BEING = 0.6f; private const val MENTIONS = 3
         private const val FIRST = 2; private const val MOST = 8; private const val ORDINARY = 0.1f
@@ -213,10 +215,10 @@ class LineTags(private val bpe: Bpe, private val names: Map<String, Char>, priva
             "Prayer Group The Man Woman Boy Girl Guy Cop Head Sheriff Mayor Special Old Young Overseer Drama Dead Friendly Worker News Announcer Voice Double House").split(' ').toSet()
 
         /** names.txt "<name>\t<m|f>", words.txt "<word>\t<L|N>" (being or not) and "<word>\tT\t<Hebrew letters>". */
-        fun load(bpe: Iterator<String>, names: Sequence<String>, words: Sequence<String>): LineTags {
+        fun load(bpe: Iterator<String>, names: Sequence<String>, words: Sequence<String>, from: List<Float> = FROM): LineTags {
             val k = HashMap<String, Char>(); val t = HashMap<String, String>()
             words.forEach { l -> val f = l.split('\t'); if (f.size == 3) t[f[0]] = f[2] else if (f.size == 2) k[f[0]] = f[1][0] }
-            return LineTags(Bpe(bpe), names.mapNotNull { l -> l.split('\t').takeIf { it.size == 2 }?.let { it[0] to it[1][0] } }.toMap(), k, t)
+            return LineTags(Bpe(bpe), names.mapNotNull { l -> l.split('\t').takeIf { it.size == 2 }?.let { it[0] to it[1][0] } }.toMap(), k, t, from)
         }
     }
 }

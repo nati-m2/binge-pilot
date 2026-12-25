@@ -100,6 +100,14 @@ class LineTagsTest {
         assertEquals(steps.sorted(), steps); assertEquals(1f, steps.last())
     }
 
+    /** The thresholds are the model's own. */
+    @Test fun aTagCountsFromItsModelsThreshold() {
+        fun of(from: List<Float>) = LineTags.load(listOf("1 0", "a").iterator(), emptySequence(), emptySequence(), from)
+        val s = floatArrayOf(0.88f, 0.1f, 0.73f)
+        assertTrue(of(LineTags.FROM).tag(s).none)
+        assertEquals(LineTags.Tag(she = true, to = LineTags.To.Several), of(listOf(0.861f, 0.81f, 0.721f)).tag(s))
+    }
+
     /** The same ids as Python's tokenizer; data outside the repo: BPE_FIXTURE, a folder with bpe.txt and bpe_fixture.tsv. */
     @Test fun tokenizer() {
         val d = System.getenv("BPE_FIXTURE")?.let { File(it) } ?: return

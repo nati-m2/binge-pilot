@@ -31,8 +31,9 @@ class ModelCard(val id: String, val lang: String, val version: Int, val name: St
                 val json: String = "") {
     class Part(val size: Long, val sha256: String)
 
-    /** The tag step's models: the languages' models that name the same [id] share one copy. */
-    class Tagger(val id: String, val release: String, val files: Map<String, Part>)
+    /** The tag step's models: the languages' models that name the same [id] share one copy.
+     * [from]: the score each tag counts from ([LineTags.tag]), as measured for this tagger. */
+    class Tagger(val id: String, val release: String, val files: Map<String, Part>, val from: List<Float> = LineTags.FROM)
 
     /** The tag step goes over its translation. */
     val tags: Boolean get() = tagger != null
@@ -68,11 +69,15 @@ class ModelCard(val id: String, val lang: String, val version: Int, val name: St
                     p.getValue("sha256").jsonPrimitive.content.also { require(SHA.matches(it)) })
             } }
             val steps = (o["steps"] as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.contentOrNull }?.takeIf { it.isNotEmpty() } ?: listOf("translate")
-            val tagger = if ("tags" !in steps) null else o.getValue("tagger").jsonObject.let { t -> Tagger(text("id", ID, t), text("release", RELEASE, t), files(t, TAG_FILES)) }
+            val tagger = if ("tags" !in steps) null else o.getValue("tagger").jsonObject.let { t -> Tagger(text("id", ID, t), text("release", RELEASE, t), files(t, TAG_FILES), from(t["from"])) }
             ModelCard(text("id", ID), text("lang", LANG), num("version"), o["name"]?.jsonPrimitive?.contentOrNull?.takeIf { TITLE.matches(it) }, num("engine"), text("release", RELEASE),
                 o["recommended"]?.jsonPrimitive?.booleanOrNull == true, o["experimental"]?.jsonPrimitive?.booleanOrNull == true, labels(o["label"]), files(o, FILES),
                 steps, tagger, if ("strength" in o) num("strength") else num("version"), e.toString())
         }.getOrNull()
+
+        /** Three shares; none told: the first tagger's. Odd ones make the card a bad one: a wrong threshold is a tag on every line. */
+        private fun from(e: JsonElement?): List<Float> = if (e == null) LineTags.FROM else
+            e.jsonArray.map { it.jsonPrimitive.content.toFloat() }.also { l -> require(l.size == 3 && l.all { it in 0.3f..1f }) }
 
         /** Short plain texts only; an odd one is left out, not the card. */
         private fun labels(e: JsonElement?): Map<String, String> = (e as? JsonObject).orEmpty().mapNotNull { (lang, v) ->

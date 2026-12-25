@@ -2,7 +2,7 @@
 # Usage: python cards.py <work dir>/out [id ...]     (no id: every one there without a card)
 # The card goes to models/library: from the moment it is on master, the app offers that model beside the others.
 # To recommend it, move "recommended": true to it from the language's other card.
-# A model with a tag step has "tagger": {"id": ..., "release": ...} in languages.json, and that id's files in out too.
+# A model with a tag step has "tagger": {"id": ..., "release": ..., "from": [...]} in languages.json, and that id's files in out too.
 import sys, os, re, json, hashlib
 HERE = os.path.dirname(os.path.abspath(__file__))
 NAMES = ["encoder_model.ort", "decoder_model_merged.ort", "src.vocab", "tgt.vocab"]
@@ -32,7 +32,7 @@ for i in ids:
             "engine": ENGINE_TAGS if tagger else ENGINE, "release": cfg[i].get("release", "opus-mt-1")}
     for k in ("strength", "experimental"):
         if k in cfg[i]: card[k] = cfg[i][k]
-    if tagger: card.update(steps=["translate", "tags"], tagger={"id": tagger["id"], "release": tagger["release"], "files": parts(tagger["id"], TAGS)})
+    if tagger: card.update(steps=["translate", "tags"], tagger={**{k: tagger[k] for k in ("id", "release", "from") if k in tagger}, "files": parts(tagger["id"], TAGS)})
     card["files"] = parts(i, NAMES)
     with open(f"{HERE}/library/{i}.json", "w") as f: f.write(json.dumps(card, indent=2) + "\n")
     print("library/" + i + ".json")

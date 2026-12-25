@@ -17,6 +17,8 @@ and when Settings › Subtitles opens), so a change here reaches devices with no
   `"release"` and `"files"`: a second model reads the English around each line, finds who is speaking to whom and the
   show's own words, and those lines are translated again. Models that name the same tagger share one copy on the
   device. Apps before engine 2 (0.5 and older) leave such a card out.
+- **`"from"`** in a `"tagger"`: the score each tag counts from, as measured for that tagger: she speaks, to a woman, to
+  several, e.g. `[0.86, 0.81, 0.72]`. Without it, and in 0.6.0, which doesn't read it: 0.901, 0.825, 0.737.
 - **`"strength"`** is how good a model is beside its language's others, a whole number; without it, the version counts.
   A translation kept on a device or on the server by a weaker model is made again, while it plays, on a device that
   has a stronger one. Give a new model a lower strength than its version when it is not better than the one before.

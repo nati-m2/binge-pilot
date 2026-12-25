@@ -72,6 +72,8 @@ class OpusMt(private val dir: File, private val http: OkHttpClient, private val 
     private fun tagDir(tagger: ModelCard.Tagger) = File(File(dir, TAGS), tagger.id)
     /** Where the tag step's models are for the model that translates [lang] now; null: it has none. */
     fun tagModels(lang: String): File? = held(model(lang))?.tagger?.let { tagDir(it) }
+    /** The tag step for [lang], with the thresholds its card tells. */
+    internal fun tagger(lang: String): Tagger? = held(model(lang))?.tagger?.let { Tagger(tagDir(it), it.from) }
 
     /** What a model translates into, and its version; one no longer on offer by its name. */
     fun family(id: String): String = card(id)?.lang ?: ModelCard.named(id).first

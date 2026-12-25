@@ -145,6 +145,10 @@ class ModelLibraryTest {
         assertNull(of(plain.replace("\"files\"", tagger(ModelCard.TAG_FILES.drop(1)))))
         assertNull(of(plain.replace("\"files\"", "\"steps\":[\"translate\",\"tags\"],\"files\"")))
         assertFalse(of(plain)!!.tags); assertEquals(40, of(plain)!!.size)
+        fun from(v: String) = of(plain.replace("\"files\"", tagger(ModelCard.TAG_FILES).replace("\"release\"", "\"from\":$v,\"release\"")))
+        assertEquals("none told: the first tagger's", LineTags.FROM, c.tagger!!.from)
+        assertEquals(listOf(0.861f, 0.81f, 0.721f), from("[0.861,0.810,0.721]")!!.tagger!!.from)
+        for (odd in listOf("[0.861,0.810]", "[0.861,0.810,0]", "[0.861,0.810,\"x\"]", "0.8", "[0.861,0.810,\"NaN\"]")) assertNull(odd, from(odd))
         assertEquals("a newer one may be weaker, and says so", 1, of(plain.replace("\"files\"", "\"strength\":1,\"files\""))!!.strength)
     }
 

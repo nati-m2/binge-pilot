@@ -14,10 +14,10 @@ import java.nio.channels.FileChannel
 import kotlin.coroutines.coroutineContext
 
 /**
- * The tag step ([LineTags]) with its models in [dir] ([OpusMt.tagModels]). One model at a time, each let go before the next,
+ * The tag step ([LineTags]) with its models in [dir] and their thresholds [from] ([OpusMt.tagger]). One model at a time, each let go before the next,
  * so with the translator the memory needed is the largest of them, not the sum.
  */
-class Tagger(private val dir: File) {
+class Tagger(private val dir: File, private val from: List<Float>) {
     /** One episode's work: its show's own words ([terms]) first, they change what is on screen most; then the [tags]. */
     inner class Episode internal constructor(private val d: File, private val tags: LineTags, private val lines: List<LineTags.Line>,
                                              private val who: Map<String, Char>, private val log: (String) -> Unit) {
@@ -42,7 +42,7 @@ class Tagger(private val dir: File) {
         val d = dir
         val t0 = System.currentTimeMillis()
         val tags = File(d, "bpe.txt").bufferedReader().use { b ->
-            File(d, "names.txt").useLines { n -> File(d, "words.txt").useLines { w -> LineTags.load(b.lineSequence().iterator(), n, w) } } }
+            File(d, "names.txt").useLines { n -> File(d, "words.txt").useLines { w -> LineTags.load(b.lineSequence().iterator(), n, w, from) } } }
         val who = tags.cast(cast)
         log("cast $who; words ${System.currentTimeMillis() - t0} ms")
         Episode(d, tags, lines, who, log)
