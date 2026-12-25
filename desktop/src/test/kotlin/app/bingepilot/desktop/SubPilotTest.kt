@@ -148,6 +148,8 @@ class SubPilotTest {
     /** A translation kept on this device. */
     private fun keep(by: String, checked: Boolean = true, text: String = "שורה") =
         store.write("mt", "e3-he", "English\t${System.currentTimeMillis()}${if (checked) "" else "\tunchecked"}\n" + srt(by, text))
+    /** The title a translation of the test's episode gets on the server. */
+    private fun up(by: String) = "$show S01E03 - $by"
     private fun titles(s: Server) = s.placed.map { it.title }
 
     @Test fun aTranslationGoesUpOnceInPlaceOfAWeakerOne() {
@@ -155,7 +157,7 @@ class SubPilotTest {
         s.put("OpusSubPilot Alice", srt("OpusSubPilot Alice")); s.put("A file of the user's", srt("x"), selected = false); s.put("OpusSubPilot Alice", srt("OpusSubPilot Alice"), "es")
         keep("OpusSubPilot Dracula", text = "חדש")
         runBlocking { p.publish(m, "he") }
-        assertEquals("the weaker one goes, nothing else", listOf("A file of the user's", "OpusSubPilot Alice", "OpusSubPilot Dracula"), titles(s))
+        assertEquals("the weaker one goes, nothing else", listOf("A file of the user's", "OpusSubPilot Alice", up("OpusSubPilot Dracula")), titles(s))
         assertTrue(s.placed.last().selected); assertEquals(srt("OpusSubPilot Dracula", "חדש"), s.textOf(s.placed.last()))
         // Deleted there by the user: it does not come back
         s.placed.removeAt(2); s.calls.clear()
@@ -164,7 +166,7 @@ class SubPilotTest {
         // Made again (of other English): its equal is replaced
         s.put("OpusSubPilot Dracula", srt("OpusSubPilot Dracula", "ישן"))
         runBlocking { p.publish(m, "he", made = true) }
-        assertEquals(listOf("A file of the user's", "OpusSubPilot Alice", "OpusSubPilot Dracula"), titles(s)); assertTrue("חדש" in s.textOf(s.placed.last()))
+        assertEquals(listOf("A file of the user's", "OpusSubPilot Alice", up("OpusSubPilot Dracula")), titles(s)); assertTrue("חדש" in s.textOf(s.placed.last()))
     }
 
     /** The colours of a tag model's check: off in what is committed, and one kept with them is shown and sent without. */
@@ -178,6 +180,39 @@ class SubPilotTest {
         assertEquals(srt("OpusSubPilot Dracula", "היא $own\nאמרה"), s.textOf(s.placed.last()))
     }
 
+    /** On this device the file says what it is, in place of the bare id of older versions; the id still finds it. */
+    @Test fun theKeptFileSaysWhatItIs() {
+        val s = Server(); val p = uploading(s); val m = s.item(); val mt = File(dir, "files/store/mt")
+        keep("OpusSubPilot Alice"); assertEquals(listOf("e3-he.txt"), mt.list()!!.toList())
+        assertEquals("OpusSubPilot Alice", p.savedMachine(m, "he")!!.by)
+        assertEquals(listOf(up("OpusSubPilot Alice") + ".e3-he.txt"), mt.list()!!.toList())
+        assertTrue(p.hasLocal(m)); assertNull("another language", p.savedMachine(m, "es"))
+        // One by another model, from the server: one file still
+        s.put("OpusSubPilot Dracula", srt("OpusSubPilot Dracula", "טוב"))
+        assertTrue(runBlocking { p.takeUpload(s.item(), s.item().version!!, "he") })
+        assertEquals(listOf(up("OpusSubPilot Dracula") + ".e3-he.txt"), mt.list()!!.toList())
+        // Its id alone is another item's
+        assertNull(p.savedMachine(m.copy(id = "3"), "he"))
+        p.dropMachine(m, "he"); assertEquals(0, mt.list()!!.size); assertFalse(p.hasLocal(m))
+    }
+
+    /** Sharing turned off: nothing goes up, and what other devices put there is not seen, even when it is the one selected. */
+    @Test fun withSharingOffTheServersTranslationsAreNotThere() {
+        val s = Server(); val seen = app.bingepilot.core.NoSharedTranslations(s) { !uploads }
+        val p = SubPilot(seen, store, MachineTranslator(OpusMt(File(dir, "opus"), OkHttpClient())), upload = { uploads })
+        fun item() = runBlocking { seen.item("e3")!! }
+        s.put("A file of the user's", srt("x"), selected = false); s.put("OpusSubPilot Nemo", srt("OpusSubPilot Nemo")); s.put(up("OpusSubPilot Dracula"), srt("OpusSubPilot Dracula"))
+        assertTrue(p.hasBetterUpload(item(), item().version!!, "he"))
+        uploads = false
+        assertEquals(listOf("A file of the user's"), item().version!!.subtitles.filter { it.external }.map { it.title })
+        assertTrue(item().version!!.subtitles.none { it.external && it.selected })
+        assertFalse(p.hasBetterUpload(item(), item().version!!, "he")); assertFalse(runBlocking { p.takeUpload(item(), item().version!!, "he") })
+        keep("OpusSubPilot Zeus"); runBlocking { p.publish(item(), "he", made = true) }
+        assertEquals("nothing sent, nothing removed", emptyList<String>(), s.calls); assertEquals(3, s.placed.size)
+        uploads = true
+        assertEquals(3, item().version!!.subtitles.count { it.external })
+    }
+
     @Test fun whatDoesNotGoUp() {
         val s = Server(); val p = uploading(s); val m = s.item()
         fun left(why: String) = runBlocking { p.publish(m, "he", made = true); assertEquals(why, 0, s.calls.count { it.startsWith("upload") }) }
@@ -188,7 +223,7 @@ class SubPilotTest {
         s.placed.clear(); s.put("OpusSubPilot Zeus", srt("OpusSubPilot Zeus")); left("one of a model this app does not know")
         // The user's own choice of what it is made from goes before the model
         p.pickMachine(m, "he"); runBlocking { p.publish(m, "he", made = true) }
-        assertEquals(listOf("OpusSubPilot Alice"), titles(s))
+        assertEquals(listOf(up("OpusSubPilot Alice")), titles(s))
     }
 
     @Test fun aServerThatTakesNoneIsAskedAgainNextTime() {
@@ -197,7 +232,7 @@ class SubPilotTest {
         runBlocking { p.publish(m, "he") }
         assertEquals("what was there stays", listOf("OpusSubPilot Alice"), titles(s))
         s.locked = false; runBlocking { p.publish(m, "he") }
-        assertEquals(listOf("OpusSubPilot Dracula"), titles(s))
+        assertEquals(listOf(up("OpusSubPilot Dracula")), titles(s))
     }
 
     @Test fun aTranslationFromAnotherDeviceIsTaken() {
@@ -248,9 +283,9 @@ class SubPilotTest {
         val s = Server(); s.add("he", "h1", name("WEB.NF"), other); s.inside["full"] = 300
         val p = uploading(s); val m = s.item()
         runBlocking { p.run(m, m.version!!, "he", { _, _, _, _ -> }, force = true) }
-        assertEquals(listOf("OpusSubPilot Dracula"), titles(s)); assertNull(s.download)
+        assertEquals(listOf(up("OpusSubPilot Dracula")), titles(s)); assertNull(s.download)
         // The episode's reset takes it too
-        assertTrue(s.item().version!!.subtitles.filter { SubPilot.added(it) }.single().title == "OpusSubPilot Dracula")
+        assertTrue(s.item().version!!.subtitles.filter { SubPilot.added(it) }.single().title == up("OpusSubPilot Dracula"))
         p.forget(m); assertFalse(store.has("mtup", "e3-he"))
     }
 

@@ -216,7 +216,7 @@
     <string name="sub_only_other">כל %d התוצאות הן של סדרה או פרק אחרים (מוסתרות לפי ההגדרות)</string>
     <string name="smart_sync">סנכרון חכם: הכתוביות מתיישרות לסרט מעצמן</string>
     <string name="mt_show_english">בזמן תרגום AI: שורות באנגלית עד שכל אחת מתורגמת</string>
-    <string name="sub_upload">שמירת כל תרגום AI שהסתיים גם בשרת, לשאר המכשירים</string>
+    <string name="sub_upload">שיתוף תרגומי AI דרך השרת: שמירה שם של מה שתורגם כאן, ושימוש במה שתורגם במכשירים אחרים</string>
     <string name="sync_en_searching">מחפש כתוביות באנגלית…</string>
     <string name="sync_en_running">בודק כתוביות באנגלית (%1$d מתוך %2$d)…</string>
     <string name="sync_en_restoring">מחזיר את הכתובית שלך לשרת…</string>

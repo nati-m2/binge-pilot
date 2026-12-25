@@ -166,7 +166,10 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("mtShowEnglish", false)
         set(v) = sp.edit().putBoolean("mtShowEnglish", v).apply()
 
-    /** A finished translation goes to the server too, for the other devices (servers that take one: [app.bingepilot.core.Features.subtitleUpload]). */
+    /**
+     * AI translations are shared through the server (one that takes them: [app.bingepilot.core.Features.subtitleUpload]):
+     * a finished one goes up, and those of other devices are used. Off: neither ([app.bingepilot.core.NoSharedTranslations]).
+     */
     var subUpload: Boolean
         get() = sp.getBoolean("subUpload", true)
         set(v) = sp.edit().putBoolean("subUpload", v).apply()

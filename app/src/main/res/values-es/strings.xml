@@ -216,7 +216,7 @@
     <string name="sub_only_other">Los %d resultados son de otra serie o episodio (ocultos en Ajustes)</string>
     <string name="smart_sync">Sincronización inteligente: los subtítulos se ajustan solos al vídeo</string>
     <string name="mt_show_english">Durante la traducción con IA: líneas en inglés hasta que se traduzcan</string>
-    <string name="sub_upload">Guardar también en el servidor cada traducción por IA terminada, para tus otros dispositivos</string>
+    <string name="sub_upload">Compartir las traducciones por IA a través del servidor: guardar las hechas aquí y usar las de otros dispositivos</string>
     <string name="sync_en_searching">Buscando subtítulos en inglés…</string>
     <string name="sync_en_running">Probando subtítulos en inglés (%1$d de %2$d)…</string>
     <string name="sync_en_restoring">Devolviendo tu subtítulo al servidor…</string>

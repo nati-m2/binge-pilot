@@ -7,6 +7,7 @@ import app.bingepilot.media.ThemeMusic
 import app.bingepilot.data.TokenStore
 import app.bingepilot.core.DeviceSubtitles
 import app.bingepilot.core.OpenSubtitles
+import app.bingepilot.core.NoSharedTranslations
 import app.bingepilot.core.QuietServer
 import app.bingepilot.core.Library
 import app.bingepilot.core.LibraryType
@@ -123,7 +124,8 @@ class AppContainer(context: Context) {
         // Signed in to OpenSubtitles on this device: its downloads come first, on any server
         val subs = if (openSubtitles.signedIn) DeviceSubtitles(real, openSubtitles, ownSubs) else real
         // Debug tests on the user's own server: their positions and watched marks stay as they are
-        return around(if (BuildConfig.DEBUG && prefs.testQuiet) QuietServer(subs) { android.util.Log.i("BingePilot", "quiet: $it") } else subs)
+        val s = if (BuildConfig.DEBUG && prefs.testQuiet) QuietServer(subs) { android.util.Log.i("BingePilot", "quiet: $it") } else subs
+        return around(NoSharedTranslations(s) { !prefs.subUpload })
     }
 
     /** After signing in or out of OpenSubtitles: the same server, with or without the account's subtitles. */

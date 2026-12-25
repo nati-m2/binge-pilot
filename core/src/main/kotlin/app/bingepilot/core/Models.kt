@@ -163,7 +163,9 @@ data class Track(
     val bitDepth: Int? = null,
     val frameRate: Double? = null,
 ) {
-    val displayName get() = label ?: language ?: codec.orEmpty()
+    /** As the server calls it; a translation of ours without the episode it is for ([SubText.signed]), which is the one on screen. */
+    val displayName get() = (label ?: language ?: codec.orEmpty()).let { l ->
+        SubText.uploadedBy(title)?.let { by -> l.replace(title!!, by) } ?: l }
     val isHdr10 get() = colorTransfer == "smpte2084"
     /** Dolby Vision with no HDR10/SDR layer to fall back to: only a Dolby Vision display shows its colours right. */
     val isDolbyVisionOnly get() = dolbyVision && (dolbyVisionProfile == 5 || dolbyVisionCompat == 0)

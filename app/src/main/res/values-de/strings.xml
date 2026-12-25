@@ -216,7 +216,7 @@
     <string name="sub_only_other">Alle %d Ergebnisse gehören zu einer anderen Serie oder Folge (in den Einstellungen ausgeblendet)</string>
     <string name="smart_sync">Smarte Synchronisierung: Untertitel passen sich von selbst an das Video an</string>
     <string name="mt_show_english">Während der KI-Übersetzung: englische Zeilen, bis sie übersetzt sind</string>
-    <string name="sub_upload">Jede fertige KI-Übersetzung auch auf dem Server speichern, für deine anderen Geräte</string>
+    <string name="sub_upload">KI-Übersetzungen über den Server teilen: hier erstellte dort speichern, die anderer Geräte verwenden</string>
     <string name="sync_en_searching">Suche englische Untertitel…</string>
     <string name="sync_en_running">Teste englische Untertitel (%1$d von %2$d)…</string>
     <string name="sync_en_restoring">Lege deinen Untertitel zurück auf den Server…</string>

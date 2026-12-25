@@ -116,6 +116,27 @@ class SubTextTest {
         for (t in listOf(null, "", "Show.S01E01.WEB", "by OpusSubPilot Nemo", "OpusSubPilot nemo", "OpusSubPilot Nemo.en")) assertNull(t, SubText.uploadedBy(t))
     }
 
+    @Test fun theNameSaysWhatItIs() {
+        val e = Item("7", ItemType.Episode, "The Third", showTitle = "Slime", parentIndex = 1, index = 22)
+        assertEquals("Slime S01E22 - OpusSubPilot Nemo", SubText.signed(e, "OpusSubPilot Nemo"))
+        assertEquals("Slime The Third - OpusSubPilot", SubText.signed(e.copy(index = null), "OpusSubPilot"))
+        assertEquals("Film (2010) - OpusSubPilot 2", SubText.signed(Item("8", ItemType.Movie, "Film", year = 2010), "OpusSubPilot 2"))
+        assertEquals("היהודים באים S02E10 - OpusSubPilot Nemo", SubText.signed(e.copy(showTitle = "היהודים באים", parentIndex = 2, index = 10), "OpusSubPilot Nemo"))
+        assertEquals("a file name", "Face Off What - OpusSubPilot Nemo", SubText.signed(Item("9", ItemType.Movie, "Face/Off: \"What?\"\n"), "OpusSubPilot Nemo"))
+        // Whatever the title, the server's copy is known as ours, and the name fits a file system
+        for (t in listOf("Star Trek - Discovery", "S.W.A.T.", "OpusSubPilot Zeus", "???", "", "א".repeat(300), "😀".repeat(90), "話".repeat(120))) {
+            val n = SubText.signed(e.copy(showTitle = t), "OpusSubPilot Nemo")
+            assertEquals(t, "OpusSubPilot Nemo", SubText.uploadedBy(n)); assertEquals(t, "OpusSubPilot Nemo", SubText.uploadedBy("$n.srt"))
+            assertTrue(t, n.toByteArray().size < 200); assertFalse(t, n.contains('\uFFFD') || n.first() == ' ')
+            assertTrue("$t: the episode stays", "S01E22 - " in n)
+        }
+        assertNull("another file's", SubText.uploadedBy("Slime S01E22 - OpusSubPilot Nemo.en"))
+        // On screen, on that episode's own page, its name would only push the model and the language out
+        val t = Track("1", TrackType.Subtitle, title = "Slime S01E22 - OpusSubPilot Nemo", label = "Slime S01E22 - OpusSubPilot Nemo (Hebrew SRT External)")
+        assertEquals("OpusSubPilot Nemo (Hebrew SRT External)", t.displayName)
+        assertEquals("Slime S01E22 WEB (Hebrew)", t.copy(title = "Slime S01E22 WEB", label = "Slime S01E22 WEB (Hebrew)").displayName)
+    }
+
     @Test fun aTranslationMadeAgainOverTheOld() {
         fun c(from: Long, to: Long, t: String) = SubText.Cue(from, to, t)
         val old = listOf(c(0, 3_000, "OpusSubPilot 2 x"), c(5_000, 7_000, "a"), c(7_100, 9_000, "b"), c(20_000, 24_000, "c"), c(30_000, 31_000, "d"))

@@ -302,8 +302,26 @@ object SubText {
     /** The name in the credit line of the translation [srt], with the model's name (or version, in older ones). */
     fun creditedTo(srt: String) = CREDITED.find(srt)?.value ?: CREDIT_NAME
 
-    /** Who made a subtitle on a server, by its [title]: our own name (a translation the app put there), or null. */
-    fun uploadedBy(title: String?): String? = title?.removeSuffix(".srt")?.takeIf { CREDITED.matches(it) }
+    // Up to 0.6.0 the title was the maker's name alone
+    private val SIGNED = Regex("(?:.+ - )?($CREDIT_NAME(?: [0-9]+| $MODEL_NAME)?)")
+
+    /** Who made a subtitle on a server, by its [title] ([signed]): our own name (a translation the app put there), or null. */
+    fun uploadedBy(title: String?): String? = title?.removeSuffix(".srt")?.let { SIGNED.matchEntire(it)?.groupValues?.get(1) }
+
+    /**
+     * The name of a translation of [m] made by [by], on the server and on the device: "Show S01E22 - OpusSubPilot Nemo",
+     * "Film (2010) - OpusSubPilot Nemo". It says what the file is with no database to ask. Fit for a file name.
+     */
+    fun signed(m: Item, by: String): String {
+        fun two(n: Int) = n.toString().padStart(2, '0')
+        val number = if (m.type == ItemType.Episode && m.parentIndex != null && m.index != null) "S${two(m.parentIndex)}E${two(m.index)}" else null
+        val title = if (m.type != ItemType.Episode) m.title + (m.year?.let { " ($it)" } ?: "")
+            else if (number != null) m.showTitle.orEmpty() else listOfNotNull(m.showTitle, m.title).joinToString(" ")
+        var name = title.replace(Regex("[\\\\/:*?\"<>|\\p{Cntrl}]"), " ").replace(Regex("\\s+"), " ").trim()
+        // A file name holds 255 bytes, and a letter is up to 4; the episode's number stays
+        while (name.toByteArray().size > 140) name = name.dropLast(if (name.last().isLowSurrogate()) 2 else 1).trimEnd()
+        return listOfNotNull(listOfNotNull(name.ifEmpty { null }, number).joinToString(" ").ifEmpty { null }, by).joinToString(" - ")
+    }
 
     /**
      * A translation being made again, over the one it will replace: the lines that are [ready], and those of [old]

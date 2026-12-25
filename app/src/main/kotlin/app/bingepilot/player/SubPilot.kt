@@ -88,6 +88,8 @@ class SubPilot(private val server: MediaServer, private val store: LocalStore, p
         val head = s.substringBefore('\n').split('\t')
         // One kept by a build that coloured the tagged lines is shown without the colours
         Saved(s.substringAfter('\n').let { if (tr.paint) it else MachineTranslator.plain(it) }, head[0], head.getOrNull(1)?.toLongOrNull() ?: 0L, head.getOrNull(2) != "unchecked")
+            // One kept by an older version gets its name now
+            .also { store.name("mt", mtKey(m, lang), SubText.signed(m, it.by)) }
     }
 
     /** The translation kept for [m] when the model on this device is stronger than the one that made it: to be made again. */
@@ -95,7 +97,7 @@ class SubPilot(private val server: MediaServer, private val store: LocalStore, p
 
     private fun saveMachine(m: Item, lang: String, en: English, srt: String) =
         store.write("mt", mtKey(m, lang), oneLine(en.name) + "\t" + System.currentTimeMillis() +
-            (if (en.checked) "" else "\tunchecked") + "\n" + srt)
+            (if (en.checked) "" else "\tunchecked") + "\n" + srt, SubText.signed(m, SubText.creditedTo(srt)))
 
     fun dropMachine(m: Item, lang: String) = MT_KINDS.forEach { store.delete(it, mtKey(m, lang)) }
 
@@ -125,7 +127,7 @@ class SubPilot(private val server: MediaServer, private val store: LocalStore, p
     suspend fun takeUpload(m: Item, p: MediaVersion, lang: String): Boolean {
         val t = better(m, p, lang) ?: return false
         val srt = server.subtitleUrl(t)?.let { u -> withContext(Dispatchers.IO) { readUrl(u) } }?.takeIf { RefSync.cueTimes(it).size >= 20 } ?: return false
-        store.write("mt", mtKey(m, lang), "\t" + System.currentTimeMillis() + "\n" + srt)
+        store.write("mt", mtKey(m, lang), "\t" + System.currentTimeMillis() + "\n" + srt, SubText.signed(m, SubText.creditedTo(srt)))
         store.write("mtup", mtKey(m, lang), ours(t)!!)
         return true
     }
@@ -147,7 +149,7 @@ class SubPilot(private val server: MediaServer, private val store: LocalStore, p
             if (best == own) store.write("mtup", mtKey(m, lang), mine.by)
             return
         }
-        if (attempt { server.uploadSubtitle(m, mine.by, lang, MachineTranslator.plain(mine.srt)) } != true) return
+        if (attempt { server.uploadSubtitle(m, SubText.signed(m, mine.by), lang, MachineTranslator.plain(mine.srt)) } != true) return
         store.write("mtup", mtKey(m, lang), mine.by)
         there.forEach { attempt { server.removeSubtitle(m, it) } }
     }
