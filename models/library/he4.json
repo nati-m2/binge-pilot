@@ -39,24 +39,24 @@
     }
   },
   "label": {
-    "en": "like Nemo, smaller",
-    "he": "כמו Nemo, קטן יותר",
-    "es": "como Nemo, más pequeño",
-    "fr": "comme Nemo, plus petit",
-    "de": "wie Nemo, kleiner",
-    "pt": "como o Nemo, menor",
-    "ru": "как Nemo, но меньше",
-    "ar": "مثل Nemo، لكن أصغر"
+    "en": "tags and terms in one model",
+    "he": "תיוג ומונחים במודל אחד",
+    "es": "etiquetado en un modelo",
+    "fr": "étiquetage en un modèle",
+    "de": "Markierung in einem Modell",
+    "pt": "etiquetagem num só modelo",
+    "ru": "пометки в одной модели",
+    "ar": "الوسم في نموذج واحد"
   },
   "about": {
-    "en": "Like Nemo, in a much smaller download.",
-    "he": "כמו Nemo, בהורדה קטנה בהרבה.",
-    "es": "Como Nemo, con una descarga mucho más pequeña.",
-    "fr": "Comme Nemo, avec un téléchargement bien plus petit.",
-    "de": "Wie Nemo, mit einem viel kleineren Download.",
-    "pt": "Como o Nemo, com um download bem menor.",
-    "ru": "Как Nemo, но загрузка намного меньше.",
-    "ar": "مثل Nemo، بتنزيل أصغر بكثير."
+    "en": "Translation model, generation 4. Tags lines by gender and by singular or plural, and translates to fit. Recognizes a show’s own terms. The tagging and the terms are done in one model. Measured on a Xiaomi TV box (2 GB), an episode of 357 lines, 3 runs: translation 119–121 s, memory 300–330 MB. Download: 264 MB.",
+    "he": "מודל תרגום, דור 4. תיוג שורות לפי מגדר ולפי יחיד או רבים, ותרגום בהתאם. זיהוי מונחים של הסדרה. התיוג וזיהוי המונחים נעשים במודל אחד. נמדד בסטרימר Xiaomi‏ (2GB), פרק של 357 שורות, 3 הרצות: תרגום 119–121 שניות, זיכרון 300–330MB. הורדה: 264MB.",
+    "es": "Modelo de traducción, generación 4. Etiqueta las líneas por género y por singular o plural, y traduce en consecuencia. Reconoce los términos propios de la serie. El etiquetado y los términos se hacen en un solo modelo. Medido en un TV box Xiaomi (2 GB), un episodio de 357 líneas, 3 pruebas: traducción 119–121 s, memoria 300–330 MB. Descarga: 264 MB.",
+    "fr": "Modèle de traduction, génération 4. Étiquette les lignes selon le genre et le singulier ou le pluriel, et traduit en conséquence. Reconnaît les termes propres à la série. L’étiquetage et les termes se font dans un seul modèle. Mesuré sur un boîtier TV Xiaomi (2 Go), un épisode de 357 lignes, 3 essais : traduction 119–121 s, mémoire 300–330 Mo. Téléchargement : 264 Mo.",
+    "de": "Übersetzungsmodell, Generation 4. Markiert Zeilen nach Geschlecht und nach Einzahl oder Mehrzahl und übersetzt passend. Erkennt eigene Begriffe der Serie. Markierung und Begriffe macht ein einziges Modell. Gemessen auf einer Xiaomi-TV-Box (2 GB), eine Folge mit 357 Zeilen, 3 Durchläufe: Übersetzung 119–121 s, Speicher 300–330 MB. Download: 264 MB.",
+    "pt": "Modelo de tradução, geração 4. Etiqueta as linhas por gênero e por singular ou plural, e traduz de acordo. Reconhece os termos próprios da série. A etiquetagem e os termos são feitos num único modelo. Medido numa TV box Xiaomi (2 GB), um episódio de 357 linhas, 3 testes: tradução 119–121 s, memória 300–330 MB. Download: 264 MB.",
+    "ru": "Модель перевода, поколение 4. Помечает строки по роду и по единственному или множественному числу и переводит соответственно. Узнаёт термины сериала. Пометки и термины делает одна модель. Измерено на ТВ-приставке Xiaomi (2 ГБ), серия из 357 строк, 3 запуска: перевод 119–121 с, память 300–330 МБ. Загрузка: 264 МБ.",
+    "ar": "نموذج ترجمة، الجيل 4. يوسم الأسطر حسب الجنس وحسب المفرد أو الجمع، ويترجم وفق ذلك. يتعرّف على مصطلحات المسلسل. يتم الوسم والمصطلحات في نموذج واحد. قيس على جهاز Xiaomi للتلفاز (2 GB)، حلقة من 357 سطرًا، 3 تشغيلات: الترجمة 119–121 ث، الذاكرة 300–330 MB. التنزيل: 264 MB."
   },
   "credits": {
     "en": "Translation: opus-mt, by Helsinki-NLP, University of Helsinki\nWho speaks to whom: ModernBERT, by Answer.AI, LightOn and others\nThe Hebrew it learned from: DictaLM 3.0, by Dicta\nThe subtitles it learned from: OpenSubtitles, through OPUS\nWords and names: WordNet, wordfreq, CMUdict, Wikidata\nDevelopment: natilab © 2026, CC BY-NC 4.0",

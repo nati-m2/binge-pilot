@@ -7,24 +7,24 @@
   "release": "opus-mt-3",
   "recommended": true,
   "label": {
-    "en": "more accurate than Alice",
-    "he": "מדויק יותר מ-Alice‏",
-    "es": "más fiel que Alice",
-    "fr": "plus fidèle qu’Alice",
-    "de": "genauer als Alice",
-    "pt": "mais fiel que Alice",
-    "ru": "точнее, чем Alice",
-    "ar": "أدق من Alice‏"
+    "en": "compression keeping accuracy",
+    "he": "דחיסה ששומרת על הדיוק",
+    "es": "compresión precisa",
+    "fr": "compression précise",
+    "de": "Kompression, die genau bleibt",
+    "pt": "compressão precisa",
+    "ru": "точное сжатие",
+    "ar": "ضغط يحافظ على الدقة"
   },
   "about": {
-    "en": "Like Alice, but more accurate. Same size, same speed.",
-    "he": "כמו Alice, אבל מדויק יותר. אותו גודל ואותה מהירות.",
-    "es": "Como Alice, pero más preciso. Mismo tamaño y misma velocidad.",
-    "fr": "Comme Alice, mais plus précis. Même taille, même vitesse.",
-    "de": "Wie Alice, aber genauer. Gleiche Größe, gleiche Geschwindigkeit.",
-    "pt": "Como a Alice, mas mais preciso. Mesmo tamanho, mesma velocidade.",
-    "ru": "Как Alice, но точнее. Тот же размер и та же скорость.",
-    "ar": "مثل Alice، لكن أدق. الحجم نفسه والسرعة نفسها."
+    "en": "Translation model, generation 2. Translates on the device, with compression that keeps the accuracy. Measured on a Xiaomi TV box (2 GB), an episode of 357 lines, 3 runs: translation 41–42 s, memory 250–270 MB. Download: 97 MB.",
+    "he": "מודל תרגום, דור 2. תרגום על המכשיר, עם דחיסה ששומרת על הדיוק. נמדד בסטרימר Xiaomi‏ (2GB), פרק של 357 שורות, 3 הרצות: תרגום 41–42 שניות, זיכרון 250–270MB. הורדה: 97MB.",
+    "es": "Modelo de traducción, generación 2. Traduce en el dispositivo, con una compresión que conserva la precisión. Medido en un TV box Xiaomi (2 GB), un episodio de 357 líneas, 3 pruebas: traducción 41–42 s, memoria 250–270 MB. Descarga: 97 MB.",
+    "fr": "Modèle de traduction, génération 2. Traduit sur l’appareil, avec une compression qui garde la précision. Mesuré sur un boîtier TV Xiaomi (2 Go), un épisode de 357 lignes, 3 essais : traduction 41–42 s, mémoire 250–270 Mo. Téléchargement : 97 Mo.",
+    "de": "Übersetzungsmodell, Generation 2. Übersetzt auf dem Gerät, mit einer Kompression, die die Genauigkeit behält. Gemessen auf einer Xiaomi-TV-Box (2 GB), eine Folge mit 357 Zeilen, 3 Durchläufe: Übersetzung 41–42 s, Speicher 250–270 MB. Download: 97 MB.",
+    "pt": "Modelo de tradução, geração 2. Traduz no dispositivo, com uma compressão que mantém a precisão. Medido numa TV box Xiaomi (2 GB), um episódio de 357 linhas, 3 testes: tradução 41–42 s, memória 250–270 MB. Download: 97 MB.",
+    "ru": "Модель перевода, поколение 2. Переводит на устройстве, со сжатием, которое сохраняет точность. Измерено на ТВ-приставке Xiaomi (2 ГБ), серия из 357 строк, 3 запуска: перевод 41–42 с, память 250–270 МБ. Загрузка: 97 МБ.",
+    "ar": "نموذج ترجمة، الجيل 2. يترجم على الجهاز، بضغط يحافظ على الدقة. قيس على جهاز Xiaomi للتلفاز (2 GB)، حلقة من 357 سطرًا، 3 تشغيلات: الترجمة 41–42 ث، الذاكرة 250–270 MB. التنزيل: 97 MB."
   },
   "credits": {
     "en": "Translation model: opus-mt, by Helsinki-NLP, University of Helsinki (CC BY 4.0)\nMade to fit the device: natilab",

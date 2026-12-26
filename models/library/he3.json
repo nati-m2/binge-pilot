@@ -42,24 +42,24 @@
     }
   },
   "label": {
-    "en": "notices who speaks to whom",
-    "he": "שם לב מי מדבר למי",
-    "es": "nota quién habla a quién",
-    "fr": "repère qui parle à qui",
-    "de": "merkt, wer mit wem spricht",
-    "pt": "nota quem fala com quem",
-    "ru": "замечает, кто с кем говорит",
-    "ar": "ينتبه لمن يخاطب من"
+    "en": "gender tagging and terms",
+    "he": "תיוג מגדר ומונחים",
+    "es": "género y términos",
+    "fr": "genre et termes",
+    "de": "Geschlecht und Begriffe",
+    "pt": "gênero e termos",
+    "ru": "род и термины",
+    "ar": "وسم الجنس والمصطلحات"
   },
   "about": {
-    "en": "Like Dracula, and gets gender and number right more often. It also knows a show’s own words. The translation takes longer.",
-    "he": "כמו Dracula, ומזהה מגדר ורבים טוב יותר. מכיר גם מילים מיוחדות של הסדרה. התרגום לוקח יותר זמן.",
-    "es": "Como Dracula, y acierta más a menudo el género y el número. También reconoce las palabras propias de la serie. La traducción tarda más.",
-    "fr": "Comme Dracula, et trouve plus souvent le bon genre et le bon nombre. Il reconnaît aussi les mots propres à la série. La traduction prend plus de temps.",
-    "de": "Wie Dracula, trifft aber Geschlecht und Zahl öfter. Erkennt auch eigene Wörter der Serie. Die Übersetzung dauert länger.",
-    "pt": "Como o Dracula, e acerta mais vezes o gênero e o número. Também reconhece as palavras próprias da série. A tradução demora mais.",
-    "ru": "Как Dracula, но чаще угадывает род и число. Также узнаёт особые слова сериала. Перевод занимает больше времени.",
-    "ar": "مثل Dracula، ويصيب الجنس والعدد أكثر. ويعرف أيضًا كلمات المسلسل الخاصة. تستغرق الترجمة وقتًا أطول."
+    "en": "Translation model, generation 3. Tags lines by gender and by singular or plural, and translates to fit. Recognizes a show’s own terms. Measured on a Xiaomi TV box (2 GB), an episode of 357 lines, 3 runs: translation 120–125 s, memory 270–410 MB. Download: 440 MB.",
+    "he": "מודל תרגום, דור 3. תיוג שורות לפי מגדר ולפי יחיד או רבים, ותרגום בהתאם. זיהוי מונחים של הסדרה. נמדד בסטרימר Xiaomi‏ (2GB), פרק של 357 שורות, 3 הרצות: תרגום 120–125 שניות, זיכרון 270–410MB. הורדה: 440MB.",
+    "es": "Modelo de traducción, generación 3. Etiqueta las líneas por género y por singular o plural, y traduce en consecuencia. Reconoce los términos propios de la serie. Medido en un TV box Xiaomi (2 GB), un episodio de 357 líneas, 3 pruebas: traducción 120–125 s, memoria 270–410 MB. Descarga: 440 MB.",
+    "fr": "Modèle de traduction, génération 3. Étiquette les lignes selon le genre et le singulier ou le pluriel, et traduit en conséquence. Reconnaît les termes propres à la série. Mesuré sur un boîtier TV Xiaomi (2 Go), un épisode de 357 lignes, 3 essais : traduction 120–125 s, mémoire 270–410 Mo. Téléchargement : 440 Mo.",
+    "de": "Übersetzungsmodell, Generation 3. Markiert Zeilen nach Geschlecht und nach Einzahl oder Mehrzahl und übersetzt passend. Erkennt eigene Begriffe der Serie. Gemessen auf einer Xiaomi-TV-Box (2 GB), eine Folge mit 357 Zeilen, 3 Durchläufe: Übersetzung 120–125 s, Speicher 270–410 MB. Download: 440 MB.",
+    "pt": "Modelo de tradução, geração 3. Etiqueta as linhas por gênero e por singular ou plural, e traduz de acordo. Reconhece os termos próprios da série. Medido numa TV box Xiaomi (2 GB), um episódio de 357 linhas, 3 testes: tradução 120–125 s, memória 270–410 MB. Download: 440 MB.",
+    "ru": "Модель перевода, поколение 3. Помечает строки по роду и по единственному или множественному числу и переводит соответственно. Узнаёт термины сериала. Измерено на ТВ-приставке Xiaomi (2 ГБ), серия из 357 строк, 3 запуска: перевод 120–125 с, память 270–410 МБ. Загрузка: 440 МБ.",
+    "ar": "نموذج ترجمة، الجيل 3. يوسم الأسطر حسب الجنس وحسب المفرد أو الجمع، ويترجم وفق ذلك. يتعرّف على مصطلحات المسلسل. قيس على جهاز Xiaomi للتلفاز (2 GB)، حلقة من 357 سطرًا، 3 تشغيلات: الترجمة 120–125 ث، الذاكرة 270–410 MB. التنزيل: 440 MB."
   },
   "credits": {
     "en": "Translation: opus-mt, by Helsinki-NLP, University of Helsinki\nWho speaks to whom: ModernBERT, by Answer.AI, LightOn and others\nThe Hebrew it learned from: DictaLM 3.0, by Dicta\nThe subtitles it learned from: OpenSubtitles, through OPUS\nWords and names: WordNet, wordfreq, CMUdict, Wikidata\nDevelopment: natilab © 2026, CC BY-NC 4.0",

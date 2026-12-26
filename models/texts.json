@@ -1,24 +1,24 @@
 {
  "Alice": {
   "label": {
-   "en": "the first generation",
-   "he": "הדור הראשון",
-   "es": "la primera generación",
-   "fr": "la première génération",
-   "de": "die erste Generation",
-   "pt": "a primeira geração",
-   "ru": "первое поколение",
-   "ar": "الجيل الأول"
+   "en": "translation on the device",
+   "he": "תרגום על המכשיר",
+   "es": "traducción en el dispositivo",
+   "fr": "traduction sur l’appareil",
+   "de": "Übersetzung auf dem Gerät",
+   "pt": "tradução no dispositivo",
+   "ru": "перевод на устройстве",
+   "ar": "ترجمة على الجهاز"
   },
   "about": {
-   "en": "Translates the subtitles on the device itself, with opus-mt, an open translation model.",
-   "he": "מתרגם את הכתוביות על המכשיר עצמו, עם opus-mt, מודל תרגום פתוח.",
-   "es": "Traduce los subtítulos en el propio dispositivo, con opus-mt, un modelo de traducción abierto.",
-   "fr": "Traduit les sous-titres sur l’appareil même, avec opus-mt, un modèle de traduction ouvert.",
-   "de": "Übersetzt die Untertitel auf dem Gerät selbst, mit opus-mt, einem offenen Übersetzungsmodell.",
-   "pt": "Traduz as legendas no próprio dispositivo, com o opus-mt, um modelo de tradução aberto.",
-   "ru": "Переводит субтитры на самом устройстве, с помощью opus-mt, открытой модели перевода.",
-   "ar": "يترجم نصوص الأفلام والمسلسلات إلى لغتك على الجهاز نفسه، باستخدام opus-mt، نموذج ترجمة مفتوح."
+   "en": "Translation model, generation 1. Translates subtitles on the device itself. Measured on a Xiaomi TV box (2 GB), an episode of 357 lines, 3 runs: translation 40–42 s, memory 260–280 MB. Download: 96 MB.",
+   "he": "מודל תרגום, דור 1. תרגום כתוביות על המכשיר עצמו. נמדד בסטרימר Xiaomi‏ (2GB), פרק של 357 שורות, 3 הרצות: תרגום 40–42 שניות, זיכרון 260–280MB. הורדה: 96MB.",
+   "es": "Modelo de traducción, generación 1. Traduce los subtítulos en el propio dispositivo. Medido en un TV box Xiaomi (2 GB), un episodio de 357 líneas, 3 pruebas: traducción 40–42 s, memoria 260–280 MB. Descarga: 96 MB.",
+   "fr": "Modèle de traduction, génération 1. Traduit les sous-titres sur l’appareil même. Mesuré sur un boîtier TV Xiaomi (2 Go), un épisode de 357 lignes, 3 essais : traduction 40–42 s, mémoire 260–280 Mo. Téléchargement : 96 Mo.",
+   "de": "Übersetzungsmodell, Generation 1. Übersetzt Untertitel auf dem Gerät selbst. Gemessen auf einer Xiaomi-TV-Box (2 GB), eine Folge mit 357 Zeilen, 3 Durchläufe: Übersetzung 40–42 s, Speicher 260–280 MB. Download: 96 MB.",
+   "pt": "Modelo de tradução, geração 1. Traduz as legendas no próprio dispositivo. Medido numa TV box Xiaomi (2 GB), um episódio de 357 linhas, 3 testes: tradução 40–42 s, memória 260–280 MB. Download: 96 MB.",
+   "ru": "Модель перевода, поколение 1. Переводит субтитры на самом устройстве. Измерено на ТВ-приставке Xiaomi (2 ГБ), серия из 357 строк, 3 запуска: перевод 40–42 с, память 260–280 МБ. Загрузка: 96 МБ.",
+   "ar": "نموذج ترجمة، الجيل 1. يترجم الترجمات على الجهاز نفسه. قيس على جهاز Xiaomi للتلفاز (2 GB)، حلقة من 357 سطرًا، 3 تشغيلات: الترجمة 40–42 ث، الذاكرة 260–280 MB. التنزيل: 96 MB."
   },
   "credits": {
    "en": "Translation model: opus-mt, by Helsinki-NLP, University of Helsinki (CC BY 4.0)\nMade to fit the device: natilab",
@@ -33,24 +33,24 @@
  },
  "Dracula": {
   "label": {
-   "en": "more accurate than Alice",
-   "he": "מדויק יותר מ-Alice‏",
-   "es": "más fiel que Alice",
-   "fr": "plus fidèle qu’Alice",
-   "de": "genauer als Alice",
-   "pt": "mais fiel que Alice",
-   "ru": "точнее, чем Alice",
-   "ar": "أدق من Alice‏"
+   "en": "compression keeping accuracy",
+   "he": "דחיסה ששומרת על הדיוק",
+   "es": "compresión precisa",
+   "fr": "compression précise",
+   "de": "Kompression, die genau bleibt",
+   "pt": "compressão precisa",
+   "ru": "точное сжатие",
+   "ar": "ضغط يحافظ على الدقة"
   },
   "about": {
-   "en": "Like Alice, but more accurate. Same size, same speed.",
-   "he": "כמו Alice, אבל מדויק יותר. אותו גודל ואותה מהירות.",
-   "es": "Como Alice, pero más preciso. Mismo tamaño y misma velocidad.",
-   "fr": "Comme Alice, mais plus précis. Même taille, même vitesse.",
-   "de": "Wie Alice, aber genauer. Gleiche Größe, gleiche Geschwindigkeit.",
-   "pt": "Como a Alice, mas mais preciso. Mesmo tamanho, mesma velocidade.",
-   "ru": "Как Alice, но точнее. Тот же размер и та же скорость.",
-   "ar": "مثل Alice، لكن أدق. الحجم نفسه والسرعة نفسها."
+   "en": "Translation model, generation 2. Translates on the device, with compression that keeps the accuracy. Measured on a Xiaomi TV box (2 GB), an episode of 357 lines, 3 runs: translation 41–42 s, memory 250–270 MB. Download: 97 MB.",
+   "he": "מודל תרגום, דור 2. תרגום על המכשיר, עם דחיסה ששומרת על הדיוק. נמדד בסטרימר Xiaomi‏ (2GB), פרק של 357 שורות, 3 הרצות: תרגום 41–42 שניות, זיכרון 250–270MB. הורדה: 97MB.",
+   "es": "Modelo de traducción, generación 2. Traduce en el dispositivo, con una compresión que conserva la precisión. Medido en un TV box Xiaomi (2 GB), un episodio de 357 líneas, 3 pruebas: traducción 41–42 s, memoria 250–270 MB. Descarga: 97 MB.",
+   "fr": "Modèle de traduction, génération 2. Traduit sur l’appareil, avec une compression qui garde la précision. Mesuré sur un boîtier TV Xiaomi (2 Go), un épisode de 357 lignes, 3 essais : traduction 41–42 s, mémoire 250–270 Mo. Téléchargement : 97 Mo.",
+   "de": "Übersetzungsmodell, Generation 2. Übersetzt auf dem Gerät, mit einer Kompression, die die Genauigkeit behält. Gemessen auf einer Xiaomi-TV-Box (2 GB), eine Folge mit 357 Zeilen, 3 Durchläufe: Übersetzung 41–42 s, Speicher 250–270 MB. Download: 97 MB.",
+   "pt": "Modelo de tradução, geração 2. Traduz no dispositivo, com uma compressão que mantém a precisão. Medido numa TV box Xiaomi (2 GB), um episódio de 357 linhas, 3 testes: tradução 41–42 s, memória 250–270 MB. Download: 97 MB.",
+   "ru": "Модель перевода, поколение 2. Переводит на устройстве, со сжатием, которое сохраняет точность. Измерено на ТВ-приставке Xiaomi (2 ГБ), серия из 357 строк, 3 запуска: перевод 41–42 с, память 250–270 МБ. Загрузка: 97 МБ.",
+   "ar": "نموذج ترجمة، الجيل 2. يترجم على الجهاز، بضغط يحافظ على الدقة. قيس على جهاز Xiaomi للتلفاز (2 GB)، حلقة من 357 سطرًا، 3 تشغيلات: الترجمة 41–42 ث، الذاكرة 250–270 MB. التنزيل: 97 MB."
   },
   "credits": {
    "en": "Translation model: opus-mt, by Helsinki-NLP, University of Helsinki (CC BY 4.0)\nMade to fit the device: natilab",
@@ -65,24 +65,24 @@
  },
  "Nemo": {
   "label": {
-   "en": "notices who speaks to whom",
-   "he": "שם לב מי מדבר למי",
-   "es": "nota quién habla a quién",
-   "fr": "repère qui parle à qui",
-   "de": "merkt, wer mit wem spricht",
-   "pt": "nota quem fala com quem",
-   "ru": "замечает, кто с кем говорит",
-   "ar": "ينتبه لمن يخاطب من"
+   "en": "gender tagging and terms",
+   "he": "תיוג מגדר ומונחים",
+   "es": "género y términos",
+   "fr": "genre et termes",
+   "de": "Geschlecht und Begriffe",
+   "pt": "gênero e termos",
+   "ru": "род и термины",
+   "ar": "وسم الجنس والمصطلحات"
   },
   "about": {
-   "en": "Like Dracula, and gets gender and number right more often. It also knows a show’s own words. The translation takes longer.",
-   "he": "כמו Dracula, ומזהה מגדר ורבים טוב יותר. מכיר גם מילים מיוחדות של הסדרה. התרגום לוקח יותר זמן.",
-   "es": "Como Dracula, y acierta más a menudo el género y el número. También reconoce las palabras propias de la serie. La traducción tarda más.",
-   "fr": "Comme Dracula, et trouve plus souvent le bon genre et le bon nombre. Il reconnaît aussi les mots propres à la série. La traduction prend plus de temps.",
-   "de": "Wie Dracula, trifft aber Geschlecht und Zahl öfter. Erkennt auch eigene Wörter der Serie. Die Übersetzung dauert länger.",
-   "pt": "Como o Dracula, e acerta mais vezes o gênero e o número. Também reconhece as palavras próprias da série. A tradução demora mais.",
-   "ru": "Как Dracula, но чаще угадывает род и число. Также узнаёт особые слова сериала. Перевод занимает больше времени.",
-   "ar": "مثل Dracula، ويصيب الجنس والعدد أكثر. ويعرف أيضًا كلمات المسلسل الخاصة. تستغرق الترجمة وقتًا أطول."
+   "en": "Translation model, generation 3. Tags lines by gender and by singular or plural, and translates to fit. Recognizes a show’s own terms. Measured on a Xiaomi TV box (2 GB), an episode of 357 lines, 3 runs: translation 120–125 s, memory 270–410 MB. Download: 440 MB.",
+   "he": "מודל תרגום, דור 3. תיוג שורות לפי מגדר ולפי יחיד או רבים, ותרגום בהתאם. זיהוי מונחים של הסדרה. נמדד בסטרימר Xiaomi‏ (2GB), פרק של 357 שורות, 3 הרצות: תרגום 120–125 שניות, זיכרון 270–410MB. הורדה: 440MB.",
+   "es": "Modelo de traducción, generación 3. Etiqueta las líneas por género y por singular o plural, y traduce en consecuencia. Reconoce los términos propios de la serie. Medido en un TV box Xiaomi (2 GB), un episodio de 357 líneas, 3 pruebas: traducción 120–125 s, memoria 270–410 MB. Descarga: 440 MB.",
+   "fr": "Modèle de traduction, génération 3. Étiquette les lignes selon le genre et le singulier ou le pluriel, et traduit en conséquence. Reconnaît les termes propres à la série. Mesuré sur un boîtier TV Xiaomi (2 Go), un épisode de 357 lignes, 3 essais : traduction 120–125 s, mémoire 270–410 Mo. Téléchargement : 440 Mo.",
+   "de": "Übersetzungsmodell, Generation 3. Markiert Zeilen nach Geschlecht und nach Einzahl oder Mehrzahl und übersetzt passend. Erkennt eigene Begriffe der Serie. Gemessen auf einer Xiaomi-TV-Box (2 GB), eine Folge mit 357 Zeilen, 3 Durchläufe: Übersetzung 120–125 s, Speicher 270–410 MB. Download: 440 MB.",
+   "pt": "Modelo de tradução, geração 3. Etiqueta as linhas por gênero e por singular ou plural, e traduz de acordo. Reconhece os termos próprios da série. Medido numa TV box Xiaomi (2 GB), um episódio de 357 linhas, 3 testes: tradução 120–125 s, memória 270–410 MB. Download: 440 MB.",
+   "ru": "Модель перевода, поколение 3. Помечает строки по роду и по единственному или множественному числу и переводит соответственно. Узнаёт термины сериала. Измерено на ТВ-приставке Xiaomi (2 ГБ), серия из 357 строк, 3 запуска: перевод 120–125 с, память 270–410 МБ. Загрузка: 440 МБ.",
+   "ar": "نموذج ترجمة، الجيل 3. يوسم الأسطر حسب الجنس وحسب المفرد أو الجمع، ويترجم وفق ذلك. يتعرّف على مصطلحات المسلسل. قيس على جهاز Xiaomi للتلفاز (2 GB)، حلقة من 357 سطرًا، 3 تشغيلات: الترجمة 120–125 ث، الذاكرة 270–410 MB. التنزيل: 440 MB."
   },
   "credits": {
    "en": "Translation: opus-mt, by Helsinki-NLP, University of Helsinki\nWho speaks to whom: ModernBERT, by Answer.AI, LightOn and others\nThe Hebrew it learned from: DictaLM 3.0, by Dicta\nThe subtitles it learned from: OpenSubtitles, through OPUS\nWords and names: WordNet, wordfreq, CMUdict, Wikidata\nDevelopment: natilab © 2026, CC BY-NC 4.0",
@@ -97,24 +97,24 @@
  },
  "Van Helsing": {
   "label": {
-   "en": "like Nemo, smaller",
-   "he": "כמו Nemo, קטן יותר",
-   "es": "como Nemo, más pequeño",
-   "fr": "comme Nemo, plus petit",
-   "de": "wie Nemo, kleiner",
-   "pt": "como o Nemo, menor",
-   "ru": "как Nemo, но меньше",
-   "ar": "مثل Nemo، لكن أصغر"
+   "en": "tags and terms in one model",
+   "he": "תיוג ומונחים במודל אחד",
+   "es": "etiquetado en un modelo",
+   "fr": "étiquetage en un modèle",
+   "de": "Markierung in einem Modell",
+   "pt": "etiquetagem num só modelo",
+   "ru": "пометки в одной модели",
+   "ar": "الوسم في نموذج واحد"
   },
   "about": {
-   "en": "Like Nemo, in a much smaller download.",
-   "he": "כמו Nemo, בהורדה קטנה בהרבה.",
-   "es": "Como Nemo, con una descarga mucho más pequeña.",
-   "fr": "Comme Nemo, avec un téléchargement bien plus petit.",
-   "de": "Wie Nemo, mit einem viel kleineren Download.",
-   "pt": "Como o Nemo, com um download bem menor.",
-   "ru": "Как Nemo, но загрузка намного меньше.",
-   "ar": "مثل Nemo، بتنزيل أصغر بكثير."
+   "en": "Translation model, generation 4. Tags lines by gender and by singular or plural, and translates to fit. Recognizes a show’s own terms. The tagging and the terms are done in one model. Measured on a Xiaomi TV box (2 GB), an episode of 357 lines, 3 runs: translation 119–121 s, memory 300–330 MB. Download: 264 MB.",
+   "he": "מודל תרגום, דור 4. תיוג שורות לפי מגדר ולפי יחיד או רבים, ותרגום בהתאם. זיהוי מונחים של הסדרה. התיוג וזיהוי המונחים נעשים במודל אחד. נמדד בסטרימר Xiaomi‏ (2GB), פרק של 357 שורות, 3 הרצות: תרגום 119–121 שניות, זיכרון 300–330MB. הורדה: 264MB.",
+   "es": "Modelo de traducción, generación 4. Etiqueta las líneas por género y por singular o plural, y traduce en consecuencia. Reconoce los términos propios de la serie. El etiquetado y los términos se hacen en un solo modelo. Medido en un TV box Xiaomi (2 GB), un episodio de 357 líneas, 3 pruebas: traducción 119–121 s, memoria 300–330 MB. Descarga: 264 MB.",
+   "fr": "Modèle de traduction, génération 4. Étiquette les lignes selon le genre et le singulier ou le pluriel, et traduit en conséquence. Reconnaît les termes propres à la série. L’étiquetage et les termes se font dans un seul modèle. Mesuré sur un boîtier TV Xiaomi (2 Go), un épisode de 357 lignes, 3 essais : traduction 119–121 s, mémoire 300–330 Mo. Téléchargement : 264 Mo.",
+   "de": "Übersetzungsmodell, Generation 4. Markiert Zeilen nach Geschlecht und nach Einzahl oder Mehrzahl und übersetzt passend. Erkennt eigene Begriffe der Serie. Markierung und Begriffe macht ein einziges Modell. Gemessen auf einer Xiaomi-TV-Box (2 GB), eine Folge mit 357 Zeilen, 3 Durchläufe: Übersetzung 119–121 s, Speicher 300–330 MB. Download: 264 MB.",
+   "pt": "Modelo de tradução, geração 4. Etiqueta as linhas por gênero e por singular ou plural, e traduz de acordo. Reconhece os termos próprios da série. A etiquetagem e os termos são feitos num único modelo. Medido numa TV box Xiaomi (2 GB), um episódio de 357 linhas, 3 testes: tradução 119–121 s, memória 300–330 MB. Download: 264 MB.",
+   "ru": "Модель перевода, поколение 4. Помечает строки по роду и по единственному или множественному числу и переводит соответственно. Узнаёт термины сериала. Пометки и термины делает одна модель. Измерено на ТВ-приставке Xiaomi (2 ГБ), серия из 357 строк, 3 запуска: перевод 119–121 с, память 300–330 МБ. Загрузка: 264 МБ.",
+   "ar": "نموذج ترجمة، الجيل 4. يوسم الأسطر حسب الجنس وحسب المفرد أو الجمع، ويترجم وفق ذلك. يتعرّف على مصطلحات المسلسل. يتم الوسم والمصطلحات في نموذج واحد. قيس على جهاز Xiaomi للتلفاز (2 GB)، حلقة من 357 سطرًا، 3 تشغيلات: الترجمة 119–121 ث، الذاكرة 300–330 MB. التنزيل: 264 MB."
   },
   "credits": {
    "en": "Translation: opus-mt, by Helsinki-NLP, University of Helsinki\nWho speaks to whom: ModernBERT, by Answer.AI, LightOn and others\nThe Hebrew it learned from: DictaLM 3.0, by Dicta\nThe subtitles it learned from: OpenSubtitles, through OPUS\nWords and names: WordNet, wordfreq, CMUdict, Wikidata\nDevelopment: natilab © 2026, CC BY-NC 4.0",
