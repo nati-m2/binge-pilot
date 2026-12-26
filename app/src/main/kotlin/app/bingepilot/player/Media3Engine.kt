@@ -2,6 +2,7 @@ package app.bingepilot.player
 
 import androidx.media3.common.text.Cue
 import app.bingepilot.BuildConfig
+import android.app.ActivityManager
 import android.content.Context
 import android.graphics.Color
 import android.net.Uri
@@ -31,6 +32,7 @@ import androidx.media3.datasource.HttpDataSource
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.ForwardingRenderer
 import androidx.media3.exoplayer.audio.AudioCapabilities
 import androidx.media3.exoplayer.audio.AudioSink
 import androidx.media3.exoplayer.audio.DefaultAudioSink
@@ -41,6 +43,7 @@ import androidx.media3.exoplayer.audio.AudioRendererEventListener
 import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
 import io.github.anilbeesetti.nextlib.media3ext.ffdecoder.FfmpegAudioRenderer
 import io.github.anilbeesetti.nextlib.media3ext.ffdecoder.FfmpegVideoRenderer
+import androidx.media3.exoplayer.text.TextOutput
 import androidx.media3.exoplayer.video.VideoRendererEventListener
 import androidx.media3.exoplayer.video.VideoDecoderGLSurfaceView
 import androidx.media3.extractor.DefaultExtractorsFactory
@@ -190,12 +193,21 @@ class Media3Engine(
                     eventHandler, eventListener, allowedVideoJoiningTimeMs, out)
                 out.add(FfmpegVideoRenderer(allowedVideoJoiningTimeMs, eventHandler, eventListener, MAX_DROPPED_FRAMES))
             }
+
+            override fun buildTextRenderers(context: Context, output: TextOutput, outputLooper: Looper,
+                                            extensionRendererMode: Int, out: ArrayList<Renderer>) {
+                val texts = ArrayList<Renderer>()
+                super.buildTextRenderers(context, output, outputLooper, extensionRendererMode, texts)
+                texts.mapTo(out) { PatientText(it) }
+            }
         }.setEnableDecoderFallback(true)
 
-        // 2GB device: cap the buffer by bytes too (the default sizes 4K for ~128MB)
+        // Close limits keep the buffer nearly full all the time: a Wi-Fi break of ~25 s passes unseen.
+        // Capped by bytes too, up to half of what the app may use: 128MB is ~40 s of heavy 4K (25 Mbit/s)
+        val memory = (ctx.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager).memoryClass
         val load = DefaultLoadControl.Builder()
-            .setBufferDurationsMs(15_000, 30_000, 1_500, 3_000)
-            .setTargetBufferBytes(BUFFER_BYTES)
+            .setBufferDurationsMs(BUFFER_MS - 10_000, BUFFER_MS, 1_500, 3_000)
+            .setTargetBufferBytes((memory / 2).coerceIn(64, 128) * 1024 * 1024)
             .setPrioritizeTimeOverSizeThresholds(false)
             .build()
         // Files without a seek index (MPEG-TS, some AVI/MP3) still seek
@@ -745,6 +757,14 @@ class Media3Engine(
         else -> MimeTypes.APPLICATION_SUBRIP
     }
 
+    /**
+     * Subtitles never stop the film. After a failed load Media3's renderer is "not ready" while no next line is loaded,
+     * and that ends playback with the error although seconds of picture and sound are still in the buffer.
+     */
+    private class PatientText(text: Renderer) : ForwardingRenderer(text) {
+        override fun isReady() = true
+    }
+
     companion object {
         private const val TAG = "Media3Engine"
         /** The slot's side id; matches "side:N" like the others, and is past any real one. */
@@ -776,7 +796,7 @@ class Media3Engine(
         private const val TICK_MS = 250L
         private const val END_SLACK_MS = 500L
         private const val STUCK_END_MS = 3_000L
-        private const val BUFFER_BYTES = 64 * 1024 * 1024
+        private const val BUFFER_MS = 70_000
         private const val DELAY_APPLY_MS = 700L
         private const val MANUAL_TICK_MS = 50L
     }
