@@ -473,8 +473,8 @@ private fun CatRow(text: String, selected: Boolean, modifier: Modifier, onSelect
 
 /** Where the app's source is, as shown in About. */
 const val SOURCE_URL = "https://github.com/nati-m2/binge-pilot"
-/** Nemo is ours, and made of parts under several licenses: the file that lists them is in the source. */
-const val NEMO_CREDIT = "Nemo © 2026 natilab, CC BY-NC 4.0 (opus-mt, ModernBERT): models/licenses/Nemo.txt"
+/** Nemo and Van Helsing are ours, and made of parts under several licenses: the files that list them are in the source. */
+const val NEMO_CREDIT = "Nemo, Van Helsing © 2026 natilab, CC BY-NC 4.0 (opus-mt, ModernBERT): models/licenses"
 
 private val SkipModes = listOf("button" to R.string.mode_button, "auto" to R.string.mode_auto, "off" to R.string.mode_off)
 
