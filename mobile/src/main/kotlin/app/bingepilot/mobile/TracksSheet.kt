@@ -13,6 +13,7 @@ import androidx.compose.ui.unit.dp
 import app.bingepilot.LocalContextApp
 import app.bingepilot.R
 import app.bingepilot.core.Item
+import app.bingepilot.core.ItemType
 import app.bingepilot.core.SubMatch
 import app.bingepilot.core.SubtitleResult
 import app.bingepilot.core.Track
@@ -87,8 +88,7 @@ fun SubSearchSheet(item: Item, onDismiss: () -> Unit, onDone: () -> Unit) {
             busy -> stringResource(R.string.sub_downloading)
             list == null -> stringResource(R.string.sub_searching)
             failed -> stringResource(R.string.sub_failed)
-            list.isEmpty() -> stringResource(R.string.sub_none_found)
-            shown.isEmpty() -> stringResource(R.string.sub_only_other, list.size)
+            shown.isEmpty() -> stringResource(if (item.type == ItemType.Movie) R.string.sub_none_movie else R.string.sub_none_found)
             else -> stringResource(R.string.sub_results_hint)
         }, 13.5f, color = if (failed) P.Bad else P.Dim, modifier = Modifier.padding(horizontal = 22.dp, vertical = 12.dp))
         if (busy || list == null) Box(Modifier.fillMaxWidth().height(140.dp), contentAlignment = Alignment.Center) { Spinner() }

@@ -144,8 +144,13 @@ class JellyfinMediaServer(
 
     // Subtitles, through the server's plugin
 
-    override suspend fun searchSubtitles(item: Item, language: String): List<SubtitleResult> {
-        if (!features.subtitleSearch) return emptyList()
+    override suspend fun searchSubtitles(item: Item, language: String): List<SubtitleResult> =
+        if (!features.subtitleSearch) emptyList() else SubTries.search(item, language, "Jellyfin") { how ->
+            how(item.imdbId?.let { "IMDb id $it" } ?: "with no IMDb id for it on the server")
+            search(item, language)
+        }
+
+    private suspend fun search(item: Item, language: String): List<SubtitleResult> {
         val lang3 = runCatching { Locale(language).isO3Language }.getOrNull()?.takeIf { it.isNotEmpty() } ?: language
         val found = api.remoteSubtitles(item.id, lang3)
         // Human subtitles only: SubPilot makes its own translation when none fits
@@ -161,7 +166,9 @@ class JellyfinMediaServer(
             }.sortedByDescending { it.score }
     }
 
-    override suspend fun downloadSubtitle(item: Item, result: SubtitleResult): Track? {
+    override suspend fun downloadSubtitle(item: Item, result: SubtitleResult): Track? = SubTries.download(item, result) { download(item, result) }
+
+    private suspend fun download(item: Item, result: SubtitleResult): Track? {
         // One download per item: the one this replaces goes first (deleting after would renumber the new file)
         downloads.remove(item.id)?.let { old -> externalSub(old)?.let { (id, _, i) -> runCatching { api.deleteSubtitle(id, i) } } }
         val before = item(item.id)?.version?.subtitles.orEmpty().map { it.id }.toSet()

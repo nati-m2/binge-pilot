@@ -11,28 +11,35 @@ import java.net.URLEncoder
  * same file numbers ([fileId]). [apiKey] is the app's own (one for every user); empty: off.
  */
 class SubtitleIndex(private val apiKey: String, private val userAgent: String) {
-    private val cache = java.util.concurrent.ConcurrentHashMap<String, Set<String>>()
+    /** The [ids] listed; [whole]: all of them (a title with very many is cut at [MAX_PAGES]). */
+    class Files(val ids: Set<String>, val whole: Boolean) {
+        /** [id] is listed; null: not seen in a list that was cut. */
+        fun has(id: String): Boolean? = if (id in ids) true else if (whole) false else null
+    }
+
+    private val cache = java.util.concurrent.ConcurrentHashMap<String, Files>()
 
     val enabled get() = apiKey.isNotBlank()
 
-    /** File ids listed for [imdbId] ("tt13932680" or digits) in [language] (ISO 639-1); null: unknown (off, no answer). */
-    fun fileIds(imdbId: String?, language: String): Set<String>? {
+    /** Files listed for [imdbId] ("tt13932680" or digits) in [language] (ISO 639-1); null: unknown (off, no answer). */
+    fun files(imdbId: String?, language: String): Files? {
         if (!enabled) return null
         val id = imdbId?.removePrefix("tt")?.trimStart('0')?.takeIf { it.isNotEmpty() && it.all(Char::isDigit) } ?: return null
-        val lang = language.lowercase().take(2)
+        // Their codes: "pt" alone finds nothing
+        val lang = OpenSubtitles.languages(language)
         val key = "$id/$lang"
         cache[key]?.let { return it }
         val ids = mutableSetOf<String>()
         var page = 1
+        var whole = false
         while (page <= MAX_PAGES) {
             val body = get("imdb_id=$id&languages=${URLEncoder.encode(lang, "UTF-8")}&page=$page") ?: return null
             FILE_ID.findAll(body).forEach { ids += it.groupValues[1] }
             val pages = TOTAL_PAGES.find(body)?.groupValues?.get(1)?.toIntOrNull() ?: 1
-            if (page >= pages) break
+            if (page >= pages) { whole = true; break }
             page++
         }
-        cache[key] = ids
-        return ids
+        return Files(ids, whole).also { cache[key] = it }
     }
 
     private fun get(query: String): String? = runCatching {

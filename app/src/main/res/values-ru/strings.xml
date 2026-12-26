@@ -168,7 +168,8 @@
     <string name="sub_searching">Поиск…</string>
     <string name="sub_issue_no_provider">Jellyfin не возвращает субтитры: на сервере нет плагина субтитров. Администратор может установить OpenSubtitles в разделе «Плагины».</string>
     <string name="sub_issue_not_allowed">Jellyfin не возвращает субтитры этому пользователю: ему не разрешено управлять субтитрами. Администратор может разрешить это в настройках пользователя.</string>
-    <string name="sub_none_found">Субтитров на этом языке не найдено</string>
+    <string name="sub_none_found">Субтитров на этом языке для этой серии не найдено</string>
+    <string name="sub_none_movie">Субтитров на этом языке для этого фильма не найдено</string>
     <string name="sub_downloading">Загрузка…</string>
     <string name="sub_failed">Ошибка загрузки</string>
     <string name="sub_results_hint">Названия — это исходные файлы релизов: выберите тот, что совпадает с вашим.</string>
@@ -210,11 +211,10 @@
     <string name="store_limit">Данные на этом устройстве (выбор синхронизации, тайминг субтитров)</string>
     <string name="store_used"> · занято %1$s МБ</string>
     <string name="mb_n">%d МБ</string>
-    <string name="other_subs">Результаты для другого сериала или серии</string>
+    <string name="other_subs">Результаты для другой серии этого сериала</string>
     <string name="other_subs_dim">Серым, в конце списка</string>
     <string name="other_subs_hide">Скрывать</string>
-    <string name="sub_other_title">другой сериал или серия</string>
-    <string name="sub_only_other">Все результаты (%d) относятся к другому сериалу или серии (скрыты в настройках)</string>
+    <string name="sub_other_title">другая серия</string>
     <string name="smart_sync">Умная синхронизация: субтитры сами подстраиваются под видео</string>
     <string name="mt_show_english">Во время ИИ-перевода: строки на английском, пока они не переведены</string>
     <string name="sub_upload">Обмен ИИ-переводами через сервер: сохранять сделанные здесь и использовать переводы с других устройств</string>
@@ -286,7 +286,7 @@
     <string name="mt_source">Получаем английские субтитры…</string>
     <string name="mt_running">Перевод… %d%%</string>
     <string name="mt_done">Переведено с английского: %s</string>
-    <string name="mt_no_source">Нет английских субтитров, подходящих к фильму, переводить нечего</string>
+    <string name="mt_no_source">Нет подходящих английских субтитров, переводить нечего</string>
     <string name="pilot_refused">SubPilot пытался скачать «%1$s», но служба субтитров ничего не прислала: возможно, она не работает или исчерпан дневной лимит. Попробуйте позже. Со своим аккаунтом OpenSubtitles (в настройках) загрузки идут не через сервер</string>
     <string name="mt_error">Перевод не удался</string>
     <string name="sub_langs_none">Нет</string>
@@ -370,7 +370,7 @@
     <string name="report_what">Что случилось? (необязательно)</string>
     <string name="close">Закрыть</string>
     <string name="report_button_send">Отправить отчёт</string>
-    <string name="report_note_send">Отправляется разработчику: версия приложения, устройство, настройки, недавние сбои, время (со смещением от UTC), формат и кодеки файлов, которые не удалось воспроизвести, что делало приложение, и его недавний журнал. Не входят: названия, ваши входы в аккаунты, адреса и имена серверов, имена пользователей и профилей.</string>
+    <string name="report_note_send">Отправляется разработчику: версия приложения, устройство, настройки, недавние сбои, время (со смещением от UTC), формат и кодеки файлов, которые не удалось воспроизвести, что делало приложение, и его недавний журнал. Также входят последние поиски субтитров с названиями сериалов, серий и фильмов. Не входят: ваши входы в аккаунты, адреса и имена серверов, имена пользователей и профилей.</string>
     <string name="report_send_go">Отправить</string>
     <string name="report_sending_net">Отправка…</string>
     <string name="report_done">Отправлено. Код отчёта: %1$s</string>
@@ -418,7 +418,6 @@
     <string name="pilot_card_failed">SubPilot не удалось</string>
     <string name="btn_retry">Повторить</string>
     <string name="btn_translate_this">Перевести</string>
-    <string name="pilot_nothing">Ничего не найдено</string>
     <string name="pct">%1$d%%</string>
     <string name="jf_find">Выберите сервер Jellyfin</string>
     <string name="jf_title">Вход в Jellyfin</string>

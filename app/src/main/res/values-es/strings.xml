@@ -168,7 +168,8 @@
     <string name="sub_searching">Buscando…</string>
     <string name="sub_issue_no_provider">Jellyfin no devuelve subtítulos: el servidor no tiene un plugin de subtítulos. El administrador puede instalar OpenSubtitles en Plugins.</string>
     <string name="sub_issue_not_allowed">Jellyfin no devuelve subtítulos a este usuario: no tiene permiso para gestionar subtítulos. El administrador puede permitirlo en los ajustes del usuario.</string>
-    <string name="sub_none_found">No hay subtítulos en este idioma</string>
+    <string name="sub_none_found">No se encontraron subtítulos en este idioma para este episodio</string>
+    <string name="sub_none_movie">No se encontraron subtítulos en este idioma para esta película</string>
     <string name="sub_downloading">Descargando…</string>
     <string name="sub_failed">Error en la descarga</string>
     <string name="sub_results_hint">Los nombres son los archivos originales: elige uno que coincida con el tuyo.</string>
@@ -210,11 +211,10 @@
     <string name="store_limit">Datos guardados en este dispositivo (sincronizaciones, tiempos de subtítulos)</string>
     <string name="store_used"> · %1$s MB usados</string>
     <string name="mb_n">%d MB</string>
-    <string name="other_subs">Resultados de otra serie o episodio</string>
+    <string name="other_subs">Resultados de otro episodio de la serie</string>
     <string name="other_subs_dim">En gris, al final de la lista</string>
     <string name="other_subs_hide">Ocultar</string>
-    <string name="sub_other_title">otra serie o episodio</string>
-    <string name="sub_only_other">Los %d resultados son de otra serie o episodio (ocultos en Ajustes)</string>
+    <string name="sub_other_title">otro episodio</string>
     <string name="smart_sync">Sincronización inteligente: los subtítulos se ajustan solos al vídeo</string>
     <string name="mt_show_english">Durante la traducción con IA: líneas en inglés hasta que se traduzcan</string>
     <string name="sub_upload">Compartir las traducciones por IA a través del servidor: guardar las hechas aquí y usar las de otros dispositivos</string>
@@ -286,7 +286,7 @@
     <string name="mt_source">Obteniendo el subtítulo en inglés…</string>
     <string name="mt_running">Traduciendo… %d%%</string>
     <string name="mt_done">Traducido del inglés: %s</string>
-    <string name="mt_no_source">No hay un subtítulo en inglés que encaje con la película, nada que traducir</string>
+    <string name="mt_no_source">No hay un subtítulo en inglés que encaje, nada que traducir</string>
     <string name="pilot_refused">SubPilot intentó descargar «%1$s», pero el servicio de subtítulos no envió nada: puede estar caído o haberse agotado el límite diario. Inténtalo más tarde. Con tu propia cuenta de OpenSubtitles (en Ajustes) las descargas no pasan por el servidor</string>
     <string name="mt_error">Falló la traducción</string>
     <string name="sub_langs_none">Ninguno</string>
@@ -370,7 +370,7 @@
     <string name="report_what">¿Qué pasó? (opcional)</string>
     <string name="close">Cerrar</string>
     <string name="report_button_send">Enviar un informe</string>
-    <string name="report_note_send">Se envía al desarrollador: versión de la app, dispositivo, ajustes, cierres inesperados recientes, la hora (con su diferencia respecto a UTC), formato y códecs de los archivos que no se pudieron reproducir, lo que estaba haciendo la app y su registro reciente. No incluye: títulos, tus inicios de sesión, direcciones y nombres de los servidores, ni nombres de usuarios y perfiles.</string>
+    <string name="report_note_send">Se envía al desarrollador: versión de la app, dispositivo, ajustes, cierres inesperados recientes, la hora (con su diferencia respecto a UTC), formato y códecs de los archivos que no se pudieron reproducir, lo que estaba haciendo la app y su registro reciente. También incluye las últimas búsquedas de subtítulos, con los nombres de las series, los episodios y las películas. No incluye: tus inicios de sesión, direcciones y nombres de los servidores, ni nombres de usuarios y perfiles.</string>
     <string name="report_send_go">Enviar</string>
     <string name="report_sending_net">Enviando…</string>
     <string name="report_done">Enviado. Código del informe: %1$s</string>
@@ -418,7 +418,6 @@
     <string name="pilot_card_failed">SubPilot no lo logró</string>
     <string name="btn_retry">Reintentar</string>
     <string name="btn_translate_this">Traducir</string>
-    <string name="pilot_nothing">No se encontró nada</string>
     <string name="pct">%1$d %%</string>
     <string name="jf_find">Elige tu servidor Jellyfin</string>
     <string name="jf_title">Iniciar sesión en Jellyfin</string>

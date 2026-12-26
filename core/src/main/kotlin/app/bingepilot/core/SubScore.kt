@@ -44,11 +44,9 @@ object SubScore {
         return RefPick.group(name)
     }
 
-    private val LATIN_WORD = Regex("""[A-Za-z]{3,}""")
-
     /** [name] has words in Latin letters, and none of [names]' titles in them; a Hebrew name can't tell. */
-    private fun noTitle(name: String, names: List<SubMatch.Name>) = LATIN_WORD.containsMatchIn(name) &&
-        names.mapNotNull { it.title }.filter { LATIN_WORD.containsMatchIn(it) }.let { t -> t.isNotEmpty() && t.all { SubMatch.mentionsTitle(name, it) == false } }
+    private fun noTitle(name: String, names: List<SubMatch.Name>) = SubMatch.LATIN_WORD.containsMatchIn(name) &&
+        names.mapNotNull { it.title }.filter { SubMatch.LATIN_WORD.containsMatchIn(it) }.let { t -> t.isNotEmpty() && t.all { SubMatch.mentionsTitle(name, it) == false } }
 
     /** Only signs or another language's parts: no source to translate a whole film from. */
     fun partial(name: String) = PARTIAL_NAME.containsMatchIn(name)
@@ -62,11 +60,12 @@ object SubScore {
 
     /** [names]: the title's generic names ([SubMatch.names]); a result fits if it fits any. */
     fun score(results: List<SubtitleResult>, file: String?, names: List<SubMatch.Name>, family: String? = null): List<Scored> {
-        // A list that has none of these files says nothing of them (Hebrew is almost never listed): names decide.
+        // A list that has none of these files takes nothing off those that name the title (SubMatch.otherTitle has the rest).
         // Only here: SubMatch.fit still never takes an unlisted one unchecked
         val listKnows = results.any { it.listed == true }
         fun listed(r: SubtitleResult) = r.listed.takeIf { listKnows }
-        val fits = results.associateWith { SubMatch.fit(it.copy(listed = listed(it)), names) }
+        val another = results.filter { SubMatch.otherTitle(it, names) }.toSet()
+        val fits = results.associateWith { if (it in another) SubMatch.Fit.Other else SubMatch.fit(it.copy(listed = listed(it)), names) }
         // All of another title or episode: the server's numbers may be off (SubMatch.others); another show is still other
         val allOther = fits.isNotEmpty() && fits.values.all { it == SubMatch.Fit.Other }
         val season = names.firstOrNull()?.season
@@ -78,11 +77,11 @@ object SubScore {
             var x = 0.0
             val why = mutableListOf<String>()
             fun add(w: Double, tag: String) { x += w; why += tag }
-            if (r.perfectMatch) add(HASH, "hash")
+            if (r.perfectMatch && r !in another) add(HASH, "hash")
             when (listed(r)) { true -> add(LISTED, "listed"); false -> add(NOT_LISTED, "unlisted"); null -> {} }
             when (fits[r]) {
                 SubMatch.Fit.Yes -> add(FIT_YES, "title")
-                SubMatch.Fit.Other -> if (!allOther || SubMatch.anotherTitle(r.name, names, r.perfectMatch)) add(FIT_OTHER, "other")
+                SubMatch.Fit.Other -> if (!allOther || r in another) add(FIT_OTHER, "other")
                 else -> if (r.listed != true && !r.perfectMatch && noTitle(r.name, names)) add(NO_TITLE, "no title")
             }
             RefPick.nameScore(r.name, file, season, episode).takeIf { it > 0 }?.let { add(it * NAME_POINT, "name+$it") }

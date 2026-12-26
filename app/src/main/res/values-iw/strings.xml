@@ -168,7 +168,8 @@
     <string name="sub_searching">מחפש…</string>
     <string name="sub_issue_no_provider">ג\'ליפין לא מחזיר כתוביות: אין בשרת פלאגין כתוביות. מנהל השרת יכול להתקין את OpenSubtitles בתוספים.</string>
     <string name="sub_issue_not_allowed">ג\'ליפין לא מחזיר כתוביות למשתמש הזה: אין לו הרשאה לנהל כתוביות. מנהל השרת יכול לאפשר את זה בהגדרות המשתמש.</string>
-    <string name="sub_none_found">לא נמצאו כתוביות בשפה הזו</string>
+    <string name="sub_none_found">לא נמצאו כתוביות בשפה הזו לפרק הזה</string>
+    <string name="sub_none_movie">לא נמצאו כתוביות בשפה הזו לסרט הזה</string>
     <string name="sub_downloading">מוריד…</string>
     <string name="sub_failed">ההורדה נכשלה</string>
     <string name="sub_results_hint">השמות הם של הקבצים המקוריים: בחר כתובית שמתאימה לקובץ שלך.</string>
@@ -210,11 +211,10 @@
     <string name="store_limit">מידע שנשמר במכשיר (בחירות סנכרון, תזמון כתוביות)</string>
     <string name="store_used"> · בשימוש %1$s MB</string>
     <string name="mb_n">%d MB</string>
-    <string name="other_subs">תוצאות של סדרה או פרק אחרים</string>
+    <string name="other_subs">תוצאות של פרק אחר בסדרה</string>
     <string name="other_subs_dim">באפור, בסוף הרשימה</string>
     <string name="other_subs_hide">להסתיר</string>
-    <string name="sub_other_title">סדרה או פרק אחרים</string>
-    <string name="sub_only_other">כל %d התוצאות הן של סדרה או פרק אחרים (מוסתרות לפי ההגדרות)</string>
+    <string name="sub_other_title">פרק אחר</string>
     <string name="smart_sync">סנכרון חכם: הכתוביות מתיישרות לסרט מעצמן</string>
     <string name="mt_show_english">בזמן תרגום AI: שורות באנגלית עד שכל אחת מתורגמת</string>
     <string name="sub_upload">שיתוף תרגומי AI דרך השרת: שמירה שם של מה שתורגם כאן, ושימוש במה שתורגם במכשירים אחרים</string>
@@ -286,7 +286,7 @@
     <string name="mt_source">מביא את הכתובית באנגלית…</string>
     <string name="mt_running">מתרגם… %d%%</string>
     <string name="mt_done">תורגם מאנגלית: %s</string>
-    <string name="mt_no_source">לא נמצאה כתובית באנגלית שמתאימה לסרט, אין מה לתרגם</string>
+    <string name="mt_no_source">לא נמצאה כתובית מתאימה באנגלית, אין מה לתרגם</string>
     <string name="pilot_refused">SubPilot ניסה להוריד את \"%1$s\", אבל שירות הכתוביות לא שלח כלום: אולי יש שם תקלה, ואולי נגמרה המכסה היומית. אפשר לנסות מאוחר יותר. עם חשבון OpenSubtitles משלך (בהגדרות) ההורדות לא עוברות דרך השרת</string>
     <string name="mt_error">התרגום נכשל</string>
     <string name="sub_langs_none">אין</string>
@@ -371,7 +371,7 @@
     <string name="report_what">מה קרה? (לא חובה)</string>
     <string name="close">סגירה</string>
     <string name="report_button_send">שליחת דוח</string>
-    <string name="report_note_send">נשלח למפתח: גרסת האפליקציה, המכשיר, ההגדרות, קריסות אחרונות, השעה (עם ההפרש מ-UTC), הפורמט והקידוד של קבצים שלא התנגנו, מה האפליקציה עשתה והלוג האחרון שלה. לא נכללים: שמות של סרטים וסדרות, הכניסות שלך, הכתובות והשמות של השרתים, ושמות משתמשים ופרופילים.</string>
+    <string name="report_note_send">נשלח למפתח: גרסת האפליקציה, המכשיר, ההגדרות, קריסות אחרונות, השעה (עם ההפרש מ-UTC), הפורמט והקידוד של קבצים שלא התנגנו, מה האפליקציה עשתה והלוג האחרון שלה. נכללים גם חיפושי הכתוביות האחרונים, עם שמות הסדרות, הפרקים והסרטים. לא נכללים: הכניסות שלך, הכתובות והשמות של השרתים, ושמות משתמשים ופרופילים.</string>
     <string name="report_send_go">שליחה</string>
     <string name="report_sending_net">שולח…</string>
     <string name="report_done">נשלח. קוד הדוח: %1$s</string>
@@ -419,7 +419,6 @@
     <string name="pilot_card_failed">SubPilot לא הצליח</string>
     <string name="btn_retry">נסה שוב</string>
     <string name="btn_translate_this">לתרגם</string>
-    <string name="pilot_nothing">לא נמצא כלום</string>
     <string name="pct">%1$d%%</string>
     <string name="jf_find">בחירת שרת Jellyfin</string>
     <string name="jf_title">כניסה ל-Jellyfin</string>

@@ -168,7 +168,8 @@
     <string name="sub_searching">جارٍ البحث…</string>
     <string name="sub_issue_no_provider">لا يُرجع Jellyfin ترجمات: لا توجد إضافة ترجمات على الخادم. يمكن لمدير الخادم تثبيت OpenSubtitles من الإضافات.</string>
     <string name="sub_issue_not_allowed">لا يُرجع Jellyfin ترجمات لهذا المستخدم: ليس لديه إذن بإدارة الترجمات. يمكن لمدير الخادم السماح بذلك في إعدادات المستخدم.</string>
-    <string name="sub_none_found">لا توجد ترجمات بهذه اللغة</string>
+    <string name="sub_none_found">لم يُعثر على ترجمات بهذه اللغة لهذه الحلقة</string>
+    <string name="sub_none_movie">لم يُعثر على ترجمات بهذه اللغة لهذا الفيلم</string>
     <string name="sub_downloading">جارٍ التنزيل…</string>
     <string name="sub_failed">فشل التنزيل</string>
     <string name="sub_results_hint">الأسماء هي ملفات الإصدار الأصلية: اختر ما يطابق ملفك.</string>
@@ -210,11 +211,10 @@
     <string name="store_limit">البيانات المحفوظة على هذا الجهاز (اختيارات المزامنة، توقيت الترجمة)</string>
     <string name="store_used"> · مستخدم %1$s م.ب</string>
     <string name="mb_n">%d م.ب</string>
-    <string name="other_subs">نتائج مسلسل أو حلقة أخرى</string>
+    <string name="other_subs">نتائج حلقة أخرى من المسلسل</string>
     <string name="other_subs_dim">رمادية، في آخر القائمة</string>
     <string name="other_subs_hide">إخفاء</string>
-    <string name="sub_other_title">مسلسل أو حلقة أخرى</string>
-    <string name="sub_only_other">كل النتائج (%d) لمسلسل أو حلقة أخرى (مخفية في الإعدادات)</string>
+    <string name="sub_other_title">حلقة أخرى</string>
     <string name="smart_sync">مزامنة ذكية: تتوافق الترجمة مع الفيديو تلقائيًا</string>
     <string name="mt_show_english">أثناء الترجمة بالذكاء الاصطناعي: سطور بالإنجليزية حتى تُترجم</string>
     <string name="sub_upload">مشاركة ترجمات الذكاء الاصطناعي عبر الخادم: حفظ ما تُرجم هنا، واستخدام ما تُرجم على الأجهزة الأخرى</string>
@@ -286,7 +286,7 @@
     <string name="mt_source">جارٍ جلب الترجمة الإنجليزية…</string>
     <string name="mt_running">جارٍ الترجمة… %d%%</string>
     <string name="mt_done">مترجمة من الإنجليزية: %s</string>
-    <string name="mt_no_source">لا توجد ترجمة إنجليزية تناسب الفيلم، لا شيء للترجمة</string>
+    <string name="mt_no_source">لا توجد ترجمة إنجليزية مناسبة، لا شيء للترجمة</string>
     <string name="pilot_refused">حاول SubPilot تنزيل «%1$s»، لكن خدمة الترجمات لم ترسل شيئًا: ربما هي معطّلة أو نفد الحد اليومي. حاول لاحقًا. مع حسابك الخاص في OpenSubtitles (من الإعدادات) لا تمر التنزيلات عبر الخادم</string>
     <string name="mt_error">فشلت الترجمة</string>
     <string name="sub_langs_none">لا شيء</string>
@@ -370,7 +370,7 @@
     <string name="report_what">ماذا حدث؟ (اختياري)</string>
     <string name="close">إغلاق</string>
     <string name="report_button_send">إرسال تقرير</string>
-    <string name="report_note_send">يُرسل إلى المطوّر: إصدار التطبيق والجهاز والإعدادات والأعطال الأخيرة والوقت (مع فرقه عن UTC) وصيغة وترميز الملفات التي تعذّر تشغيلها وما كان التطبيق يفعله وسجله الأخير. لا يتضمن: العناوين، وتسجيلات دخولك، وعناوين الخوادم وأسماءها، وأسماء المستخدمين والملفات الشخصية.</string>
+    <string name="report_note_send">يُرسل إلى المطوّر: إصدار التطبيق والجهاز والإعدادات والأعطال الأخيرة والوقت (مع فرقه عن UTC) وصيغة وترميز الملفات التي تعذّر تشغيلها وما كان التطبيق يفعله وسجله الأخير. ويتضمن أيضًا آخر عمليات البحث عن الترجمات، مع أسماء المسلسلات والحلقات والأفلام. لا يتضمن: تسجيلات دخولك، وعناوين الخوادم وأسماءها، وأسماء المستخدمين والملفات الشخصية.</string>
     <string name="report_send_go">إرسال</string>
     <string name="report_sending_net">جارٍ الإرسال…</string>
     <string name="report_done">تم الإرسال. رمز التقرير: %1$s</string>
@@ -418,7 +418,6 @@
     <string name="pilot_card_failed">لم ينجح SubPilot</string>
     <string name="btn_retry">أعد المحاولة</string>
     <string name="btn_translate_this">ترجمة</string>
-    <string name="pilot_nothing">لم يُعثر على شيء</string>
     <string name="pct">%1$d٪</string>
     <string name="jf_find">اختر خادم Jellyfin</string>
     <string name="jf_title">تسجيل الدخول إلى Jellyfin</string>

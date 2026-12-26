@@ -52,6 +52,28 @@ class PlexMediaServerTest {
         assertTrue(web.takeRequest().path!!.contains("includeMarkers=1"))
     }
 
+    /** The report tells what was asked: with no IMDb id on the server, Plex searches by words and brings other shows. */
+    @Test fun aSearchTellsWhichIdItHad() = runTest {
+        val dir = java.nio.file.Files.createTempDirectory("tries").toFile()
+        SubTries.start(dir)
+        try {
+            fun found() = web.enqueue(MockResponse().setBody("""{"MediaContainer":{"size":1,"Stream":[
+                {"id":1,"key":"/library/streams/1","streamType":3,"title":"Vampire Diaries - 209 - Katerina","sourceKey":"/library/streams/99"}]}}"""))
+            fun item(guids: String) = web.enqueue(MockResponse().setBody(
+                """{"MediaContainer":{"size":1,"Metadata":[{"ratingKey":"100","type":"episode","title":"The Old Lighthouse"$guids}]}}"""))
+            val m = Item("100", ItemType.Episode, "The Old Lighthouse", showTitle = "The Lantern Diaries", parentIndex = 2, index = 9)
+            found(); item("")
+            assertEquals(1, server.searchSubtitles(m, "en").size)
+            assertTrue(SubTries.text(), "search en at Plex, with no IMDb id for it on the server, so Plex can only search by words: 1 result, 1 of another title" in SubTries.text())
+            found(); item(""","Guid":[{"id":"tmdb://9"},{"id":"imdb://tt0000009"}]""")
+            server.searchSubtitles(m, "en")
+            assertTrue(SubTries.text(), "search en at Plex, IMDb id tt0000009 (OpenSubtitles' own list is off): 1 result" in SubTries.text())
+            web.enqueue(MockResponse().setResponseCode(500))
+            assertTrue(runCatching { server.searchSubtitles(m, "he") }.isFailure)
+            assertTrue(SubTries.text(), "search he at Plex: failed" in SubTries.text())
+        } finally { SubTries.clear(); dir.deleteRecursively() }
+    }
+
     @Test fun streamPicksDirectOrConverted() = runTest {
         val v = MediaVersion(id = "7", ref = "/library/parts/7/file.mkv",
             tracks = listOf(Track("3", TrackType.Subtitle, external = true)))

@@ -339,6 +339,8 @@ class AppContainer(context: Context) {
         activeConnection()?.let { a -> tokens.connections = Connections.encode(connections().filter { it.key != a.key }) }
         setActive(null)
         pendingAccount = null
+        // Titles of the server left are not kept for a report
+        app.bingepilot.core.SubTries.clear()
         disconnect()
     }
 

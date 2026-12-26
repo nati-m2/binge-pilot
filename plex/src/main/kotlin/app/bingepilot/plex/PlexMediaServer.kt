@@ -58,7 +58,7 @@ class PlexMediaServer(
     override suspend fun rememberSubtitle(version: MediaVersion, track: Track?) =
         api.selectStreams(version.id.toLong(), subtitleStreamId = track?.id?.toLong() ?: 0L)
 
-    override suspend fun searchSubtitles(item: Item, language: String): List<SubtitleResult> {
+    override suspend fun searchSubtitles(item: Item, language: String): List<SubtitleResult> = SubTries.search(item, language, "Plex") { how ->
         val results = api.searchSubtitles(item.id, language).mapNotNull { s ->
             val key = s.key ?: return@mapNotNull null
             SubtitleResult(key, s.title ?: s.displayTitle.orEmpty(), s.languageCode, s.providerTitle,
@@ -67,11 +67,21 @@ class PlexMediaServer(
         // Which belong to this title for sure: OpenSubtitles' own list for its IMDb id (Plex's are OpenSubtitles files)
         val imdb = item.imdbId ?: item(item.id)?.imdbId
         val listed = index?.takeIf { results.isNotEmpty() }?.let { i ->
-            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { i.fileIds(imdb, language) } } ?: return results
-        return results.map { r -> SubtitleIndex.fileId(r.sourceKey)?.let { r.copy(listed = it in listed) } ?: r }
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { i.files(imdb, language) } }
+        how(when {
+            imdb == null -> "with no IMDb id for it on the server, so Plex can only search by words"
+            index == null -> "IMDb id $imdb (OpenSubtitles' own list is off)"
+            results.isEmpty() -> "IMDb id $imdb"
+            listed == null -> "IMDb id $imdb (OpenSubtitles did not say what is under it)"
+            else -> "IMDb id $imdb (${listed.ids.size}${if (listed.whole) "" else "+"} under it)"
+        })
+        if (listed == null) results
+        else results.map { r -> SubtitleIndex.fileId(r.sourceKey)?.let { r.copy(listed = listed.has(it)) } ?: r }
     }
 
-    override suspend fun downloadSubtitle(item: Item, result: SubtitleResult): Track? {
+    override suspend fun downloadSubtitle(item: Item, result: SubtitleResult): Track? = SubTries.download(item, result) { download(item, result) }
+
+    private suspend fun download(item: Item, result: SubtitleResult): Track? {
         val before = item(item.id)?.version?.subtitles.orEmpty().map { it.id }.toSet()
         api.downloadSubtitle(item.id, result.id)
         // The server fetches the file in the background, and may swap the first stream id

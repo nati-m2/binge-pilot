@@ -100,11 +100,64 @@ class SubMatchTest {
         assertEquals(SubMatch.Fit.Unknown, SubMatch.fit(SubtitleResult("c", "The.Last.of.Us.S01E05.Endure.and.Survive.1080p.AMZN.WEB-DL", "he", listed = true), crusade))
     }
 
+    private fun ep(show: String, s: Int, e: Int) = Item("1", ItemType.Episode, "", showTitle = show, parentIndex = s, index = e)
+    private fun shown(item: Item, listed: Boolean?, vararg names: String, mode: String = "dim", perfect: Boolean = false) =
+        SubMatch.arrange(item, names.map { SubtitleResult(it, it, "en", listed = listed, perfectMatch = perfect) }, mode).map { it.first.name }
+
+    /** A server with no id for the episode searches by words: another show's results never show, in either mode. */
+    @Test fun anotherShowNeverShows() {
+        val a = ep("The Lantern Diaries", 2, 9)
+        val others = arrayOf("Vampire Diaries - 209 - Katerina", "the.carrie.diaries.209.hdtv-lol.en", "The.O.C.S02E09.AMZN-WEB-DL.1080p",
+            "The.Vampire.Diaries.S02E09.Katerina.1080p.BluRay.x264-OFT-eng", "THECAR~1-heb", "The Untamed 9", "Red Shoe Diaries S02E09 - Hotline")
+        for (mode in listOf("dim", "hide")) for (listed in listOf(null, false)) {
+            assertEquals(emptyList<String>(), shown(a, listed, *others, mode = mode))
+            val mine = "The.Lantern.Diaries.s02e09.WEBDL-1080p.ToonsHub"
+            assertEquals(listOf(mine), shown(a, listed, *others, mine, mode = mode))
+        }
+        assertEquals(Fit.Other, SubMatch.fit("Vampire Diaries - 209 - Katerina", "The Lantern Diaries", 2, 9))
+        assertEquals(emptyList<String>(), shown(ep("The Man Who Sailed to Earth", 1, 9), false, "The.Last.Man.on.Earth.S01E09.DVDRip.X264-REWARD"))
+        // Nor is one tried, or used as the timing reference
+        val r = SubtitleResult("v", others[0], "en")
+        assertEquals(emptyList<SubtitleResult>(), RefPick.rank(listOf(r), null, SubMatch.names(a)))
+        org.junit.Assert.assertTrue(SubScore.percent(SubScore.score(listOf(r), null, SubMatch.names(a)).single().p) < SubScore.TRY)
+    }
+
+    /** What must stay: listed under the id by any name, the title's own name when it is not listed, a name that can't tell. */
+    @Test fun oursStays() {
+        val a = ep("The Lantern Diaries", 2, 9)
+        assertEquals(listOf("Kusuriya no Hitorigoto - 33", "E 09"), shown(a, true, "Kusuriya no Hitorigoto - 33", "E 09"))
+        assertEquals(1, shown(ep("Failure Frame: I Became the Strongest and Annihilated Everything with Low-Level Spells", 1, 1), false,
+            "[SubsPlease] Failure Frame - 01 (1080p)").size)
+        assertEquals(1, shown(ep("A Winter Logbook of My Fiancée Who Calls Herself a Pirate", 1, 2), null,
+            "A.Winter.Logbook.of.My.Fiancee.Who.Calls.Herself.a.Pirate.S01E02.WEB").size)
+        assertEquals(1, shown(ep("Leverage", 1, 2), null, "ליברג' עונה 1 פרק 2").size)
+        assertEquals(1, shown(ep("転生したらスライムだった件", 1, 2), null, "Slime Season One Two").size)
+        val sonarr = "The Lantern Diaries (2023) {tvdb-100001} - s02e09 - [WEBDL-1080p] - [ToonsHub]"
+        assertEquals(Fit.Yes, SubMatch.fit(sonarr, "The Lantern Diaries", 2, 9)); assertEquals(1, shown(a, null, sonarr).size)
+        // The show's other episode: per the setting, when one of this episode is there
+        val two = arrayOf("The.Lantern.Diaries.S02E09.WEB", "The.Lantern.Diaries.S02E10.WEB")
+        assertEquals(two.toList(), shown(a, null, *two)); assertEquals(two.take(1), shown(a, null, *two, mode = "hide"))
+        // A cut list says nothing of a file it does not have
+        assertEquals(null, SubtitleIndex.Files(setOf("1"), whole = false).has("2")); assertEquals(false, SubtitleIndex.Files(setOf("1"), whole = true).has("2"))
+    }
+
+    /** Uploads tagged with the wrong file: a hash match that is not under the title's id, and names another. */
+    @Test fun aHashMatchOfAnotherTitle() {
+        val d = Item("1", ItemType.Movie, "The Quiet Harbor")
+        assertEquals(emptyList<String>(), shown(d, false, "Ex.Machina.2015.720p.BluRay.x264-SPARKS", "Criminal.Minds.S10E07.HDTV.x264-LOL", perfect = true))
+        assertEquals(1, shown(d, true, "english", perfect = true).size)
+        assertEquals(1, shown(d, false, "The.Quiet.Harbor.2016.1080p.BluRay", perfect = true).size)
+        // The list unknown: the hash is all there is
+        assertEquals(1, shown(d, null, "english", perfect = true).size)
+    }
+
     /** The real API when OS_API_KEY is set: an anime episode lists its three English files and no Hebrew. */
     @Test fun indexLive() {
         val key = System.getenv("OS_API_KEY") ?: return
         val i = SubtitleIndex(key, "BingePilot test")
-        assertEquals(setOf("8502623", "8502620", "7792395"), i.fileIds("tt13932680", "en"))
-        assertEquals(emptySet<String>(), i.fileIds("tt13932680", "he"))
+        assertEquals(setOf("8502623", "8502620", "7792395"), i.files("tt13932680", "en")?.ids)
+        assertEquals(emptySet<String>(), i.files("tt13932680", "he")?.ids)
+        // "pt" alone finds nothing there: Iron Man has some
+        org.junit.Assert.assertTrue(i.files("tt0371746", "pt")!!.ids.isNotEmpty())
     }
 }

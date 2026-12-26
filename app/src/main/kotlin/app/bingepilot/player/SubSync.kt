@@ -8,6 +8,7 @@ import app.bingepilot.core.MediaVersion
 import app.bingepilot.core.RefPick
 import app.bingepilot.core.RefSync
 import app.bingepilot.core.SubMatch
+import app.bingepilot.core.SubTries
 import app.bingepilot.core.SubtitleResult
 import app.bingepilot.core.Track
 import app.bingepilot.core.TrackMatcher
@@ -235,6 +236,7 @@ class SubSync(private val s: PlayerSession, private val tracks: PlayerTracks) {
                     val cands = if (pick != null) listOf(pick) else (enResults ?: attempt { server.searchSubtitles(m, "en") }
                         ?.let { RefPick.rank(it, part?.file, SubMatch.names(m, part?.file), pilot.showFamily(m)) }?.also { enResults = it })
                         .orEmpty().take(RefPick.MAX_TRIES)
+                    SubTries.note(m, "sync: ${cands.size} English results to check the times by" + cands.joinToString("") { "\n" + SubTries.short(it.name) })
                     if (cands.isEmpty()) error("no English results")
                     val trials = mutableListOf<RefPick.Trial>()
                     val got = mutableListOf<List<LongRange>?>()

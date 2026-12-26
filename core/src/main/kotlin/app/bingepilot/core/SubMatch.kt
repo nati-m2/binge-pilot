@@ -10,7 +10,11 @@ object SubMatch {
     private val YEAR = Regex("""\b(19|20)\d{2}\b""")
     private val STOP = setOf("the", "and", "you", "are", "for", "with")
 
-    private fun words(t: String) = t.lowercase().split(Regex("""[^\p{L}\p{N}]+""")).filter { it.length >= 3 || it.any(Char::isDigit) }
+    private val MARKS = Regex("""\p{M}+""")
+    /** Without accents: "Fiancée" is "Fiancee" in a release name. */
+    private fun plain(t: String) = MARKS.replace(java.text.Normalizer.normalize(t, java.text.Normalizer.Form.NFD), "")
+
+    private fun words(t: String) = plain(t).lowercase().split(Regex("""[^\p{L}\p{N}]+""")).filter { it.length >= 3 || it.any(Char::isDigit) }
 
     /** A word of 3+ letters (or digits) from the title appears in the name. Null: the title has none. */
     fun mentionsTitle(name: String, title: String): Boolean? {
@@ -35,12 +39,43 @@ object SubMatch {
     /**
      * [r] by [names], and by OpenSubtitles' list for the title ([SubtitleResult.listed]): listed is Yes unless
      * its name is another show's (uploaders tag by hand: "The.Last.of.Us.S01E05" was listed under Our Last
-     * Crusade S1E5), then Unknown; not listed is at most Unknown ("Time.2021" for Slime).
+     * Crusade S1E5), then Unknown; not listed is at most Unknown, and Other unless it names the title ([otherTitle]).
      */
-    fun fit(r: SubtitleResult, names: List<Name>): Fit = when (r.listed) {
-        true -> if (anotherTitle(r.name, names, r.perfectMatch)) Fit.Unknown else Fit.Yes
-        false -> fit(r.name, names, r.perfectMatch).let { if (it == Fit.Yes && !r.perfectMatch) Fit.Unknown else it }
-        null -> fit(r.name, names, r.perfectMatch)
+    fun fit(r: SubtitleResult, names: List<Name>): Fit = when {
+        otherTitle(r, names) -> Fit.Other
+        r.listed == true -> if (anotherTitle(r.name, names, r.perfectMatch)) Fit.Unknown else Fit.Yes
+        r.listed == false -> fit(r.name, names, r.perfectMatch).let { if (it == Fit.Yes && !r.perfectMatch) Fit.Unknown else it }
+        else -> fit(r.name, names, r.perfectMatch)
+    }
+
+    /**
+     * [r] is another show's or movie's: never shown and never tried. With no subtitle under a title's id, the server
+     * searches by words and brings "Vampire Diaries - 209" for The Lantern Diaries S2E9.
+     * Listed under the title's id: ours. Not listed there: another's unless its name is the title's, even on a file-hash
+     * match (uploads are tagged with the wrong file: "Ex.Machina" under another film). List unknown: the name must be the
+     * title's, or an anime group's that shares a word with it ("[SubsPlease] Tensei Shitara Slime Datta Ken - 31");
+     * one that can't tell (no Latin word in it, or none in our titles) stays.
+     */
+    fun otherTitle(r: SubtitleResult, names: List<Name>): Boolean {
+        val titles = names.mapNotNull { it.title }.distinct()
+        if (r.listed == true || titles.isEmpty() || titles.any { !anotherTitle(r.name, it) && coversTitle(r.name, it) }) return false
+        return when {
+            r.listed == false -> true
+            r.perfectMatch || fit(r.name, names) == Fit.Yes -> false
+            ANIME_GROUP.containsMatchIn(r.name) && !anotherTitle(r.name, names) && titles.any { mentionsTitle(r.name, it) == true } -> false
+            else -> (LATIN_WORD.containsMatchIn(r.name) && titles.any { LATIN_WORD.containsMatchIn(it) }) || anotherTitle(r.name, names)
+        }
+    }
+
+    private val ANIME_GROUP = Regex("""^\s*\[[^\]]{2,30}]""")
+    internal val LATIN_WORD = Regex("""[A-Za-z]{3,}""")
+
+    /** [name] has two thirds of [title]'s words, or its first two together ("[SubsPlease] Failure Frame - 01"). */
+    private fun coversTitle(name: String, title: String): Boolean {
+        fun own(t: String) = words(t).filter { it !in STOP && !YEAR.matches(it) }
+        val want = own(title).distinct().ifEmpty { words(title).distinct() }
+        val have = own(name).ifEmpty { words(name) }
+        return want.count { it in have } * 3 >= want.size * 2 || (want.size > 2 && have.windowed(2).any { it == want.take(2) })
     }
 
     /** One way to name the title: the show or movie, and an episode's numbers. */
@@ -76,19 +111,21 @@ object SubMatch {
 
     /**
      * The results of another title or episode. When every result would be, the server's numbers may be what is
-     * off: then only those naming another show or movie are ([anotherTitle]; the order and the audio referee
+     * off: then only those of another show or movie are ([otherTitle]; the order and the audio referee
      * decide the rest). A lone result of another show stays out (Time 2021 for an anime episode).
      */
     fun others(item: Item, results: List<SubtitleResult>, file: String? = fileOf(item)): Set<SubtitleResult> {
         val n = names(item, file)
         val other = results.filter { fit(it, n) == Fit.Other }.toSet()
-        return if (other.size < results.size) other else other.filter { it.listed != true && anotherTitle(it.name, n, it.perfectMatch) }.toSet()
+        return if (other.size < results.size) other else other.filter { otherTitle(it, n) }.toSet()
     }
 
-    /** Results per the setting: "hide" drops other titles' results, "dim" moves them to the end. */
+    /** Another title's results are never here. This show's other episodes per the setting: "hide" drops them, "dim" moves them to the end. */
     fun arrange(item: Item, results: List<SubtitleResult>, mode: String): List<Pair<SubtitleResult, Boolean>> {
-        val other = others(item, results)
-        val tagged = results.map { it to (it in other) }
+        val names = names(item)
+        val mine = results.filterNot { otherTitle(it, names) }
+        val other = others(item, mine)
+        val tagged = mine.map { it to (it in other) }
         return if (mode == "hide") tagged.filter { !it.second } else tagged.filter { !it.second } + tagged.filter { it.second }
     }
 
@@ -116,7 +153,9 @@ object SubMatch {
      */
     private fun namesTitle(part: String, title: String): Boolean? {
         val t = words(title).toSet()
-        val p = words(part).filter { it !in STOP && !YEAR.matches(it) }
+        // "Show (2023) {tvdb-100001} - s02e09", "[Group] Show": the extras are not words of a title
+        val p = listOf(FOLDER_EXTRA.replace(part, " "), part).map { x -> words(x).filter { it !in STOP && !YEAR.matches(it) } }
+            .firstOrNull { it.isNotEmpty() }.orEmpty()
         if (p.isEmpty()) return null
         // Both ways: "Time.2021.S02E03" is all title words of "That Time I Got Reincarnated as a Slime",
         // but names one of them (a Hebrew subtitle of Time was taken for an anime episode)
@@ -147,6 +186,13 @@ object SubMatch {
         return namesTitle(lead, title) == false
     }
 
+    /** This episode's numbers as a short code ("209" for S2E9) after another title's words ("Vampire Diaries - 209"). */
+    private fun codeOfAnother(name: String, title: String, season: Int?, episode: Int?): Boolean {
+        if (season == null || episode == null) return false
+        val at = CODE.findAll(name).firstOrNull { it.value.toInt() == season * 100 + episode }?.range?.first ?: return false
+        return namesTitle(name.substring(0, at), title) == false
+    }
+
     /** Another title by every one of [names]. */
     fun anotherTitle(name: String, names: List<Name>, perfectMatch: Boolean = false) =
         !perfectMatch && names.isNotEmpty() && names.all { anotherTitle(name, it.title) }
@@ -168,7 +214,7 @@ object SubMatch {
         // One shared word is not the title when the words before the name's first mark ("E01", a year) are
         // another show's: "Arthdal.Chronicles.E01.2019" is not "Seirei Gensouki: Spirit Chronicles"
         return when {
-            mentions == true && title != null && leadIsAnother(name, title) -> Fit.Other
+            mentions == true && title != null && (leadIsAnother(name, title) || codeOfAnother(name, title, season, episode)) -> Fit.Other
             mentions == true -> if (ep != null || !isEpisode || animeNumber(name) == episode) Fit.Yes else Fit.Unknown
             mentions == false && releaseName -> Fit.Other
             else -> Fit.Unknown

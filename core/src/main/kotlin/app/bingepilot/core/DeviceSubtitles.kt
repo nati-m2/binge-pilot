@@ -30,16 +30,18 @@ class DeviceSubtitles(private val real: MediaServer, private val os: OpenSubtitl
     // Searching
 
     override suspend fun searchSubtitles(item: Item, language: String): List<SubtitleResult> {
-        val own = if (os.usedUp) null else runCatching { searchOwn(item, language) }.getOrNull()
+        val own = if (os.usedUp) null else runCatching { SubTries.search(item, language, "the user's OpenSubtitles account") { how -> searchOwn(item, language, how) } }.getOrNull()
+        if (os.usedUp) SubTries.note(item, USED_UP)
         if (!own.isNullOrEmpty()) return own
         return if (real.features.subtitleSearch) real.searchSubtitles(item, language) else own.orEmpty()
     }
 
-    private suspend fun searchOwn(item: Item, language: String): List<SubtitleResult> = withContext(Dispatchers.IO) {
+    private suspend fun searchOwn(item: Item, language: String, how: (String) -> Unit): List<SubtitleResult> = withContext(Dispatchers.IO) {
         val lang = language.lowercase().take(2)
         val episode = item.type == ItemType.Episode
         val show = if (episode && item.imdbId == null) item.showId?.let { showImdb(it) } else null
         val byId = item.imdbId != null || show != null
+        how(item.imdbId?.let { "IMDb id $it" } ?: show?.let { "the show's IMDb id $it" } ?: "by words, with no IMDb id for it on the server")
         val q = OpenSubtitles.Query(
             language = lang,
             imdbId = item.imdbId,
@@ -92,6 +94,11 @@ class DeviceSubtitles(private val real: MediaServer, private val os: OpenSubtitl
             withContext(Dispatchers.IO) { File(items, key(item.id)).delete() }
             return real.downloadSubtitle(item, result)
         }
+        return SubTries.download(item, result) { downloadOwn(item, result, fileId) }
+            .also { if (it == null && os.usedUp) SubTries.note(item, USED_UP) }
+    }
+
+    private suspend fun downloadOwn(item: Item, result: SubtitleResult, fileId: Long): Track? {
         val lang = (result.languageCode ?: "").lowercase().take(2)
         val ok = withContext(Dispatchers.IO) {
             val f = fileOf(fileId)
@@ -182,6 +189,7 @@ class DeviceSubtitles(private val real: MediaServer, private val os: OpenSubtitl
         /** Like a Plex stream key, so [SubtitleIndex.fileId] reads the file number from it. */
         private const val SOURCE = "opensubtitles/"
         private const val KEEP = 300
+        private const val USED_UP = "the user's OpenSubtitles account: today's downloads are used up"
 
         private fun ownId(id: String): Long? = id.takeIf { it.startsWith(PREFIX) }?.removePrefix(PREFIX)?.toLongOrNull()
 
