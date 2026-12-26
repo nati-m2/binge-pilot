@@ -182,7 +182,9 @@ class BrowseTest {
         waitForFocus(); click(Strings.get(R.string.diagnostics)); assertEquals(false, app.container.prefs.betaUpdates)
         click(Strings.get(R.string.update_check)); see(Strings.get(R.string.update_none))
         onAllNodes(hasScrollToNodeAction()).onLast().performScrollToNode(hasText(Strings.get(R.string.update_beta_note))); waitForIdle(); shot("settings-beta-he")
-        click(Strings.get(R.string.update_beta)); click(Strings.get(R.string.on)); assertEquals(true, app.container.prefs.betaUpdates)
+        onNodeWithText(Strings.get(R.string.update_beta)).assertIsOff()
+        click(Strings.get(R.string.update_beta)); assertEquals(true, app.container.prefs.betaUpdates)
+        onNodeWithText(Strings.get(R.string.update_beta)).assertIsOn(); shot("settings-beta-on-he")
         assertTrue("the answer was for the other choice", onAllNodesWithText(Strings.get(R.string.update_none)).fetchSemanticsNodes().isEmpty())
     }
 

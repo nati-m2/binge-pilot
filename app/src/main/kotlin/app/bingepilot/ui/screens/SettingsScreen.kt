@@ -380,10 +380,12 @@ fun SettingsScreen() {
                 var beta by remember { mutableStateOf(app.prefs.betaUpdates) }
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     UpdateCheckRow(beta)
-                    OnOffRow(stringResource(R.string.update_beta), beta) { beta = it; app.prefs.betaUpdates = it }
+                    Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                        SwitchPill(stringResource(R.string.update_beta), beta) { beta = it; app.prefs.betaUpdates = it }
+                        Text(stringResource(R.string.update_beta_note), style = Type.Meta)
+                    }
                 }
             }
-            item { Text(stringResource(R.string.update_beta_note), style = Type.Meta) }
             // Reports (data/Reports): only by hand, and only in a build with the address they go to
             if (Reports.available) item {
                 var open by remember { mutableStateOf(false) }
