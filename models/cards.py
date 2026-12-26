@@ -9,8 +9,10 @@ import sys, os, re, json, hashlib
 HERE = os.path.dirname(os.path.abspath(__file__))
 NAMES = ["encoder_model.ort", "decoder_model_merged.ort", "src.vocab", "tgt.vocab"]
 TAGS = ["tag.ort", "mlm.ort", "bpe.txt", "names.txt", "words.txt"]
+# A tagger whose one model does both: its tags.ort is in out instead of tag.ort and mlm.ort
+ONE = ["tags.ort", "bpe.txt", "names.txt", "words.txt"]
 # The oldest ModelLibrary.ENGINE that runs a model: older apps leave its card out
-ENGINE, ENGINE_TAGS = 1, 2
+ENGINE, ENGINE_TAGS, ENGINE_ONE = 1, 2, 3
 def write(card):
     card.update(json.load(open(f"{HERE}/texts.json", encoding="utf-8")).get(card["name"], {}))
     # The files last, as before: the words are what people read
@@ -39,11 +41,12 @@ for i in ids:
     if has(i): sys.exit(f"{i} has a card already; a new model gets a new id")
     lang, version = re.fullmatch(r"([a-z]+)(\d*)", i).groups()
     tagger = cfg[i].get("tagger")
+    one = bool(tagger) and os.path.exists(f"{out}/{tagger['id']}-tags.ort")
     card = {"id": i, "lang": lang, "version": int(version or 1), "name": cfg[i].get("name", "Alice"),
-            "engine": ENGINE_TAGS if tagger else ENGINE, "release": cfg[i].get("release", "opus-mt-1")}
+            "engine": ENGINE_ONE if one else ENGINE_TAGS if tagger else ENGINE, "release": cfg[i].get("release", "opus-mt-1")}
     for k in ("strength", "experimental"):
         if k in cfg[i]: card[k] = cfg[i][k]
-    if tagger: card.update(steps=["translate", "tags"], tagger={**{k: tagger[k] for k in ("id", "release", "from") if k in tagger}, "files": parts(tagger["id"], TAGS)})
+    if tagger: card.update(steps=["translate", "tags"], tagger={**{k: tagger[k] for k in ("id", "release", "from") if k in tagger}, "files": parts(tagger["id"], ONE if one else TAGS)})
     card["files"] = parts(i, NAMES)
     write(card)
     print("library/" + i + ".json")

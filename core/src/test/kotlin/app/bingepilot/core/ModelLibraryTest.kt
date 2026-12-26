@@ -168,6 +168,20 @@ class ModelLibraryTest {
         assertEquals(listOf(0.861f, 0.81f, 0.721f), from("[0.861,0.810,0.721]")!!.tagger!!.from)
         for (odd in listOf("[0.861,0.810]", "[0.861,0.810,0]", "[0.861,0.810,\"x\"]", "0.8", "[0.861,0.810,\"NaN\"]")) assertNull(odd, from(odd))
         assertEquals("a newer one may be weaker, and says so", 1, of(plain.replace("\"files\"", "\"strength\":1,\"files\""))!!.strength)
+        assertFalse(c.tagger!!.one)
+    }
+
+    /** One model for the tags and the word guesses: its own list of files, and only from engine 3, so older apps leave the card out. */
+    @Test fun aTagStepInOneModel() {
+        fun of(s: String) = ModelCard.of(kotlinx.serialization.json.Json.parseToJsonElement(s))
+        val part = """{"size":100,"sha256":"${"b".repeat(64)}"}"""
+        fun tagger(files: List<String>) = """"steps":["translate","tags"],"tagger":{"id":"he-tags3","release":"opus-mt-5","files":{""" + files.joinToString(",") { "\"$it\":$part" } + "}},\"files\""
+        val c = of(card("he4", version = 4, engine = 3).replace("\"files\"", tagger(ModelCard.ONE_FILES)))!!
+        assertTrue(c.tagger!!.one); assertEquals(ModelCard.ONE_FILES.toSet(), c.tagger!!.files.keys); assertEquals(440, c.size)
+        assertTrue(of(c.json)!!.tagger!!.one)
+        assertNull("engine 2 can't run it", of(card("he4", version = 4, engine = 2).replace("\"files\"", tagger(ModelCard.ONE_FILES))))
+        assertNull(of(card("he4", version = 4, engine = 3).replace("\"files\"", tagger(ModelCard.ONE_FILES.drop(1)))))
+        assertTrue(3 <= ModelLibrary.ENGINE)
     }
 
     /** What this version can't read is kept as text, for the next version to read with no new download. */

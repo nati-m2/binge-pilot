@@ -4,6 +4,7 @@ import ai.onnxruntime.OnnxTensor
 import ai.onnxruntime.OrtEnvironment
 import ai.onnxruntime.OrtSession
 import app.bingepilot.core.LineTags
+import app.bingepilot.core.ModelCard
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
@@ -16,23 +17,26 @@ import kotlin.coroutines.coroutineContext
 
 /**
  * The tag step ([LineTags]) with its models in [dir] and their thresholds [from] ([OpusMt.tagger]). One model at a time, each let go before the next,
- * so with the translator the memory needed is the largest of them, not the sum.
+ * so with the translator the memory needed is the largest of them, not the sum. [one]: a single model gives both the tags and the word guesses.
  */
-class Tagger(private val dir: File, private val from: List<Float>) {
+class Tagger(private val dir: File, private val from: List<Float>, private val one: Boolean = false) {
+    private val guesses get() = if (one) ModelCard.ONE else "mlm.ort"
+    private val tagging get() = if (one) ModelCard.ONE else "tag.ort"
+
     /** One episode's work: its show's own words ([terms]) first, they change what is on screen most; then the [tags]. */
     inner class Episode internal constructor(private val d: File, private val tags: LineTags, private val lines: List<LineTags.Line>,
                                              private val who: Map<String, Char>, private val log: (String) -> Unit) {
         /** Stops between runs when cancelled. */
         suspend fun terms(step: (Float) -> Unit = {}): Map<String, String> = withContext(Dispatchers.Default) {
             val t0 = System.currentTimeMillis(); val job = coroutineContext
-            Model(File(d, "mlm.ort")).use { m -> tags.terms(lines.map { it.text }, who, m.scorer { job.ensureActive() }, log, step) }
+            Model(File(d, guesses)).use { m -> tags.terms(lines.map { it.text }, who, m.scorer { job.ensureActive() }, log, step) }
                 .also { log("terms $it in ${System.currentTimeMillis() - t0} ms") }
         }
 
         /** A tag per line. */
         suspend fun tags(step: (Float) -> Unit = {}): List<LineTags.Tag> = withContext(Dispatchers.Default) {
             val t0 = System.currentTimeMillis(); val job = coroutineContext
-            Model(File(d, "tag.ort")).use { m -> tags.scores(lines, who, m.scorer { job.ensureActive() }, step) }.map { tags.tag(it) }.also { out ->
+            Model(File(d, tagging)).use { m -> tags.scores(lines, who, m.scorer { job.ensureActive() }, step) }.map { tags.tag(it) }.also { out ->
                 log("she speaks ${out.count { it.she }}, to a woman ${out.count { it.to == LineTags.To.Woman }}, " +
                     "to several ${out.count { it.to == LineTags.To.Several }} of ${lines.size} lines in ${System.currentTimeMillis() - t0} ms")
             }
@@ -64,17 +68,18 @@ class Tagger(private val dir: File, private val from: List<Float>) {
         private val s = env.createSession(map, opts)
 
         fun scorer(check: () -> Unit) = object : LineTags.Scorer {
-            private fun <T> on(rows: List<LongArray>, read: (OrtSession.Result) -> T): T {
+            private fun <T> on(rows: List<LongArray>, names: Set<String>, read: (OrtSession.Result) -> T): T {
                 check()
                 val ids = LongBuffer.allocate(rows.sumOf { it.size }).apply { rows.forEach { put(it) }; flip() }
-                return OnnxTensor.createTensor(env, ids, longArrayOf(rows.size.toLong(), rows[0].size.toLong())).use { t -> s.run(mapOf("t" to t)).use(read) }
+                return OnnxTensor.createTensor(env, ids, longArrayOf(rows.size.toLong(), rows[0].size.toLong())).use { t -> s.run(mapOf("t" to t), names).use(read) }
             }
-            override fun tag(ids: LongArray) = on(listOf(ids)) { r ->
-                val b = (r.get(0) as OnnxTensor).floatBuffer
+            // By name: a model of both has all three outputs (o, then p and i)
+            override fun tag(ids: LongArray) = on(listOf(ids), setOf("o")) { r ->
+                val b = (r.get("o").get() as OnnxTensor).floatBuffer
                 Array(ids.size) { i -> FloatArray(9) { b.get(i * 9 + it) } }
             }
-            override fun fits(rows: List<LongArray>) = on(rows) { r ->
-                val p = (r.get(0) as OnnxTensor).floatBuffer; val i = (r.get(1) as OnnxTensor).longBuffer
+            override fun fits(rows: List<LongArray>) = on(rows, setOf("p", "i")) { r ->
+                val p = (r.get("p").get() as OnnxTensor).floatBuffer; val i = (r.get("i").get() as OnnxTensor).longBuffer
                 val n = p.remaining() / rows.size
                 List(rows.size) { k -> List(n) { i.get(k * n + it).toInt() to p.get(k * n + it) } }
             }
