@@ -5,6 +5,7 @@
   "name": "Van Helsing",
   "engine": 3,
   "release": "opus-mt-5",
+  "strength": 3,
   "experimental": true,
   "steps": [
     "translate",

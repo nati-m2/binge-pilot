@@ -6,8 +6,8 @@ and when Settings › Subtitles opens), so a change here reaches devices with no
 - **All versions stay here**, side by side: the user picks one in Settings. Nothing on a device is ever replaced
   or deleted because of a change here.
 - **`"name"`** is the generation's, the same in every language: `Alice` (int8 per tensor), `Dracula` (int8 per
-  channel), `Nemo` (with a tag step). Characters old enough to be in the public domain, each generation later in the
-  alphabet than the one before; next: Robin Hood, Sherlock; for experiments: Frankenstein, Jekyll. Latin letters only.
+  channel), `Nemo` (with a tag step), `Van Helsing` (Nemo's, with the tag step in one model). Characters old enough to be in the
+  public domain, each generation later in the alphabet than the one before; for experiments: Frankenstein, Jekyll. Latin letters only.
 - **`"recommended": true`**, one per language, is the version marked in Settings, and the one a device with no
   model for the language gets. To recommend another, or go back to an older one, move the mark.
 - **`"experimental": true`** marks a version as such in Settings. It is never the recommended one, and comes last.
@@ -22,7 +22,10 @@ and when Settings › Subtitles opens), so a change here reaches devices with no
 - **A model with a tag step** has `"engine": 2`, `"steps": ["translate", "tags"]` and a `"tagger"` with its own `"id"`,
   `"release"` and `"files"`: a second model reads the English around each line, finds who is speaking to whom and the
   show's own words, and those lines are translated again. Models that name the same tagger share one copy on the
-  device. Apps before engine 2 (0.5 and older) leave such a card out.
+  device. Apps before engine 2 (0.5 and older) leave such a card out. Its files: `tag.ort`, `mlm.ort`, `bpe.txt`, `names.txt`, `words.txt`.
+- **A tag step in one model** has `"engine": 3` and, in its `"tagger"`, `tags.ort` in place of `tag.ort` and `mlm.ort`
+  (one model for both: who speaks to whom, and what fits a hidden word). Apps before 0.8.0 leave such a card out;
+  a card with `tags.ort` and an engine below 3 is a bad one. `models/cards.py` writes it when `<tagger>-tags.ort` is there.
 - **`"from"`** in a `"tagger"`: the score each tag counts from, as measured for that tagger: she speaks, to a woman, to
   several, e.g. `[0.86, 0.81, 0.72]`. Without it, and in 0.6.0, which doesn't read it: 0.901, 0.825, 0.737.
 - **`"strength"`** is how good a model is beside its language's others, a whole number; without it, the version counts.

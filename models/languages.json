@@ -14,5 +14,5 @@
   "ar2": {"repo": "Helsinki-NLP/opus-mt-en-ar", "revision": "03087980e8ce753d64b3248ed0a912444545b840", "prefix": ">>ara<<", "per_channel": true, "name": "Dracula", "release": "opus-mt-3"},
   "pt2": {"repo": "Helsinki-NLP/opus-mt-en-ROMANCE", "revision": "f8f3a28e8b6272d0ccc0290b832f699e154ae431", "prefix": ">>pt_BR<<", "per_channel": true, "name": "Dracula", "release": "opus-mt-3"},
   "he3": {"name": "Nemo", "release": "opus-mt-4", "experimental": true, "tagger": {"id": "he-tags2", "release": "opus-mt-4", "from": [0.8612, 0.8098, 0.7209]}},
-  "he4": {"name": "Van Helsing", "release": "opus-mt-5", "experimental": true, "tagger": {"id": "he-tags3", "release": "opus-mt-5", "from": [0.8567, 0.8059, 0.7599]}}
+  "he4": {"name": "Van Helsing", "release": "opus-mt-5", "experimental": true, "strength": 3, "tagger": {"id": "he-tags3", "release": "opus-mt-5", "from": [0.8567, 0.8059, 0.7599]}}
 }

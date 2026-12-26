@@ -47,7 +47,7 @@ import app.bingepilot.ui.ProfileAvatar
 import app.bingepilot.ui.Screen
 import app.bingepilot.ui.UpdateHost
 import app.bingepilot.ui.Updates
-import app.bingepilot.ui.screens.NEMO_CREDIT
+import app.bingepilot.ui.screens.OWN_MODELS_CREDIT
 import app.bingepilot.ui.screens.SOURCE_URL
 import app.bingepilot.ui.screens.modelError
 import app.bingepilot.ui.screens.rememberLibraryEdit
@@ -574,7 +574,7 @@ private fun About() {
     Group { Row2("GitHub", iso(SOURCE_URL.removePrefix("https://")), { runCatching { uri.openUri(SOURCE_URL) } }, icon = Lu.External) }
     Label(stringResource(R.string.mt_models))
     Small(stringResource(R.string.about_opus))
-    Small(iso(NEMO_CREDIT))
+    Small(iso(OWN_MODELS_CREDIT))
 }
 
 @Composable
