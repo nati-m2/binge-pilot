@@ -203,7 +203,8 @@ class Media3Engine(
         }.setEnableDecoderFallback(true)
 
         // Close limits keep the buffer nearly full all the time: a Wi-Fi break of ~25 s passes unseen.
-        // Capped by bytes too, up to half of what the app may use: 128MB is ~40 s of heavy 4K (25 Mbit/s)
+        // Capped by bytes too, at half of what the app may use, 64 to 128MB: 128MB is ~40 s of heavy 4K (25 Mbit/s), so
+        // for such a file, or a device with less memory, the break it covers is shorter
         val memory = (ctx.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager).memoryClass
         val load = DefaultLoadControl.Builder()
             .setBufferDurationsMs(BUFFER_MS - 10_000, BUFFER_MS, 1_500, 3_000)
@@ -760,9 +761,16 @@ class Media3Engine(
     /**
      * Subtitles never stop the film. After a failed load Media3's renderer is "not ready" while no next line is loaded,
      * and that ends playback with the error although seconds of picture and sound are still in the buffer.
+     * Nor do they hold its end, which waits for the picture, the sound and the length: Media3's renderer reads a line only
+     * near its time, so the one at 99:00:00 in every slot ([slotFile]) is never read and never over. Every film with a side
+     * file or a translation stood still at its end until [checkStuckEnd].
+     * Only a file that can't be read, not for the connection (gone, refused), is told as it is: Media3 then turns that track
+     * off. Kept on, it would hold back the loading of the film itself.
      */
     private class PatientText(text: Renderer) : ForwardingRenderer(text) {
-        override fun isReady() = true
+        override fun isReady() = super.isReady() || !broken()
+        override fun isEnded() = super.isEnded() || !broken()
+        private fun broken() = try { maybeThrowStreamError(); false } catch (e: Exception) { !isLost(e) }
     }
 
     companion object {
@@ -781,7 +789,7 @@ class Media3Engine(
         }
 
         /** The connection broke, or the server is away. An answer such as 404 is about the file. */
-        internal fun isLost(error: PlaybackException): Boolean {
+        internal fun isLost(error: Throwable): Boolean {
             val e = generateSequence<Throwable>(error) { it.cause }.filterIsInstance<HttpDataSource.HttpDataSourceException>().firstOrNull()
             return when (e) {
                 null, is HttpDataSource.InvalidContentTypeException, is HttpDataSource.CleartextNotPermittedException -> false
