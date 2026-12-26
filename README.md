@@ -114,6 +114,7 @@ Downloaded subtitles are often made for another release, so their timing is off:
 
 - Coil's image cache is capped at 24MB, with hardware bitmaps.
 - The server scales images down.
+- The player's buffer (60 to 70 seconds of film) comes on top while playing: half of what Android lets the app use, 64 to 128MB, reached by heavy files only.
 - No `largeHeap` and no DI framework.
 
 ## Build and install (Windows)
