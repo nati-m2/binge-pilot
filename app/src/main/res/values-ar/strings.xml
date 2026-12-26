@@ -353,7 +353,9 @@
     <string name="update_downloading">جارٍ التنزيل… %1$d%%</string>
     <string name="update_installing">جارٍ التثبيت…</string>
     <string name="update_failed">فشل التحديث. حاول لاحقًا.</string>
-    <string name="update_beta">تلقّي الإصدارات التجريبية</string>
+    <string name="update_channel">قناة التحديثات</string>
+    <string name="update_stable">مستقرة</string>
+    <string name="update_beta">تجريبية</string>
     <string name="update_beta_note">تصل الإصدارات التجريبية أبكر، وقد تكون أقل استقرارًا.</string>
     <string name="mt_off_show">بدون ترجمة آلية لهذا المسلسل</string>
     <string name="mt_on_show">إعادة الترجمة الآلية لهذا المسلسل</string>

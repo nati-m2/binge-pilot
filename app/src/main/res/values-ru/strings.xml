@@ -353,7 +353,9 @@
     <string name="update_downloading">Загрузка… %1$d%%</string>
     <string name="update_installing">Установка…</string>
     <string name="update_failed">Обновление не удалось. Попробуйте позже.</string>
-    <string name="update_beta">Получать бета-версии</string>
+    <string name="update_channel">Канал обновлений</string>
+    <string name="update_stable">Стабильный</string>
+    <string name="update_beta">Бета</string>
     <string name="update_beta_note">Бета-версии выходят раньше и могут быть менее стабильными.</string>
     <string name="mt_off_show">Без автоперевода для этого сериала</string>
     <string name="mt_on_show">Снова включить автоперевод для сериала</string>

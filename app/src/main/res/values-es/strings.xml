@@ -353,7 +353,9 @@
     <string name="update_downloading">Descargando… %1$d%%</string>
     <string name="update_installing">Instalando…</string>
     <string name="update_failed">La actualización falló. Inténtalo más tarde.</string>
-    <string name="update_beta">Recibir versiones beta</string>
+    <string name="update_channel">Canal de actualizaciones</string>
+    <string name="update_stable">Estable</string>
+    <string name="update_beta">Beta</string>
     <string name="update_beta_note">Las versiones beta llegan antes y pueden ser menos estables.</string>
     <string name="mt_off_show">Sin traducción automática para esta serie</string>
     <string name="mt_on_show">Volver a traducir automáticamente esta serie</string>

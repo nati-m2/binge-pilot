@@ -178,13 +178,13 @@ class BrowseTest {
         click(Strings.get(R.string.about)); see(Strings.get(R.string.about_opus)); shot("settings-about-he") }
 
     /** Beta versions only for who asks for them. */
-    @Test fun betaSwitch() = screen(Screen.Settings, "iw") { _, _, app ->
+    @Test fun updateChannel() = screen(Screen.Settings, "iw") { _, _, app ->
         waitForFocus(); click(Strings.get(R.string.diagnostics)); assertEquals(false, app.container.prefs.betaUpdates)
         click(Strings.get(R.string.update_check)); see(Strings.get(R.string.update_none))
         onAllNodes(hasScrollToNodeAction()).onLast().performScrollToNode(hasText(Strings.get(R.string.update_beta_note))); waitForIdle(); shot("settings-beta-he")
-        onNodeWithText(Strings.get(R.string.update_beta)).assertIsOff()
-        click(Strings.get(R.string.update_beta)); assertEquals(true, app.container.prefs.betaUpdates)
-        onNodeWithText(Strings.get(R.string.update_beta)).assertIsOn(); shot("settings-beta-on-he")
+        fun pill(value: Int) = "${Strings.get(R.string.update_channel)}: ${Strings.get(value)} ›"
+        click(pill(R.string.update_stable)); shot("settings-channel-he"); click(Strings.get(R.string.update_beta))
+        see(pill(R.string.update_beta)); assertEquals(true, app.container.prefs.betaUpdates)
         assertTrue("the answer was for the other choice", onAllNodesWithText(Strings.get(R.string.update_none)).fetchSemanticsNodes().isEmpty())
     }
 
@@ -195,11 +195,23 @@ class BrowseTest {
         val card = ModelCard("he9", "he", 9, "Long", 1, "opus-mt-9", false, false, emptyMap(), emptyMap(),
             about = mapOf("en" to "One more word. ".repeat(39)), credits = mapOf("en" to (1..8).joinToString("\n") { "Part $it: who made it" }))
         var got = 0
-        setContent { TvFrame(main) { ModelDialog(card, "Long", listOf("9 MB"), "en", { got++ }) {} } }
+        setContent { TvFrame(main) { ModelDialog(card, "Long", listOf("9 MB"), "en", false, { got++ }) {} } }
         waitForFocus(); press(Key.Enter); assertEquals("reading", 0, got); shot("model-window-long")
         press(Key.DirectionDown); press(Key.Enter); assertEquals("not at the end yet", 0, got)
         repeat(8) { press(Key.DirectionDown); mainClock.advanceTimeBy(500); waitForIdle() }
         shot("model-window-long-end"); press(Key.Enter); assertEquals(1, got)
+    }
+
+    /** One that is here opens on Close: OK twice doesn't delete it. */
+    @Test fun aModelThatIsHereIsNotDeletedByASecondPress() = runDesktopComposeUiTest(1600, 900) {
+        val app = BingePilotApp(Config(File(dir, "config")))
+        val main = MainActivity().also { it.launch(app, Intent(app, MainActivity::class.java)) }
+        val card = ModelCard("he9", "he", 9, "Short", 1, "opus-mt-9", false, false, emptyMap(), emptyMap(), about = mapOf("en" to "What it does."))
+        val turned = mutableListOf<Boolean>(); var closed = 0
+        setContent { TvFrame(main) { ModelDialog(card, "Short", listOf("9 MB"), "en", true, { turned += it }) { closed++ } } }
+        mainClock.advanceTimeBy(500); waitForIdle(); see("OpusSubPilot Gen 9 · 9 MB")
+        press(Key.Enter); assertEquals(1, closed); assertEquals(emptyList<Boolean>(), turned)
+        click(Strings.get(R.string.menu_delete)); assertEquals(listOf(false), turned)
     }
 
     /** A model is not downloaded before its window said what it does, and who made it. */

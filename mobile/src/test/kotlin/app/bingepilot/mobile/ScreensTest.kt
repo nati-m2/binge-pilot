@@ -108,7 +108,8 @@ class ScreensTest : Drawn() {
     @Test fun settingsBeta() {
         open(Screen.Home, Screen.Settings); rule.onNodeWithText("אבחון").performClick(); rule.waitForIdle()
         assertEquals(false, app.prefs.betaUpdates); shot("39-settings-beta")
-        rule.onNodeWithText("קבלת גרסאות בטא").performClick(); rule.waitForIdle(); assertEquals(true, app.prefs.betaUpdates)
+        rule.onNodeWithText("ערוץ עדכונים").performClick(); rule.waitForIdle(); rule.onNodeWithText("בטא").performClick(); rule.waitForIdle()
+        assertEquals(true, app.prefs.betaUpdates); rule.onNodeWithText("בטא").assertIsDisplayed()
     }
     /** A model is not downloaded before its sheet said what it does, and who made it. */
     @Test fun settingsModel() {

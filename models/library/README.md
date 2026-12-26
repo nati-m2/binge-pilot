@@ -11,7 +11,7 @@ and when Settings › Subtitles opens), so a change here reaches devices with no
 - **`"recommended": true`**, one per language, is the version marked in Settings, and the one a device with no
   model for the language gets. To recommend another, or go back to an older one, move the mark.
 - **`"experimental": true`** marks a version as such in Settings. It is never the recommended one, and comes last.
-- **`"label"`** is any other short text to show beside a version, by UI language, English for the rest:
+- **`"label"`** is any other short text to show in a version's window (up to 0.7.1: in the list too), by UI language, English for the rest:
   `"label": {"en": "For strong computers", "he": "למחשבים חזקים"}`. Up to 30 letters each.
 - **`"about"`** is what it does, by UI language too, in a few sentences (up to 600 letters): the window that opens before a
   download shows it, with the size and the number, `OpusSubPilot Gen <version>`. Apps up to 0.6.0 have no such window.

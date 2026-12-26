@@ -49,11 +49,11 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 /**
- * Before a translation model is downloaded: its number, [facts] (recommended, size), what it does and who made it, in [lang];
- * the download after them. Where they don't fit, the arrows scroll them first, and get to the download at their end.
+ * A translation model: its number, [facts] (recommended, size), what it does and who made it, in [lang]; after them the download,
+ * or for one that is [here] the delete ([onTurn] true or false). Where they don't fit, the arrows scroll them first, and get to the buttons at their end.
  */
 @Composable
-fun ModelDialog(card: ModelCard, name: String, facts: List<String>, lang: String, onGet: () -> Unit, onDismiss: () -> Unit) {
+fun ModelDialog(card: ModelCard, name: String, facts: List<String>, lang: String, here: Boolean, onTurn: (Boolean) -> Unit, onDismiss: () -> Unit) {
     // Wider than Android's own width for a dialog; on the PC a click on such a one goes to what is behind it, unless taken here
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         val text = remember { FocusRequester() }
@@ -86,8 +86,14 @@ fun ModelDialog(card: ModelCard, name: String, facts: List<String>, lang: String
                 }
             }
             Row(Modifier.padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                PillButton(stringResource(R.string.mt_model_dl), { onDismiss(); onGet() }, Modifier.focusRequester(first))
-                PillButton(stringResource(R.string.cancel), onDismiss)
+                // One that is here opens on Close: a second OK must not delete it
+                if (here) {
+                    PillButton(stringResource(R.string.close), onDismiss, Modifier.focusRequester(first))
+                    PillButton(stringResource(R.string.menu_delete), { onDismiss(); onTurn(false) }, danger = true)
+                } else {
+                    PillButton(stringResource(R.string.mt_model_dl), { onDismiss(); onTurn(true) }, Modifier.focusRequester(first))
+                    PillButton(stringResource(R.string.cancel), onDismiss)
+                }
             }
         }
         LaunchedEffect(Unit) {

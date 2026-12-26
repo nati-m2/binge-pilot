@@ -353,7 +353,9 @@
     <string name="update_downloading">Wird geladen… %1$d%%</string>
     <string name="update_installing">Wird installiert…</string>
     <string name="update_failed">Das Update ist fehlgeschlagen. Versuche es später erneut.</string>
-    <string name="update_beta">Beta-Versionen erhalten</string>
+    <string name="update_channel">Update-Kanal</string>
+    <string name="update_stable">Stabil</string>
+    <string name="update_beta">Beta</string>
     <string name="update_beta_note">Beta-Versionen kommen früher und können weniger stabil sein.</string>
     <string name="mt_off_show">Keine automatische Übersetzung für diese Serie</string>
     <string name="mt_on_show">Automatische Übersetzung für diese Serie wieder an</string>

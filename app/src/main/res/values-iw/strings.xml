@@ -354,7 +354,9 @@
     <string name="update_downloading">מוריד… %1$d%%</string>
     <string name="update_installing">מתקין…</string>
     <string name="update_failed">העדכון נכשל. אפשר לנסות שוב מאוחר יותר.</string>
-    <string name="update_beta">קבלת גרסאות בטא</string>
+    <string name="update_channel">ערוץ עדכונים</string>
+    <string name="update_stable">יציב</string>
+    <string name="update_beta">בטא</string>
     <string name="update_beta_note">גרסאות בטא מגיעות מוקדם יותר, ועלולות להיות פחות יציבות.</string>
     <string name="mt_off_show">בלי תרגום אוטומטי לסדרה</string>
     <string name="mt_on_show">החזרת תרגום אוטומטי לסדרה</string>

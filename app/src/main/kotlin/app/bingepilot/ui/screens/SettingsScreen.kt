@@ -311,7 +311,7 @@ fun SettingsScreen() {
                 fun mark(c: ModelCard) = if (c.experimental) experimental
                     // Only where there is something to choose from
                     else if (c.recommended && models.count { family(it) == c.lang } > 1) recommended else null
-                fun size(m: String) = size.format("${tr.opus.toDownload(m) / 1_000_000}")
+                fun size(m: String) = tr.opus.size(m).takeIf { it > 0 }?.let { "\u2068" + size.format("${it / 1_000_000}") + "\u2069" }
                 // The row runs as the screen does, not as its first word, a language's own name
                 val way = if (LocalLayoutDirection.current == LayoutDirection.Rtl) "\u200F" else "\u200E"
                 val options = models.map { m ->
@@ -321,7 +321,7 @@ fun SettingsScreen() {
                         m in failed -> fails[failed[m]]
                         c == null -> withdrawn
                         else -> mark(c)
-                    }, c?.label(uiLang), if (m in ready || m in busy) null else size(m)).joinToString(" · ", way)
+                    }, if (m in busy) null else size(m)).joinToString(" · ", way)
                 }
                 fun turn(m: String, want: Boolean) {
                     failed = failed - m
@@ -331,14 +331,15 @@ fun SettingsScreen() {
                         ready = tr.opus.installed().toSet()
                     }
                 }
-                var ask by remember { mutableStateOf<ModelCard?>(null) } // to download, once its window says so
+                var ask by remember { mutableStateOf<ModelCard?>(null) } // its window: what it is, and the download or the delete
                 // None: subtitles only in a language nothing is translated into
                 if (models.isNotEmpty()) MultiRow(stringResource(R.string.mt_models), options, ready,
                     models.filter { it in ready }.joinToString(", ") { name(it) }.ifEmpty { stringResource(R.string.sub_langs_none) }) { m ->
                     if (m in busy) return@MultiRow
-                    if (m in ready) turn(m, false) else ask = cards.firstOrNull { it.id == m }
+                    ask = cards.firstOrNull { it.id == m }
+                    if (ask == null && m in ready) turn(m, false) // withdrawn: nothing to tell of it
                 }
-                ask?.let { c -> ModelDialog(c, name(c.id), listOfNotNull(mark(c), size(c.id)), uiLang, { turn(c.id, true) }) { ask = null } }
+                ask?.let { c -> ModelDialog(c, name(c.id), listOfNotNull(c.label(uiLang), mark(c), size(c.id)), uiLang, c.id in ready, { turn(c.id, it) }) { ask = null } }
             }
             item { Text(stringResource(R.string.mt_opus_note), style = Type.Meta) }
             item { ResetSubsRow() }
@@ -381,7 +382,9 @@ fun SettingsScreen() {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     UpdateCheckRow(beta)
                     Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                        SwitchPill(stringResource(R.string.update_beta), beta) { beta = it; app.prefs.betaUpdates = it }
+                        ChoicePill(stringResource(R.string.update_channel), listOf(false to stringResource(R.string.update_stable), true to stringResource(R.string.update_beta)), beta) {
+                            beta = it; app.prefs.betaUpdates = it
+                        }
                         Text(stringResource(R.string.update_beta_note), style = Type.Meta)
                     }
                 }
@@ -501,6 +504,18 @@ private fun <T> ChoiceRow(label: String, options: List<Pair<T, String>>, selecte
     if (open) OptionsPanel(label, options, selected, onPick = onSelect) {
         open = false
         row.requestFocusSoon()
+    }
+}
+
+/** A [ChoiceRow] as small as the buttons it stands among. */
+@Composable
+private fun <T> ChoicePill(label: String, options: List<Pair<T, String>>, selected: T, onSelect: (T) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    val pill = remember { FocusRequester() }
+    PillButton("$label: ${options.firstOrNull { it.first == selected }?.second ?: ""} ›", { open = true }, Modifier.focusRequester(pill))
+    if (open) OptionsPanel(label, options, selected, onPick = onSelect) {
+        open = false
+        pill.requestFocusSoon()
     }
 }
 

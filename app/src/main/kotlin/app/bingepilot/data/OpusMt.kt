@@ -89,6 +89,8 @@ class OpusMt(private val dir: File, private val http: OkHttpClient, private val 
 
     /** Bytes still to download for the model [id]. */
     fun toDownload(id: String): Long = card(id)?.let { c -> parts(c).filter { it.to.length() == 0L }.sumOf { it.want.size } } ?: 0L
+    /** What the model [id] weighs: all of it once it is here, before that what is still to download. */
+    fun size(id: String): Long = if (ready(id)) card(id)?.size ?: 0L else toDownload(id)
 
     /** The models on offer for [lang], the recommended one first; and those on the device, on offer or not. */
     fun offered(lang: String): List<String> = cards.value.filter { it.lang == code(lang) }.map { it.id }

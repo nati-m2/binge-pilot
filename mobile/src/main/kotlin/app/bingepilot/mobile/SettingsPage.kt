@@ -302,7 +302,7 @@ private fun Subtitles() {
     Small(stringResource(R.string.sub_delay_note))
 }
 
-/** The translation models for the subtitle languages: a tick downloads one, after a sheet that says what is new in it; another removes it. */
+/** The translation models for the subtitle languages: each opens a sheet that says what it is, with the download, or the delete of one that is here. */
 @Composable
 private fun Models(langs: List<String>) {
     val app = LocalContextApp(); val tr = app.translator
@@ -322,7 +322,7 @@ private fun Models(langs: List<String>) {
         return if (own != null) "$n · $own" else if (tr.opus.version(m) > 1 || models.count { family(it) == family(m) } > 1) version.format(n, "${tr.opus.version(m)}") else n }
     val experimental = stringResource(R.string.mt_model_experimental); val recommended = stringResource(R.string.mt_model_recommended); val size = stringResource(R.string.mt_size)
     fun mark(c: ModelCard) = if (c.experimental) experimental else if (c.recommended && models.count { family(it) == c.lang } > 1) recommended else null
-    fun size(m: String) = size.format("${tr.opus.toDownload(m) / 1_000_000}")
+    fun size(m: String) = tr.opus.size(m).takeIf { it > 0 }?.let { iso(size.format("${it / 1_000_000}")) }
     fun turn(m: String, want: Boolean) {
         failed = failed - m
         scope.launch {
@@ -345,19 +345,19 @@ private fun Models(langs: List<String>) {
                 m in failed -> stringResource(failed.getValue(m))
                 c == null -> stringResource(R.string.mt_model_old)
                 else -> mark(c)
-            }, c?.label(lang), if (m in ready || m in busy) null else size(m)).joinToString(" · ")
+            }, if (m in busy) null else size(m)).joinToString(" · ")
             SheetRow(null, name(m), {
-                if (m !in busy) { if (m in ready) turn(m, false) else ask = c }
+                if (m !in busy) { ask = c; if (c == null && m in ready) turn(m, false) } // withdrawn: nothing to tell of it
             }, on = m in ready, detail = state.ifEmpty { null }, content = true,
                 end = if (m in busy) ({ Spinner(size = 20.dp) }) else if (m in ready) null else ({ Ico(Lu.Download, 20.dp, P.Dim) }))
         } }
     }
-    ask?.let { c -> ModelSheet(c, name(c.id), listOfNotNull(mark(c), size(c.id)), lang, { ask = null }) { turn(c.id, true) } }
+    ask?.let { c -> ModelSheet(c, name(c.id), listOfNotNull(c.label(lang), mark(c), size(c.id)), lang, c.id in ready, { ask = null }) { turn(c.id, it) } }
 }
 
-/** Before a model is downloaded: its number, [facts] (recommended, size), what it does and who made it, in [lang]; the download at the end of them. */
+/** A model: its number, [facts] (recommended, size), what it does and who made it, in [lang]; at the end the download, or for one that is [here] the delete. */
 @Composable
-internal fun ModelSheet(card: ModelCard, name: String, facts: List<String>, lang: String, onDismiss: () -> Unit, onGet: () -> Unit) = Sheet(onDismiss) {
+internal fun ModelSheet(card: ModelCard, name: String, facts: List<String>, lang: String, here: Boolean, onDismiss: () -> Unit, onTurn: (Boolean) -> Unit) = Sheet(onDismiss) {
     SheetTitle(name)
     Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
         Column(Modifier.padding(horizontal = 22.dp)) {
@@ -369,8 +369,8 @@ internal fun ModelSheet(card: ModelCard, name: String, facts: List<String>, lang
             }
         }
         Row(Modifier.padding(start = 16.dp, end = 16.dp, top = 20.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            MainBtn(stringResource(R.string.cancel), onDismiss, Modifier.weight(1f), second = true)
-            MainBtn(stringResource(R.string.mt_model_dl), { onDismiss(); onGet() }, Modifier.weight(1f))
+            MainBtn(stringResource(if (here) R.string.close else R.string.cancel), onDismiss, Modifier.weight(1f), second = true)
+            MainBtn(stringResource(if (here) R.string.menu_delete else R.string.mt_model_dl), { onDismiss(); onTurn(!here) }, Modifier.weight(1f), danger = here)
         }
     }
 }
@@ -549,7 +549,9 @@ private fun Diagnostics() {
             status = R.string.update_checking
             scope.launch { Updater.check(app.http, app.prefs.betaUpdates).fold({ rel -> status = if (rel == null) R.string.update_none else null; Updates.offer = rel }, { status = R.string.update_error }) }
         })
-        Switch(stringResource(R.string.update_beta), app.prefs.betaUpdates) { app.prefs.betaUpdates = it; status = null }
+        Pick(stringResource(R.string.update_channel), listOf(false to stringResource(R.string.update_stable), true to stringResource(R.string.update_beta)), app.prefs.betaUpdates) {
+            app.prefs.betaUpdates = it; status = null
+        }
     }
     Small(stringResource(R.string.update_beta_note))
     if (Reports.available) Group { Row2(stringResource(R.string.report_button_send), null, { report = true }) }

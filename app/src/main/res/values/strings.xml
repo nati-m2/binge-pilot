@@ -356,7 +356,9 @@
     <string name="update_downloading">Downloading… %1$d%%</string>
     <string name="update_installing">Installing…</string>
     <string name="update_failed">The update failed. Try again later.</string>
-    <string name="update_beta">Get beta versions</string>
+    <string name="update_channel">Update channel</string>
+    <string name="update_stable">Stable</string>
+    <string name="update_beta">Beta</string>
     <string name="update_beta_note">Beta versions come earlier, and may be less stable.</string>
     <string name="mt_off_show">No automatic translation for this show</string>
     <string name="mt_on_show">Automatic translation back on for this show</string>
