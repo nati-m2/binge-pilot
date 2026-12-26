@@ -9,6 +9,7 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.RandomAccessFile
+import java.lang.ref.Reference
 import java.nio.LongBuffer
 import java.nio.channels.FileChannel
 import kotlin.coroutines.coroutineContext
@@ -58,6 +59,7 @@ class Tagger(private val dir: File, private val from: List<Float>) {
             addConfigEntry("session.disable_prepacking", "1")
             setCPUArenaAllocator(false); setMemoryPatternOptimization(false)
         }
+        // The session reads its weights here and keeps no hold on it itself ([close])
         private val map = RandomAccessFile(f, "r").use { it.channel.map(FileChannel.MapMode.READ_ONLY, 0, it.length()) }
         private val s = env.createSession(map, opts)
 
@@ -77,6 +79,8 @@ class Tagger(private val dir: File, private val from: List<Float>) {
                 List(rows.size) { k -> List(n) { i.get(k * n + it).toInt() to p.get(k * n + it) } }
             }
         }
-        override fun close() { s.close(); opts.close() }
+        // The fence reads [map]: a field nothing reads is deleted by R8 (release builds only), and the next garbage
+        // collection then unmaps the file under a running session: a crash in libonnxruntime.so
+        override fun close() { s.close(); opts.close(); Reference.reachabilityFence(map) }
     }
 }

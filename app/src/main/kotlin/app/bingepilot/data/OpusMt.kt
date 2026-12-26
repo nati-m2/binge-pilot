@@ -291,7 +291,7 @@ class OpusMt(private val dir: File, private val http: OkHttpClient, private val 
 
         override fun close() {
             rows.close(); enc.close(); dec.close(); opts.close()
-            maps.clear()
+            maps.clear() // also what keeps R8 from deleting the field, and the files mapped until here (see Tagger.Model)
         }
     }
 
