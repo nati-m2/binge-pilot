@@ -227,7 +227,7 @@ class BrowseTest {
         onAllNodesWithText("Helsinki-NLP", substring = true).onLast().performClick(); see("Helsinki-NLP") // a click on the text leaves it open
         untouched(); click(Strings.get(R.string.cancel)); see(model); untouched()
     }
-    @Test fun modelWindowHebrew() = modelWindow("iw", "Nemo", "הורדה")
+    @Test fun modelWindowHebrew() = modelWindow("iw", "Van Helsing", "הורדה")
     @Test fun modelWindowGerman() = modelWindow("de", "Dracula", "Herunterladen")
 
     @Test fun everyTextOfTheTvIsHere() {
