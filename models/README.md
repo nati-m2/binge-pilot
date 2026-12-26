@@ -35,7 +35,7 @@ recommend one: [`library/README.md`](library/README.md).
 | pt | Helsinki-NLP/opus-mt-en-ROMANCE | Apache-2.0 | `>>pt_BR<<` (Brazilian, like the UI; `>>pt<<` gives European) |
 | he2 | Helsinki-NLP/opus-mt-en-he (same as he) | Apache-2.0 | Hebrew version 2, the recommended one: int8 per channel (`per_channel`), release `opus-mt-2` |
 | es2, fr2, de2, ru2, ar2, pt2 | same as the language's first | same | Version 2, int8 per channel as `he2`, release `opus-mt-3` |
-| he3 | Nemo: a translator based on Helsinki-NLP/opus-mt-en-he, and a tag step based on answerdotai/ModernBERT-base | CC BY-NC 4.0 for the two trained models, others for the rest: [`licenses/Nemo.txt`](licenses/Nemo.txt) | Release `opus-mt-4`; not built by `build.py` |
+| he3 | Nemo: a translator based on Helsinki-NLP/opus-mt-en-he, and a tag step based on answerdotai/ModernBERT-base | CC BY-NC 4.0 for the two trained models, others for the rest: [`licenses/Nemo.txt`](licenses/Nemo.txt) | Release `opus-mt-4`; not built by `build.py`. No longer offered: its card was taken out, and who has it keeps it |
 | he4 | Van Helsing: Nemo's translator, and a tag step in one model (`tags.ort`: who speaks to whom and the show's own words) based on answerdotai/ModernBERT-base | CC BY-NC 4.0 for the two trained models, others for the rest: [`licenses/VanHelsing.txt`](licenses/VanHelsing.txt) | Release `opus-mt-5`; engine 3; not built by `build.py` |
 
 The OPUS-MT project releases its models under CC-BY 4.0. Both licenses allow changing and redistributing
