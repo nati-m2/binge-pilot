@@ -17,14 +17,14 @@
     "ar": "أدق من Alice‏"
   },
   "about": {
-    "en": "Translates on the device itself, like Alice, but more accurately: less was lost in making the model small, so its translation is closer to the full-size model’s. Same size, same speed.",
-    "he": "מתרגם על המכשיר עצמו, כמו Alice, אבל מדויק יותר: בהקטנה של המודל הלך לאיבוד פחות, והתרגום קרוב יותר לזה של המודל המלא. אותו גודל ואותה מהירות.",
-    "es": "Traduce en el propio dispositivo, como Alice, pero con más fidelidad: al reducir el modelo se perdió menos, y su traducción queda más cerca de la del modelo completo. Mismo tamaño y misma velocidad.",
-    "fr": "Traduit sur l’appareil même, comme Alice, mais plus fidèlement : le modèle a moins perdu en étant réduit, et sa traduction est plus proche de celle du modèle complet. Même taille, même vitesse.",
-    "de": "Übersetzt auf dem Gerät selbst, wie Alice, aber genauer: Beim Verkleinern ging weniger verloren, die Übersetzung ist näher an der des vollen Modells. Gleiche Größe, gleiche Geschwindigkeit.",
-    "pt": "Traduz no próprio dispositivo, como a Alice, mas com mais fidelidade: o modelo perdeu menos ao ser reduzido, e a tradução fica mais perto da do modelo completo. Mesmo tamanho, mesma velocidade.",
-    "ru": "Переводит на самом устройстве, как Alice, но точнее: при уменьшении модели потеряно меньше, и перевод ближе к переводу полной модели. Тот же размер и та же скорость.",
-    "ar": "يترجم على الجهاز نفسه، مثل Alice، لكن بدقة أكبر: ضاع أقل عند تصغير النموذج، فترجمته أقرب إلى ترجمة النموذج الكامل. الحجم نفسه والسرعة نفسها."
+    "en": "Like Alice, but more accurate. Same size, same speed.",
+    "he": "כמו Alice, אבל מדויק יותר. אותו גודל ואותה מהירות.",
+    "es": "Como Alice, pero más preciso. Mismo tamaño y misma velocidad.",
+    "fr": "Comme Alice, mais plus précis. Même taille, même vitesse.",
+    "de": "Wie Alice, aber genauer. Gleiche Größe, gleiche Geschwindigkeit.",
+    "pt": "Como a Alice, mas mais preciso. Mesmo tamanho, mesma velocidade.",
+    "ru": "Как Alice, но точнее. Тот же размер и та же скорость.",
+    "ar": "مثل Alice، لكن أدق. الحجم نفسه والسرعة نفسها."
   },
   "credits": {
     "en": "Translation model: opus-mt, by Helsinki-NLP, University of Helsinki (CC BY 4.0)\nMade to fit the device: natilab",

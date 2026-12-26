@@ -16,14 +16,14 @@
     "ar": "الجيل الأول"
   },
   "about": {
-    "en": "Translates the subtitles on the device itself. It is based on opus-mt, an open translation model, made small enough to run on it.",
-    "he": "מתרגם את הכתוביות על המכשיר עצמו. הבסיס הוא opus-mt, מודל תרגום פתוח, שהוקטן כדי לרוץ עליו.",
-    "es": "Traduce los subtítulos en el propio dispositivo. Se basa en opus-mt, un modelo de traducción abierto, reducido para funcionar en él.",
-    "fr": "Traduit les sous-titres sur l’appareil même. Sa base est opus-mt, un modèle de traduction ouvert, réduit pour y tourner.",
-    "de": "Übersetzt die Untertitel auf dem Gerät selbst. Grundlage ist opus-mt, ein offenes Übersetzungsmodell, verkleinert, damit es darauf läuft.",
-    "pt": "Traduz as legendas no próprio dispositivo. A base é o opus-mt, um modelo de tradução aberto, reduzido para funcionar nele.",
-    "ru": "Переводит субтитры на самом устройстве. В основе opus-mt, открытая модель перевода, уменьшенная для работы на нём.",
-    "ar": "يترجم نصوص الأفلام والمسلسلات إلى لغتك على الجهاز نفسه. أساسه opus-mt، نموذج ترجمة مفتوح، صُغّر ليعمل عليه."
+    "en": "Translates the subtitles on the device itself, with opus-mt, an open translation model.",
+    "he": "מתרגם את הכתוביות על המכשיר עצמו, עם opus-mt, מודל תרגום פתוח.",
+    "es": "Traduce los subtítulos en el propio dispositivo, con opus-mt, un modelo de traducción abierto.",
+    "fr": "Traduit les sous-titres sur l’appareil même, avec opus-mt, un modèle de traduction ouvert.",
+    "de": "Übersetzt die Untertitel auf dem Gerät selbst, mit opus-mt, einem offenen Übersetzungsmodell.",
+    "pt": "Traduz as legendas no próprio dispositivo, com o opus-mt, um modelo de tradução aberto.",
+    "ru": "Переводит субтитры на самом устройстве, с помощью opus-mt, открытой модели перевода.",
+    "ar": "يترجم نصوص الأفلام والمسلسلات إلى لغتك على الجهاز نفسه، باستخدام opus-mt، نموذج ترجمة مفتوح."
   },
   "credits": {
     "en": "Translation model: opus-mt, by Helsinki-NLP, University of Helsinki (CC BY 4.0)\nMade to fit the device: natilab",

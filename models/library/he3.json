@@ -52,14 +52,14 @@
     "ar": "ينتبه لمن يخاطب من"
   },
   "about": {
-    "en": "Translates like Dracula, with a second model that reads the scene around each line. When it is sure that a woman is speaking, or that a woman or several people are spoken to, the line is translated again to fit. It also spots a show’s own words, such as the name of a creature. Most lines stay as they were, and the full translation takes longer.",
-    "he": "מתרגם כמו Dracula, ולצידו מודל שני שקורא את הסצנה סביב כל שורה. כשהוא בטוח שאישה מדברת, או שפונים לאישה או לכמה אנשים, השורה מתורגמת שוב בהתאם. הוא מזהה גם מילים מיוחדות של הסדרה, כמו שם של יצור. רוב השורות נשארות כמו שהן, והתרגום המלא לוקח יותר זמן.",
-    "es": "Traduce como Dracula, con un segundo modelo que lee la escena alrededor de cada línea. Cuando está seguro de que habla una mujer, o de que se habla a una mujer o a varias personas, la línea se traduce de nuevo. También detecta palabras propias de la serie, como el nombre de una criatura. La mayoría de las líneas no cambian, y la traducción completa tarda más.",
-    "fr": "Traduit comme Dracula, avec un second modèle qui lit la scène autour de chaque ligne. Quand il est sûr qu’une femme parle, ou qu’on s’adresse à une femme ou à plusieurs personnes, la ligne est retraduite. Il repère aussi les mots propres à la série, comme le nom d’une créature. La plupart des lignes ne changent pas, et la traduction complète prend plus de temps.",
-    "de": "Übersetzt wie Dracula, dazu liest ein zweites Modell die Szene um jede Zeile. Ist es sicher, dass eine Frau spricht oder dass eine Frau oder mehrere Personen angesprochen werden, wird die Zeile neu übersetzt. Es erkennt auch eigene Wörter der Serie, etwa den Namen eines Wesens. Die meisten Zeilen bleiben unverändert, und die ganze Übersetzung dauert länger.",
-    "pt": "Traduz como o Dracula, com um segundo modelo que lê a cena em volta de cada linha. Quando tem certeza de que uma mulher fala, ou de que se fala com uma mulher ou com várias pessoas, a linha é traduzida de novo. Também percebe palavras próprias da série, como o nome de uma criatura. A maioria das linhas não muda, e a tradução completa demora mais.",
-    "ru": "Переводит как Dracula, а вторая модель читает сцену вокруг каждой строки. Если она уверена, что говорит женщина или что обращаются к женщине или к нескольким людям, строка переводится заново. Она также замечает особые слова сериала, например название существа. Большинство строк не меняется, а полный перевод занимает больше времени.",
-    "ar": "يترجم مثل Dracula، ومعه نموذج ثانٍ يقرأ المشهد حول كل سطر. عندما يتأكد أن امرأة تتكلم، أو أن الكلام موجّه إلى امرأة أو إلى عدة أشخاص، يُترجم السطر من جديد. وهو يلاحظ أيضًا كلمات المسلسل الخاصة، مثل اسم مخلوق. تبقى معظم السطور كما هي، والترجمة الكاملة تستغرق وقتًا أطول."
+    "en": "Like Dracula, and gets gender and number right more often. It also knows a show’s own words. The translation takes longer.",
+    "he": "כמו Dracula, ומזהה מגדר ורבים טוב יותר. מכיר גם מילים מיוחדות של הסדרה. התרגום לוקח יותר זמן.",
+    "es": "Como Dracula, y acierta más a menudo el género y el número. También reconoce las palabras propias de la serie. La traducción tarda más.",
+    "fr": "Comme Dracula, et trouve plus souvent le bon genre et le bon nombre. Il reconnaît aussi les mots propres à la série. La traduction prend plus de temps.",
+    "de": "Wie Dracula, trifft aber Geschlecht und Zahl öfter. Erkennt auch eigene Wörter der Serie. Die Übersetzung dauert länger.",
+    "pt": "Como o Dracula, e acerta mais vezes o gênero e o número. Também reconhece as palavras próprias da série. A tradução demora mais.",
+    "ru": "Как Dracula, но чаще угадывает род и число. Также узнаёт особые слова сериала. Перевод занимает больше времени.",
+    "ar": "مثل Dracula، ويصيب الجنس والعدد أكثر. ويعرف أيضًا كلمات المسلسل الخاصة. تستغرق الترجمة وقتًا أطول."
   },
   "credits": {
     "en": "Translation: opus-mt, by Helsinki-NLP, University of Helsinki\nWho speaks to whom: ModernBERT, by Answer.AI, LightOn and others\nThe Hebrew it learned from: DictaLM 3.0, by Dicta\nThe subtitles it learned from: OpenSubtitles, through OPUS\nWords and names: WordNet, wordfreq, CMUdict, Wikidata\nDevelopment: natilab © 2026, CC BY-NC 4.0",
