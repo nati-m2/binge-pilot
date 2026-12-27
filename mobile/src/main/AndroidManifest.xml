@@ -5,7 +5,9 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
-    <!-- Kept to the least: updates come through the browser, downloads while the app is open (PermissionsTest) -->
+    <!-- Downloads that go on with the app out of sight (offline/DownloadJob), Android 14 and newer -->
+    <uses-permission android:name="android.permission.RUN_USER_INITIATED_JOBS" />
+    <!-- Kept to the least: no foreground service, no notifications, and updates come through the browser (PermissionsTest) -->
 
     <queries>
         <intent><action android:name="android.speech.action.RECOGNIZE_SPEECH" /></intent>
@@ -41,6 +43,8 @@
             android:supportsPictureInPicture="true"
             android:configChanges="keyboard|keyboardHidden|navigation|screenSize|screenLayout|smallestScreenSize|orientation|uiMode|density|fontScale"
             android:theme="@style/Theme.BingePilot.Player" />
+
+        <service android:name=".offline.DownloadJob" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE" />
 
         <!-- ONNX Runtime's telemetry starter: runs at every launch and reports to Microsoft. Not wanted. -->
         <provider

@@ -96,7 +96,9 @@ class Offline private constructor(internal val ctx: Context, val app: AppContain
     /** One of the lines began or ended something. */
     internal fun working() {
         val now = fetcher.on || subs.on.value != null
+        val began = now && !busy.value
         busy.value = now
+        if (began) DownloadJob.start(this)
     }
 
     // ---- Whose downloads ----
@@ -110,6 +112,8 @@ class Offline private constructor(internal val ctx: Context, val app: AppContain
 
     fun saved(id: String?) = store.saved.value.firstOrNull { it.id == id && mine(it.scope) }
     fun show(id: String?) = store.shows.value.firstOrNull { it.id == id && mine(it.scope) }
+    /** Something is still to come, and the user didn't stop it. */
+    internal fun waiting() = !paused && store.saved.value.any { !it.done && it.error == null && mine(it.scope) }
     /** Something here can be watched now. */
     fun hasAny() = store.saved.value.any { it.done && mine(it.scope) }
 
@@ -119,6 +123,8 @@ class Offline private constructor(internal val ctx: Context, val app: AppContain
     fun hasNetwork() = cm.activeNetwork != null
     /** Downloads may use the network the phone is on. */
     fun mayLoad() = memo.mobileData || cm.getNetworkCapabilities(cm.activeNetwork)?.let { free(it) } == true
+    /** Android counts the network the phone is on as one with a data limit. */
+    internal fun metered() = cm.isActiveNetworkMetered
     /** Wi-Fi without a data limit. A VPN may call itself metered on any network: what is under it counts. */
     private fun free(c: NetworkCapabilities) = c.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED) ||
         c.hasTransport(NetworkCapabilities.TRANSPORT_VPN) && c.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)

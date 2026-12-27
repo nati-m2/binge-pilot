@@ -8,7 +8,9 @@ import androidx.media3.common.Player
 import app.bingepilot.MainActivity
 import app.bingepilot.core.Item
 import app.bingepilot.core.ItemType
+import app.bingepilot.offline.DownloadJob
 import app.bingepilot.offline.Saved
+import app.bingepilot.offline.goesOnAway
 import app.bingepilot.player.Media3Engine
 import app.bingepilot.player.PlayerActivity
 import app.bingepilot.player.PlayerController
@@ -99,6 +101,20 @@ class WindowsTest : Drawn() {
         val a = Robolectric.buildActivity(MainActivity::class.java).setup(); idle()
         assertEquals(listOf(Screen.Home, Downloads), MainActivity.openPages()!!.stack.toList()); assertTrue(off.visible)
         a.get().finish(); a.pause().stop().destroy(); assertFalse(off.visible)
+    }
+
+    /** Something begins to come down: with the app on screen Android 14 takes it as a job of the user's, which goes on when the app is left. */
+    @Test fun downloadsAway() {
+        val js = app.context().getSystemService(android.app.job.JobScheduler::class.java); js.cancelAll()
+        val a = Robolectric.buildActivity(MainActivity::class.java).setup(); idle()
+        off.memo.mobileData = true; DownloadJob.start(off)
+        val j = js.getPendingJob(DownloadJob.ID)!!
+        assertEquals(android.app.job.JobInfo.NETWORK_TYPE_ANY, j.networkType)
+        if (goesOnAway) assertTrue(j.isUserInitiated)
+        a.get().finish(); a.pause().stop().destroy()
+        off.memo.mobileData = false; DownloadJob.start(off)
+        if (goesOnAway) assertFalse(js.getPendingJob(DownloadJob.ID)!!.isUserInitiated)
+        js.cancelAll()
     }
 
     @Test fun nothingToPlay() {
