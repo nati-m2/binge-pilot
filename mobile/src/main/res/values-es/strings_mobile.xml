@@ -65,6 +65,8 @@
     <string name="m_dl_now">Descargando</string>
     <string name="m_dl_subs">Preparando subtítulos</string>
     <string name="m_dl_wait">En espera</string>
+    <string name="m_dl_open">Deja la app abierta: las descargas se detienen al salir y siguen cuando vuelves.</string>
+    <string name="update_body">Tienes la %1$s. El navegador descarga la nueva versión; abre el archivo para instalarla.</string>
     <string name="m_dl_error">No se pudo descargar</string>
     <string name="m_dl_empty">Aún no hay nada en el teléfono</string>
     <string name="m_dl_empty_note">Descarga una película o ten siempre aquí los próximos episodios de una serie. Se ven sin servidor y sin internet.</string>

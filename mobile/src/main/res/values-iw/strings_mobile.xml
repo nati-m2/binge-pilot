@@ -65,6 +65,8 @@
     <string name="m_dl_now">בהורדה</string>
     <string name="m_dl_subs">מכין כתוביות</string>
     <string name="m_dl_wait">ממתין</string>
+    <string name="m_dl_open">כדאי להשאיר את האפליקציה פתוחה: ההורדות נעצרות כשיוצאים ממנה וממשיכות כשחוזרים.</string>
+    <string name="update_body">הגרסה שלך %1$s. הדפדפן יוריד את הגרסה החדשה, ואז פותחים את הקובץ כדי להתקין.</string>
     <string name="m_dl_error">ההורדה נכשלה</string>
     <string name="m_dl_empty">עוד אין כלום בטלפון</string>
     <string name="m_dl_empty_note">מורידים סרט, או שומרים כאן תמיד את הפרקים הבאים של סדרה. הם מתנגנים בלי שרת ובלי אינטרנט.</string>

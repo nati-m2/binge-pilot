@@ -17,7 +17,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import app.bingepilot.data.Locales
 import app.bingepilot.mobile.*
-import app.bingepilot.offline.DownloadService
 import app.bingepilot.offline.Offline
 import app.bingepilot.player.PlayerActivity
 import app.bingepilot.ui.Downloads
@@ -71,7 +70,7 @@ class MainActivity : ComponentActivity() {
                         if (start == null) return@LaunchedEffect
                         // Debug: --es test_detail <item id>, --es test_play <item id> [--el test_offset <ms>]
                         val page = intent.getStringExtra("test_detail")?.takeIf { debug && !start.signingIn }?.let { Screen.Detail(it) } ?: start
-                        nav = Nav(page).also { n -> pages = n; if (page == Screen.Home && (offline || asked(intent))) n.push(Downloads) }
+                        nav = Nav(page).also { n -> pages = n; if (page == Screen.Home && offline) n.push(Downloads) }
                         if (debug && !start.signingIn) intent.getStringExtra("test_play")?.let {
                             PlayerActivity.start(this@MainActivity, it, intent.getLongExtra("test_offset", 0)); intent.removeExtra("test_play")
                         }
@@ -104,14 +103,6 @@ class MainActivity : ComponentActivity() {
         }
         app.ensureProfile()
         return if (!app.prefs.autoProfile) Screen.Profiles() else homeOrWizard(app)
-    }
-
-    /** Opened from the downloads' notification. */
-    private fun asked(i: Intent) = i.getBooleanExtra(DownloadService.OPEN, false).also { i.removeExtra(DownloadService.OPEN) }
-
-    override fun onNewIntent(intent: Intent) {
-        super.onNewIntent(intent)
-        if (asked(intent)) pages?.takeIf { app.server != null && !it.current.signingIn }?.toDownloads()
     }
 
     override fun onStart() { super.onStart(); Offline.of(this).shown(true) }

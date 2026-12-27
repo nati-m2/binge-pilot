@@ -605,36 +605,21 @@ private fun ReportSheet(onDismiss: () -> Unit) {
     }
 }
 
-/** An update on offer, as a sheet. */
+/** An update on offer, as a sheet. The browser downloads the file, and the user opens it: this app may not install apps. */
 @Composable
 fun PhoneUpdates() = UpdateHost { rel, dismiss ->
-    val app = LocalContextApp(); val ctx = LocalContext.current.applicationContext
-    val scope = rememberCoroutineScope()
-    var progress by remember { mutableStateOf<Float?>(null) }
+    val app = LocalContextApp(); val web = LocalUriHandler.current
     var failed by remember { mutableStateOf(false) }
-    Sheet({ if (progress == null) dismiss() }) {
+    Sheet(dismiss) {
         SheetTitle(stringResource(R.string.update_title, iso(rel.version)))
         Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Small(stringResource(R.string.update_body, iso(BuildConfig.VERSION_NAME)))
-            val p = progress
-            if (p != null) {
-                Txt(if (p >= 1f) stringResource(R.string.update_installing) else stringResource(R.string.update_downloading, (p * 100).toInt()), 15f, modifier = Modifier.padding(horizontal = 6.dp))
-                Box(Modifier.fillMaxWidth().height(5.dp).background(P.Hi, CircleShape)) { Box(Modifier.fillMaxWidth(p).fillMaxHeight().background(P.Accent, CircleShape)) }
-            } else {
-                if (failed) Txt(stringResource(R.string.update_failed), 14f, color = P.Bad, modifier = Modifier.padding(horizontal = 6.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    MainBtn(stringResource(R.string.update_later), { app.prefs.updateSkipped = rel.code; dismiss() }, Modifier.weight(1f), second = true)
-                    MainBtn(stringResource(R.string.update_now), {
-                        failed = false; progress = 0f
-                        scope.launch {
-                            runCatching {
-                                val apk = Updater.download(app.http, ctx, rel) { progress = (it * 100).toInt().coerceAtMost(99) / 100f }
-                                progress = 1f
-                                Updater.install(ctx, apk)
-                            }.onFailure { failed = true; progress = null }
-                        }
-                    }, Modifier.weight(1f))
-                }
+            if (failed) Txt(stringResource(R.string.update_failed), 14f, color = P.Bad, modifier = Modifier.padding(horizontal = 6.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                MainBtn(stringResource(R.string.update_later), { app.prefs.updateSkipped = rel.code; dismiss() }, Modifier.weight(1f), second = true)
+                MainBtn(stringResource(R.string.update_now), {
+                    runCatching { web.openUri(rel.url) }.fold({ dismiss() }, { failed = true })
+                }, Modifier.weight(1f))
             }
         }
     }

@@ -55,7 +55,7 @@ class Offline private constructor(internal val ctx: Context, val app: AppContain
     val online: StateFlow<Boolean> = reach
     val halt = MutableStateFlow<Halt?>(null)
     val going = MutableStateFlow<Going?>(null)
-    /** Something is being done that should go on with the app out of sight. */
+    /** A file is coming down, or subtitles are being prepared. */
     val busy = MutableStateFlow(false)
     /** The title whose subtitles are being prepared. */
     val preparing: StateFlow<String?> get() = subs.on
@@ -96,7 +96,7 @@ class Offline private constructor(internal val ctx: Context, val app: AppContain
     /** One of the lines began or ended something. */
     internal fun working() {
         val now = fetcher.on || subs.on.value != null
-        if (now && !busy.value) { busy.value = true; DownloadService.start(this) } else busy.value = now
+        busy.value = now
     }
 
     // ---- Whose downloads ----

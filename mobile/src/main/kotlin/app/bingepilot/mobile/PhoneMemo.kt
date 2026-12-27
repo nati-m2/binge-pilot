@@ -33,10 +33,6 @@ class PhoneMemo(context: Context) {
     var downloadsPaused: Boolean
         get() = sp.getBoolean("downloadsPaused", false)
         set(v) = sp.edit().putBoolean("downloadsPaused", v).apply()
-    /** Asked once to show the downloads' progress as a notification. */
-    var notifyAsked: Boolean
-        get() = sp.getBoolean("notifyAsked", false)
-        set(v) = sp.edit().putBoolean("notifyAsked", v).apply()
     var started: Boolean
         get() = sp.getBoolean("started", false)
         set(v) = sp.edit().putBoolean("started", v).apply()

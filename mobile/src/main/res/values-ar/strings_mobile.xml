@@ -65,6 +65,8 @@
     <string name="m_dl_now">جارٍ التنزيل</string>
     <string name="m_dl_subs">تحضير الترجمة</string>
     <string name="m_dl_wait">في الانتظار</string>
+    <string name="m_dl_open">أبقِ التطبيق مفتوحًا: تتوقف التنزيلات عند الخروج منه وتُستأنف عند العودة.</string>
+    <string name="update_body">لديك الإصدار %1$s. ينزّل المتصفح الإصدار الجديد، ثم افتح الملف لتثبيته.</string>
     <string name="m_dl_error">تعذّر التنزيل</string>
     <string name="m_dl_empty">لا شيء على الهاتف بعد</string>
     <string name="m_dl_empty_note">نزّل فيلمًا، أو أبقِ هنا الحلقات التالية من مسلسل. تعمل بلا خادم وبلا إنترنت.</string>

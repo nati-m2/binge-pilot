@@ -1,7 +1,6 @@
 package app.bingepilot.mobile
 
 import android.content.Context
-import android.os.Build
 import android.text.format.Formatter
 import android.widget.Toast
 import androidx.compose.foundation.Canvas
@@ -28,6 +27,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -100,15 +100,7 @@ fun hereText(h: Here): String? = when (h) {
 
 fun hereIcon(h: Here): ImageVector = when (h) { Here.Waiting -> Lu.Clock; Here.Failed -> Lu.Alert; Here.Yes -> Lu.Phone; else -> Lu.Download }
 
-/** Once, with the first download: without it they still come down, but nothing says so outside the app. */
-private fun askNotify(ctx: Context, off: Offline) {
-    if (Build.VERSION.SDK_INT < 33 || off.memo.notifyAsked) return
-    off.memo.notifyAsked = true
-    ctx.activity()?.requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 0)
-}
-
 fun download(ctx: Context, scope: CoroutineScope, off: Offline, m: Item) {
-    askNotify(ctx, off)
     scope.launch { if (!off.add(m)) Toast.makeText(ctx, R.string.m_dl_no_file, Toast.LENGTH_LONG).show() }
 }
 
@@ -236,6 +228,8 @@ private fun Now(off: Offline, all: List<Saved>) {
     val left = all.filter { !it.done && it.error == null }
     val g = going?.takeIf { x -> left.any { it.id == x.id } }
     val m = (left.firstOrNull { it.id == g?.id } ?: left.firstOrNull() ?: all.firstOrNull { it.id == preparing })?.item ?: return
+    // Downloads go on while the app is open: the screen going dark would stop them
+    if (g != null || left.isEmpty()) KeepScreenOn()
     Box2(Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp)) {
         Column(Modifier.weight(1f).padding(vertical = 2.dp)) {
             val stop = if (paused) Halt.Paused else halt
@@ -254,11 +248,18 @@ private fun Now(off: Offline, all: List<Saved>) {
             if (g != null) {
                 Bar(if (g.size > 0) g.got.toFloat() / g.size else 0f, Modifier.padding(top = 8.dp, bottom = 6.dp, end = 8.dp))
                 Txt("${iso(sizeText(g.got))} / ${iso(sizeText(g.size))}", 13f, color = P.Dim, lines = 1, ltr = true, modifier = Modifier.fillMaxWidth())
+                Txt(stringResource(R.string.m_dl_open), 13f, color = P.Dim, line = 1.45f, modifier = Modifier.padding(top = 6.dp).fillMaxWidth())
             }
         }
         if (left.isEmpty()) Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) { Spinner(size = 20.dp) }
         else IconBtn(if (paused) Lu.Play else Lu.Pause, stringResource(if (paused) R.string.m_dl_resume else R.string.m_dl_halt_paused), { paused = !paused; off.paused = paused }, back = P.Hi, iconSize = 18.dp)
     }
+}
+
+@Composable
+private fun KeepScreenOn() {
+    val view = LocalView.current
+    DisposableEffect(view) { view.keepScreenOn = true; onDispose { view.keepScreenOn = false } }
 }
 
 @Composable
@@ -296,7 +297,6 @@ private fun OfflineRow(show: Item, season: Item?, name: String, onOpen: () -> Un
         else -> stringResource(R.string.m_keep_state, next.ready, next.next.size)
     }, end = {
         Toggle(on, Modifier.semantics { contentDescription = name }) {
-            if (!on) askNotify(ctx, off)
             scope.launch { if (!off.keep(show, if (on) 0 else Kept.BY_SETTING, season?.id)) Toast.makeText(ctx, R.string.m_dl_no_file, Toast.LENGTH_LONG).show() }
         }
     })
@@ -332,7 +332,6 @@ fun KeepSheet(show: Item, season: Item? = null, only: Boolean = false, onDismiss
     fun say(ok: Boolean) { if (!ok) Toast.makeText(ctx, R.string.m_dl_no_file, Toast.LENGTH_LONG).show() }
     fun apply(turnOn: Boolean = on) {
         chosen = turnOn
-        if (turnOn) askNotify(ctx, off)
         val (count, part) = (if (turnOn) number else 0) to among
         scope.launch { val ok = off.keep(show, count, part); if (!ok) chosen = null; say(ok) }
     }
@@ -346,7 +345,7 @@ fun KeepSheet(show: Item, season: Item? = null, only: Boolean = false, onDismiss
         val detail = if (more.isEmpty()) stringResource(if (some.all { e -> here.any { it.id == e.id && it.done } }) R.string.m_dl_here else R.string.m_dl_wait)
             else listOfNotNull(episodesText(more.size), if (!fits) stringResource(R.string.m_dl_halt_space) else size(more).takeIf { it > 0 }?.let { stringResource(R.string.m_keep_size, iso(sizeText(it))) }).joinToString(" · ")
         SheetRow(if (more.isEmpty()) Lu.CheckCircle else Lu.Download, name, {
-            if (more.isNotEmpty() && fits) { askNotify(ctx, off); scope.launch { say(off.addAll(show, some)) }; onDismiss() }
+            if (more.isNotEmpty() && fits) { scope.launch { say(off.addAll(show, some)) }; onDismiss() }
         }, detail = detail)
     }
     Sheet(onDismiss) {
@@ -470,7 +469,7 @@ fun PhoneRows(m: Item, season: Item? = null, onKeep: (Item?) -> Unit, onRemove: 
         if (m.parentId == null) return
         OfflineRow(showOf(m), m, keepName(m)) { onKeep(m) }
         if (online) SheetRow(Lu.Download, seasonText(m), {
-            askNotify(ctx, off); onDone()
+            onDone()
             scope.launch {
                 val ok = runCatching { off.addAll(showOf(m), app.requireServer().children(m.id)) }.getOrDefault(false)
                 if (!ok) Toast.makeText(ctx, R.string.m_dl_no_file, Toast.LENGTH_LONG).show()

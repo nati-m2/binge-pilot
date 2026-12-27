@@ -65,6 +65,8 @@
     <string name="m_dl_now">Загружается</string>
     <string name="m_dl_subs">Готовятся субтитры</string>
     <string name="m_dl_wait">В очереди</string>
+    <string name="m_dl_open">Не закрывайте приложение: без него загрузки останавливаются и продолжаются, когда вы вернётесь.</string>
+    <string name="update_body">У вас версия %1$s. Браузер скачает новую версию; откройте файл, чтобы установить её.</string>
     <string name="m_dl_error">Не удалось загрузить</string>
     <string name="m_dl_empty">На телефоне пока пусто</string>
     <string name="m_dl_empty_note">Загрузите фильм или держите здесь следующие серии сериала. Они идут без сервера и без интернета.</string>

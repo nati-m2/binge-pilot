@@ -65,6 +65,8 @@
     <string name="m_dl_now">Wird geladen</string>
     <string name="m_dl_subs">Untertitel werden vorbereitet</string>
     <string name="m_dl_wait">Wartet</string>
+    <string name="m_dl_open">Lass die App geöffnet: Downloads halten an, wenn du sie verlässt, und laufen weiter, wenn du zurück bist.</string>
+    <string name="update_body">Du hast %1$s. Der Browser lädt die neue Version; öffne die Datei, um sie zu installieren.</string>
     <string name="m_dl_error">Laden fehlgeschlagen</string>
     <string name="m_dl_empty">Noch nichts auf dem Handy</string>
     <string name="m_dl_empty_note">Lade einen Film oder behalte hier die nächsten Folgen einer Serie. Sie laufen ohne Server und ohne Internet.</string>

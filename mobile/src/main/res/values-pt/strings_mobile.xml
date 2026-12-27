@@ -65,6 +65,8 @@
     <string name="m_dl_now">Baixando</string>
     <string name="m_dl_subs">Preparando legendas</string>
     <string name="m_dl_wait">Na fila</string>
+    <string name="m_dl_open">Deixe o app aberto: os downloads param quando você sai e continuam quando volta.</string>
+    <string name="update_body">Você tem a %1$s. O navegador baixa a nova versão; abra o arquivo para instalar.</string>
     <string name="m_dl_error">Falha ao baixar</string>
     <string name="m_dl_empty">Ainda não há nada no celular</string>
     <string name="m_dl_empty_note">Baixe um filme ou mantenha aqui os próximos episódios de uma série. Eles tocam sem servidor e sem internet.</string>

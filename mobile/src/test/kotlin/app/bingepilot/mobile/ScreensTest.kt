@@ -27,7 +27,9 @@ import app.bingepilot.offline.Store
 import app.bingepilot.ui.Downloads
 import app.bingepilot.ui.LocalNav
 import app.bingepilot.ui.Nav
+import app.bingepilot.data.Updater
 import app.bingepilot.ui.Screen
+import app.bingepilot.ui.Updates
 import coil3.ImageLoader
 import coil3.SingletonImageLoader
 import coil3.annotation.DelicateCoilApi
@@ -205,6 +207,17 @@ class ScreensTest : Drawn() {
         rule.onNodeWithText("42%").performScrollTo().performClick(); rule.waitForIdle(); shot("28-here")
     }
     @Test fun showHere() { fill(); open(Screen.Home, Screen.Show("caminandes")); shot("29-show-here") }
+    /** An update is the browser's to download and the user's to open. */
+    @Test fun updateInTheBrowser() {
+        val url = "https://github.com/nati-m2/binge-pilot/releases/download/v9.0.0/bingepilot-mobile-9.0.0-90000000.apk"
+        open(Screen.Home)
+        Updates.offer = Updater.Release("9.0.0", 90_000_000, url, 5); rule.waitForIdle(); shot("50-update")
+        rule.onNodeWithText(say(R.string.update_now)).performClick(); rule.waitForIdle()
+        val i = org.robolectric.Shadows.shadowOf(org.robolectric.RuntimeEnvironment.getApplication()).nextStartedActivity
+        assertEquals(android.content.Intent.ACTION_VIEW, i.action); assertEquals(url, i.dataString)
+        assertEquals(null, Updates.offer)
+    }
+
     @Test fun awayWithDownloads() { fill(away = true); val nav = open(Screen.Home); shot("30-away-downloads"); rule.onNodeWithText("להורדות").performClick(); rule.waitForIdle(); assertEquals(Downloads, nav.current) }
     @Test fun settingsDownloads() { fill(); open(Screen.Home, Screen.Settings); rule.onAllNodesWithText("הורדות")[0].performClick(); rule.waitForIdle(); shot("31-settings-downloads") }
     @Test fun settingsNumber() {

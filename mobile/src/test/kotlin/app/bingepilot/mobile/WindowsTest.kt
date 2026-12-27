@@ -8,8 +8,6 @@ import androidx.media3.common.Player
 import app.bingepilot.MainActivity
 import app.bingepilot.core.Item
 import app.bingepilot.core.ItemType
-import app.bingepilot.offline.DownloadService
-import app.bingepilot.offline.Going
 import app.bingepilot.offline.Saved
 import app.bingepilot.player.Media3Engine
 import app.bingepilot.player.PlayerActivity
@@ -100,19 +98,7 @@ class WindowsTest : Drawn() {
         off.store.put(Saved("demo/me", server.films[0], true, 0, "a.mkv", 5, done = true))
         val a = Robolectric.buildActivity(MainActivity::class.java).setup(); idle()
         assertEquals(listOf(Screen.Home, Downloads), MainActivity.openPages()!!.stack.toList()); assertTrue(off.visible)
-        // From the notification, wherever the app was
-        MainActivity.openPages()!!.replaceAll(Screen.Settings)
-        a.newIntent(Intent().putExtra(DownloadService.OPEN, true)); idle(); assertEquals(Downloads, MainActivity.openPages()!!.current)
         a.get().finish(); a.pause().stop().destroy(); assertFalse(off.visible)
-    }
-
-    @Test fun downloadsNotification() {
-        off.store.put(Saved("demo/me", server.films[0], true, 0, "a.mkv", 5_000)); off.going.value = Going(server.films[0].id, 2_000, 5_000); off.busy.value = true
-        val c = Robolectric.buildService(DownloadService::class.java).create().startCommand(0, 1); idle()
-        val n = shadowOf(c.get()).lastForegroundNotification
-        assertEquals("Charge", n.extras.getString(android.app.Notification.EXTRA_TITLE)); assertEquals(400, n.extras.getInt(android.app.Notification.EXTRA_PROGRESS))
-        off.busy.value = false; repeat(8) { idle() }
-        assertTrue(shadowOf(c.get()).isStoppedBySelf); c.destroy()
     }
 
     @Test fun nothingToPlay() {
