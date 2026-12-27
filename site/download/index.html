@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Download · Binge Pilot</title>
+<meta name="description" content="Download Binge Pilot for Android TV, Android phones and Windows. Free and open source. How to install, and what it needs.">
+<meta name="theme-color" content="#0F1115">
+<meta property="og:title" content="Download · Binge Pilot">
+<meta property="og:description" content="Download Binge Pilot for Android TV, Android phones and Windows. Free and open source. How to install, and what it needs.">
+<meta property="og:image" content="https://nati-m2.github.io/binge-pilot/img/home.jpg">
+<link rel="icon" href="../img/icon-fg.png">
+<link rel="stylesheet" href="../site.css">
+</head>
+<body>
+
+<header>
+  <div class="wrap bar">
+    <a class="brand" href="../"><span class="logo" role="img" aria-label="Binge Pilot logo"></span>Binge Pilot</a>
+    <nav>
+      <a href="../subtitles/">Subtitles</a>
+      <a href="../phone/">Phone</a>
+      <a href="../download/" aria-current="page">Download</a>
+    </nav>
+  </div>
+</header>
+
+<main id="top">
+  <section id="download">
+    <div class="wrap">
+      <h1>Download</h1>
+      <p class="sub">Free and open source. Install once; after that Binge Pilot keeps itself up to date.</p>
+      <div class="platforms">
+        <div class="plat live">
+          <div class="head"><div class="ico"><svg><use href="../icons.svg#i-tv"/></svg></div><div><h3>Android TV</h3><div class="ver" data-ver>Latest release</div></div></div>
+          <p>NVIDIA Shield, Google TV and any Android TV 11 or later.</p>
+          <a class="pill primary" data-apk href="https://github.com/nati-m2/binge-pilot/releases/latest"><svg><use href="../icons.svg#i-down"/></svg>Download APK</a>
+        </div>
+        <div class="plat live">
+          <div class="head"><div class="ico"><svg><use href="../icons.svg#i-phone"/></svg></div><div><h3>Android phone</h3><div class="ver" data-ver-mob><span class="badge beta">BETA</span></div></div></div>
+          <p>Its own screens for a phone, with downloads for watching offline. Android 11 or later, 64-bit.</p>
+          <a class="pill primary" data-mob href="https://github.com/nati-m2/binge-pilot/releases/latest/download/bingepilot-mobile.apk"><svg><use href="../icons.svg#i-down"/></svg>Download APK</a>
+        </div>
+        <div class="plat live">
+          <div class="head"><div class="ico"><svg><use href="../icons.svg#i-win"/></svg></div><div><h3>Windows</h3><div class="ver" data-ver-win><span class="badge new">NEW</span></div></div></div>
+          <p>The same screens, library and subtitle engine on your PC, full screen, with mpv for playback. Windows 10 or 11, 64-bit.</p>
+          <a class="pill primary" data-exe href="https://github.com/nati-m2/binge-pilot/releases/latest"><svg><use href="../icons.svg#i-down"/></svg>Download for Windows</a>
+        </div>
+        <div class="plat">
+          <div class="head"><div class="ico"><svg><use href="../icons.svg#i-linux"/></svg></div><div><h3>Linux</h3><div class="ver"><span class="badge soon">COMING SOON</span></div></div></div>
+          <p>DEB, RPM and AppImage, built from the same code as Windows.</p>
+          <a class="pill" aria-disabled="true">In the works</a>
+        </div>
+      </div>
+
+      <div class="history" data-history>
+        <a href="https://github.com/nati-m2/binge-pilot/releases"><span class="v">All releases</span><span class="d"></span><span class="n">Release notes and older versions on GitHub</span><span class="go">Open ›</span></a>
+      </div>
+
+      <div class="req">
+        <div>
+          <h3>Minimum</h3>
+          <p class="note">Tested on a budget 32-bit Android TV.</p>
+          <dl>
+            <dt>System</dt><dd>Android TV or Google TV 11 or later, able to run 32-bit apps (almost all can)</dd>
+            <dt>Memory</dt><dd>2 GB RAM (tested with 1.8 GB usable)</dd>
+            <dt>Processor</dt><dd>4 ARM cores (Cortex-A55 class)</dd>
+            <dt>Storage</dt><dd>200 MB free, plus about 95 MB for each AI translation language</dd>
+            <dt>Network</dt><dd>5 GHz Wi-Fi to your Plex or Jellyfin server, on the same home network</dd>
+            <dt>Translation</dt><dd>1 to 2 minutes an episode with nothing playing (measured), longer during playback; up to about 200 MB more memory while it runs</dd>
+          </dl>
+        </div>
+        <div class="rec">
+          <h3>Recommended</h3>
+          <p class="note">What Binge Pilot is built and tuned on: NVIDIA Shield TV (2019).</p>
+          <dl>
+            <dt>System</dt><dd>Android TV 11 or later</dd>
+            <dt>Memory</dt><dd>2 GB RAM or more</dd>
+            <dt>Processor</dt><dd>Shield-class (Tegra X1+) or faster</dd>
+            <dt>Storage</dt><dd>500 MB free</dd>
+            <dt>Network</dt><dd>Ethernet, for 4K HDR and remux files at full bitrate</dd>
+            <dt>Audio</dt><dd>A receiver or soundbar over HDMI ARC/eARC for Dolby and DTS</dd>
+          </dl>
+        </div>
+      </div>
+      <p class="install">Installing on the TV for the first time, no computer needed: install <b>Downloader</b> (by AFTVnews) from the Play Store on the TV, type the code <b><code>6232092</code></b> (or the full address <code>https://github.com/nati-m2/binge-pilot/releases/latest/download/binge-pilot.apk</code>), allow it to install apps when Android asks, and press Install. A file manager or <code>adb install</code> work too. Allow "Install unknown apps" for Binge Pilot so it can install its own updates.<br>
+        On a phone: open this page in the phone's browser, press Download in the Android phone card, open the file, and allow the browser to install apps when Android asks. Later versions are offered inside the app.<br>
+        On Windows: run the setup. It installs for your user only, no administrator needed, with everything it needs inside. Keyboard, mouse or remote: arrows and Enter like on the TV, Esc to go back, F11 for full screen.</p>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>Binge Pilot</span>
+    <a href="https://github.com/nati-m2/binge-pilot">GitHub</a>
+    <a href="https://github.com/nati-m2/binge-pilot/releases">Releases</a>
+    <span class="note">An independent project, not affiliated with or endorsed by Plex, Inc. or the Jellyfin project.<br>
+      Films in the screenshots: <a href="https://studio.blender.org/films/">Blender Foundation</a> open movies, CC BY.</span>
+  </div>
+</footer>
+
+<script src="../site.js"></script>
+</body>
+</html>
