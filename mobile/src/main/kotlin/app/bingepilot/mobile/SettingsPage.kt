@@ -373,11 +373,13 @@ internal fun ModelSheet(card: ModelCard, name: String, facts: List<String>, lang
             card.about(lang)?.let { Txt(it, 15f, color = P.Body, line = 1.5f, modifier = Modifier.padding(top = 12.dp)) }
             card.credits(lang)?.let {
                 Txt(stringResource(R.string.mt_model_credits), 14f, 600, P.Accent, Modifier.padding(top = 18.dp))
-                Txt(it.lines().filter { l -> LINK !in l }.joinToString("\n"), 13.5f, color = P.Dim, line = 1.6f, modifier = Modifier.padding(top = 4.dp))
+                // The address and the line that names it are the row below
+                val shown = it.lines().let { l -> l.take(l.indexOfFirst { x -> LINK in x }.let { at -> if (at < 0) l.size else maxOf(0, at - 1) }) }
+                Txt(shown.joinToString("\n"), 13.5f, color = P.Dim, line = 1.6f, modifier = Modifier.padding(top = 4.dp))
             }
         }
-        // The line of the credits with an address: here it opens
-        card.credits(lang)?.let { LINK.find(it) }?.let { LicensesRow(it.value) }
+        // Here it opens; on a TV it is only to read
+        card.credits(lang)?.let { LINK.find(it) }?.let { Group(Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp)) { LicensesRow(it.value) } }
         Row(Modifier.padding(start = 16.dp, end = 16.dp, top = 20.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             MainBtn(stringResource(if (here) R.string.close else R.string.cancel), onDismiss, Modifier.weight(1f), second = true)
             MainBtn(stringResource(if (here) R.string.menu_delete else R.string.mt_model_dl), { onDismiss(); onTurn(!here) }, Modifier.weight(1f), danger = here)
