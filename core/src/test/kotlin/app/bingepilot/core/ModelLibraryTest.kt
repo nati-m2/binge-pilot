@@ -63,6 +63,19 @@ class ModelLibraryTest {
         cards.groupBy { it.lang }.values.forEach { l -> assertEquals("a name for each version", l.size, l.map { it.name }.distinct().size) }
     }
 
+    /** The credit line in About: a name changed in the library is the one shown, also where the model was downloaded under the old one. */
+    @Test fun ourOwnModelsByTheNamesInTheirCards() {
+        val built = library(null).cards
+        assertEquals(listOf("Odin", "Van Helsing"), ModelCard.ours(built))
+        val odin = built.first { it.id == "he5" }
+        fun changed(json: String) = ModelCard.of(kotlinx.serialization.json.Json.parseToJsonElement(json))
+        val renamed = changed(odin.json.replace("\"Odin\"", "\"Thor\""))!!
+        assertEquals(listOf("Thor", "Van Helsing"), ModelCard.ours(built.map { if (it.id == "he5") renamed else it } + odin))
+        // No longer on offer, still on this device; and a card from before the credits
+        val nemo = changed(odin.json.replace("\"he5\"", "\"he3\"").replace("\"Odin\"", "\"Nemo\"").replace("\"version\":5", "\"version\":3").replace("\"credits\"", "\"was\""))!!
+        assertEquals(listOf("Odin", "Van Helsing", "Nemo"), ModelCard.ours(built + nemo))
+    }
+
     @Test fun theRecommendedOneIsFirstAndTheMarkCanMove() {
         folder["he.json"] = card("he"); folder["he2.json"] = card("he2", version = 2, recommended = true); folder["he3.json"] = card("he3", version = 3)
         val l = library(); l.refresh(0); assertEquals(listOf("he2", "he3", "he"), ids(l))

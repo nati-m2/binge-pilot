@@ -48,9 +48,9 @@ import app.bingepilot.ui.Screen
 import app.bingepilot.ui.UpdateHost
 import app.bingepilot.ui.Updates
 import app.bingepilot.ui.screens.LICENSES_URL
-import app.bingepilot.ui.screens.OWN_MODELS_CREDIT
 import app.bingepilot.ui.screens.SOURCE_URL
 import app.bingepilot.ui.screens.modelError
+import app.bingepilot.ui.screens.ownModelsCredit
 import app.bingepilot.ui.screens.rememberLibraryEdit
 import app.bingepilot.ui.screens.save
 import app.bingepilot.ui.signOut
@@ -585,7 +585,7 @@ private fun About() {
     Small(stringResource(R.string.about_license))
     Group { Row2("GitHub", iso(SOURCE_URL.removePrefix("https://")), { runCatching { uri.openUri(SOURCE_URL) } }, icon = Lu.External) }
     Label(stringResource(R.string.mt_models))
-    Small(iso(OWN_MODELS_CREDIT))
+    ownModelsCredit()?.let { Small(iso(it)) }
     Small(stringResource(R.string.about_opus))
     Group { LicensesRow(LICENSES_URL) }
 }

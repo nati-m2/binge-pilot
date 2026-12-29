@@ -50,10 +50,16 @@ class ModelCard(val id: String, val lang: String, val version: Int, val name: St
     fun about(lang: String): String? = about[lang] ?: about["en"]
     fun credits(lang: String): String? = credits[lang] ?: credits["en"]
 
+    /** Trained by us, not only made to fit the device: its credits say so; a card older than credits: by its tag step. */
+    private val ours: Boolean get() = credits["en"]?.contains("natilab ©") ?: tags
+
     /** Its number, told apart from its name: "OpusSubPilot Gen 3". */
     val generation: String get() = "${SubText.CREDIT_NAME} Gen $version"
 
     companion object {
+        /** The names of our own models among [cards], the newest first. Of two cards with one id the first counts: a new name in the library, not the one a device downloaded. */
+        fun ours(cards: List<ModelCard>): List<String> = cards.distinctBy { it.id }.filter { it.ours }.sortedByDescending { it.version }.mapNotNull { it.name }.distinct()
+
         /** The files every model has. */
         val FILES = listOf("encoder_model.ort", "decoder_model_merged.ort", "src.vocab", "tgt.vocab")
         /** The files of the tag step. */

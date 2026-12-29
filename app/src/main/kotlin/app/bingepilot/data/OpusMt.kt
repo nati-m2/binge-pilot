@@ -78,6 +78,8 @@ class OpusMt(private val dir: File, private val http: OkHttpClient, private val 
     /** What a model translates into, and its version; one no longer on offer by its name. */
     fun family(id: String): String = card(id)?.lang ?: ModelCard.named(id).first
     fun name(id: String): String? = card(id)?.name
+    /** Our own models by name, on offer or on this device ([ModelCard.ours]). */
+    fun ours(): List<String> = ModelCard.ours(cards.value + held().values)
     private fun isOwn(id: String) = own.any { it.id == id }
     fun version(id: String): Int = card(id)?.version ?: ModelCard.named(id).second
 

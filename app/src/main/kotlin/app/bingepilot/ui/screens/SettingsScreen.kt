@@ -403,7 +403,7 @@ fun SettingsScreen() {
             item { Text(stringResource(R.string.about_license), style = Type.Meta) }
             item { Text(SOURCE_URL, style = Type.Meta) }
             item { SubSection(stringResource(R.string.mt_models)) }
-            item { Text(OWN_MODELS_CREDIT, style = Type.Meta) }
+            item { ownModelsCredit()?.let { Text(it, style = Type.Meta) } }
             item { Text(stringResource(R.string.about_opus), style = Type.Meta) }
             item { Text(stringResource(R.string.mt_licenses) + ": \u2068$LICENSES_URL\u2069", style = Type.Meta) }
                 }
@@ -474,8 +474,17 @@ private fun CatRow(text: String, selected: Boolean, modifier: Modifier, onSelect
 
 /** Where the app's source is, as shown in About. */
 const val SOURCE_URL = "https://github.com/nati-m2/binge-pilot"
-/** These are ours, and made of parts under several licenses: the files that list them, a model each, are at [LICENSES_URL]. */
-const val OWN_MODELS_CREDIT = "Odin, Van Helsing, Nemo © 2026 natilab, CC BY-NC 4.0 (opus-mt, UltraBERT, ModernBERT)"
+/**
+ * The models that are ours, by the names in their cards: a new name needs no new app. They are made of parts under several
+ * licenses: the files that list them, a model each, are at [LICENSES_URL].
+ */
+@Composable
+fun ownModelsCredit(): String? {
+    val opus = LocalContextApp().translator.opus
+    val cards by opus.cards.collectAsState(); val changes by opus.changes.collectAsState()
+    val names = remember(cards, changes) { opus.ours() }
+    return names.takeIf { it.isNotEmpty() }?.let { "${it.joinToString()} © 2026 natilab, CC BY-NC 4.0 (opus-mt, UltraBERT, ModernBERT)" }
+}
 const val LICENSES_URL = "$SOURCE_URL/tree/master/models/licenses"
 
 private val SkipModes = listOf("button" to R.string.mode_button, "auto" to R.string.mode_auto, "off" to R.string.mode_off)

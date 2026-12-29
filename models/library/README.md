@@ -8,6 +8,8 @@ and when Settings › Subtitles opens), so a change here reaches devices with no
 - **`"name"`** is the generation's, the same in every language: `Alice` (int8 per tensor), `Dracula` (int8 per
   channel), `Nemo` (with a tag step), `Van Helsing` (Nemo's, with the tag step in one model), `Odin` (the same translator, with a tag model that reads a whole scene). The first four are characters old enough to
   be in the public domain, each later in the alphabet than the one before; from Odin on, gods of the old myths. For experiments: Frankenstein, Jekyll. Latin letters only.
+- **Our own models** are the ones whose English credits say `natilab ©`: the app's credit line in About takes their names from
+  their cards, so a new name needs no new app.
 - **`"recommended": true`**, one per language, is the version marked in Settings, and the one a device with no
   model for the language gets. To recommend another, or go back to an older one, move the mark.
 - **`"experimental": true`** marks a version as such in Settings. It is never the recommended one, and comes last.

@@ -161,6 +161,7 @@ class BrowseTest {
             click(Strings.get(id)); shot("settings-$i")
         }
         see(Strings.get(R.string.about_opus)) // the credit the models' license asks for
+        see("Odin, Van Helsing © 2026 natilab") // and our own, by the names in their cards
         click(Strings.get(R.string.subtitles))
         click(Strings.get(R.string.sub_color)); shot("settings-panel")
         click(Strings.get(R.string.color_yellow))
