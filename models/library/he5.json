@@ -72,11 +72,11 @@
   "files": {
     "encoder_model.ort": {
       "size": 36028776,
-      "sha256": "5c6ddd19a0914f1812691712f8453e94a5d0fa15c1d244bff096b58d64999a25"
+      "sha256": "104b45e05e948d683712392af03b6b2d925d0f07fc17ed2797fee0688fdeceb4"
     },
     "decoder_model_merged.ort": {
-      "size": 59859752,
-      "sha256": "75501989108b40d34f676be2936654723df3fcda7dc4c7cb6d4eb9c0f04f3243"
+      "size": 59859848,
+      "sha256": "566cc262c617ac16d6a30602c3c4fbe879154962356f20679c916d425d36e87b"
     },
     "src.vocab": {
       "size": 1118330,

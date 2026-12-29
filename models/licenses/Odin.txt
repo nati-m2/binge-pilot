@@ -14,8 +14,9 @@ File names may start with the model's id ("he5-", "he-tags4-").
    Original: Apache License 2.0 (text B) by its model card; the OPUS-MT project releases its models under CC BY 4.0
              (https://creativecommons.org/licenses/by/4.0/). Those terms stay in force for the original.
    Changed:  yes. The vocabulary was cut for each side, the model was trained further on subtitle lines with marks for who
-             speaks to whom, and it was converted to int8 ONNX Runtime files. The Hebrew it learned from was written by
-             DictaLM 3.0 (Dicta, Apache License 2.0). It is the translator of Van Helsing, unchanged.
+             speaks to whom, its weights were then averaged, half and half, with the original's, and it was converted to
+             int8 ONNX Runtime files. The Hebrew it learned from was written by DictaLM 3.0 (Dicta, Apache License 2.0).
+             The model trained further is the translator of Van Helsing.
 
 2. THE TRANSLATOR'S VOCABULARY
    src.vocab, tgt.vocab
