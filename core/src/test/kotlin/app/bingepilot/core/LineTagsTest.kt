@@ -111,12 +111,18 @@ class LineTagsTest {
     /** Each base's own way: how many lines at once, and the marks around them. */
     @Test fun linesAtOnce() {
         val modern = TagBase.ModernBert; val ultra = TagBase.UltraBert
+        fun TagBase.windows(n: Int, tokens: Int = 10) = windows(List(n) { tokens })
         assertEquals(listOf(0..31, 32..63, 38..69), modern.windows(70)); assertEquals(listOf(0..9), modern.windows(10)); assertEquals(emptyList<IntRange>(), modern.windows(0))
         assertEquals(listOf(0..255), ultra.windows(256)); assertEquals(emptyList<IntRange>(), ultra.windows(0))
         for (n in 1..1300) ultra.windows(n).let { w ->
             assertEquals("every line once", (0 until n).toList(), w.flatten())
             assertEquals((n + 255) / 256, w.size); assertTrue(w.all { it.count() <= 256 } && w.maxOf { it.count() } - w.minOf { it.count() } <= 1)
         }
+        // Long lines: more parts, none over 3,000 tokens
+        assertEquals(listOf(0..84, 85..169, 170..255), ultra.windows(256, 25)); assertEquals(listOf(0..119), ultra.windows(120, 25))
+        val dense = List(200) { 5 } + List(100) { 25 } + List(200) { 5 }
+        ultra.windows(dense).let { w -> assertEquals(500, w.flatten().size); assertTrue(w.all { p -> p.sumOf { dense[it] } <= 3000 }); assertEquals(2, w.size) }
+        assertEquals(listOf(0..0, 1..1), ultra.windows(listOf(9000, 9000)))
     }
 
     @Test fun eachBaseGetsItsOwnMarks() {
@@ -132,7 +138,7 @@ class LineTagsTest {
                 override fun fits(batch: List<LongArray>) = batch.also { rows += it }.map { listOf(pieces.indexOf("person") to 0.5f) }
             }
             val s = load(b).scores(List(300) { LineTags.Line(if (it == 0) "Ann. Bob" else "a", it % 2 == 1) }, emptyMap(), run)
-            assertEquals(b.windows(300).size, seen.size)
+            assertEquals(b.windows(List(300) { 3 }).size, seen.size)
             assertEquals(listOf(b.line, 26, 0, 13, 13, b.female, 27, 26, 1, 14, 1, b.male, b.dashed, 26, 0).map { it.toLong() }, seen[0].take(15))
             s.forEachIndexed { i, v -> assertEquals(i % 2 == 1, v[0] > 0.9f); assertEquals(i % 2 == 0, v[2] > 0.9f); assertTrue(v[1] < 0.5f) }
             assertEquals(mapOf("slime" to "סליים"), load(b).terms(List(4) { "a slime b" }, emptyMap(), run))

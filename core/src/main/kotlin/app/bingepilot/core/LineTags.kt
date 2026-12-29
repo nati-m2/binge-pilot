@@ -58,16 +58,25 @@ enum class TagBase(val key: String, val line: Int, val dashed: Int, val male: In
                    val window: Int, val rows: Int) {
     ModernBert("modernbert", 50285, 50286, 50287, 50288, 50281, 50282, 50284, 32, 8) {
         /** Window after window: overlapping ones (every 8 lines) were no better on 18,800 held-out lines, at 4 times the work. Only the last overlaps. */
-        override fun windows(n: Int) = (0 until n step window).map { minOf(it, maxOf(0, n - window)) }.distinct().map { it until minOf(n, it + window) }
+        override fun windows(sizes: List<Int>) = sizes.size.let { n -> (0 until n step window).map { minOf(it, maxOf(0, n - window)) }.distinct().map { it until minOf(n, it + window) } }
     },
     /** Engine 4. It reads one text at a time and was taught on 64 to 512 lines; past 256 the memory doubles for little. */
     UltraBert("ultrabert", 11, 12, 8, 9, 0, null, 16, 256, 1) {
         /** As few as the lines need, all of one length: none is short of context, and no line is read twice. */
-        override fun windows(n: Int): List<IntRange> { val k = (n + window - 1) / window; return List(k) { n * it / k until n * (it + 1) / k } }
+        override fun windows(sizes: List<Int>): List<IntRange> {
+            val n = sizes.size
+            fun parts(k: Int) = List(k) { n * it / k until n * (it + 1) / k }
+            // At n parts every line is alone, and one line is never that long
+            return generateSequence((n + window - 1) / window) { it + 1 }.map(::parts).first { l -> l.size >= n || l.all { p -> p.sumOf { sizes[it] } <= TOKENS } }
+        }
     };
-    /** The lines of each run, of [n] in all. */
-    abstract fun windows(n: Int): List<IntRange>
-    companion object { fun of(key: String) = entries.firstOrNull { it.key == key } }
+    /** The lines of each run; [sizes]: the tokens of each line. */
+    abstract fun windows(sizes: List<Int>): List<IntRange>
+    companion object {
+        fun of(key: String) = entries.firstOrNull { it.key == key }
+        /** The memory grows with the square of the tokens: 75 MB at 2,650, 117 at 3,750, 227 at 6,100. 256 lines are about 2,600; of the 1,039 runs of 348 films and episodes 30 were over 3,000. */
+        private const val TOKENS = 3000
+    }
 }
 
 /**
@@ -128,7 +137,7 @@ class LineTags(private val bpe: Bpe, private val names: Map<String, Char>, priva
         val x = lines.map { ids(it, cast) }
         val sum = Array(n) { FloatArray(5) }
         val weight = FloatArray(n)
-        val windows = base.windows(n)
+        val windows = base.windows(x.map { it.size })
         windows.forEachIndexed { k, lineNos ->
             val a = lineNos.first
             val t = x.subList(a, lineNos.last + 1).flatten().let { l -> LongArray(l.size) { l[it].toLong() } }
