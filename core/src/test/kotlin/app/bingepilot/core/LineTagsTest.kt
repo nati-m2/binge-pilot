@@ -39,6 +39,39 @@ class LineTagsTest {
         assertFalse(TagHints.better("אתה מוכן? כי אנחנו יוצאים עוד מעט ולא נחזור", "אתם מוכנים?", several))
     }
 
+    @Test fun anyWordThatTurnedToAWoman() {
+        val she = LineTags.Tag(she = true)
+        for ((m, f) in listOf("סלח לי." to "סלחי לי.", "אולי לא תוכל לבוא." to "אולי לא תוכלי לבוא.", "לך מפה." to "לכי מפה.", "רק עצור." to "רק עצרי.",
+            "זוכר אותי?" to "זוכרת אותי?", "אז למה אתה מספר לי?" to "אז למה את מספרת לי?", "אתה לבד?" to "את לבד?",
+            // After אני, and still said to her
+            "אני רוצה שתענה." to "אני רוצה שתעני.", "אני חושב שאתה צודק." to "אני חושב שאת צודקת."))
+            assertTrue("$m $f", TagHints.better(m, f, woman))
+        for ((m, f) in listOf("אני לומד מרחקים." to "אני לומדת מרחקים.", "הייתי נעול." to "אני הייתי נעולה."))
+            assertTrue("$m $f", TagHints.better(m, f, she))
+        // To several people, she says it of herself
+        assertTrue(TagHints.better("אני כל כך מקנא בכם.", "אני כל כך מקנאה בכם.", several.copy(she = true)))
+    }
+
+    @Test fun notAWordOfSomeoneElse() {
+        val she = LineTags.Tag(she = true)
+        // Her own word, but the tag doesn't say that she speaks; a word to someone, and all we know is that she speaks
+        assertFalse(TagHints.better("זה לא מה שאני שואל.", "זה לא מה שאני שואלת.", woman))
+        assertFalse(TagHints.better("אתה יודע שרציתי לחזור.", "את יודעת שרציתי לחזור.", she))
+        assertFalse(TagHints.better("אני חושב שאתה צודק.", "אני חושב שאת צודקת.", she))
+        assertFalse(TagHints.better("סלח לי.", "סלחי לי.", several))
+        for ((m, f) in listOf(
+            // Someone spoken about
+            "ראית שהוא עייף?" to "ראית שהיא עייפה?", "ראית שהוא עייף?" to "ראית שהוא עייפה?",
+            // My, me: not a woman's form
+            "כן, אדון." to "כן, אדוני.", "תן אותה" to "תן אותי", "זה החבר שלך." to "זה חברי שלך.", "מרג'י רוז." to "מרגי רוז.",
+            // The way back, and the object's את
+            "את לומדת כאן?" to "אתה לומד כאן?", "אתה רואה הכול?" to "רואה את הכול?",
+            // Other words changed, none of them hers
+            "התסרוקת המושלמת בשבילך." to "התספורת המושלמת בשבילך."))
+            assertFalse("$m $f", TagHints.better(m, f, woman))
+        assertFalse(TagHints.better("לא הייתי חושב כך.", "לא הייתי חושב ככה.", she))
+    }
+
     @Test fun onlyWhatATagCanStillChange() {
         assertTrue(TagHints.open("צא.", "Get out.", woman))
         assertTrue(TagHints.open("אתה מוכן?", "Are you ready?", several))

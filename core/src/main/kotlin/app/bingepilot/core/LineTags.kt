@@ -337,8 +337,85 @@ object TagHints {
         if (tagged.length < plain.length * 0.6) return false
         val (a0, s0) = marks(plain); val (a1, s1) = marks(tagged)
         val want = want(t)
-        return (want != null && a1 == want && a0 != want) || (t.she && s1 == 'f' && s0 != 'f')
+        return (want != null && a1 == want && a0 != want) || (t.she && s1 == 'f' && s0 != 'f') || turned(plain, tagged, t)
     }
+
+    /**
+     * A word came back as a woman's, whatever the word (סלח, סלחי; לומד, לומדת): the lists below know only the common ones. Whose
+     * word it is decides: hers when she speaks, or said to her when a woman is spoken to. Not for the plural of several people:
+     * there the same idea was wrong as often as right (measured on 60 titles).
+     */
+    private fun turned(plain: String, tagged: String, t: LineTags.Tag): Boolean {
+        val old = Clauses(plain); val now = Clauses(tagged)
+        val gone = old.words.toMutableList()
+        val new = now.words.indices.filter { !gone.remove(now.words[it]) }
+        // He became she, or she became he: not what the tag is about
+        if (new.any { now.words[it] in SWAPPED }) return false
+        val whose = new.mapNotNull { i ->
+            val w = now.words[i]
+            val m = gone.firstOrNull { hers(it, w) } ?: return@mapNotNull null
+            gone.remove(m)
+            // The object's את is not she: only where אתה stood
+            val itsObject = w == "את" && old.words.getOrNull(old.words.indexOf(m) - 1) != now.words.getOrNull(i - 1)
+            if (w in NOT_HERS || itsObject) null else now.whose(i)
+        }
+        val me = Whose.Speaker in whose; val you = Whose.Hearer in whose
+        // No subject before it ("זוכרת אותי?"): the hearer's when the tag names her, else it says nothing against the speaker
+        return if (t.to == LineTags.To.Woman) (you || Whose.Unsaid in whose || me) && (t.she || !me) else t.she && me && !you
+    }
+
+    /** Whether [f] is [m] as said of a woman or to one: עייף עייפה, שואל שואלת, תגיד תגידי, תעזור תעזרי, תראה תראי. */
+    private fun hers(m: String, f: String): Boolean {
+        if (m == f || f.endsWith("אתה")) return false
+        val a = plainEnd(m); val b = plainEnd(f)
+        // With a prefix too: שאתה, וקח
+        if (ODD.any { (x, y) -> a.endsWith(x) && a.length - x.length <= 2 && b == a.dropLast(x.length) + y }) return true
+        if (a.length < 2 || a == "של" || b == "שלה") return false
+        val stem = a.dropLast(1)
+        return b == a + "ת" || b == a + "ה" || b == a + "י" ||
+            (b.endsWith("י") && a[0] == b[0] && a[a.length - 2] in "וי" && b.dropLast(1) == a.removeRange(a.length - 2, a.length - 1)) ||
+            (a.endsWith("ה") && (b == stem + "י" || b == stem + "ית" || b == stem + "ת"))
+    }
+    private fun plainEnd(w: String) = w.map { c -> "ךםןףץ".indexOf(c).let { if (it < 0) c else "כמנפצ"[it] } }.joinToString("")
+    private val ODD = listOf("אתה" to "את", "לך" to "לכי", "קח" to "קחי", "נשוי" to "נשואה").map { (m, f) -> plainEnd(m) to plainEnd(f) }
+    private val SWAPPED = setOf("היא", "שהיא", "והיא", "אתה", "שאתה")
+    /** Look like one and are not (my, to me, "like this", food), or say nothing of who (daughter, the little one). */
+    private val NOT_HERS = "בת הקטנה ככה אוכלת תורי אדוני חברי ידידי עלי עליי אלי אליי אותי איתי שלי הייתי לימודיי".split(' ').toSet()
+
+    private enum class Whose { Speaker, Hearer, Other, Unsaid }
+
+    /** The Hebrew words of a line, and which of them open a clause. */
+    private class Clauses(text: String) {
+        private val bare = text.replace(POINTS, "")
+        private val found = WORD.findAll(bare).toList()
+        val words = found.map { it.value }
+        private fun opens(i: Int) = i == 0 || bare.substring(found[i - 1].range.last + 1, found[i].range.first).any { it in ".,!?:;…\"-–" }
+
+        /** Of whom the word at [i] is said: by its form (תעזרי, an order), else by the nearest subject before it. */
+        fun whose(i: Int): Whose {
+            val w = words[i]
+            if (YOU_F.matches(w) || WILL_F.matches(w)) return Whose.Hearer
+            // An order opens its clause (רק חכי); else it is "my friend", "my room"
+            if (w.endsWith("י")) return if (opens(i) || w[0] == 'ו' || words[i - 1] in BEFORE_ORDER) Whose.Hearer else Whose.Other
+            for (k in i - 1 downTo maxOf(0, i - 5)) {
+                val x = words[k]
+                val s = if (x in I_AM || x in YOU_ARE || x in THEY_ARE) x else x.replace(JOINED, "")
+                if (s in I_AM) return Whose.Speaker
+                if (s in THEY_ARE) return Whose.Other
+                if (s in YOU_ARE && (x != "את" || k == i - 1)) return Whose.Hearer
+            }
+            return Whose.Unsaid
+        }
+    }
+    /** ד"ר and מרג'י are one word. */
+    private val WORD = Regex("""[א-ת]+(?:["'׳״][א-ת]+)*""")
+    private val YOU_F = Regex("(כש|ש|ו)?את")
+    private val WILL_F = Regex("(כש|ש|ו)?ת[א-ת]{2,}י")
+    private val JOINED = Regex("^(כש|ש|ו)")
+    private val I_AM = setOf("אני", "הייתי", "אהיה", "הרגשתי", "מרגישה", "מרגיש")
+    private val YOU_ARE = setOf("אתה", "את", "אתם", "היית")
+    private val THEY_ARE = setOf("הוא", "היא", "הם", "הן")
+    private val BEFORE_ORDER = setOf("רק", "אז", "פשוט", "עכשיו", "בבקשה", "קדימה", "או", "טוב", "ובכן", "אוקיי", "בסדר")
 
     /** Who is spoken to (m, f, p) and who speaks (m, f), where the Hebrew shows it for sure. */
     fun marks(text: String): Pair<Char?, Char?> {
