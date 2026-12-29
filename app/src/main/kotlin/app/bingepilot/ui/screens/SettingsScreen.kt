@@ -403,8 +403,9 @@ fun SettingsScreen() {
             item { Text(stringResource(R.string.about_license), style = Type.Meta) }
             item { Text(SOURCE_URL, style = Type.Meta) }
             item { SubSection(stringResource(R.string.mt_models)) }
-            item { Text(stringResource(R.string.about_opus), style = Type.Meta) }
             item { Text(OWN_MODELS_CREDIT, style = Type.Meta) }
+            item { Text(stringResource(R.string.about_opus), style = Type.Meta) }
+            item { Text(stringResource(R.string.mt_licenses) + ": \u2068$LICENSES_URL\u2069", style = Type.Meta) }
                 }
             }
         }
@@ -473,8 +474,9 @@ private fun CatRow(text: String, selected: Boolean, modifier: Modifier, onSelect
 
 /** Where the app's source is, as shown in About. */
 const val SOURCE_URL = "https://github.com/nati-m2/binge-pilot"
-/** Nemo and Van Helsing are ours, and made of parts under several licenses: the files that list them are in the source. */
-const val OWN_MODELS_CREDIT = "Nemo, Van Helsing © 2026 natilab, CC BY-NC 4.0 (opus-mt, ModernBERT): models/licenses/Nemo.txt, VanHelsing.txt"
+/** These are ours, and made of parts under several licenses: the files that list them, a model each, are at [LICENSES_URL]. */
+const val OWN_MODELS_CREDIT = "Odin, Van Helsing, Nemo © 2026 natilab, CC BY-NC 4.0 (opus-mt, UltraBERT, ModernBERT)"
+const val LICENSES_URL = "$SOURCE_URL/tree/master/models/licenses"
 
 private val SkipModes = listOf("button" to R.string.mode_button, "auto" to R.string.mode_auto, "off" to R.string.mode_off)
 

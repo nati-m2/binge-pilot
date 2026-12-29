@@ -47,6 +47,7 @@ import app.bingepilot.ui.ProfileAvatar
 import app.bingepilot.ui.Screen
 import app.bingepilot.ui.UpdateHost
 import app.bingepilot.ui.Updates
+import app.bingepilot.ui.screens.LICENSES_URL
 import app.bingepilot.ui.screens.OWN_MODELS_CREDIT
 import app.bingepilot.ui.screens.SOURCE_URL
 import app.bingepilot.ui.screens.modelError
@@ -355,6 +356,13 @@ private fun Models(langs: List<String>) {
     ask?.let { c -> ModelSheet(c, name(c.id), listOfNotNull(c.label(lang), mark(c), size(c.id)), lang, c.id in ready, { ask = null }) { turn(c.id, it) } }
 }
 
+private val LINK = Regex("""https://\S+""")
+@Composable
+private fun LicensesRow(url: String) {
+    val web = LocalUriHandler.current
+    Row2(stringResource(R.string.mt_licenses), iso(url.removePrefix("https://")), { runCatching { web.openUri(url) } }, icon = Lu.External)
+}
+
 /** A model: its number, [facts] (recommended, size), what it does and who made it, in [lang]; at the end the download, or for one that is [here] the delete. */
 @Composable
 internal fun ModelSheet(card: ModelCard, name: String, facts: List<String>, lang: String, here: Boolean, onDismiss: () -> Unit, onTurn: (Boolean) -> Unit) = Sheet(onDismiss) {
@@ -365,9 +373,11 @@ internal fun ModelSheet(card: ModelCard, name: String, facts: List<String>, lang
             card.about(lang)?.let { Txt(it, 15f, color = P.Body, line = 1.5f, modifier = Modifier.padding(top = 12.dp)) }
             card.credits(lang)?.let {
                 Txt(stringResource(R.string.mt_model_credits), 14f, 600, P.Accent, Modifier.padding(top = 18.dp))
-                Txt(it, 13.5f, color = P.Dim, line = 1.6f, modifier = Modifier.padding(top = 4.dp))
+                Txt(it.lines().filter { l -> LINK !in l }.joinToString("\n"), 13.5f, color = P.Dim, line = 1.6f, modifier = Modifier.padding(top = 4.dp))
             }
         }
+        // The line of the credits with an address: here it opens
+        card.credits(lang)?.let { LINK.find(it) }?.let { LicensesRow(it.value) }
         Row(Modifier.padding(start = 16.dp, end = 16.dp, top = 20.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             MainBtn(stringResource(if (here) R.string.close else R.string.cancel), onDismiss, Modifier.weight(1f), second = true)
             MainBtn(stringResource(if (here) R.string.menu_delete else R.string.mt_model_dl), { onDismiss(); onTurn(!here) }, Modifier.weight(1f), danger = here)
@@ -573,8 +583,9 @@ private fun About() {
     Small(stringResource(R.string.about_license))
     Group { Row2("GitHub", iso(SOURCE_URL.removePrefix("https://")), { runCatching { uri.openUri(SOURCE_URL) } }, icon = Lu.External) }
     Label(stringResource(R.string.mt_models))
-    Small(stringResource(R.string.about_opus))
     Small(iso(OWN_MODELS_CREDIT))
+    Small(stringResource(R.string.about_opus))
+    Group { LicensesRow(LICENSES_URL) }
 }
 
 @Composable

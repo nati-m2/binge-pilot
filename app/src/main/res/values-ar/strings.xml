@@ -272,6 +272,7 @@
     <string name="mt_model_experimental">تجريبي</string>
     <string name="mt_model_old">لم يعد متاحًا</string>
     <string name="mt_model_credits">شكر وتقدير</string>
+    <string name="mt_licenses">التراخيص والمساهمون</string>
     <string name="mt_model_dl">تنزيل</string>
     <string name="mt_opus_note">تُنزَّل مرة واحدة؛ الحجم مكتوب بجانب كل نموذج. تتم الترجمة على التلفاز ولا يُرسل أي شيء إلى خدمة خارجية.</string>
     <string name="mt_downloading">جارٍ التنزيل…</string>

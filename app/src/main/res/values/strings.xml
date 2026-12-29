@@ -274,6 +274,7 @@
     <string name="mt_model_experimental">experimental</string>
     <string name="mt_model_old">no longer offered</string>
     <string name="mt_model_credits">Credits</string>
+    <string name="mt_licenses">Licenses and credits</string>
     <string name="mt_model_dl">Download</string>
     <string name="mt_opus_note">Downloaded once; the size is beside each model. The translation is made on the TV, and nothing is sent to any outside service.</string>
     <string name="mt_downloading">downloading…</string>
