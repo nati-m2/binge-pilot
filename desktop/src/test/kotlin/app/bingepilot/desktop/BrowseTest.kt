@@ -72,6 +72,9 @@ class BrowseTest {
             val app = BingePilotApp(Config(File(dir, "config")))
             AppContainer::class.java.getDeclaredField("server").apply { isAccessible = true }.set(app.container, server)
             app.container.prefs.run { language = lang; serverId = "s"; serverName = "Test" }
+            // The models' cards as built in; the list on GitHub may be another by now
+            val library = app.container.translator.opus.let { o -> o.javaClass.getDeclaredField("library").apply { isAccessible = true }.get(o) }
+            library.javaClass.getDeclaredField("readAt").apply { isAccessible = true }.setLong(library, System.currentTimeMillis())
             val main = MainActivity().also { it.launch(app, Intent(app, MainActivity::class.java)); it.applyPrefs() }
             lateinit var nav: Nav
             setContent { main.Content(full, { full = !full }, start) { nav = it } }
@@ -217,9 +220,6 @@ class BrowseTest {
 
     /** A model is not downloaded before its window said what it does, and who made it. */
     private fun modelWindow(lang: String, model: String, download: String) = screen(Screen.Settings, lang) { _, _, app ->
-        // The cards of the repo as built in; the list on GitHub may be another by now
-        val library = app.container.translator.opus.let { o -> o.javaClass.getDeclaredField("library").apply { isAccessible = true }.get(o) }
-        library.javaClass.getDeclaredField("readAt").apply { isAccessible = true }.setLong(library, System.currentTimeMillis())
         fun untouched() = assertEquals(emptyMap<String, Int>(), app.container.translator.opus.downloading.value)
         waitForFocus(); click(Strings.get(R.string.subtitles))
         onAllNodes(hasScrollToNodeAction()).onLast().performScrollToNode(hasText(Strings.get(R.string.mt_models))); waitForIdle()

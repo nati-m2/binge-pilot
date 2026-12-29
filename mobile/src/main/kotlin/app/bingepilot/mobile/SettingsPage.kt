@@ -357,6 +357,11 @@ private fun Models(langs: List<String>) {
 }
 
 private val LINK = Regex("""https://\S+""")
+/** A model's credits without what is a row of its own below them: a line that is only the first address, and the line that names it ("...:"). */
+internal fun creditsText(credits: String): String = credits.lines().let { l ->
+    val at = l.indexOfFirst { it.isNotBlank() && LINK.replaceFirst(it, "").isBlank() }
+    l.filterIndexed { i, x -> at < 0 || i != at && !(i == at - 1 && x.trimEnd(' ', '\u200f').endsWith(':')) }.joinToString("\n")
+}
 @Composable
 private fun LicensesRow(url: String) {
     val web = LocalUriHandler.current
@@ -373,9 +378,7 @@ internal fun ModelSheet(card: ModelCard, name: String, facts: List<String>, lang
             card.about(lang)?.let { Txt(it, 15f, color = P.Body, line = 1.5f, modifier = Modifier.padding(top = 12.dp)) }
             card.credits(lang)?.let {
                 Txt(stringResource(R.string.mt_model_credits), 14f, 600, P.Accent, Modifier.padding(top = 18.dp))
-                // The address and the line that names it are the row below
-                val shown = it.lines().let { l -> l.take(l.indexOfFirst { x -> LINK in x }.let { at -> if (at < 0) l.size else maxOf(0, at - 1) }) }
-                Txt(shown.joinToString("\n"), 13.5f, color = P.Dim, line = 1.6f, modifier = Modifier.padding(top = 4.dp))
+                Txt(creditsText(it), 13.5f, color = P.Dim, line = 1.6f, modifier = Modifier.padding(top = 4.dp))
             }
         }
         // Here it opens; on a TV it is only to read

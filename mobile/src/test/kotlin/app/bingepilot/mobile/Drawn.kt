@@ -66,6 +66,9 @@ abstract class Drawn {
         app.prefs.autoDownloadSub = true
         app.prefs.setVisibleSections("demo/me", setOf("1", "2", "3"))
         app.tokens.serverToken = "t"
+        // The models' cards as built in; the list on GitHub may be another by now
+        val library = app.translator.opus.let { o -> o.javaClass.getDeclaredField("library").apply { isAccessible = true }.get(o) }
+        library.javaClass.getDeclaredField("readAt").apply { isAccessible = true }.setLong(library, System.currentTimeMillis())
     }
 
     /** What is on the screen, sheets included. */

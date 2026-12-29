@@ -111,6 +111,14 @@ class ModelChoiceTest {
         tr.delete("es3"); assertFalse(tags.exists())
     }
 
+    /** An older app put back over a newer one's files (Windows): it translates with the model that is there, without the tag step it can't read. */
+    @Test fun aTagStepOfANewerApp() = runBlocking {
+        folder["he3.json"] = model("he3", name = "Nemo", tagger = "tags1")
+        device().run { opus.refresh(0); opus.install("he3"); assertEquals("tags1", opus.tagModels("he")?.name) }
+        File(dir, "opus/he3/card.json").run { writeText(readText().replace("\"engine\":1", "\"engine\":${ModelLibrary.ENGINE + 1}")) }
+        val old = device(); assertTrue(old.ready("he")); assertNull(old.opus.tagModels("he")); assertNull(old.opus.tagger("he")); assertEquals("OpusSubPilot Nemo", old.creditName("he"))
+    }
+
     /** Half of it is no model: the one that was there goes on, and the next try brings only what is missing. */
     @Test fun aTagStepThatDidNotCome() = runBlocking {
         installed("he")

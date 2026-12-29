@@ -70,10 +70,12 @@ class OpusMt(private val dir: File, private val http: OkHttpClient, private val 
 
     /** The tag step's models that [id] came with; none: it has no such step (or an older app downloaded it). */
     private fun tagDir(tagger: ModelCard.Tagger) = File(File(dir, TAGS), tagger.id)
-    /** Where the tag step's models are for the model that translates [lang] now; null: it has none. */
-    fun tagModels(lang: String): File? = held(model(lang))?.tagger?.let { tagDir(it) }
+    /** Of the model that translates [lang] now. One a newer app downloaded is not run: read the wrong way, a tagger gives nonsense or fails on every episode. */
+    private fun step(lang: String) = held(model(lang))?.takeIf { it.engine <= ModelLibrary.ENGINE }?.tagger
+    /** Where the tag step's models are for the model that translates [lang] now; null: it has none (this app can run). */
+    fun tagModels(lang: String): File? = step(lang)?.let { tagDir(it) }
     /** The tag step for [lang], with the thresholds its card tells. */
-    internal fun tagger(lang: String): Tagger? = held(model(lang))?.tagger?.let { Tagger(tagDir(it), it.from, it.one, it.base) }
+    internal fun tagger(lang: String): Tagger? = step(lang)?.let { Tagger(tagDir(it), it.from, it.one, it.base) }
 
     /** What a model translates into, and its version; one no longer on offer by its name. */
     fun family(id: String): String = card(id)?.lang ?: ModelCard.named(id).first
