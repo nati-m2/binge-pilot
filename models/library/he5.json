@@ -1,0 +1,90 @@
+{
+  "id": "he5",
+  "lang": "he",
+  "version": 5,
+  "name": "Odin",
+  "engine": 4,
+  "release": "opus-mt-6",
+  "strength": 4,
+  "experimental": true,
+  "steps": [
+    "translate",
+    "tags"
+  ],
+  "tagger": {
+    "id": "he-tags4",
+    "release": "opus-mt-6",
+    "base": "ultrabert",
+    "from": [
+      0.85,
+      0.839,
+      0.759
+    ],
+    "files": {
+      "tags.ort": {
+        "size": 175384528,
+        "sha256": "90fc2cfb4932aa26377740b344b4ec6e358d68f4d0eaf145518c637b0056b03d"
+      },
+      "bpe.txt": {
+        "size": 884696,
+        "sha256": "863a4867a766d649c13dc98dde2b75670f21b84951a291544716eae2903be0f8"
+      },
+      "names.txt": {
+        "size": 356011,
+        "sha256": "752205a581edc73432dc84a269cc5002fdb938347a24c637d243104cd2b328d1"
+      },
+      "words.txt": {
+        "size": 559082,
+        "sha256": "c7ee5a3330b98ec5dab1f4363ac4e5ec21c06a484aab1d32cba971c854b1ea8e"
+      }
+    }
+  },
+  "label": {
+    "en": "reads long passages at once",
+    "he": "קורא קטעים ארוכים בבת אחת",
+    "es": "lee pasajes largos de una vez",
+    "fr": "lit de longs passages",
+    "de": "liest lange Abschnitte",
+    "pt": "lê trechos longos de uma vez",
+    "ru": "читает длинные отрывки сразу",
+    "ar": "يقرأ مقاطع طويلة دفعة واحدة"
+  },
+  "about": {
+    "en": "Translation model, generation 5. Tags lines by gender and by singular or plural, and translates to fit. Reads up to 256 lines together, Van Helsing 32. In our test on 182 episodes it did not learn from: 1.8 times Van Helsing’s right tags, at the same accuracy. Recognizes a show’s own terms. Measured on a Xiaomi TV box (2 GB), an episode of 357 lines, 3 runs: translation 150 s, memory 340–400 MB. Download: 274 MB.",
+    "he": "מודל תרגום, דור 5. תיוג שורות לפי מגדר ולפי יחיד או רבים, ותרגום בהתאם. קורא עד 256 שורות יחד, ון הלסינג 32. בבדיקה שלנו על 182 פרקים שלא למד מהם: פי 1.8 תיוגים נכונים מון הלסינג, באותה רמת דיוק. זיהוי מונחים של הסדרה. נמדד בסטרימר Xiaomi‏ (2GB), פרק של 357 שורות, 3 הרצות: תרגום 150 שניות, זיכרון 340–400MB. הורדה: 274MB.",
+    "es": "Modelo de traducción, generación 5. Etiqueta las líneas por género y por singular o plural, y traduce en consecuencia. Lee hasta 256 líneas juntas; Van Helsing, 32. En nuestra prueba con 182 episodios de los que no aprendió: 1.8 veces las etiquetas correctas de Van Helsing, con la misma precisión. Reconoce los términos propios de la serie. Medido en un TV box Xiaomi (2 GB), un episodio de 357 líneas, 3 pruebas: traducción 150 s, memoria 340–400 MB. Descarga: 274 MB.",
+    "fr": "Modèle de traduction, génération 5. Étiquette les lignes selon le genre et le singulier ou le pluriel, et traduit en conséquence. Lit jusqu’à 256 lignes ensemble, Van Helsing 32. Dans notre test sur 182 épisodes dont il n’a pas appris : 1.8 fois les étiquettes justes de Van Helsing, à précision égale. Reconnaît les termes propres à la série. Mesuré sur un boîtier TV Xiaomi (2 Go), un épisode de 357 lignes, 3 essais : traduction 150 s, mémoire 340–400 Mo. Téléchargement : 274 Mo.",
+    "de": "Übersetzungsmodell, Generation 5. Markiert Zeilen nach Geschlecht und nach Einzahl oder Mehrzahl und übersetzt passend. Liest bis zu 256 Zeilen zusammen, Van Helsing 32. In unserem Test mit 182 Folgen, aus denen es nicht lernte: 1.8-mal so viele richtige Markierungen wie Van Helsing, bei gleicher Genauigkeit. Erkennt eigene Begriffe der Serie. Gemessen auf einer Xiaomi-TV-Box (2 GB), eine Folge mit 357 Zeilen, 3 Durchläufe: Übersetzung 150 s, Speicher 340–400 MB. Download: 274 MB.",
+    "pt": "Modelo de tradução, geração 5. Etiqueta as linhas por gênero e por singular ou plural, e traduz de acordo. Lê até 256 linhas juntas; Van Helsing, 32. No nosso teste com 182 episódios com que não aprendeu: 1.8 vezes as etiquetas certas do Van Helsing, com a mesma precisão. Reconhece os termos próprios da série. Medido numa TV box Xiaomi (2 GB), um episódio de 357 linhas, 3 testes: tradução 150 s, memória 340–400 MB. Download: 274 MB.",
+    "ru": "Модель перевода, поколение 5. Помечает строки по роду и по единственному или множественному числу и переводит соответственно. Читает до 256 строк вместе, Van Helsing — 32. В нашей проверке на 182 сериях, на которых не училась: в 1.8 раза больше верных пометок, чем у Van Helsing, при той же точности. Узнаёт термины сериала. Измерено на ТВ-приставке Xiaomi (2 ГБ), серия из 357 строк, 3 запуска: перевод 150 с, память 340–400 МБ. Загрузка: 274 МБ.",
+    "ar": "نموذج ترجمة، الجيل 5. يوسم الأسطر حسب الجنس وحسب المفرد أو الجمع، ويترجم وفق ذلك. يقرأ حتى 256 سطرًا معًا، وVan Helsing‏ 32. في اختبارنا على 182 حلقة لم يتعلّم منها: 1.8 ضعف الوسوم الصحيحة لدى Van Helsing، بالدقة نفسها. يتعرّف على مصطلحات المسلسل. قيس على جهاز Xiaomi للتلفاز (2 GB)، حلقة من 357 سطرًا، 3 تشغيلات: الترجمة 150 ث، الذاكرة 340–400 MB. التنزيل: 274 MB."
+  },
+  "credits": {
+    "en": "Odin, by natilab © 2026, CC BY-NC 4.0\nBased on opus-mt and UltraBERT\nLicenses and credits:\nhttps://github.com/nati-m2/binge-pilot/tree/master/models/licenses",
+    "he": "אודין של natilab‏ © 2026, ברישיון CC BY-NC 4.0\nמבוסס על opus-mt ו-UltraBERT\nרישיונות וקרדיטים:\nhttps://github.com/nati-m2/binge-pilot/tree/master/models/licenses",
+    "es": "Odin, de natilab © 2026, CC BY-NC 4.0\nBasado en opus-mt y UltraBERT\nLicencias y créditos:\nhttps://github.com/nati-m2/binge-pilot/tree/master/models/licenses",
+    "fr": "Odin, de natilab © 2026, CC BY-NC 4.0\nFondé sur opus-mt et UltraBERT\nLicences et crédits :\nhttps://github.com/nati-m2/binge-pilot/tree/master/models/licenses",
+    "de": "Odin, von natilab © 2026, CC BY-NC 4.0\nBasiert auf opus-mt und UltraBERT\nLizenzen und Quellen:\nhttps://github.com/nati-m2/binge-pilot/tree/master/models/licenses",
+    "pt": "Odin, da natilab © 2026, CC BY-NC 4.0\nBaseado em opus-mt e UltraBERT\nLicenças e créditos:\nhttps://github.com/nati-m2/binge-pilot/tree/master/models/licenses",
+    "ru": "Odin, natilab © 2026, CC BY-NC 4.0\nНа основе opus-mt и UltraBERT\nЛицензии и авторы:\nhttps://github.com/nati-m2/binge-pilot/tree/master/models/licenses",
+    "ar": "Odin من natilab © 2026، برخصة CC BY-NC 4.0\nمبني على opus-mt وUltraBERT\nالتراخيص والمصادر:\nhttps://github.com/nati-m2/binge-pilot/tree/master/models/licenses"
+  },
+  "files": {
+    "encoder_model.ort": {
+      "size": 36028776,
+      "sha256": "5c6ddd19a0914f1812691712f8453e94a5d0fa15c1d244bff096b58d64999a25"
+    },
+    "decoder_model_merged.ort": {
+      "size": 59859752,
+      "sha256": "75501989108b40d34f676be2936654723df3fcda7dc4c7cb6d4eb9c0f04f3243"
+    },
+    "src.vocab": {
+      "size": 1118330,
+      "sha256": "18eddb4b688010b8fe6fa669d88bb0eb53f72d16ca66fd8865b219475c37f067"
+    },
+    "tgt.vocab": {
+      "size": 396489,
+      "sha256": "81f68e74b9585bd1c19a6c1a791ce1ae6665f3634827fa3e3fc5e55ce303e0e6"
+    }
+  }
+}

@@ -3,7 +3,7 @@
 Binge Pilot translates English subtitles on the device with opus-mt (Helsinki-NLP, University of Helsinki).
 This folder holds what is needed to rebuild the app's model files from the original models, and to check them.
 The model files themselves are not in git (about 95 MB per language): they are assets of GitHub releases of this
-repo (`opus-mt-1` to `opus-mt-4`): regular public releases, never marked Latest, so the app updater
+repo (`opus-mt-1` to `opus-mt-6`): regular public releases, never marked Latest, so the app updater
 (`releases/latest`, which looks for the APK) never takes one for an app version.
 What the app offers is the folder [`library`](library): a small card per model, with its release, sizes and
 SHA-256. The app reads the folder itself and downloads `<id>-<file>` from the card's release. How to add or

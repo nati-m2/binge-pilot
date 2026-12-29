@@ -117,8 +117,11 @@ class ScreensTest : Drawn() {
     @Test fun settingsModel() {
         open(Screen.Home, Screen.Settings); rule.onNodeWithText("כתוביות").performClick(); rule.waitForIdle()
         rule.onNodeWithText(say(R.string.mt_models)).performScrollTo().performClick(); rule.waitForIdle(); shot("37-models")
-        rule.onNodeWithText("Van Helsing", substring = true).performClick(); rule.waitForIdle()
-        rule.onNodeWithText("OpusSubPilot Gen 4", substring = true).assertIsDisplayed(); rule.onNodeWithText("הורדה").performScrollTo().assertIsDisplayed(); shot("38-model")
+        rule.onNodeWithText("Odin", substring = true).performClick(); rule.waitForIdle()
+        rule.onNodeWithText("OpusSubPilot Gen 5", substring = true).assertIsDisplayed()
+        // Once, as the row that opens it; not in the credits' text too
+        rule.onNodeWithText(say(R.string.mt_licenses), substring = true).performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("הורדה").performScrollTo().assertIsDisplayed(); shot("38-model")
         assertEquals(emptyMap<String, Int>(), app.translator.opus.downloading.value)
     }
     @Test fun settingsPlayback() {
