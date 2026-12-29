@@ -45,6 +45,7 @@ import app.bingepilot.offline.Halt
 import app.bingepilot.offline.Kept
 import app.bingepilot.offline.Offline
 import app.bingepilot.offline.Saved
+import app.bingepilot.offline.goesOnAway
 import app.bingepilot.offline.ofSeason
 import app.bingepilot.offline.window
 import app.bingepilot.ui.Downloads
@@ -228,8 +229,8 @@ private fun Now(off: Offline, all: List<Saved>) {
     val left = all.filter { !it.done && it.error == null }
     val g = going?.takeIf { x -> left.any { it.id == x.id } }
     val m = (left.firstOrNull { it.id == g?.id } ?: left.firstOrNull() ?: all.firstOrNull { it.id == preparing })?.item ?: return
-    // Downloads go on while the app is open: the screen going dark would stop them
-    if (g != null || left.isEmpty()) KeepScreenOn()
+    // Before Android 14 the screen going dark would soon stop them
+    if (!goesOnAway && (g != null || left.isEmpty())) KeepScreenOn()
     Box2(Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp)) {
         Column(Modifier.weight(1f).padding(vertical = 2.dp)) {
             val stop = if (paused) Halt.Paused else halt
@@ -248,7 +249,7 @@ private fun Now(off: Offline, all: List<Saved>) {
             if (g != null) {
                 Bar(if (g.size > 0) g.got.toFloat() / g.size else 0f, Modifier.padding(top = 8.dp, bottom = 6.dp, end = 8.dp))
                 Txt("${iso(sizeText(g.got))} / ${iso(sizeText(g.size))}", 13f, color = P.Dim, lines = 1, ltr = true, modifier = Modifier.fillMaxWidth())
-                Txt(stringResource(R.string.m_dl_open), 13f, color = P.Dim, line = 1.45f, modifier = Modifier.padding(top = 6.dp).fillMaxWidth())
+                if (!goesOnAway) Txt(stringResource(R.string.m_dl_open), 13f, color = P.Dim, line = 1.45f, modifier = Modifier.padding(top = 6.dp).fillMaxWidth())
             }
         }
         if (left.isEmpty()) Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) { Spinner(size = 20.dp) }

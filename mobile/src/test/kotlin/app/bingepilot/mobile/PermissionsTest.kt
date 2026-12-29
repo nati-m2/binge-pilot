@@ -15,8 +15,8 @@ class PermissionsTest {
     @Test fun permissions() {
         val ctx = RuntimeEnvironment.getApplication()
         val i = ctx.packageManager.getPackageInfo(ctx.packageName, PackageManager.GET_PERMISSIONS or PackageManager.GET_SERVICES)
-        assertEquals(setOf("INTERNET", "ACCESS_NETWORK_STATE", "WAKE_LOCK"),
+        assertEquals(setOf("INTERNET", "ACCESS_NETWORK_STATE", "WAKE_LOCK", "RUN_USER_INITIATED_JOBS"),
             i.requestedPermissions.orEmpty().filter { it.startsWith("android.permission.") }.map { it.removePrefix("android.permission.") }.toSet())
-        assertEquals(emptyList<String>(), i.services.orEmpty().map { it.name }.filter { it.startsWith("app.bingepilot") })
+        assertEquals(listOf("app.bingepilot.offline.DownloadJob"), i.services.orEmpty().map { it.name }.filter { it.startsWith("app.bingepilot") })
     }
 }
