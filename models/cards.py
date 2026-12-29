@@ -43,8 +43,11 @@ for i in ids:
     lang, version = re.fullmatch(r"([a-z]+)(\d*)", i).groups()
     tagger = cfg[i].get("tagger")
     one = bool(tagger) and os.path.exists(f"{out}/{tagger['id']}-tags.ort")
+    ultra = bool(tagger) and tagger.get("base", "modernbert") != "modernbert"
+    # The app takes such a card for a bad one and shows nothing
+    if ultra and not one: sys.exit(f"{tagger['id']}: a tag step on {tagger['base']} is one model, {tagger['id']}-tags.ort is not there")
     card = {"id": i, "lang": lang, "version": int(version or 1), "name": cfg[i].get("name", "Alice"),
-            "engine": ENGINE_ULTRA if tagger and "base" in tagger else ENGINE_ONE if one else ENGINE_TAGS if tagger else ENGINE, "release": cfg[i].get("release", "opus-mt-1")}
+            "engine": ENGINE_ULTRA if ultra else ENGINE_ONE if one else ENGINE_TAGS if tagger else ENGINE, "release": cfg[i].get("release", "opus-mt-1")}
     for k in ("strength", "experimental"):
         if k in cfg[i]: card[k] = cfg[i][k]
     if tagger: card.update(steps=["translate", "tags"], tagger={**{k: tagger[k] for k in ("id", "release", "base", "from") if k in tagger}, "files": parts(tagger["id"], ONE if one else TAGS)})
