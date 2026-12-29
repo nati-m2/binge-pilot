@@ -20,7 +20,7 @@ recommend one: [`library/README.md`](library/README.md).
 | `texts.json` | What the app says of each generation, in its languages; `cards.py` puts it in the cards |
 | `library/` | The cards of the models on offer |
 | `SHA256SUMS` | Checksums of the release assets |
-| `licenses/` | License texts of the original models; `Nemo.txt`, `VanHelsing.txt`: theirs, part by part |
+| `licenses/` | License texts of the original models; `Nemo.txt`, `VanHelsing.txt`, `Odin.txt`: theirs, part by part |
 
 ## Languages
 
@@ -37,6 +37,7 @@ recommend one: [`library/README.md`](library/README.md).
 | es2, fr2, de2, ru2, ar2, pt2 | same as the language's first | same | Version 2, int8 per channel as `he2`, release `opus-mt-3` |
 | he3 | Nemo: a translator based on Helsinki-NLP/opus-mt-en-he, and a tag step based on answerdotai/ModernBERT-base | CC BY-NC 4.0 for the two trained models, others for the rest: [`licenses/Nemo.txt`](licenses/Nemo.txt) | Release `opus-mt-4`; not built by `build.py`. No longer offered: its card was taken out, and who has it keeps it |
 | he4 | Van Helsing: Nemo's translator, and a tag step in one model (`tags.ort`: who speaks to whom and the show's own words) based on answerdotai/ModernBERT-base | CC BY-NC 4.0 for the two trained models, others for the rest: [`licenses/VanHelsing.txt`](licenses/VanHelsing.txt) | Release `opus-mt-5`; engine 3; not built by `build.py` |
+| he5 | Odin: Van Helsing's translator, and a tag step in one model that reads up to 256 lines together, based on dmis-lab/UltraBERT-150M | CC BY-NC 4.0 for the two trained models, others for the rest: [`licenses/Odin.txt`](licenses/Odin.txt) | Release `opus-mt-6`; engine 4; not built by `build.py` |
 
 The OPUS-MT project releases its models under CC-BY 4.0. Both licenses allow changing and redistributing
 the models, with credit and a note that they were changed: the app shows "opus-mt © Helsinki-NLP" in
@@ -47,7 +48,8 @@ Settings › About, and this file lists the changes.
 In Alice and Dracula the weights are the original ones; nothing was retrained. Nemo's translator was trained further, on
 subtitle lines with marks for who speaks to whom, and then went through the same steps; its licenses and credits, part by
 part, are in [`licenses/Nemo.txt`](licenses/Nemo.txt), which is also in its release. Van Helsing has the same translator and
-one tag model for both of Nemo's (its word-guessing layer trained to guess as ModernBERT's own): [`licenses/VanHelsing.txt`](licenses/VanHelsing.txt).
+one tag model for both of Nemo's (its word-guessing layer trained to guess as ModernBERT's own): [`licenses/VanHelsing.txt`](licenses/VanHelsing.txt). Odin has that translator too, unchanged, and a new tag model
+built on UltraBERT: [`licenses/Odin.txt`](licenses/Odin.txt).
 
 1. **Vocabulary cut per side.** The original shares one vocabulary (58–66k pieces) between the encoder and
    the decoder. The encoder keeps only the pieces of `source.spm` (plus the target-language token), the

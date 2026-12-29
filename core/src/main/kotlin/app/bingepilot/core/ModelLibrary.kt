@@ -33,8 +33,8 @@ class ModelCard(val id: String, val lang: String, val version: Int, val name: St
     class Part(val size: Long, val sha256: String)
 
     /** The tag step's models: the languages' models that name the same [id] share one copy.
-     * [from]: the score each tag counts from ([LineTags.tag]), as measured for this tagger. */
-    class Tagger(val id: String, val release: String, val files: Map<String, Part>, val from: List<Float> = LineTags.FROM) {
+     * [from]: the score each tag counts from ([LineTags.tag]), as measured for this tagger. [base]: how it is read. */
+    class Tagger(val id: String, val release: String, val files: Map<String, Part>, val from: List<Float> = LineTags.FROM, val base: TagBase = TagBase.ModernBert) {
         /** One model for the tags and the word guesses ([ONE_FILES]), not two ([TAG_FILES]). */
         val one: Boolean get() = ONE in files
     }
@@ -84,7 +84,10 @@ class ModelCard(val id: String, val lang: String, val version: Int, val name: St
             val tagger = if ("tags" !in steps) null else o.getValue("tagger").jsonObject.let { t ->
                 val one = ONE in t.getValue("files").jsonObject
                 require(!one || num("engine") >= 3)
-                Tagger(text("id", ID, t), text("release", RELEASE, t), files(t, if (one) ONE_FILES else TAG_FILES), from(t["from"]))
+                // None told: ModernBERT, the only one until engine 4. Read as another than it is, a tagger gives nonsense
+                val base = t["base"]?.jsonPrimitive?.content.let { if (it == null) TagBase.ModernBert else TagBase.of(it)!! }
+                require(base == TagBase.ModernBert || (one && num("engine") >= 4))
+                Tagger(text("id", ID, t), text("release", RELEASE, t), files(t, if (one) ONE_FILES else TAG_FILES), from(t["from"]), base)
             }
             ModelCard(text("id", ID), text("lang", LANG), num("version"), o["name"]?.jsonPrimitive?.contentOrNull?.takeIf { TITLE.matches(it) }, num("engine"), text("release", RELEASE),
                 o["recommended"]?.jsonPrimitive?.booleanOrNull == true, o["experimental"]?.jsonPrimitive?.booleanOrNull == true, labels(o["label"]), files(o, FILES),
@@ -155,8 +158,8 @@ class ModelLibrary(private val cache: File?, private val listing: String = LISTI
     }?.getOrNull()
 
     companion object {
-        /** What this app's engine can run; a card that asks for more is for a newer app. 2: the tag step. 3: the tag step in one model. */
-        const val ENGINE = 3
+        /** What this app's engine can run; a card that asks for more is for a newer app. 2: the tag step. 3: the tag step in one model. 4: that model built on [TagBase.UltraBert]. */
+        const val ENGINE = 4
         const val LISTING = "https://api.github.com/repos/nati-m2/binge-pilot/contents/models/library?ref=master"
         const val RAW = "https://raw.githubusercontent.com/nati-m2/binge-pilot/master/models/library/"
         /** A model's file: an asset of its release, always in this repo. */

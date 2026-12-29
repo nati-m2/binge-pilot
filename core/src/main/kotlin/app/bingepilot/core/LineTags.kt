@@ -2,7 +2,7 @@ package app.bingepilot.core
 
 import java.text.Normalizer
 
-/** GPT-2's byte-level BPE, as ModernBERT uses it. [lines]: "<pieces> <merges>", the pieces by id, the merges by rank. */
+/** GPT-2's byte-level BPE, as ModernBERT and UltraBERT use it. [lines]: "<pieces> <merges>", the pieces by id, the merges by rank. */
 class Bpe(lines: Iterator<String>) {
     private val ids: Map<String, Int>
     private val rank: Map<String, Int>
@@ -50,18 +50,39 @@ class Bpe(lines: Iterator<String>) {
 }
 
 /**
+ * What a tag model is built on, and so how it is read: the token ids of its marks (a line, a line after a dash, a man's and
+ * a woman's name, a text's start and end, the hidden word), and how much at once.
+ * [window]: the most lines it takes together. [rows]: hidden words asked in one run.
+ */
+enum class TagBase(val key: String, val line: Int, val dashed: Int, val male: Int, val female: Int, val start: Int, val end: Int?, val mask: Int,
+                   val window: Int, val rows: Int) {
+    ModernBert("modernbert", 50285, 50286, 50287, 50288, 50281, 50282, 50284, 32, 8) {
+        /** Window after window: overlapping ones (every 8 lines) were no better on 18,800 held-out lines, at 4 times the work. Only the last overlaps. */
+        override fun windows(n: Int) = (0 until n step window).map { minOf(it, maxOf(0, n - window)) }.distinct().map { it until minOf(n, it + window) }
+    },
+    /** Engine 4. It reads one text at a time and was taught on 64 to 512 lines; past 256 the memory doubles for little. */
+    UltraBert("ultrabert", 11, 12, 8, 9, 0, null, 16, 256, 1) {
+        /** As few as the lines need, all of one length: none is short of context, and no line is read twice. */
+        override fun windows(n: Int): List<IntRange> { val k = (n + window - 1) / window; return List(k) { n * it / k until n * (it + 1) / k } }
+    };
+    /** The lines of each run, of [n] in all. */
+    abstract fun windows(n: Int): List<IntRange>
+    companion object { fun of(key: String) = entries.firstOrNull { it.key == key } }
+}
+
+/**
  * What a translator can't know from one line: a woman speaks, a woman or several people are spoken to, a word is the
  * show's own term. Pure logic; the models run in the app ([Scorer]). English only, one episode at a time, nothing kept.
  * Unsure means no tag, and the line is translated as without tags.
  */
 class LineTags(private val bpe: Bpe, private val names: Map<String, Char>, private val kinds: Map<String, Char>, private val terms: Map<String, String>,
-               private val from: List<Float> = FROM) {
+               private val from: List<Float> = FROM, private val base: TagBase = TagBase.ModernBert) {
     /** A line to tag; [dash]: another speaker than the line before. */
     data class Line(val text: String, val dash: Boolean)
     enum class To { Woman, Several }
     data class Tag(val she: Boolean = false, val to: To? = null) { val none get() = !she && to == null }
 
-    /** The two models: [tag] gives 9 scores per token; [fits] per row (all of one length) the likeliest words for the hidden one, with their share. */
+    /** The two models: [tag] gives per token 5 scores at least (she or he speaks, to a man, a woman, several); [fits] per row (all of one length) the likeliest words for the hidden one, with their share. */
     interface Scorer {
         fun tag(ids: LongArray): Array<FloatArray>
         fun fits(rows: List<LongArray>): List<List<Pair<Int, Float>>>
@@ -92,33 +113,33 @@ class LineTags(private val bpe: Bpe, private val names: Map<String, Char>, priva
         var from = 0
         val s = " $marked"
         for (i in s.indices) if (s[i] == MALE || s[i] == FEMALE) {
-            out += bpe.encode(s.substring(from, i)); out += if (s[i] == MALE) NAME_M else NAME_F; from = i + 1
+            out += bpe.encode(s.substring(from, i)); out += if (s[i] == MALE) base.male else base.female; from = i + 1
         }
         out += bpe.encode(s.substring(from))
-        return listOf(if (l.dash) DASHED else LINE) + out.take(LINE_MAX)
+        return listOf(if (l.dash) base.dashed else base.line) + out.take(LINE_MAX)
     }
 
     /**
-     * Scores per line: she speaks, to a woman, to several (0..1). Window after window: overlapping ones (every 8 lines)
-     * were no better on 18,800 held-out lines, at 4 times the work. Only the last overlaps; there the middle counts more.
+     * Scores per line: she speaks, to a woman, to several (0..1), window after window ([TagBase.windows]).
+     * Where two overlap, the middle of each counts more.
      */
     fun scores(lines: List<Line>, cast: Map<String, Char>, run: Scorer, step: (Float) -> Unit = {}): List<FloatArray> {
         val n = lines.size
         val x = lines.map { ids(it, cast) }
         val sum = Array(n) { FloatArray(5) }
         val weight = FloatArray(n)
-        val starts = (0 until n step WINDOW).map { minOf(it, maxOf(0, n - WINDOW)) }.distinct()
-        starts.forEachIndexed { k, a ->
-            val end = minOf(n, a + WINDOW)
-            val t = x.subList(a, end).flatten().let { l -> LongArray(l.size) { l[it].toLong() } }
+        val windows = base.windows(n)
+        windows.forEachIndexed { k, lineNos ->
+            val a = lineNos.first
+            val t = x.subList(a, lineNos.last + 1).flatten().let { l -> LongArray(l.size) { l[it].toLong() } }
             val out = run.tag(t)
             var i = 0
-            for (p in t.indices) if (t[p] == LINE.toLong() || t[p] == DASHED.toLong()) {
-                val c = 1f + minOf(i, WINDOW - 1 - i)
+            for (p in t.indices) if (t[p] == base.line.toLong() || t[p] == base.dashed.toLong()) {
+                val c = 1f + minOf(i, base.window - 1 - i)
                 for (q in 0 until 5) sum[a + i][q] += out[p][q] * c
                 weight[a + i] += c; i++
             }
-            step((k + 1f) / starts.size)
+            step((k + 1f) / windows.size)
         }
         return sum.mapIndexed { i, s ->
             val v = FloatArray(5) { s[it] / maxOf(weight[i], 1f) }
@@ -157,13 +178,13 @@ class LineTags(private val bpe: Bpe, private val names: Map<String, Char>, priva
             var before = bpe.encode(lines[i].substring(0, r.first).trimEnd()); var after = bpe.encode(lines[i].substring(r.last + 1))
             var k = i; while (before.size < AROUND && k > 0) before = line(--k) + before
             k = i; while (after.size < AROUND && k < lines.lastIndex) after = after + line(++k)
-            val ids = listOf(CLS) + before.takeLast(AROUND) + MASK + after.take(AROUND) + SEP
+            val ids = listOf(base.start) + before.takeLast(AROUND) + base.mask + after.take(AROUND) + listOfNotNull(base.end)
             return LongArray(ids.size) { ids[it].toLong() }
         }
         val live = HashMap<String, Float>(); val all = HashMap<String, Float>()
         fun share(w: String) = (all[w] ?: 0f).let { if (it > 0) (live[w] ?: 0f) / it else 0f }
         fun ask(todo: List<Pair<String, Pair<Int, IntRange>>>, from: Float, to: Float) {
-            val batches = todo.map { (w, h) -> w to row(h.first, h.second) }.groupBy { it.second.size }.values.flatMap { it.chunked(ROWS) }
+            val batches = todo.map { (w, h) -> w to row(h.first, h.second) }.groupBy { it.second.size }.values.flatMap { it.chunked(base.rows) }
             batches.forEachIndexed { n, b ->
                 run.fits(b.map { it.second }).forEachIndexed { j, guesses ->
                     val w = b[j].first
@@ -191,17 +212,13 @@ class LineTags(private val bpe: Bpe, private val names: Map<String, Char>, priva
         ?: w.takeIf { ES.containsMatchIn(it) }?.removeSuffix("es")?.takeIf { it in terms }
 
     companion object {
-        // Token ids of the tag model's input
-        private const val LINE = 50285; private const val DASHED = 50286
-        private const val NAME_M = 50287; private const val NAME_F = 50288
-        private const val CLS = 50281; private const val SEP = 50282; private const val MASK = 50284
-        private const val WINDOW = 32; private const val LINE_MAX = 24
+        private const val LINE_MAX = 24
         /** She speaks, to a woman, to several: for a tagger whose card tells none. Those of the first one, which was made before cards told them. */
         val FROM = listOf(0.901f, 0.825f, 0.737f)
         // Terms, on 348 films and episodes: 2 ordinary words taken for terms at 0.6
         private const val BEING = 0.6f; private const val MENTIONS = 3
         private const val FIRST = 2; private const val MOST = 8; private const val ORDINARY = 0.1f
-        private const val AROUND = 40; private const val ROWS = 8
+        private const val AROUND = 40
         private val ES = Regex("(s|x|z|ch|sh|o)es$")
         private const val MALE = '\u0001'; private const val FEMALE = '\u0002'
         private val TOKEN = Regex("[A-Za-z][A-Za-z']*")
@@ -215,10 +232,10 @@ class LineTags(private val bpe: Bpe, private val names: Map<String, Char>, priva
             "Prayer Group The Man Woman Boy Girl Guy Cop Head Sheriff Mayor Special Old Young Overseer Drama Dead Friendly Worker News Announcer Voice Double House").split(' ').toSet()
 
         /** names.txt "<name>\t<m|f>", words.txt "<word>\t<L|N>" (being or not) and "<word>\tT\t<Hebrew letters>". */
-        fun load(bpe: Iterator<String>, names: Sequence<String>, words: Sequence<String>, from: List<Float> = FROM): LineTags {
+        fun load(bpe: Iterator<String>, names: Sequence<String>, words: Sequence<String>, from: List<Float> = FROM, base: TagBase = TagBase.ModernBert): LineTags {
             val k = HashMap<String, Char>(); val t = HashMap<String, String>()
             words.forEach { l -> val f = l.split('\t'); if (f.size == 3) t[f[0]] = f[2] else if (f.size == 2) k[f[0]] = f[1][0] }
-            return LineTags(Bpe(bpe), names.mapNotNull { l -> l.split('\t').takeIf { it.size == 2 }?.let { it[0] to it[1][0] } }.toMap(), k, t, from)
+            return LineTags(Bpe(bpe), names.mapNotNull { l -> l.split('\t').takeIf { it.size == 2 }?.let { it[0] to it[1][0] } }.toMap(), k, t, from, base)
         }
     }
 }

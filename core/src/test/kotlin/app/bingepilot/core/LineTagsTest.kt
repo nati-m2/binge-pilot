@@ -108,6 +108,38 @@ class LineTagsTest {
         assertEquals(LineTags.Tag(she = true, to = LineTags.To.Several), of(listOf(0.861f, 0.81f, 0.721f)).tag(s))
     }
 
+    /** Each base's own way: how many lines at once, and the marks around them. */
+    @Test fun linesAtOnce() {
+        val modern = TagBase.ModernBert; val ultra = TagBase.UltraBert
+        assertEquals(listOf(0..31, 32..63, 38..69), modern.windows(70)); assertEquals(listOf(0..9), modern.windows(10)); assertEquals(emptyList<IntRange>(), modern.windows(0))
+        assertEquals(listOf(0..255), ultra.windows(256)); assertEquals(emptyList<IntRange>(), ultra.windows(0))
+        for (n in 1..1300) ultra.windows(n).let { w ->
+            assertEquals("every line once", (0 until n).toList(), w.flatten())
+            assertEquals((n + 255) / 256, w.size); assertTrue(w.all { it.count() <= 256 } && w.maxOf { it.count() } - w.minOf { it.count() } <= 1)
+        }
+    }
+
+    @Test fun eachBaseGetsItsOwnMarks() {
+        val pieces = ('a'..'z').map { it.toString() } + listOf("\u0120", ".", "person")
+        fun load(b: TagBase) = LineTags.load((listOf("${pieces.size} 0") + pieces).iterator(), sequenceOf("ann\tf", "bob\tm"), sequenceOf("person\tL", "slime\tT\tסליים"), base = b)
+        // As many scores a token as the model has; the line's are read at its mark
+        for ((b, scores) in listOf(TagBase.ModernBert to 9, TagBase.UltraBert to 5)) {
+            val seen = ArrayList<LongArray>(); val rows = ArrayList<List<LongArray>>()
+            val run = object : LineTags.Scorer {
+                override fun tag(ids: LongArray): Array<FloatArray> { seen += ids; var line = -1
+                    return Array(ids.size) { i -> if (ids[i] == b.line.toLong() || ids[i] == b.dashed.toLong()) line++
+                        FloatArray(scores).also { if (ids[i] == b.dashed.toLong()) it[1] = 9f else if (ids[i] == b.line.toLong()) it[4] = 9f else it[3] = 99f } } }
+                override fun fits(batch: List<LongArray>) = batch.also { rows += it }.map { listOf(pieces.indexOf("person") to 0.5f) }
+            }
+            val s = load(b).scores(List(300) { LineTags.Line(if (it == 0) "Ann. Bob" else "a", it % 2 == 1) }, emptyMap(), run)
+            assertEquals(b.windows(300).size, seen.size)
+            assertEquals(listOf(b.line, 26, 0, 13, 13, b.female, 27, 26, 1, 14, 1, b.male, b.dashed, 26, 0).map { it.toLong() }, seen[0].take(15))
+            s.forEachIndexed { i, v -> assertEquals(i % 2 == 1, v[0] > 0.9f); assertEquals(i % 2 == 0, v[2] > 0.9f); assertTrue(v[1] < 0.5f) }
+            assertEquals(mapOf("slime" to "סליים"), load(b).terms(List(4) { "a slime b" }, emptyMap(), run))
+            assertTrue(rows.all { it.size <= b.rows } && rows.flatten().all { r -> r[0] == b.start.toLong() && r.count { it == b.mask.toLong() } == 1 && (b.end == null || r.last() == b.end!!.toLong()) })
+        }
+    }
+
     /** The same ids as Python's tokenizer; data outside the repo: BPE_FIXTURE, a folder with bpe.txt and bpe_fixture.tsv. */
     @Test fun tokenizer() {
         val d = System.getenv("BPE_FIXTURE")?.let { File(it) } ?: return

@@ -4,7 +4,8 @@
 # To recommend it, move "recommended": true to it from the language's other card.
 # Its label and what is new in it come from texts.json, by its name. After a change there: python cards.py texts
 # (\u200f after a Latin name at the end of a Hebrew or Arabic text: without it the size that follows is drawn before the name.)
-# A model with a tag step has "tagger": {"id": ..., "release": ..., "from": [...]} in languages.json, and that id's files in out too.
+# A model with a tag step has "tagger": {"id": ..., "release": ..., "from": [...]} in languages.json, and that id's files in out too;
+# one built on UltraBERT also has "base": "ultrabert" there (engine 4; none told: ModernBERT).
 import sys, os, re, json, hashlib
 HERE = os.path.dirname(os.path.abspath(__file__))
 NAMES = ["encoder_model.ort", "decoder_model_merged.ort", "src.vocab", "tgt.vocab"]
@@ -12,7 +13,7 @@ TAGS = ["tag.ort", "mlm.ort", "bpe.txt", "names.txt", "words.txt"]
 # A tagger whose one model does both: its tags.ort is in out instead of tag.ort and mlm.ort
 ONE = ["tags.ort", "bpe.txt", "names.txt", "words.txt"]
 # The oldest ModelLibrary.ENGINE that runs a model: older apps leave its card out
-ENGINE, ENGINE_TAGS, ENGINE_ONE = 1, 2, 3
+ENGINE, ENGINE_TAGS, ENGINE_ONE, ENGINE_ULTRA = 1, 2, 3, 4
 def write(card):
     card.update(json.load(open(f"{HERE}/texts.json", encoding="utf-8")).get(card["name"], {}))
     # The files last, as before: the words are what people read
@@ -43,10 +44,10 @@ for i in ids:
     tagger = cfg[i].get("tagger")
     one = bool(tagger) and os.path.exists(f"{out}/{tagger['id']}-tags.ort")
     card = {"id": i, "lang": lang, "version": int(version or 1), "name": cfg[i].get("name", "Alice"),
-            "engine": ENGINE_ONE if one else ENGINE_TAGS if tagger else ENGINE, "release": cfg[i].get("release", "opus-mt-1")}
+            "engine": ENGINE_ULTRA if tagger and "base" in tagger else ENGINE_ONE if one else ENGINE_TAGS if tagger else ENGINE, "release": cfg[i].get("release", "opus-mt-1")}
     for k in ("strength", "experimental"):
         if k in cfg[i]: card[k] = cfg[i][k]
-    if tagger: card.update(steps=["translate", "tags"], tagger={**{k: tagger[k] for k in ("id", "release", "from") if k in tagger}, "files": parts(tagger["id"], ONE if one else TAGS)})
+    if tagger: card.update(steps=["translate", "tags"], tagger={**{k: tagger[k] for k in ("id", "release", "base", "from") if k in tagger}, "files": parts(tagger["id"], ONE if one else TAGS)})
     card["files"] = parts(i, NAMES)
     write(card)
     print("library/" + i + ".json")

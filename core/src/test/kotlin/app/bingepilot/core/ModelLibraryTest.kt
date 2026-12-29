@@ -184,6 +184,20 @@ class ModelLibraryTest {
         assertTrue(3 <= ModelLibrary.ENGINE)
     }
 
+    /** Built on UltraBERT: says so, and only from engine 4, so older apps leave the card out. One this app does not know is a bad card, not read as another. */
+    @Test fun aTagStepOnAnotherBase() {
+        fun of(s: String) = ModelCard.of(kotlinx.serialization.json.Json.parseToJsonElement(s))
+        val part = """{"size":100,"sha256":"${"b".repeat(64)}"}"""
+        fun tagger(base: String, files: List<String> = ModelCard.ONE_FILES) = """"steps":["translate","tags"],"tagger":{"id":"he-tags4",$base"release":"opus-mt-6","files":{""" + files.joinToString(",") { "\"$it\":$part" } + "}},\"files\""
+        fun card(engine: Int, tagger: String) = card("he5", version = 5, engine = engine).replace("\"files\"", tagger)
+        val c = of(card(4, tagger("\"base\":\"ultrabert\",")))!!
+        assertEquals(TagBase.UltraBert, c.tagger!!.base); assertEquals("read again from what is kept beside the model", TagBase.UltraBert, of(c.json)!!.tagger!!.base)
+        assertEquals("none told", TagBase.ModernBert, of(card(3, tagger("")))!!.tagger!!.base)
+        assertNull("engine 3 can't run it", of(card(3, tagger("\"base\":\"ultrabert\","))))
+        assertNull(of(card(4, tagger("\"base\":\"other\",")))); assertNull(of(card(4, tagger("\"base\":\"ultrabert\",", ModelCard.TAG_FILES))))
+        assertTrue(4 <= ModelLibrary.ENGINE)
+    }
+
     /** What this version can't read is kept as text, for the next version to read with no new download. */
     @Test fun anUnreadableCardIsKeptAsItIs() {
         folder["he.json"] = card("he"); folder["he9.json"] = """{"id":"he9","shape":"new"}"""
