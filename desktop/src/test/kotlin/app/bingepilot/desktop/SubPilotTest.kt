@@ -410,9 +410,42 @@ class SubPilotTest {
         assertEquals(Outcome.NoHuman, run(s).first)
         assertFalse("download h1" in s.calls)
         val t = Server(inFile = film)
-        t.add("he", "h1", "hebrew subs", film, hash = true, listed = false)
+        // (uploads tagged with the wrong file are not under the film's id: SubMatchTest.aHashMatchOfAnotherTitle)
+        t.add("he", "h1", "hebrew subs", film, hash = true)
         t.add("he", "h2", name("WEB.NF"), other, listed = true)
         assertEquals("hebrew subs", (run(t).first as Outcome.Human).name)
+    }
+
+    /** What a run looked for, tried and why it ended goes into the next report ([SubTries]). */
+    @Test fun aRunTellsTheReportWhatItDid() {
+        SubTries.start(dir)
+        try {
+            // Its server brings another show for this episode: nothing is tried
+            val none = Server(); none.add("en", "e1", "Vampire Diaries - 103 - Friday", film)
+            assertEquals(Outcome.NoEnglish, run(none, mt = true).first)
+            val a = SubTries.text()
+            assertTrue(a, "The Quiet Harbor · S1E3 · The Third" in a)
+            assertTrue(a, "SubPilot he: started, a human subtitle first" in a)
+            assertTrue(a, "SubPilot he: results in he: 0 of 0 to try" in a)
+            assertTrue(a, "SubPilot he: English results: 0 of 1 to try" in a)
+            assertTrue(a, a.endsWith("SubPilot he: ended at English: no English to translate from"))
+            SubTries.clear()
+
+            val s = Server(inFile = film)
+            s.add("he", "h1", name("WEB.NF"), other, listed = true); s.add("he", "h2", name("WEB.AMZN"), film, listed = true)
+            assertTrue((run(s).first as Outcome.Human).checked)
+            val b = SubTries.text()
+            assertTrue(b, "a subtitle in the file gives the film's times" in b)
+            assertTrue(b, "results in he: 2 of 2 to try\n" in b)
+            assertTrue(b, "ended at Human: human subtitle, times confirmed: ${name("WEB.AMZN")}" in b)
+            assertTrue(b, "times do not fit the file: ${name("WEB.NF")}" in b); assertTrue(b, "chosen: ${name("WEB.AMZN")}" in b)
+            SubTries.clear()
+
+            // Stopped half way: the end is told all the same
+            val m = s.item()
+            runCatching { runBlocking { pilot(s).run(m, m.version!!, "he", { st, _, _, _ -> if (st == SubPilot.Stage.Human) throw kotlinx.coroutines.CancellationException("left") }) } }
+            assertTrue(SubTries.text(), "ended at Human: stopped from outside" in SubTries.text())
+        } finally { SubTries.clear() }
     }
 
     @Test fun aListWithNoneOfTheResultsDoesNotRuleThemOut() {

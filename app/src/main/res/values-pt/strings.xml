@@ -168,7 +168,8 @@
     <string name="sub_searching">Buscando…</string>
     <string name="sub_issue_no_provider">O Jellyfin não devolve legendas: o servidor não tem um plugin de legendas. O administrador pode instalar o OpenSubtitles em Plugins.</string>
     <string name="sub_issue_not_allowed">O Jellyfin não devolve legendas a este utilizador: não tem permissão para gerir legendas. O administrador pode permitir isso nas definições do utilizador.</string>
-    <string name="sub_none_found">Nenhuma legenda neste idioma</string>
+    <string name="sub_none_found">Nenhuma legenda neste idioma encontrada para este episódio</string>
+    <string name="sub_none_movie">Nenhuma legenda neste idioma encontrada para este filme</string>
     <string name="sub_downloading">Baixando…</string>
     <string name="sub_failed">Falha no download</string>
     <string name="sub_results_hint">Os nomes são os arquivos originais: escolha um que corresponda ao seu.</string>
@@ -210,11 +211,10 @@
     <string name="store_limit">Dados salvos neste aparelho (escolhas de sincronia, tempos das legendas)</string>
     <string name="store_used"> · %1$s MB usados</string>
     <string name="mb_n">%d MB</string>
-    <string name="other_subs">Resultados de outra série ou episódio</string>
+    <string name="other_subs">Resultados de outro episódio da série</string>
     <string name="other_subs_dim">Em cinza, no fim da lista</string>
     <string name="other_subs_hide">Ocultar</string>
-    <string name="sub_other_title">outra série ou episódio</string>
-    <string name="sub_only_other">Todos os %d resultados são de outra série ou episódio (ocultos nas Configurações)</string>
+    <string name="sub_other_title">outro episódio</string>
     <string name="smart_sync">Sincronia inteligente: as legendas se alinham ao vídeo sozinhas</string>
     <string name="mt_show_english">Durante a tradução por IA: linhas em inglês até serem traduzidas</string>
     <string name="sub_upload">Compartilhar as traduções por IA pelo servidor: salvar as feitas aqui e usar as de outros dispositivos</string>
@@ -287,7 +287,7 @@
     <string name="mt_source">Obtendo a legenda em inglês…</string>
     <string name="mt_running">Traduzindo… %d%%</string>
     <string name="mt_done">Traduzido do inglês: %s</string>
-    <string name="mt_no_source">Nenhuma legenda em inglês combina com o filme, nada para traduzir</string>
+    <string name="mt_no_source">Nenhuma legenda em inglês adequada, nada para traduzir</string>
     <string name="pilot_refused">O SubPilot tentou baixar “%1$s”, mas o serviço de legendas não enviou nada: pode estar fora do ar ou com o limite diário esgotado. Tente mais tarde. Com a sua própria conta do OpenSubtitles (nas configurações), os downloads não passam pelo servidor</string>
     <string name="mt_error">A tradução falhou</string>
     <string name="sub_langs_none">Nenhum</string>
@@ -371,7 +371,7 @@
     <string name="report_what">O que aconteceu? (opcional)</string>
     <string name="close">Fechar</string>
     <string name="report_button_send">Enviar um relatório</string>
-    <string name="report_note_send">Enviado ao desenvolvedor: versão do app, dispositivo, configurações, falhas recentes, a hora (com a diferença para UTC), formato e codecs dos arquivos que não puderam ser reproduzidos, o que o app estava fazendo e o registro recente dele. Fica de fora: títulos, seus logins, endereços e nomes dos servidores, e nomes de usuários e perfis.</string>
+    <string name="report_note_send">Enviado ao desenvolvedor: versão do app, dispositivo, configurações, falhas recentes, a hora (com a diferença para UTC), formato e codecs dos arquivos que não puderam ser reproduzidos, o que o app estava fazendo e o registro recente dele. Também inclui as últimas buscas de legendas, com os nomes das séries, dos episódios e dos filmes. Fica de fora: seus logins, endereços e nomes dos servidores, e nomes de usuários e perfis.</string>
     <string name="report_send_go">Enviar</string>
     <string name="report_sending_net">Enviando…</string>
     <string name="report_done">Enviado. Código do relatório: %1$s</string>
@@ -419,7 +419,6 @@
     <string name="pilot_card_failed">O SubPilot não conseguiu</string>
     <string name="btn_retry">Tentar de novo</string>
     <string name="btn_translate_this">Traduzir</string>
-    <string name="pilot_nothing">Nada encontrado</string>
     <string name="pct">%1$d%%</string>
     <string name="jf_find">Escolha seu servidor Jellyfin</string>
     <string name="jf_title">Entrar no Jellyfin</string>

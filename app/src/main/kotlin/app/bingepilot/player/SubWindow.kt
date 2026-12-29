@@ -2,6 +2,7 @@ package app.bingepilot.player
 
 import app.bingepilot.R
 import app.bingepilot.core.Item
+import app.bingepilot.core.ItemType
 import app.bingepilot.core.MediaServer
 import app.bingepilot.core.MediaVersion
 import app.bingepilot.core.SubtitleIssue
@@ -59,6 +60,9 @@ class SubWindow(private val s: PlayerSession, private val tracks: PlayerTracks, 
     private fun scoreSubs(m: Item, rs: List<SubtitleResult>): List<SubScore.Scored> =
         SubScore.score(rs, part?.file, SubMatch.names(m, part?.file), pilot.showFamily(m))
 
+    /** Nothing for this title, and nothing of another one is offered instead. */
+    private fun noneFound(m: Item) = if (m.type == ItemType.Movie) R.string.sub_none_movie else R.string.sub_none_found
+
     fun openSubSearch(lang: String) {
         val m = item ?: return
         if (subBusy) return
@@ -93,8 +97,7 @@ class SubWindow(private val s: PlayerSession, private val tracks: PlayerTracks, 
             subResults = r
             val shown = SubMatch.arrange(m, r, app.prefs.otherSubs)
             subStatus = when {
-                r.isEmpty() -> getString(R.string.sub_none_found)
-                shown.isEmpty() -> getString(R.string.sub_only_other, r.size)
+                shown.isEmpty() -> getString(noneFound(m))
                 else -> null
             }
             // The rows already there (the player's own subtitles) keep their place; the highlight stays, but not on
@@ -197,7 +200,7 @@ class SubWindow(private val s: PlayerSession, private val tracks: PlayerTracks, 
             // Plex keeps one download per item: a new one replaces it
             part?.subtitles?.firstOrNull { it.external && it.temporary }?.let { add(PanelItem.Note(getString(R.string.sub_replaces, streamLabel(it)))) }
             subStatus?.let { add(PanelItem.Note(it)) }
-            // Our score first (SubScore), the most likely on top; other titles hidden (a count says so) or last
+            // Our score first (SubScore), the most likely on top; another title never shows (a count says so), another episode per the setting
             val scored = subResults?.let { rs -> m?.let { scoreSubs(it, rs) } }.orEmpty().associateBy { it.result }
             val shown = subResults?.let { rs -> if (m == null) rs.map { it to false } else SubMatch.arrange(m, scored.keys.toList(), app.prefs.otherSubs) }
             shown?.forEach { (r, other) ->
@@ -280,7 +283,7 @@ class SubWindow(private val s: PlayerSession, private val tracks: PlayerTracks, 
                 if (i == humans - 1) addReady()
             }
             // Nothing to try (or the search failed): one short line, not an empty list
-            if (plan.cands.isEmpty() && plan.ready.isEmpty()) add(PanelItem.Note(getString(R.string.pilot_nothing)))
+            if (plan.cands.isEmpty() && plan.ready.isEmpty()) add(PanelItem.Note(getString(m?.let { noneFound(it) } ?: R.string.sub_none_found)))
             if (m != null && !runner.mtOff(m)) part?.let { pilot.insideIssue(m, it) }?.let { add(PanelItem.Note(getString(when (it) {
                 SubPilot.InsideIssue.Container -> R.string.inside_container
                 SubPilot.InsideIssue.Image -> R.string.inside_image

@@ -25,6 +25,7 @@ import androidx.tv.material3.*
 import app.bingepilot.LocalContextApp
 import app.bingepilot.R
 import app.bingepilot.core.Item
+import app.bingepilot.core.ItemType
 import app.bingepilot.core.Track
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -135,12 +136,12 @@ fun SubtitleSearchDialog(item: Item, onDismiss: () -> Unit, onDone: (Track?) -> 
             when {
                 busy -> item { Label(stringResource(R.string.sub_downloading)) }
                 list == null -> item { Label(stringResource(R.string.sub_searching)) }
-                list.isEmpty() -> item { Label(stringResource(R.string.sub_none_found)) }
+                list.isEmpty() -> item { Label(stringResource(if (item.type == ItemType.Movie) R.string.sub_none_movie else R.string.sub_none_found)) }
                 else -> {
                     val shown = SubMatch.arrange(item, list, app.prefs.otherSubs)
                     item { Label(when {
                         failed -> stringResource(R.string.sub_failed)
-                        shown.isEmpty() -> stringResource(R.string.sub_only_other, list.size)
+                        shown.isEmpty() -> stringResource(if (item.type == ItemType.Movie) R.string.sub_none_movie else R.string.sub_none_found)
                         else -> stringResource(R.string.sub_results_hint)
                     }) }
                     items(shown, key = { it.first.id }) { (r, other) ->

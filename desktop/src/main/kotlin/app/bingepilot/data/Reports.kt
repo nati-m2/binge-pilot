@@ -7,6 +7,7 @@ import app.bingepilot.core.Crumbs
 import app.bingepilot.core.PlaybackIssues
 import app.bingepilot.core.ReportPost
 import app.bingepilot.core.ReportPrivacy
+import app.bingepilot.core.SubTries
 import app.bingepilot.desktop.Config
 import app.bingepilot.desktop.SavedPrefs
 import kotlinx.coroutines.Dispatchers
@@ -17,7 +18,7 @@ import java.io.PrintStream
 
 /**
  * Diagnostics reports, sent to the developer only when the user presses "Send a report": device, settings, last crash,
- * playback problems and what this process printed, without secrets.
+ * playback problems, the last subtitle searches (with titles) and what this process printed, without secrets.
  */
 object Reports {
     private val ring = ArrayDeque<String>()
@@ -35,6 +36,7 @@ object Reports {
         val dir = config.dir
         crumbsBefore = Crumbs.start(dir)
         PlaybackIssues.start(dir)
+        SubTries.start(dir)
         fun tee(to: PrintStream) = PrintStream(object : OutputStream() {
             override fun write(b: Int) {
                 to.write(b)
@@ -82,12 +84,13 @@ object Reports {
             val summary = summary() + listOfNotNull(Crumbs.text().takeIf { it.isNotBlank() }?.let { "Doing" to it.replace("\n", " | ") })
             val body = BugReport.build(code, summary, message, crashFile.takeIf { it.exists() }?.readText(), log(), listOf(
                 "Playback problems" to PlaybackIssues.text(),
+                "Last subtitle searches" to SubTries.text(),
                 "Before the last start, the app was" to crumbsBefore,
                 "Log of the run that crashed" to crashLog.takeIf { it.exists() }?.readText()?.let { BugReport.dedupe(it).takeLast(100_000) },
             ), Connections.privateValues(Prefs(ctx), TokenStore(ctx)) + System.getProperty("user.name"))
             check(ReportPost.send(BuildConfig.REPORT_URL, body)) { "not sent: ${ReportPost.lastError}" }
             // Sent: the next report starts clean
-            crashFile.delete(); crashLog.delete(); PlaybackIssues.clear(); crumbsBefore = null
+            crashFile.delete(); crashLog.delete(); PlaybackIssues.clear(); SubTries.clear(); crumbsBefore = null
             code
         }.onFailure { System.err.println("BP-Report: $it") }
     }

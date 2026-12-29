@@ -10,6 +10,7 @@ import app.bingepilot.core.RefSync
 import app.bingepilot.core.SubMatch
 import app.bingepilot.core.SubScore
 import app.bingepilot.core.SubText
+import app.bingepilot.core.SubTries
 import app.bingepilot.core.SubtitleResult
 import app.bingepilot.core.Track
 import app.bingepilot.core.TrackMatcher
@@ -324,8 +325,8 @@ class SubPilot(private val server: MediaServer, private val store: LocalStore, p
 
     // ---- English to translate from ----
 
-    /** Our ranking of [m]'s English results (no download), and our score (percent) of each by name. */
-    private suspend fun rankedEnglish(m: Item, p: MediaVersion): Pair<List<SubtitleResult>, Map<String, Int>> {
+    /** Our ranking of [m]'s English results (no download), our score (percent) of each by name, and how many were found. */
+    private suspend fun rankedEnglish(m: Item, p: MediaVersion): Triple<List<SubtitleResult>, Map<String, Int>, Int> {
         // The generic names: the server's, and what the file's path says (SubMatch.names)
         val names = SubMatch.names(m, p.file)
         val family = showFamily(m)
@@ -335,7 +336,7 @@ class SubPilot(private val server: MediaServer, private val store: LocalStore, p
         // Scored among all the results, as the window scores them: popularity is against the most downloaded
         val scored = SubScore.score(all, p.file, names, family)
         if (DEBUG) scored.forEach { log("english score ${SubScore.percent(it.p)}% ${it.result.name} ${it.why}") }
-        return ranked to scored.associate { it.result.name to SubScore.percent(it.p) }
+        return Triple(ranked, scored.associate { it.result.name to SubScore.percent(it.p) }, all.size)
     }
 
     // ---- What SubPilot will try, and what it did with each (the window's SubPilot page) ----
@@ -498,12 +499,20 @@ class SubPilot(private val server: MediaServer, private val store: LocalStore, p
         preview: (suspend (Outcome.Human) -> Unit)? = null, wrong: Boolean = false, live: Live? = null,
     ): Outcome {
         val run = Run(m, p, lang, step, wrong, live)
+        run.tell("started, " + listOfNotNull(if (human) "a human subtitle first" else "translation only", "asked for by hand".takeIf { force },
+            if (!mt) "translation is off here" else if (!tr.supports(lang)) "no translation into this language" else null,
+            "the download on the server is wrong".takeIf { wrong }).joinToString())
         var out: Outcome? = null
+        var error: Throwable? = null
         try {
             out = run.chain(human, useSaved, force, mt, preview)
             ready(out)
             return out
+        } catch (e: Throwable) {
+            error = e
+            throw e
         } finally {
+            run.tell(run.ending(out, error))
             // The server holds what is on screen: a human one chosen stays; else the user's again, unless it was
             // wrong (then none); with a translation on screen, no download (the English it came from is kept here)
             if (!run.keepServer && (run.touched || wrong)) withContext(NonCancellable) {
@@ -518,7 +527,9 @@ class SubPilot(private val server: MediaServer, private val store: LocalStore, p
     private inner class Run(val m: Item, val p: MediaVersion, val lang: String, outer: Step, wrong: Boolean, val live: Live?) {
         /** A translation runs beside the human search: only it moves the ring (the window's card still shows the tries). */
         var quiet = false
-        val step = Step { s, f, i, n -> if (!quiet || s == Stage.Model || s == Stage.Translate) outer.on(s, f, i, n) }
+        val step = Step { s, f, i, n -> at = s; if (!quiet || s == Stage.Model || s == Stage.Translate) outer.on(s, f, i, n) }
+        /** The stage it is in, for the report (a search shows none: it has no ring of its own). */
+        @Volatile private var at: Stage? = null
 
         /** The user's selection before, to put back (any kind: an embedded choice too); not a wrong download. */
         val orig: Track? = p.subtitles.firstOrNull { it.selected }?.takeUnless { wrong && it.temporary }
@@ -535,7 +546,43 @@ class SubPilot(private val server: MediaServer, private val store: LocalStore, p
 
         fun mark(r: SubtitleResult, k: Mark) {
             marks[m.id]?.put(markKey(r), k)
+            synchronized(tried) { tried[r.name] = k }
             onMark?.invoke()
+        }
+
+        // ---- For the report ----
+
+        /** What came of each result, in the order tried. */
+        private val tried = linkedMapOf<String, Mark>()
+
+        fun tell(text: String) = SubTries.note(m, "SubPilot $lang: $text")
+
+        /** The results of a search in the order they are tried, with our score; the rest only counted. */
+        private fun tellTries(what: String, tries: List<SubtitleResult>, all: Int, score: (SubtitleResult) -> Int?) =
+            tell("$what: ${tries.size} of $all to try" + tries.joinToString("") { "\n${score(it) ?: "?"}%: ${SubTries.short(it.name)}" })
+
+        /** How the run ended, at which step, and what came of each try. */
+        fun ending(out: Outcome?, error: Throwable?): String {
+            fun sure(yes: Boolean) = if (yes) "times confirmed" else "nothing could confirm its times"
+            val how = when (out) {
+                is Outcome.Human -> "human subtitle, ${sure(out.checked)}: ${SubTries.short(out.name)}"
+                is Outcome.Machine -> "translation ${if (made) "made now" else "kept from before"}, ${sure(out.checked)}, from: ${SubTries.short(out.from)}"
+                Outcome.NoHuman -> "no human subtitle, and no translation here"
+                Outcome.NoEnglish -> "no English to translate from"
+                is Outcome.Refused -> "the server gave none of the downloads"
+                null -> if (error is CancellationException) "stopped from outside" else "failed, ${error?.let { SubTries.why(it) }}"
+            }
+            return "ended at ${at ?: "the start"}: $how" + synchronized(tried) { tried.toList() }.joinToString("") { (name, k) ->
+                "\n" + when (k) {
+                    Mark.Trying -> "not read"
+                    Mark.Refused -> "not given by the server"
+                    Mark.BadTiming -> "times do not fit the file"
+                    Mark.Unconfirmed -> "nothing confirmed its times"
+                    Mark.Skipped -> "not downloaded, the name is not surely this title's"
+                    Mark.Chosen -> "chosen"
+                    Mark.ChosenUnchecked -> "chosen, unconfirmed"
+                } + ": " + SubTries.short(name)
+            }
         }
 
         suspend fun chain(human: Boolean, useSaved: Boolean, force: Boolean, mt: Boolean,
@@ -554,6 +601,8 @@ class SubPilot(private val server: MediaServer, private val store: LocalStore, p
             val mtJob = early?.let { e -> quiet = true; async { try { translate(e) } catch (c: CancellationException) { throw c } catch (x: Exception) { log("early translation failed: $x"); null } } }
             try {
                 var ref = reference(p)
+                tell(if (ref != null) "a subtitle in the file gives the film's times" else "no subtitle in the file to check times by")
+                if (human && !search) tell("no search in $lang: none fit in this show's last episodes")
                 val humans = if (search) humanTries() else emptyList()
                 // No reference in the file: the checks take a while, so a human one is on screen meanwhile
                 val shown = if (ref == null && preview != null && mtJob == null) preview(humans, preview) else null
@@ -660,8 +709,11 @@ class SubPilot(private val server: MediaServer, private val store: LocalStore, p
         private var fits: Map<SubtitleResult, SubMatch.Fit> = emptyMap()
 
         suspend fun humanTries(): List<SubtitleResult> {
+            at = Stage.Human
             val all = attempt { server.searchSubtitles(m, lang) }.orEmpty()
-            val (tries, f) = humanOrder(m, all, humanScores(m, p, all))
+            val scores = humanScores(m, p, all)
+            val (tries, f) = humanOrder(m, all, scores)
+            tellTries("results in $lang", tries, all.size) { scores[it] }
             fits = f
             return tries
         }
@@ -729,6 +781,8 @@ class SubPilot(private val server: MediaServer, private val store: LocalStore, p
             // Only checked English is kept: an unchecked one is looked for again next time.
             // English text inside the file first: the best-timed English there is, and no download (none left some days)
             readyEnglish()?.let { return it }
+            at = Stage.English
+            tell("no English in the file to use" + (insideIssue(m, p)?.let { " (${it.name})" } ?: ""))
             p.subtitles.firstOrNull { it.external && !it.temporary && TrackMatcher.language(it.languageCode ?: it.language) == "eng" }?.let { t ->
                 val text = server.subtitleUrl(t)?.let { u -> withContext(Dispatchers.IO) { readUrl(u) } }
                 val cues = text?.let { RefSync.cueTimes(it) }.orEmpty()
@@ -738,7 +792,7 @@ class SubPilot(private val server: MediaServer, private val store: LocalStore, p
                     match(cues, ref)?.let { return keepEnglish(m, name, text, it, "side") }
                 }
             }
-            val (ranked, pct) = rankedEnglish(m, p)
+            val (ranked, pct, all) = rankedEnglish(m, p)
             fun keep(s: Sub, offs: LongArray?): English {
                 mark(s.result, Mark.Chosen)
                 pct[s.name]?.let { store.write("enscore", m.id, oneLine(s.name) + "\t" + it) }
@@ -747,6 +801,7 @@ class SubPilot(private val server: MediaServer, private val store: LocalStore, p
             // English sync's saved choice goes first, but only first: it may have been a guess (RefPick.choose falls back)
             val saved = store.read("enref", m.id)?.substringBefore('\n')
             val tries = (ranked.filter { it.name == saved } + ranked.filter { it.name != saved }).take(RefPick.MAX_TRIES)
+            tellTries("English results", tries, all) { pct[it.name] }
             val seen = mutableListOf<Sub>()
             for ((i, r) in tries.withIndex()) {
                 val s = download(r, Stage.English, i, tries.size) ?: continue
@@ -849,6 +904,7 @@ class SubPilot(private val server: MediaServer, private val store: LocalStore, p
         /** Everything SubPilot keeps on the device, for every show and film (Settings > Subtitles). */
         fun forgetAll(store: LocalStore, cacheDir: java.io.File) {
             (ITEM_KINDS + MT_KINDS + listOf("showsubs", "showfam")).forEach { store.deleteKind(it) }
+            SubTries.clear()
             // Translations and synced copies the player made (none is playing while Settings is open)
             listOf("mt", "synced", "preview").forEach { java.io.File(cacheDir, it).deleteRecursively() }
         }

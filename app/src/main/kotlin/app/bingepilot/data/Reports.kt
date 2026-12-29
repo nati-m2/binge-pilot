@@ -10,6 +10,7 @@ import app.bingepilot.core.Crumbs
 import app.bingepilot.core.PlaybackIssues
 import app.bingepilot.core.ReportPost
 import app.bingepilot.core.ReportPrivacy
+import app.bingepilot.core.SubTries
 import app.bingepilot.diag.Mem
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -18,7 +19,7 @@ import java.io.File
 /**
  * Diagnostics reports, sent to the developer ([BuildConfig.REPORT_URL]) only when the user presses "Send a report"
  * (Settings › Diagnostics). Nothing goes out by itself: the app only keeps, on the device, what the report needs
- * (the last crash's stack, what it was doing, files that failed to play); Android keeps why the app last ended.
+ * (the last crash's stack, what it was doing, files that failed to play, the last subtitle searches); Android keeps why the app last ended.
  */
 object Reports {
     val available get() = BuildConfig.REPORT_URL.isNotBlank()
@@ -29,6 +30,7 @@ object Reports {
     fun start(ctx: Context) {
         crumbsBefore = Crumbs.start(ctx.filesDir)
         PlaybackIssues.start(ctx.filesDir)
+        SubTries.start(ctx.filesDir)
         val before = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { t, e ->
             runCatching { crashFile(ctx).writeText("${BugReport.time()} · ${BuildConfig.VERSION_NAME} · thread ${t.name}\n${e.stackTraceToString()}") }
@@ -46,6 +48,7 @@ object Reports {
             val body = BugReport.build(code, summary(ctx), message, crash, log(), listOf(
                 "Crashes since the last report" to exits(ctx, prefs.lastExitSeen),
                 "Playback problems" to PlaybackIssues.text(),
+                "Last subtitle searches" to SubTries.text(),
                 "Before the last start, the app was" to crumbsBefore,
             ), Connections.privateValues(prefs, TokenStore(ctx)))
             check(ReportPost.send(BuildConfig.REPORT_URL, body)) { "not sent: ${ReportPost.lastError}" }
@@ -53,6 +56,7 @@ object Reports {
             prefs.lastExitSeen = System.currentTimeMillis()
             crashFile(ctx).delete()
             PlaybackIssues.clear()
+            SubTries.clear()
             crumbsBefore = null
             code
         }.onFailure { android.util.Log.w("BP-Report", "report failed", it) }

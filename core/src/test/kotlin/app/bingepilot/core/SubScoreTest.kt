@@ -104,10 +104,11 @@ class SubScoreTest {
     /** Another show with the same numbers: a wrong Hebrew one was tried first, and shown. */
     @Test fun aNameWithoutTheTitleIsUnderTheBar() {
         val names = listOf(SubMatch.Name("Harbor & Pine's Long Winter", 3, 9))
-        fun pct(name: String) = SubScore.percent(SubScore.score(listOf(SubtitleResult("a", name, "he", listed = false)), null, names).single().p)
+        fun pct(name: String, listed: Boolean? = false) = SubScore.percent(SubScore.score(listOf(SubtitleResult("a", name, "he", listed = listed)), null, names).single().p)
         org.junit.Assert.assertTrue(pct("s03e09.Other . Show-(Some Name)") < SubScore.TRY)
         org.junit.Assert.assertTrue(pct("Harbor.And.Pines.Long.Winter.S03E09.1080p.WEB") >= SubScore.TRY)
-        // A name in Hebrew can't tell
-        org.junit.Assert.assertTrue(pct("עונה 3 פרק 9") >= SubScore.TRY)
+        // A name in Hebrew can't tell; one that is not under the episode's id either is another's
+        org.junit.Assert.assertTrue(pct("עונה 3 פרק 9", null) >= SubScore.TRY)
+        org.junit.Assert.assertTrue(pct("עונה 3 פרק 9") < SubScore.TRY)
     }
 }

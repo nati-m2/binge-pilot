@@ -77,8 +77,9 @@ object RefPick {
 
     /** [names]: the title's generic names ([SubMatch.names]). */
     fun rank(results: List<SubtitleResult>, file: String?, names: List<SubMatch.Name>, family: String? = null): List<SubtitleResult> {
-        val scored = SubScore.score(results.filter { !it.hearingImpaired || results.all { r -> r.hearingImpaired } },
-            file, names, family)
+        // Another show's is no reference either, whatever its numbers
+        val mine = results.filterNot { SubMatch.otherTitle(it, names) }
+        val scored = SubScore.score(mine.filter { !it.hearingImpaired || mine.all { r -> r.hearingImpaired } }, file, names, family)
         // A file-hash match stays even when its name says another episode: one file named E08 was E07
         val episode = scored.filter { s -> s.result.perfectMatch ||
             names.ifEmpty { listOf(SubMatch.Name(null, null, null)) }.any { nameScore(s.result.name, file, it.season, it.episode) > -100 } }
