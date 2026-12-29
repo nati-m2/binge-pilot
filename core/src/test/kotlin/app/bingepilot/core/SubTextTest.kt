@@ -237,5 +237,6 @@ class SubTextTest {
         listOf("Do you hate me?", "Take a minute", "Tanaka Hanako", "Minami!", "Ayamachi wa is it bitter?", "I see.",
             "Yamada Taro", "No... Hanako Yamada?!", "Kagome is the Curse Lord.", "Go home now", "No, no, no!", "Hey You follow me",
             "I see someone.", "Are you here to see someone?", "Take me to someone.", "Yo, are you here?", "I suppose so.", "A machine gun!", "Attention!", "Hiroshima!").forEach { assertFalse(it, SubText.isRomaji(it)) }
+        assertFalse(SubText.isRomaji("a".repeat(20_000)))
     }
 }

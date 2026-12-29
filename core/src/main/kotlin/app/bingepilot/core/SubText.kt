@@ -397,7 +397,8 @@ object SubText {
         if (raw.drop(1).any { it[0].isUpperCase() }) return false
         val words = raw.map { it.lowercase() }
         if (words.isEmpty() || words.any { it.any { c -> c !in 'a'..'z' } }) return false
-        val jp = words.filter { ROMAJI_WORD.matches(it) }
+        // On a computer the pattern runs out of stack on a "word" of 1,500 letters
+        val jp = words.filter { it.length <= 100 && ROMAJI_WORD.matches(it) }
         if (words.size == 1) return jp.size == 1 && words[0].length >= 11
         return words.size >= 3 && jp.size >= words.size * 0.8 &&
             (jp.any { it in PARTICLES } || (jp.any { it.length >= 7 } && words.none { it in ENGLISH }))
