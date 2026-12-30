@@ -73,8 +73,8 @@ object Reports {
             "Platform" to "Windows",
             "System" to "${System.getProperty("os.name")} ${System.getProperty("os.version")} · ${System.getProperty("os.arch")} · Java ${System.getProperty("java.version")}",
             "Memory" to "used ${(rt.totalMemory() - rt.freeMemory()) shr 20} MB of ${rt.maxMemory() shr 20} MB",
-            // The model of the last translation and what of it ran: one line, so a complaint shows it at once
-            MachineTranslator.last?.let { "Translation" to it },
+            // A line per step the last translation ran, as the model's card turned it on, so a complaint shows it at once
+            *MachineTranslator.steps.toTypedArray(),
             "Time" to BugReport.time(),
             "Settings" to prefs,
         )

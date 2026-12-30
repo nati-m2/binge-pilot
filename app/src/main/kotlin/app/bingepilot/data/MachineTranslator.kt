@@ -102,18 +102,18 @@ class MachineTranslator(val opus: OpusMt) {
     /**
      * What runs for a translation: the steps of the model's card ([ModelCard.steps]) and nothing else; what a step needs is loaded
      * only when it runs. [tags]: the tag step (its hints are Hebrew, [TagHints]: in another language the translation runs alone).
-     * [lora]: the LoRA step's threshold, after the tag step. [line]: what ran, for the log and a report ("Loki: translate, tags, lora").
+     * [lora]: the LoRA step's threshold, after the tag step. Each step, as it runs, writes its own line for a report ([on]).
      */
-    private class Plan(val tags: Boolean, val lora: Float?, name: String) {
-        val line = name + ": " + listOfNotNull(ModelCard.Step.Translate, ModelCard.Step.Tags.takeIf { tags }, ModelCard.Step.Lora.takeIf { lora != null }).joinToString(", ") { it.key }
-    }
+    private class Plan(val tags: Boolean, val lora: Float?, val model: String, val tagger: String?)
     private fun plan(lang: String): Plan {
         val c = opus.running(lang)
         val tags = c?.tagger != null && opus.code(lang) == "he"
-        return Plan(tags, c?.lora?.from?.takeIf { tags }, c?.name ?: opus.model(lang))
+        val id = opus.model(lang)
+        return Plan(tags, c?.lora?.from?.takeIf { tags }, c?.name?.let { "$it ($id)" } ?: id, c?.tagger?.id)
     }
-    /** The plan of this run, told once: in the log and in the next report ([last]). */
-    private fun begin(lang: String) = plan(lang).also { last = it.line; log("steps: ${it.line}") }
+    private fun begin(lang: String) = plan(lang).also { steps = emptyList(); on("Translate", it.model) }
+    /** A step turned on: its line, once a translation, in the log and the next report ([steps]). */
+    private fun on(step: String, what: String) { if (steps.none { it.first == step }) { steps = steps + (step to what); log("$step: $what") } }
     private fun tagger(lang: String) = opus.tagger(lang) ?: error("no tag models")
 
     /** The ring: the lines, the show's words and the tags, each its share of the time; only the lines without a tag step. */
@@ -265,6 +265,7 @@ class MachineTranslator(val opus: OpusMt) {
 
     /** The tag step ([Tagger]) only makes a translation better: when it fails, the plain one stays. */
     private suspend fun <T : Any> tagStep(plan: Plan, work: suspend () -> T?): T? = if (!plan.tags) null else try {
+        on("Tags", plan.tagger.orEmpty())
         work()
     } catch (e: kotlinx.coroutines.CancellationException) {
         throw e
@@ -351,6 +352,7 @@ class MachineTranslator(val opus: OpusMt) {
             val side = if (i_ && you) "[I+YOU] " else if (i_) "[I] " else if (you) "[YOU] " else return@mapNotNull null
             i to side + pieces[i].text
         }
+        on("LoRA", "from $from")
         if (ask.isEmpty()) { log("lora: no line"); return }
         val texts = ask.map { it.second }.distinct()
         val got = withContext(Dispatchers.Default) { opus.open(lang, lora = true).use { s -> texts.zip(s.batched(texts)).toMap() } }
@@ -393,9 +395,11 @@ class MachineTranslator(val opus: OpusMt) {
     }
 
     companion object {
-        /** The model and steps of the last translation on this device ("Loki: translate, tags, lora"), for a report; null: none yet. */
-        @Volatile var last: String? = null
+        /** A line per step of the last translation on this device, each written as its step ran ("Translate" to "Loki (he6)",
+         * "Tags" to "he-tags4", "LoRA" to "from 0.2"), for a report; empty: none yet. */
+        @Volatile var steps: List<Pair<String, String>> = emptyList()
             private set
+
         /** Lines ready for this long ahead before the show's own words are looked for (28 s on a Shield while it plays). */
         private const val TERMS_LEAD_MS = 50_000L
         /** With those of the debug builds before 0.9.1. */
