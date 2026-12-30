@@ -2,6 +2,7 @@ package app.bingepilot.data
 
 import app.bingepilot.core.Crumbs
 import app.bingepilot.core.LineTags
+import app.bingepilot.core.ModelCard
 import app.bingepilot.core.MtBuffer
 import app.bingepilot.core.SubText
 import app.bingepilot.core.TagHints
@@ -96,10 +97,23 @@ class MachineTranslator(val opus: OpusMt) {
     }
 
     /** A translation by the model [by] would show what the tag step changes if it were made again now. Not one by a stronger model than this device has: it stays. */
-    fun paints(by: String, lang: String) = paint() && ready(lang) && improves(lang) && strength(by, lang) <= opus.strength(opus.model(lang))
+    fun paints(by: String, lang: String) = paint() && ready(lang) && plan(lang).tags && strength(by, lang) <= opus.strength(opus.model(lang))
 
-    /** The tag step follows the translation into [lang]. */
-    private fun improves(lang: String) = opus.code(lang) == "he" && opus.tagModels(lang) != null
+    /**
+     * What runs for a translation: the steps of the model's card ([ModelCard.steps]) and nothing else; what a step needs is loaded
+     * only when it runs. [tags]: the tag step (its hints are Hebrew, [TagHints]: in another language the translation runs alone).
+     * [lora]: the LoRA step's threshold, after the tag step. [line]: what ran, for the log and a report ("Loki: translate, tags, lora").
+     */
+    private class Plan(val tags: Boolean, val lora: Float?, name: String) {
+        val line = name + ": " + listOfNotNull(ModelCard.Step.Translate, ModelCard.Step.Tags.takeIf { tags }, ModelCard.Step.Lora.takeIf { lora != null }).joinToString(", ") { it.key }
+    }
+    private fun plan(lang: String): Plan {
+        val c = opus.running(lang)
+        val tags = c?.tagger != null && opus.code(lang) == "he"
+        return Plan(tags, c?.lora?.from?.takeIf { tags }, c?.name ?: opus.model(lang))
+    }
+    /** The plan of this run, told once: in the log and in the next report ([last]). */
+    private fun begin(lang: String) = plan(lang).also { last = it.line; log("steps: ${it.line}") }
     private fun tagger(lang: String) = opus.tagger(lang) ?: error("no tag models")
 
     /** The ring: the lines, the show's words and the tags, each its share of the time; only the lines without a tag step. */
@@ -111,7 +125,8 @@ class MachineTranslator(val opus: OpusMt) {
     }
 
     private suspend fun translateNow(cues: List<SubText.Cue>, lang: String, cast: List<LineTags.Tag2>, progress: (Float) -> Unit): List<SubText.Cue> {
-        val ring = Ring(improves(lang), progress)
+        val plan = begin(lang)
+        val ring = Ring(plan.tags, progress)
         // Speakers apart, a sentence cut over cues whole (SubText.pieces), then back onto the cues
         val pieces = SubText.pieces(cues)
         // A credit or web address is kept as is: opus makes up credits for them; Japanese lyrics in Latin letters too
@@ -123,8 +138,8 @@ class MachineTranslator(val opus: OpusMt) {
         val got = texts.zip(SubText.bySentence(texts) { opus.translate(it, lang) { f -> ring.lines = f } }).toMap()
         val out = pieces.map { it.text }.toMutableList()
         todo.forEach { i -> out[i] = got.getValue(pieces[i].text) }
-        val alone = out.toList(); var named = alone
-        tagStep(lang) {
+        val alone = out.toList(); var named = alone; var tagged = alone
+        tagStep(plan) {
             val ep = tagger(lang).episode(pieces.map { LineTags.Line(it.text, it.dash) }, cast, log)
             val terms = ep.terms { ring.words = it }
             ring.words = 1f
@@ -132,10 +147,13 @@ class MachineTranslator(val opus: OpusMt) {
                 opus.open(lang).use { s -> withTerms(pieces, todo, terms, literals(terms) { s.batched(it) }, { out[it] }) { s.batched(it) } }
             }.forEach { (i, t) -> out[i] = t }
             named = out.toList()
-            withTags(pieces, todo, terms, ep.tags { ring.tags = 0.9f * it }, out) { opus.translate(it, lang) }
+            val t = ep.tags { ring.tags = 0.9f * it }
+            withTags(pieces, todo, terms, t.tags, out) { opus.translate(it, lang) }
+            tagged = out.toList()
+            plan.lora?.let { from -> withLora(lang, pieces, todo, terms, t, from, out) { i -> out[i] != alone[i] } }
             ring.tags = 1f
         }
-        return painted(onto(cues, pieces, out, lang), onto(cues, pieces, named, lang), onto(cues, pieces, alone, lang))
+        return painted(onto(cues, pieces, out, lang), onto(cues, pieces, tagged, lang), onto(cues, pieces, named, lang), onto(cues, pieces, alone, lang))
     }
 
     /**
@@ -158,7 +176,8 @@ class MachineTranslator(val opus: OpusMt) {
         val keep = pieces.map { SubText.isCredit(it.text) || SubText.isRomaji(it.text) }
         val todo = pieces.indices.filter { !keep[it] }
         val buf = MtBuffer(cues, pieces, keep)
-        val ring = Ring(improves(lang), progress)
+        val plan = begin(lang)
+        val ring = Ring(plan.tags, progress)
         /** What the translator wrote by itself, by the English. */
         val alone = HashMap<String, String>()
         suspend fun show() {
@@ -168,7 +187,7 @@ class MachineTranslator(val opus: OpusMt) {
         }
         // The tag step's; [terms] null: not looked for yet
         var ep: Tagger.Episode? = null
-        var terms: Map<String, String>? = if (improves(lang)) null else emptyMap()
+        var terms: Map<String, String>? = if (plan.tags) null else emptyMap()
         var literals = emptyMap<String, String>()
         var lead = TERMS_LEAD_MS
         // Not cancellable while it opens: a session dropped at that moment would keep ~100MB until the process ends
@@ -183,7 +202,7 @@ class MachineTranslator(val opus: OpusMt) {
                 if (terms == null && (batch.isEmpty() || buf.lead(posMs()) >= lead)) {
                     s.close(); s = null
                     var moved = false
-                    val found = tagStep(lang) {
+                    val found = tagStep(plan) {
                         val e = ep ?: tagger(lang).episode(pieces.map { LineTags.Line(it.text, it.dash) }, cast, log).also { ep = it }
                         unlessMoved({ buf.lead(posMs()) < MtBuffer.COLD_MS }) { e.terms { ring.words = it } } ?: run { moved = true; null }
                     }
@@ -195,7 +214,7 @@ class MachineTranslator(val opus: OpusMt) {
                         terms = found
                         val run = s
                         val done = todo.filter { buf.out[it] != null }
-                        val better = tagStep(lang) { withContext(Dispatchers.Default) {
+                        val better = tagStep(plan) { withContext(Dispatchers.Default) {
                             literals = literals(found) { run.batched(it) }
                             withTerms(pieces, done, found, literals, { buf.out[it]!! }) { run.batched(it) }
                         } }.orEmpty()
@@ -218,11 +237,18 @@ class MachineTranslator(val opus: OpusMt) {
         // The viewer has every line by now; the tags then go over them, and the better ones replace what is shown
         val out = buf.out.map { it ?: "" }.toMutableList()
         val before = out.toList()
-        ep?.let { e -> tagStep(lang) { withTags(pieces, todo, terms.orEmpty(), e.tags { ring.tags = 0.9f * it }, out) { opus.translate(it, lang) } }; ring.tags = 1f }
+        val own = pieces.mapIndexed { i, p -> alone[p.text] ?: before[i] }
+        var tagged = before
+        ep?.let { e -> tagStep(plan) {
+            val t = e.tags { ring.tags = 0.9f * it }
+            withTags(pieces, todo, terms.orEmpty(), t.tags, out) { opus.translate(it, lang) }
+            tagged = out.toList()
+            plan.lora?.let { from -> withLora(lang, pieces, todo, terms.orEmpty(), t, from, out) { i -> out[i] != own[i] } }
+        }; ring.tags = 1f }
         val all = onto(cues, pieces, out, lang)
         if (out != before) update(all)
         // Lines from memory are drawn as they are; the colours come with the file made of these
-        return painted(all, onto(cues, pieces, before, lang), onto(cues, pieces, pieces.mapIndexed { i, p -> alone[p.text] ?: before[i] }, lang))
+        return painted(all, onto(cues, pieces, tagged, lang), onto(cues, pieces, before, lang), onto(cues, pieces, own, lang))
     }
 
     private fun OpusMt.Session.batched(texts: List<String>) = texts.chunked(OpusMt.BATCH).flatMap { run(it) }
@@ -238,7 +264,7 @@ class MachineTranslator(val opus: OpusMt) {
     }
 
     /** The tag step ([Tagger]) only makes a translation better: when it fails, the plain one stays. */
-    private suspend fun <T : Any> tagStep(lang: String, work: suspend () -> T?): T? = if (!improves(lang)) null else try {
+    private suspend fun <T : Any> tagStep(plan: Plan, work: suspend () -> T?): T? = if (!plan.tags) null else try {
         work()
     } catch (e: kotlinx.coroutines.CancellationException) {
         throw e
@@ -246,8 +272,8 @@ class MachineTranslator(val opus: OpusMt) {
         log("tag step failed: $e"); null
     }
 
-    /** What made a line other than the translator's own, and its colour with [paint]: a tag, or one of the show's own words. */
-    enum class Change(val colour: String) { Tag("#8CF0A0"), Word("#7FC4FF") }
+    /** What made a line other than the translator's own, and its colour with [paint]: a tag, one of the show's own words, the LoRA step. */
+    enum class Change(val colour: String) { Tag("#8CF0A0"), Word("#7FC4FF"), Lora("#7FD8FF") }
 
     /** One sentence of a piece, to be tried in other words. */
     private class Again(val piece: Int, val at: Int, val now: String, val english: String, val ask: String)
@@ -310,11 +336,50 @@ class MachineTranslator(val opus: OpusMt) {
     }
 
     /**
-     * [cues], with [paint] those in colour that are not what the translator wrote [alone]; [named]: with the show's own words, before
-     * the tags. The same cues in all three.
+     * The LoRA step ([ModelCard.Step.Lora]): a line the tag step left as it was ([changed] false: no tag, none of the show's words) with
+     * a side unsure (scores from [from] up to its tag's threshold: she speaks, to a woman) and that side's gender showing in the
+     * Hebrew ([TagHints.marks]) is translated again with the adapter on, its English marked with the side ("[I] ", "[YOU] ",
+     * "[I+YOU] ", as it was trained); a whole line, as it was measured. What comes back is taken as it is. Hebrew only, as the tags.
      */
-    internal fun painted(cues: List<SubText.Cue>, named: List<SubText.Cue>, alone: List<SubText.Cue>): List<SubText.Cue> = if (!paint()) cues else cues.mapIndexed { i, c ->
-        val by = if (c.text != named[i].text) Change.Tag else if (c.text != alone[i].text) Change.Word else return@mapIndexed c
+    private suspend fun withLora(lang: String, pieces: List<SubText.Piece>, idx: List<Int>, terms: Map<String, String>, t: Tagger.Tagged, from: Float,
+                                 out: MutableList<String>, changed: (Int) -> Boolean) {
+        val ask = idx.mapNotNull { i ->
+            val s = t.scores[i]
+            if (changed(i) || TagHints.count(pieces[i].text, terms) > 0 || s.indices.any { s[it] >= t.from[it] }) return@mapNotNull null
+            val (to, me) = TagHints.marks(out[i])
+            val i_ = s[0] >= from && me != null; val you = s[1] >= from && (to == 'm' || to == 'f')
+            val side = if (i_ && you) "[I+YOU] " else if (i_) "[I] " else if (you) "[YOU] " else return@mapNotNull null
+            i to side + pieces[i].text
+        }
+        if (ask.isEmpty()) { log("lora: no line"); return }
+        val texts = ask.map { it.second }.distinct()
+        val got = withContext(Dispatchers.Default) { opus.open(lang, lora = true).use { s -> texts.zip(s.batched(texts)).toMap() } }
+        var n = 0
+        for ((i, a) in ask) {
+            // Not taken: a mark come back, or much shorter (a sentence left out), as the tag step's own rule
+            val h = got.getValue(a).let { h -> sentences(pieces[i], h) }
+            if (h.isBlank() || h == out[i] || '[' in h || h.length < out[i].length * 0.6) { if (h.isNotBlank() && h != out[i]) log("Lora not taken\t$a\t${out[i]}\t$h"); continue }
+            log("Lora\t$a\t${out[i]}\t$h")
+            out[i] = h; n++
+        }
+        log("lora: ${ask.size} lines tried, $n changed")
+    }
+
+    /** [h], a whole [piece] translated at once, cut into its sentences when it runs over cues and they match up ([SubText.SENTENCE_SEP]),
+     * so each goes onto its own cue; else it stays one text, cut by share. */
+    private fun sentences(piece: SubText.Piece, h: String): String {
+        if (piece.cues.size < 2) return h
+        val en = SubText.sentences(piece.text).size
+        val he = SubText.sentences(h)
+        return if (en > 1 && he.size == en) he.joinToString(SubText.SENTENCE_SEP.toString()) else h
+    }
+
+    /**
+     * [cues], with [paint] those in colour that are not what the translator wrote [alone]; [named]: with the show's own words, before
+     * the tags; [tagged]: after the tags, before the LoRA step. The same cues in all four.
+     */
+    internal fun painted(cues: List<SubText.Cue>, tagged: List<SubText.Cue>, named: List<SubText.Cue>, alone: List<SubText.Cue>): List<SubText.Cue> = if (!paint()) cues else cues.mapIndexed { i, c ->
+        val by = if (c.text != tagged[i].text) Change.Lora else if (c.text != named[i].text) Change.Tag else if (c.text != alone[i].text) Change.Word else return@mapIndexed c
         c.copy(text = "<font color=\"${by.colour}\">${c.text}</font>")
     }
 
@@ -328,6 +393,9 @@ class MachineTranslator(val opus: OpusMt) {
     }
 
     companion object {
+        /** The model and steps of the last translation on this device ("Loki: translate, tags, lora"), for a report; null: none yet. */
+        @Volatile var last: String? = null
+            private set
         /** Lines ready for this long ahead before the show's own words are looked for (28 s on a Shield while it plays). */
         private const val TERMS_LEAD_MS = 50_000L
         /** With those of the debug builds before 0.9.1. */

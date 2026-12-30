@@ -43,7 +43,7 @@ class ModelLibraryTest {
 
     @Test fun beforeAnyReadTheCardsBuiltIntoTheApp() {
         val l = library(null)
-        assertEquals(listOf("ar2", "ar", "de2", "de", "es2", "es", "fr2", "fr", "he2", "he", "he5", "he4", "pt2", "pt", "ru2", "ru"), ids(l))
+        assertEquals(listOf("ar2", "ar", "de2", "de", "es2", "es", "fr2", "fr", "he2", "he", "he6", "he5", "he4", "pt2", "pt", "ru2", "ru"), ids(l))
         val he = l.cards.first { it.lang == "he" }
         assertEquals(2, he.version); assertEquals("Dracula", he.name)
         assertEquals("https://github.com/nati-m2/binge-pilot/releases/download/opus-mt-2/he2-src.vocab", ModelLibrary.url(he, "src.vocab"))
@@ -66,14 +66,14 @@ class ModelLibraryTest {
     /** The credit line in About: a name changed in the library is the one shown, also where the model was downloaded under the old one. */
     @Test fun ourOwnModelsByTheNamesInTheirCards() {
         val built = library(null).cards
-        assertEquals(listOf("Odin", "Van Helsing"), ModelCard.ours(built))
+        assertEquals(listOf("Loki", "Odin", "Van Helsing"), ModelCard.ours(built))
         val odin = built.first { it.id == "he5" }
         fun changed(json: String) = ModelCard.of(kotlinx.serialization.json.Json.parseToJsonElement(json))
         val renamed = changed(odin.json.replace("\"Odin\"", "\"Thor\""))!!
-        assertEquals(listOf("Thor", "Van Helsing"), ModelCard.ours(built.map { if (it.id == "he5") renamed else it } + odin))
+        assertEquals(listOf("Loki", "Thor", "Van Helsing"), ModelCard.ours(built.map { if (it.id == "he5") renamed else it } + odin))
         // No longer on offer, still on this device; and a card from before the credits
         val nemo = changed(odin.json.replace("\"he5\"", "\"he3\"").replace("\"Odin\"", "\"Nemo\"").replace("\"version\":5", "\"version\":3").replace("\"credits\"", "\"was\""))!!
-        assertEquals(listOf("Odin", "Van Helsing", "Nemo"), ModelCard.ours(built + nemo))
+        assertEquals(listOf("Loki", "Odin", "Van Helsing", "Nemo"), ModelCard.ours(built + nemo))
     }
 
     @Test fun theRecommendedOneIsFirstAndTheMarkCanMove() {
@@ -209,6 +209,33 @@ class ModelLibraryTest {
         assertNull("engine 3 can't run it", of(card(3, tagger("\"base\":\"ultrabert\","))))
         assertNull(of(card(4, tagger("\"base\":\"other\",")))); assertNull(of(card(4, tagger("\"base\":\"ultrabert\",", ModelCard.TAG_FILES))))
         assertTrue(4 <= ModelLibrary.ENGINE)
+    }
+
+    /** A LoRA step after the tag step: its adapter among the model's files, its threshold, and only from engine 5. A step this app
+     * doesn't know, or one named before what it needs, makes the card a bad one: it would run without it. */
+    @Test fun aLoraStep() {
+        fun of(s: String) = ModelCard.of(kotlinx.serialization.json.Json.parseToJsonElement(s))
+        val part = """{"size":100,"sha256":"${"b".repeat(64)}"}"""
+        val tagger = """"tagger":{"id":"he-tags4","base":"ultrabert","release":"opus-mt-6","files":{""" + ModelCard.ONE_FILES.joinToString(",") { "\"$it\":$part" } + "}},"
+        fun card(engine: Int = 5, steps: String = "\"translate\",\"tags\",\"lora\"", lora: String = "\"lora\":{\"from\":0.2},", adapter: Boolean = true) =
+            card("he6", version = 6, engine = engine).replace("\"files\":{", "\"steps\":[$steps],$tagger$lora\"files\":{" + if (adapter) "\"${ModelCard.ADAPTER}\":$part," else "")
+        val c = of(card())!!
+        assertEquals(listOf(ModelCard.Step.Translate, ModelCard.Step.Tags, ModelCard.Step.Lora), c.steps); assertEquals("translate, tags, lora", c.stepNames)
+        assertEquals(0.2f, c.lora!!.from); assertTrue(ModelCard.ADAPTER in c.files); assertEquals(0.2f, of(c.json)!!.lora!!.from)
+        assertNull("engine 4 can't run it", of(card(engine = 4)))
+        assertNull("no adapter", of(card(adapter = false)))
+        assertNull("no threshold", of(card(lora = "")))
+        for (odd in listOf("0", "1.5", "\"x\"")) assertNull(odd, of(card(lora = "\"lora\":{\"from\":$odd},")))
+        assertNull("it reads the tag step's scores", of(card(steps = "\"translate\",\"lora\"")))
+        assertNull("after the tag step", of(card(steps = "\"translate\",\"lora\",\"tags\"")))
+        assertNull("a step this app doesn't know", of(card(steps = "\"translate\",\"tags\",\"dance\"")))
+        assertNull("twice", of(card(steps = "\"translate\",\"tags\",\"tags\",\"lora\"")))
+        // A newer app's card, kept beside a model it downloaded: still read for its name and strength, never run here
+        val newer = of(card(engine = ModelLibrary.ENGINE + 1, steps = "\"translate\",\"tags\",\"dance\",\"lora\""))!!
+        assertEquals(listOf(ModelCard.Step.Translate, ModelCard.Step.Tags, ModelCard.Step.Lora), newer.steps)
+        assertNull("the translation first", of(card(steps = "\"tags\",\"translate\",\"lora\"")))
+        assertEquals("without the step the adapter is not one of its files", ModelCard.FILES.toSet(), of(card(adapter = false, lora = "", steps = "\"translate\",\"tags\""))!!.files.keys)
+        assertTrue(5 <= ModelLibrary.ENGINE)
     }
 
     /** What this version can't read is kept as text, for the next version to read with no new download. */

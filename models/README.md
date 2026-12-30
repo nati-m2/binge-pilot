@@ -38,6 +38,7 @@ recommend one: [`library/README.md`](library/README.md).
 | he3 | Nemo: a translator based on Helsinki-NLP/opus-mt-en-he, and a tag step based on answerdotai/ModernBERT-base | CC BY-NC 4.0 for the two trained models, others for the rest: [`licenses/Nemo.txt`](licenses/Nemo.txt) | Release `opus-mt-4`; not built by `build.py`. No longer offered: its card was taken out, and who has it keeps it |
 | he4 | Van Helsing: Nemo's translator, and a tag step in one model (`tags.ort`: who speaks to whom and the show's own words) based on answerdotai/ModernBERT-base | CC BY-NC 4.0 for the two trained models, others for the rest: [`licenses/VanHelsing.txt`](licenses/VanHelsing.txt) | Release `opus-mt-5`; engine 3; not built by `build.py` |
 | he5 | Odin: a translator whose weights are the average of Helsinki-NLP/opus-mt-en-he's and Van Helsing's translator's, and a tag step in one model that reads up to 256 lines together, based on dmis-lab/UltraBERT-150M | CC BY-NC 4.0 for the two trained models, others for the rest: [`licenses/Odin.txt`](licenses/Odin.txt) | Release `opus-mt-6`; engine 4; not built by `build.py` |
+| he6 | Loki: Odin's translator and tag step, and a LoRA adapter on its decoder that writes a line with no gender when the tag step is unsure who speaks or to whom | Not written yet: `licenses/Loki.txt` before any release | Release `opus-mt-7` (not made); engine 5; not built by `build.py` |
 
 The OPUS-MT project releases its models under CC-BY 4.0. Both licenses allow changing and redistributing
 the models, with credit and a note that they were changed: the app shows "opus-mt © Helsinki-NLP" in
@@ -88,4 +89,4 @@ A new model needs an id of its own in `languages.json` (`<lang><version>`, e.g. 
 (`opus-mt-1` when missing). Order: build, create the release (`--latest=false`) with the files, then the card.
 `"engine"` in a card is the engine it needs (`ModelLibrary.ENGINE`): older apps do not show a newer one. `cards.py` sets
 it: 1, or 2 for a model with a tag step (`"tagger": {"id": ..., "release": ..., "from": [...]}` in its `languages.json` entry, with
-the files `<tagger id>-<file>` in `<work dir>/out` beside the model's).
+the files `<tagger id>-<file>` in `<work dir>/out` beside the model's). 5 for a LoRA step (`"lora": {"from": ...}` with a tagger, and `<id>-lora.onnx_adapter` in `<work dir>/out`).

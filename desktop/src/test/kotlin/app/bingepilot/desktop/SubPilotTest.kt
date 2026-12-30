@@ -176,17 +176,20 @@ class SubPilotTest {
         assertEquals(listOf("A file of the user's", "OpusSubPilot Alice", up("OpusSubPilot Dracula")), titles(s)); assertTrue("חדש" in s.textOf(s.placed.last()))
     }
 
-    /** Only a line that is not what the translator wrote alone has a colour: the show's own words, and over them the tags. */
+    /** Only a line that is not what the translator wrote alone has a colour: the show's own words, over them the tags, over those the LoRA step. */
     @Test fun onlyWhatChangedHasAColour() {
         fun cues(vararg t: String) = t.mapIndexed { i, x -> SubText.Cue(i * 1000L, i * 1000L + 900, x) }
         val alone = cues("אני עייף", "אתה בא?", "ריר, אתה בא?", "ריר", "שלום"); val named = cues("אני עייף", "אתה בא?", "סליים, אתה בא?", "סליים", "שלום")
-        val out = cues("אני עייפה", "אתה בא?", "סליים, את באה?", "סליים", "שלום")
+        val out = cues("אני עייפה", "אתה בא?", "סליים, את באה?", "סליים", "שלום"); val tagged = cues("אני עייפה", "אתה בא?", "סליים, את באה?", "סליים", "שלום")
         val tr = MachineTranslator(OpusMt(File(dir, "opus"), OkHttpClient()))
-        assertEquals(out, tr.painted(out, named, alone))
+        assertEquals(out, tr.painted(out, tagged, named, alone))
         tr.paint = { true }
         assertEquals(cues("<font color=\"#8CF0A0\">אני עייפה</font>", "אתה בא?", "<font color=\"#8CF0A0\">סליים, את באה?</font>", "<font color=\"#7FC4FF\">סליים</font>", "שלום"),
-            tr.painted(out, named, alone))
-        assertEquals(alone, tr.painted(alone, alone, alone))
+            tr.painted(out, tagged, named, alone))
+        assertEquals(alone, tr.painted(alone, alone, alone, alone))
+        // A line the LoRA step changed has its own colour
+        val lora = cues("אני עייפה", "באת?", "סליים, את באה?", "סליים", "שלום")
+        assertEquals("<font color=\"#7FD8FF\">באת?</font>", tr.painted(lora, tagged, named, alone)[1].text)
     }
 
     /** The colours of the changed lines (the developer tools): one kept with them is shown so only while they are on, and sent without. */

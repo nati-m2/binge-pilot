@@ -38,10 +38,11 @@ class Tagger(private val dir: File, private val from: List<Float>, private val o
             return using(guesses) { tags.terms(lines.map { it.text }, who, it, log, step) }.also { log("terms $it in ${System.currentTimeMillis() - t0} ms") }
         }
 
-        /** A tag per line. */
-        suspend fun tags(step: (Float) -> Unit = {}): List<LineTags.Tag> {
+        /** A tag per line, and the scores it was read from. */
+        suspend fun tags(step: (Float) -> Unit = {}): Tagged {
             val t0 = System.currentTimeMillis()
-            return using(tagging) { tags.scores(lines, who, it, step) }.map { tags.tag(it) }.also { out ->
+            val scores = using(tagging) { tags.scores(lines, who, it, step) }
+            return Tagged(scores.map { tags.tag(it) }, scores, from).also { (out) ->
                 log("she speaks ${out.count { it.she }}, to a woman ${out.count { it.to == LineTags.To.Woman }}, " +
                     "to several ${out.count { it.to == LineTags.To.Several }} of ${lines.size} lines in ${System.currentTimeMillis() - t0} ms")
             }
@@ -62,6 +63,9 @@ class Tagger(private val dir: File, private val from: List<Float>, private val o
             }
         }
     }
+
+    /** [tags], a tag per line; [scores]: what each was read from (she speaks, to a woman, to several), against the thresholds [from]. */
+    data class Tagged(val tags: List<LineTags.Tag>, val scores: List<FloatArray>, val from: List<Float>)
 
     suspend fun episode(lines: List<LineTags.Line>, cast: List<LineTags.Tag2>, log: (String) -> Unit): Episode = withContext(Dispatchers.Default) {
         val d = dir

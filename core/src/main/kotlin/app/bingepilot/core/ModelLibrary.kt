@@ -21,16 +21,30 @@ import java.security.MessageDigest
 
 /** A translation model's card (models/library/<id>.json in the repo): what it translates into, and its files.
  * [name]: its generation's, the same in every language ("Dracula"); null: shown by its version.
- * [steps]: what runs for a translation, in order ("translate", "tags"); none told: the translation alone.
- * [tagger]: the tag step's own models. [strength]: a translation by a stronger model replaces a weaker one's; none told: the version.
+ * [steps]: what runs for a translation, in order ([Step]); none told: the translation alone. The engine runs these and nothing else.
+ * [tagger]: the tag step's own models. [lora]: the adapter step's threshold (its file is one of [files]). [strength]: a translation by a stronger model replaces a weaker one's; none told: the version.
  * [labels]: any other word to show beside it, by UI language ("en", "he"...), so a new label needs no app version.
  * [about]: what it does, by UI language too, for the window before its download; [credits]: who made what it is built of, a line each. */
 class ModelCard(val id: String, val lang: String, val version: Int, val name: String?, val engine: Int, val release: String,
                 val recommended: Boolean, val experimental: Boolean, val labels: Map<String, String>, val files: Map<String, Part>,
-                val steps: List<String> = listOf("translate"), val tagger: Tagger? = null, val strength: Int = version,
+                val steps: List<Step> = listOf(Step.Translate), val tagger: Tagger? = null, val strength: Int = version,
                 /** The card as it was written, to keep beside the model. */
-                val json: String = "", val about: Map<String, String> = emptyMap(), val credits: Map<String, String> = emptyMap()) {
+                val json: String = "", val about: Map<String, String> = emptyMap(), val credits: Map<String, String> = emptyMap(),
+                val lora: Lora? = null) {
     class Part(val size: Long, val sha256: String)
+
+    /**
+     * A step of a translation, by its name in a card's "steps"; a card naming one this app doesn't know is a bad one.
+     * [Tags]: the tag step ([tagger]): the show's own words, then who speaks to whom. [Lora]: after it, lines it left unsure are
+     * translated again with a LoRA adapter on the decoder ([lora]).
+     */
+    enum class Step(val key: String) {
+        Translate("translate"), Tags("tags"), Lora("lora");
+        companion object { fun of(key: String) = entries.firstOrNull { it.key == key } }
+    }
+
+    /** The LoRA step: a line is unsure from the score [from] up to its tag's own threshold. Its adapter is [ADAPTER], among the card's files. */
+    class Lora(val from: Float)
 
     /** The tag step's models: the languages' models that name the same [id] share one copy.
      * [from]: the score each tag counts from ([LineTags.tag]), as measured for this tagger. [base]: how it is read. */
@@ -41,6 +55,9 @@ class ModelCard(val id: String, val lang: String, val version: Int, val name: St
 
     /** The tag step goes over its translation. */
     val tags: Boolean get() = tagger != null
+
+    /** The step names, for a report line: "translate, tags". */
+    val stepNames: String get() = steps.joinToString(", ") { it.key }
 
     /** Everything to download. */
     val size: Long get() = (files.values + tagger?.files?.values.orEmpty()).sumOf { it.size }
@@ -67,6 +84,8 @@ class ModelCard(val id: String, val lang: String, val version: Int, val name: St
         /** The files of a tag step whose one model does both (engine 3). */
         const val ONE = "tags.ort"
         val ONE_FILES = listOf(ONE, "bpe.txt", "names.txt", "words.txt")
+        /** The LoRA step's adapter (engine 5), beside a decoder made to take one. */
+        const val ADAPTER = "lora.onnx_adapter"
         // The id is a folder name on the device, the release a part of the address: nothing else gets in
         private val ID = Regex("[a-z][a-z0-9-]{1,30}")
         private val LANG = Regex("[a-z]{2,3}")
@@ -86,8 +105,13 @@ class ModelCard(val id: String, val lang: String, val version: Int, val name: St
                 Part(p.getValue("size").jsonPrimitive.longOrNull!!.also { require(it in 1..1_000_000_000L) },
                     p.getValue("sha256").jsonPrimitive.content.also { require(SHA.matches(it)) })
             } }
-            val steps = (o["steps"] as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.contentOrNull }?.takeIf { it.isNotEmpty() } ?: listOf("translate")
-            val tagger = if ("tags" !in steps) null else o.getValue("tagger").jsonObject.let { t ->
+            // A step this app doesn't know makes the card a bad one: it would be run without it. Not one for a newer engine (never run
+            // here, ModelLibrary.ENGINE): it is still read, for the name and strength of a model a newer app downloaded
+            val newer = num("engine") > ModelLibrary.ENGINE
+            val steps = (o["steps"] as? JsonArray)?.mapNotNull { s -> Step.of(s.jsonPrimitive.content) ?: if (newer) null else error("step") }
+                ?.takeIf { it.isNotEmpty() } ?: listOf(Step.Translate)
+            require(steps.first() == Step.Translate && steps.distinct().size == steps.size)
+            val tagger = if (Step.Tags !in steps) null else o.getValue("tagger").jsonObject.let { t ->
                 val one = ONE in t.getValue("files").jsonObject
                 require(!one || num("engine") >= 3)
                 // None told: ModernBERT, the only one until engine 4. Read as another than it is, a tagger gives nonsense
@@ -95,9 +119,15 @@ class ModelCard(val id: String, val lang: String, val version: Int, val name: St
                 require(base == TagBase.ModernBert || (one && num("engine") >= 4))
                 Tagger(text("id", ID, t), text("release", RELEASE, t), files(t, if (one) ONE_FILES else TAG_FILES), from(t["from"]), base)
             }
+            // The adapter reads the tag step's scores: no LoRA step without it
+            val lora = if (Step.Lora !in steps) null else o.getValue("lora").jsonObject.let { l ->
+                require(num("engine") >= 5 && Step.Tags in steps && steps.indexOf(Step.Lora) > steps.indexOf(Step.Tags))
+                Lora(l.getValue("from").jsonPrimitive.content.toFloat().also { require(it in 0.05f..0.95f) })
+            }
             ModelCard(text("id", ID), text("lang", LANG), num("version"), o["name"]?.jsonPrimitive?.contentOrNull?.takeIf { TITLE.matches(it) }, num("engine"), text("release", RELEASE),
-                o["recommended"]?.jsonPrimitive?.booleanOrNull == true, o["experimental"]?.jsonPrimitive?.booleanOrNull == true, labels(o["label"]), files(o, FILES),
-                steps, tagger, if ("strength" in o) num("strength") else num("version"), e.toString(), labels(o["about"], 600), labels(o["credits"], 500, 8))
+                o["recommended"]?.jsonPrimitive?.booleanOrNull == true, o["experimental"]?.jsonPrimitive?.booleanOrNull == true, labels(o["label"]),
+                files(o, if (lora != null) FILES + ADAPTER else FILES), steps, tagger, if ("strength" in o) num("strength") else num("version"), e.toString(),
+                labels(o["about"], 600), labels(o["credits"], 500, 8), lora)
         }.getOrNull()
 
         /** Three shares; none told: the first tagger's. Odd ones make the card a bad one: a wrong threshold is a tag on every line. */
@@ -164,8 +194,9 @@ class ModelLibrary(private val cache: File?, private val listing: String = LISTI
     }?.getOrNull()
 
     companion object {
-        /** What this app's engine can run; a card that asks for more is for a newer app. 2: the tag step. 3: the tag step in one model. 4: that model built on [TagBase.UltraBert]. */
-        const val ENGINE = 4
+        /** What this app's engine can run; a card that asks for more is for a newer app. 2: the tag step. 3: the tag step in one model.
+         * 4: that model built on [TagBase.UltraBert]. 5: the LoRA step ([ModelCard.Step.Lora]). */
+        const val ENGINE = 5
         const val LISTING = "https://api.github.com/repos/nati-m2/binge-pilot/contents/models/library?ref=master"
         const val RAW = "https://raw.githubusercontent.com/nati-m2/binge-pilot/master/models/library/"
         /** A model's file: an asset of its release, always in this repo. */

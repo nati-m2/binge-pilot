@@ -66,13 +66,15 @@ object Reports {
         // An allowlist (core/ReportPrivacy): ids, names, addresses and per-server lists stay out
         val prefs = ReportPrivacy.settings(SavedPrefs(config).all)
         val rt = Runtime.getRuntime()
-        return listOf(
+        return listOfNotNull(
             // First: the mail shows the start of the report, and the developer adds a computer to the list by it
             "Device code" to Testers.shown(Prefs(ctx).installCode),
             "App" to "${BuildConfig.VERSION_NAME}${if (BuildConfig.DEBUG) " debug" else ""}",
             "Platform" to "Windows",
             "System" to "${System.getProperty("os.name")} ${System.getProperty("os.version")} · ${System.getProperty("os.arch")} · Java ${System.getProperty("java.version")}",
             "Memory" to "used ${(rt.totalMemory() - rt.freeMemory()) shr 20} MB of ${rt.maxMemory() shr 20} MB",
+            // The model of the last translation and what of it ran: one line, so a complaint shows it at once
+            MachineTranslator.last?.let { "Translation" to it },
             "Time" to BugReport.time(),
             "Settings" to prefs,
         )

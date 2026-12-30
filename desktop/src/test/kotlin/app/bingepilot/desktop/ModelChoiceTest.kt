@@ -111,6 +111,33 @@ class ModelChoiceTest {
         tr.delete("es3"); assertFalse(tags.exists())
     }
 
+    /** Loki's encoder and vocabularies are Odin's: a file another model here has, as its card says, is copied from it and not downloaded
+     * again; one that is not as its card says is downloaded. */
+    @Test fun aFileAnotherModelHasIsCopied() = runBlocking {
+        folder["he5.json"] = model("he5", name = "Odin", tagger = "tags4")
+        val tr = device(); tr.opus.refresh(0); tr.opus.install("he5")
+        fun sha(t: String) = MessageDigest.getInstance("SHA-256").digest(t.toByteArray()).joinToString("") { "%02x".format(it) }
+        val mine = listOf("decoder_model_merged.ort", ModelCard.ADAPTER)
+        fun loki() = (ModelCard.FILES + ModelCard.ADAPTER).joinToString(",") { n ->
+            val text = if (n in mine) "he6 $n" else "he5 $n"
+            if (n in mine) File(side, "he6-$n").writeText(text)
+            """"$n":{"size":${text.length},"sha256":"${sha(text)}"}"""
+        }
+        folder["he6.json"] = """{"id":"he6","lang":"he","version":6,"name":"Loki","engine":5,"release":"r","steps":["translate","tags","lora"],""" +
+            """"tagger":{"id":"tags4","release":"t","files":{${files("tags4", ModelCard.TAG_FILES, true)}}},"lora":{"from":0.2},"files":{${loki()}}}"""
+        tr.opus.refresh(0)
+        assertEquals("only its own files", mine.sumOf { "he6 $it".length }.toLong(), tr.opus.toDownload("he6"))
+        tr.opus.install("he6")
+        assertEquals("he6", tr.opus.model("he")); assertTrue(tr.ready("he")); assertEquals(listOf("he6"), tr.opus.installed("he"))
+        assertEquals("he5 encoder_model.ort", File(dir, "opus/he6/encoder_model.ort").readText())
+        // Odin left once Loki was there. Again with Odin's encoder damaged, same size: the download brings Loki's
+        tr.delete("he6"); folder["he5.json"] = model("he5", name = "Odin", tagger = "tags4"); tr.opus.refresh(0); tr.opus.install("he5")
+        File(dir, "opus/he5/encoder_model.ort").writeText("he5 encoder_model.orx")
+        loki(); File(side, "he6-encoder_model.ort").writeText("he5 encoder_model.ort")
+        tr.opus.install("he6")
+        assertEquals("he5 encoder_model.ort", File(dir, "opus/he6/encoder_model.ort").readText()); assertFalse(File(side, "he6-encoder_model.ort").exists())
+    }
+
     /** An older app put back over a newer one's files (Windows): it translates with the model that is there, without the tag step it can't read. */
     @Test fun aTagStepOfANewerApp() = runBlocking {
         folder["he3.json"] = model("he3", name = "Nemo", tagger = "tags1")

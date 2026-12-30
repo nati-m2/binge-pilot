@@ -2,6 +2,7 @@ package app.bingepilot.data
 
 import ai.onnxruntime.OnnxTensor
 import ai.onnxruntime.OrtEnvironment
+import ai.onnxruntime.OrtLoraAdapter
 import ai.onnxruntime.OrtSession
 import app.bingepilot.core.ModelCard
 import app.bingepilot.core.ModelLibrary
@@ -70,8 +71,10 @@ class OpusMt(private val dir: File, private val http: OkHttpClient, private val 
 
     /** The tag step's models that [id] came with; none: it has no such step (or an older app downloaded it). */
     private fun tagDir(tagger: ModelCard.Tagger) = File(File(dir, TAGS), tagger.id)
-    /** Of the model that translates [lang] now. One a newer app downloaded is not run: read the wrong way, a tagger gives nonsense or fails on every episode. */
-    private fun step(lang: String) = held(model(lang))?.takeIf { it.engine <= ModelLibrary.ENGINE }?.tagger
+    /** The card of the model that translates [lang] now, as downloaded: its steps are what runs. Not one a newer app downloaded:
+     * read the wrong way, a tagger gives nonsense or fails on every episode. Null too for one with no card (downloaded before cards were kept). */
+    fun running(lang: String): ModelCard? = held(model(lang))?.takeIf { it.engine <= ModelLibrary.ENGINE }
+    private fun step(lang: String) = running(lang)?.tagger
     /** Where the tag step's models are for the model that translates [lang] now; null: it has none (this app can run). */
     fun tagModels(lang: String): File? = step(lang)?.let { tagDir(it) }
     /** The tag step for [lang], with the thresholds its card tells. */
@@ -92,7 +95,7 @@ class OpusMt(private val dir: File, private val http: OkHttpClient, private val 
         (cards.value + held().values).firstOrNull { it.lang == code(lang) && if (name != null) it.name == name else it.version == version }?.strength ?: version
 
     /** Bytes still to download for the model [id]. */
-    fun toDownload(id: String): Long = card(id)?.let { c -> parts(c).filter { it.to.length() == 0L }.sumOf { it.want.size } } ?: 0L
+    fun toDownload(id: String): Long = card(id)?.let { c -> parts(c).filter { it.to.length() == 0L && twin(it) == null }.sumOf { it.want.size } } ?: 0L
     /** What the model [id] weighs: all of it once it is here, before that what is still to download. */
     fun size(id: String): Long = if (ready(id)) card(id)?.size ?: 0L else toDownload(id)
 
@@ -135,8 +138,8 @@ class OpusMt(private val dir: File, private val http: OkHttpClient, private val 
 
     fun supports(lang: String) = offered(lang).isNotEmpty() || installed(lang).isNotEmpty()
 
-    /** All the files of the model [id] are on the device. */
-    fun ready(id: String) = FILES.all { File(File(dir, id), it).length() > 0 } &&
+    /** All the files of the model [id] are on the device: those its card names, the four every model has without one. */
+    fun ready(id: String) = (held(id)?.files?.keys ?: FILES).all { File(File(dir, id), it).length() > 0 } &&
         held(id)?.tagger.let { t -> t == null || t.files.keys.all { File(tagDir(t), it).length() > 0 } }
 
     /** Downloads live as long as the app, not the screen that started them; one per language at a time. */
@@ -165,6 +168,10 @@ class OpusMt(private val dir: File, private val http: OkHttpClient, private val 
     private class Part(val to: File, val name: String, val url: String, val want: ModelCard.Part, val tags: Boolean)
     private fun parts(c: ModelCard) = c.files.map { (n, p) -> Part(File(File(dir, c.id), n), "${c.id}-$n", ModelLibrary.url(c, n), p, false) } +
         c.tagger?.let { t -> t.files.map { (n, p) -> Part(File(tagDir(t), n), "${t.id}-$n", ModelLibrary.url(t.release, t.id, n), p, true) } }.orEmpty()
+
+    /** The same file of another model on this device (Loki's encoder is Odin's): copied, not downloaded again, and checked as a download is. */
+    private fun twin(p: Part): File? = if (p.tags) null else dir.listFiles().orEmpty().map { File(it, p.to.name) }
+        .firstOrNull { it != p.to && it.length() == p.want.size && read(File(it.parentFile, CARD))?.files?.get(p.to.name)?.sha256 == p.want.sha256 }
 
     /** The device has no room for a model. */
     class NoSpace : Exception("no space for the model")
@@ -196,18 +203,37 @@ class OpusMt(private val dir: File, private val http: OkHttpClient, private val 
 
     /**
      * Through a .part file. One put with adb in [local] under the same name is taken from there (and removed) instead of
-     * downloaded. Size and SHA-256 must match the card, or the file is thrown away. [own]: a model put here by hand.
+     * downloaded; else the same file of another model here ([twin]), and if that one is not as its card says, the download.
+     * Size and SHA-256 must match the card, or the file is thrown away. [own]: a model put here by hand.
      */
     private suspend fun fetch(p: Part, own: Boolean, moved: (Int) -> Unit) {
+        val put = local?.let { File(it, p.name) }?.takeIf { it.length() > 0 }
+        val twin = if (put == null) twin(p) else null
+        if (twin != null) {
+            var n = 0
+            // One that is not as its card says, or can't be read (removed meanwhile): downloaded
+            val ok = try { copy(p, twin) { n += it; moved(it) } } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: java.io.IOException) { false }
+            if (ok) return
+            moved(-n) // it counts again as it comes
+        }
+        if (!copy(p, put, moved)) {
+            if (!own) put?.delete() // a bad side file would fail every time
+            error("opus ${p.name}: wrong size or checksum")
+        }
+        // An own model's can't be downloaded again; the tag step's are too big to keep twice
+        if (!own || p.tags) put?.delete()
+    }
+
+    /** [p] from the file [from], or downloaded when null; false when it is not as its card says (nothing is left of it then). */
+    private suspend fun copy(p: Part, from: File?, moved: (Int) -> Unit): Boolean {
         val part = File(p.to.apply { parentFile!!.mkdirs() }.path + ".part")
         try {
             val md = MessageDigest.getInstance("SHA-256")
-            val side = local?.let { File(it, p.name) }?.takeIf { it.length() > 0 }
-            val call = if (side != null) null else http.newCall(Request.Builder().url(p.url).build()).execute()
+            val call = if (from != null) null else http.newCall(Request.Builder().url(p.url).build()).execute()
             (call ?: java.io.Closeable {}).use {
                 check(call == null || call.isSuccessful) { "opus download ${call?.code}" }
                 part.outputStream().use { out ->
-                    (side?.inputStream() ?: call!!.body!!.byteStream()).use { inp ->
+                    (from?.inputStream() ?: call!!.body!!.byteStream()).use { inp ->
                         val buf = ByteArray(64 * 1024)
                         while (true) {
                             coroutineContext.ensureActive()
@@ -218,13 +244,9 @@ class OpusMt(private val dir: File, private val http: OkHttpClient, private val 
                 }
             }
             val hex = md.digest().joinToString("") { "%02x".format(it) }
-            if (part.length() != p.want.size || hex != p.want.sha256) {
-                if (!own) side?.delete() // a bad side file would fail every time
-                error("opus ${p.name}: wrong size or checksum")
-            }
+            if (part.length() != p.want.size || hex != p.want.sha256) return false
             check(part.renameTo(p.to)) { "opus rename ${p.name}" }
-            // An own model's can't be downloaded again; the tag step's are too big to keep twice
-            if (!own || p.tags) side?.delete()
+            return true
         } finally { part.delete() }
     }
 
@@ -257,10 +279,14 @@ class OpusMt(private val dir: File, private val http: OkHttpClient, private val 
         }
     }
 
-    /** The model that translates [lang] ([model]), loaded for batches one after another (a buffer filled while it plays). */
-    fun open(lang: String): Session = Session(File(dir, model(lang)))
+    /** The model that translates [lang] ([model]), loaded for batches one after another (a buffer filled while it plays).
+     * [lora]: with its card's LoRA adapter on, for that step alone. */
+    fun open(lang: String, lora: Boolean = false): Session {
+        check(!lora || running(lang)?.lora != null) { "opus: no LoRA step" }
+        return Session(File(dir, model(lang)), lora)
+    }
 
-    inner class Session internal constructor(private val d: File) : AutoCloseable {
+    inner class Session internal constructor(private val d: File, withLora: Boolean) : AutoCloseable {
         private val sp = File(d, "src.vocab").useLines { SentencePiece.load(it, UNK.toInt()) }
         private val prefix = File(d, "src.vocab").useLines { SentencePiece.prefix(it) } // e.g. >>pt_BR<< for en-ROMANCE
         private val tgt = File(d, "tgt.vocab").readLines()
@@ -276,6 +302,10 @@ class OpusMt(private val dir: File, private val http: OkHttpClient, private val 
             val buf = f.channel.map(FileChannel.MapMode.READ_ONLY, 0, f.length()); maps += buf
             env.createSession(buf, opts)
         }
+        // A LoRA step's decoder takes the adapter at run time; with none active its lines are the plain decoder's. Read before the
+        // models: one that fails leaves nothing open (a session the constructor gave up on is never closed)
+        private val adapter = if (withLora) OrtLoraAdapter.create(File(d, ModelCard.ADAPTER).path) else null
+        private val loraRun = adapter?.let { a -> runCatching { OrtSession.RunOptions().apply { addActiveLoraAdapter(a) } }.onFailure { a.close() }.getOrThrow() }
         private val enc = load("encoder_model.ort")
         private val dec = load("decoder_model_merged.ort")
         private val rows = Rows(env, opts, dec.inputNames.toList())
@@ -285,17 +315,18 @@ class OpusMt(private val dir: File, private val http: OkHttpClient, private val 
         /** Tokens of [text]: batches of alike sizes pad less. */
         fun size(text: String) = ids(text).size
 
-        /** One batch ([BATCH] at most is what was measured); blank texts give "". */
+        /** One batch ([BATCH] at most is what was measured); blank texts give "". With the adapter when the session was opened with it. */
         fun run(texts: List<String>): List<String> {
             val live = texts.indices.filter { texts[it].isNotBlank() }
             val out = MutableList(texts.size) { "" }
             if (live.isEmpty()) return out
-            val res = greedy(env, enc, dec, rows, live.map { ids(texts[it]) })
+            val res = greedy(env, enc, dec, rows, live.map { ids(texts[it]) }, loraRun)
             live.forEachIndexed { k, i -> out[i] = SentencePiece.decode(res[k].filter { it > PAD }.map { tgt[it.toInt()] }) }
             return out
         }
 
         override fun close() {
+            loraRun?.close(); adapter?.close()
             rows.close(); enc.close(); dec.close(); opts.close()
             maps.clear() // also what keeps R8 from deleting the field, and the files mapped until here (see Tagger.Model)
         }
@@ -328,7 +359,7 @@ class OpusMt(private val dir: File, private val http: OkHttpClient, private val 
      * Greedy decoding with the key/value cache; the graph returns the next id per row (am_idx). A sentence that ended
      * leaves the batch (with a quarter of the rows gone, [Rows]): on a TV nearly all the time is the rows'.
      */
-    private fun greedy(env: OrtEnvironment, enc: OrtSession, dec: OrtSession, rows: Rows, batch: List<List<Int>>): List<List<Long>> {
+    private fun greedy(env: OrtEnvironment, enc: OrtSession, dec: OrtSession, rows: Rows, batch: List<List<Int>>, ro: OrtSession.RunOptions?): List<List<Long>> {
         val n = batch.size; val len = batch.maxOf { it.size }
         val mask = LongArray(n * len); batch.forEachIndexed { i, x -> mask.fill(1, i * len, i * len + x.size) }
         val outNames = dec.outputNames.toList()
@@ -346,7 +377,8 @@ class OpusMt(private val dir: File, private val http: OkHttpClient, private val 
                 val next = LongArray(at.size)
                 OnnxTensor.createTensor(env, LongBuffer.wrap(cur), longArrayOf(at.size.toLong(), 1)).use { ids ->
                     OnnxTensor.createTensor(env, booleanArrayOf(step > 0)).use { cached ->
-                        val res = dec.run(own + mapOf("input_ids" to ids, "use_cache_branch" to cached))
+                        val inputs = own + mapOf("input_ids" to ids, "use_cache_branch" to cached)
+                        val res = if (ro != null) dec.run(inputs, ro) else dec.run(inputs)
                         (res.get(0) as OnnxTensor).use { it.longBuffer.get(next) }
                         // After step 0 only the decoder's own keys/values change
                         for (k in 1 until res.size()) {

@@ -107,6 +107,8 @@ object Reports {
             "Platform" to "Android TV",
             "Device" to "${Build.MANUFACTURER} ${Build.MODEL} · Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT}) · ${Build.SUPPORTED_ABIS.joinToString()}",
             "Memory" to Mem.report(ctx).joinToString(" · "),
+            // The model of the last translation and what of it ran: one line, so a complaint shows it at once
+            MachineTranslator.last?.let { "Translation" to it },
             Crumbs.text().takeIf { it.isNotBlank() }?.let { "Doing" to it.replace("\n", " | ") },
             "Time" to BugReport.time(),
             "Settings" to prefs,
