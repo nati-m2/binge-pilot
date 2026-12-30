@@ -28,6 +28,7 @@ import app.bingepilot.player.PlayerController
 import app.bingepilot.player.PlayerSession
 import app.bingepilot.player.SubWindow
 import app.bingepilot.player.VideoHost
+import app.bingepilot.player.forRtl
 import app.bingepilot.ui.Ic
 import app.bingepilot.ui.LocalNav
 import app.bingepilot.ui.LocalServer
@@ -40,6 +41,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import java.io.File
 
@@ -327,4 +329,42 @@ class PlayerTest : Drawn() {
     private fun PlayerController.setNext(m: Item?) = PlayerController::class.java.getDeclaredMethod("setNextEp", Item::class.java).apply { isAccessible = true }.invoke(this, m)
 
     private companion object { const val LAND = "iw-ldrtl-w892dp-h412dp-land-xhdpi" }
+
+    /** What Media3 draws in colour and in italics are the letters the file has in colour and in italics, in either direction of the app. */
+    @Test fun colouredLines() {
+        val bidi = Class.forName("androidx.media3.ui.BidiUtils")
+        fun ask(name: String, t: CharSequence) = bidi.getDeclaredMethod(name, CharSequence::class.java).apply { isAccessible = true }.invoke(null, t)
+        fun drawn(t: CharSequence) = if (ask("containsRtl", t) as Boolean) ask("wrapText", t) as CharSequence else t
+        // The letters' places, by a view of the player's size
+        fun picture(t: CharSequence): android.graphics.Bitmap {
+            val v = SubtitleView(RuntimeEnvironment.getApplication()).apply { setStyle(androidx.media3.ui.CaptionStyleCompat(-1, 0, 0, 0, 0, null)); setCues(listOf(Cue.Builder().setText(t).build())) }
+            v.measure(android.view.View.MeasureSpec.makeMeasureSpec(960, 1 shl 30), android.view.View.MeasureSpec.makeMeasureSpec(540, 1 shl 30)); v.layout(0, 0, 960, 540)
+            return android.graphics.Bitmap.createBitmap(960, 540, android.graphics.Bitmap.Config.ARGB_8888).also { v.draw(android.graphics.Canvas(it)) }
+        }
+        fun shape(t: CharSequence) = IntArray(960 * 540).also { picture(t).getPixels(it, 0, 960, 0, 0, 960, 540) }.toList()
+        fun shot(t: CharSequence, name: String) = File("build/shots/$name.png").apply { parentFile!!.mkdirs() }.outputStream().use { picture(t).compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+        val marks = Regex("[\u200E\u200F\u202A-\u202E\u2066-\u2069]")
+        val all = listOf(
+            "<font color=\"#7FD8FF\">,בחייך, העבודה שלך כל השבוע<br>.אני עובד בסופי שבוע</font>",
+            "<font color=\"#7FD8FF\">.אן לי צריכה קצת כסף</font>",
+            "רגיל<br><font color=\"#8CF0A0\">צבוע</font><br>שוב רגיל",
+            "מילה <i>אחת</i> נטויה<br>-ועוד <i>שתיים כאלה</i>.",
+            "<i>one line</i><br><font color=\"#8CF0A0\">OK, אז 40 דולר TV</font><br><b>שלוש</b>", "<i>English only</i><br>two lines",
+            "<font color=\"#8CF0A0\">א<br>ב<br>ג<br>ד</font>",
+        )
+        fun looks(t: CharSequence) = (t as android.text.Spanned).getSpans(0, t.length, android.text.style.CharacterStyle::class.java)
+            .map { it.javaClass.simpleName to marks.replace(t.subSequence(t.getSpanStart(it), t.getSpanEnd(it)).toString(), "") }.sortedBy { it.toString() }
+        val was = java.util.Locale.getDefault()
+        try {
+            for (l in listOf("en", "iw", "ar")) { java.util.Locale.setDefault(java.util.Locale.forLanguageTag(l)); for (h in all) {
+                val text = android.text.Html.fromHtml(h, 0)
+                val ready = forRtl(text)
+                assertEquals("$l: $h", looks(text), looks(drawn(ready)))
+                assertEquals(text.toString(), marks.replace(ready.toString(), ""))
+                val before = shape(text.toString()); assertTrue(before.any { it > 0 })
+                assertTrue("$l: nothing moves: $h", before == shape(ready.toString()))
+                if (h == all[0]) shot(ready, "60-lines-$l")
+            } }
+        } finally { java.util.Locale.setDefault(was) }
+    }
 }

@@ -641,7 +641,10 @@ class Media3Engine(
     private fun show(given: List<Cue>) {
         val cues = stacked(given)
         onScreen = cues
-        subs.setCues(if (lift == 0f) cues else cues.map { lifted(it, lift) })
+        subs.setCues(cues.map { c ->
+            val text = c.text?.let(::forRtl)
+            (if (text === c.text) c else c.buildUpon().setText(text!!).build()).let { if (lift == 0f) it else lifted(it, lift) }
+        })
     }
 
     /**
