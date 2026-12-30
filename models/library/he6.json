@@ -92,7 +92,7 @@
     },
     "lora.onnx_adapter": {
       "size": 10235272,
-      "sha256": "8dc8288f1af49f1ebec0cb69afcb5a6f437ab1258ef99c527dc5ce8218ec1936"
+      "sha256": "ef30e11461705930de68d996e686fb04d8e2fcfc0a6d81ab12d0630ea583f82d"
     }
   }
 }
