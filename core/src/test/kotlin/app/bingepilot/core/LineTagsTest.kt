@@ -67,8 +67,12 @@ class LineTagsTest {
             // The way back, and the object's את
             "את לומדת כאן?" to "אתה לומד כאן?", "אתה רואה הכול?" to "רואה את הכול?",
             // Other words changed, none of them hers
-            "התסרוקת המושלמת בשבילך." to "התספורת המושלמת בשבילך."))
+            "התסרוקת המושלמת בשבילך." to "התספורת המושלמת בשבילך.",
+            // Someone else, whose woman's form is another one: a son is not a daughter for her
+            "יש לי ילד." to "יש לי ילדה.", "יש לי חבר." to "יש לי חברה.", "זה הילד שלי." to "זה הילדה שלי."))
             assertFalse("$m $f", TagHints.better(m, f, woman))
+        // With a subject before it, it is still the hearer's
+        assertTrue(TagHints.better("אתה ילד טוב.", "את ילדה טובה.", woman))
         assertFalse(TagHints.better("לא הייתי חושב כך.", "לא הייתי חושב ככה.", she))
     }
 

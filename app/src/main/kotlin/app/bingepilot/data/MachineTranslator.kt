@@ -329,7 +329,9 @@ class MachineTranslator(val opus: OpusMt) {
             val tag = tags[j.piece]
             val h = TagHints.cut(got.getValue(j.ask))?.let { if (TagHints.swap(j.english, terms) != j.english) TagHints.back(it, j.english, terms) else it }
             val better = h != null && TagHints.better(j.now, h, tag)
-            log("${if (better) "Tag" else if (h == j.now) "Same" else "Refused"}\t${tag.to ?: "She"}\t${j.english}\t${j.now}\t$h")
+            // The tag as it is: she speaks, to whom (either, both or "none"); "Cut": what came back was thrown out (TagHints.cut)
+            val about = listOfNotNull("She".takeIf { tag.she }, tag.to?.toString()).joinToString("+").ifEmpty { "none" }
+            log("${if (h == null) "Cut" else if (better) "Tag" else if (h == j.now) "Same" else "Refused"}\t$about\t${j.english}\t${j.now}\t${h.orEmpty()}")
             if (h == null || !better) continue
             out[j.piece] = put(out[j.piece], j.at, h); changed++
         }
@@ -340,7 +342,8 @@ class MachineTranslator(val opus: OpusMt) {
      * The LoRA step ([ModelCard.Step.Lora]): a line the tag step left as it was ([changed] false: no tag, none of the show's words) with
      * a side unsure (scores from [from] up to its tag's threshold: she speaks, to a woman) and that side's gender showing in the
      * Hebrew ([TagHints.marks]) is translated again with the adapter on, its English marked with the side ("[I] ", "[YOU] ",
-     * "[I+YOU] ", as it was trained); a whole line, as it was measured. What comes back is taken as it is. Hebrew only, as the tags.
+     * "[I+YOU] ", as it was trained); a whole line, as it was measured. What comes back is taken unless a mark came back or it is much
+     * shorter ([sentences] cuts it for its cues). Hebrew only, as the tags.
      */
     private suspend fun withLora(lang: String, pieces: List<SubText.Piece>, idx: List<Int>, terms: Map<String, String>, t: Tagger.Tagged, from: Float,
                                  out: MutableList<String>, changed: (Int) -> Boolean) {

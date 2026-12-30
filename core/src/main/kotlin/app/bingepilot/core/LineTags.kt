@@ -357,7 +357,7 @@ object TagHints {
             gone.remove(m)
             // The object's את is not she: only where אתה stood
             val itsObject = w == "את" && old.words.getOrNull(old.words.indexOf(m) - 1) != now.words.getOrNull(i - 1)
-            if (w in NOT_HERS || itsObject) null else now.whose(i)
+            if (w in NOT_HERS || itsObject) null else now.whose(i).takeUnless { it == Whose.Unsaid && otherOne(m) }
         }
         val me = Whose.Speaker in whose; val you = Whose.Hearer in whose
         // No subject before it ("זוכרת אותי?"): the hearer's when the tag names her, else it says nothing against the speaker
@@ -381,6 +381,12 @@ object TagHints {
     private val SWAPPED = setOf("היא", "שהיא", "והיא", "אתה", "שאתה")
     /** Look like one and are not (my, to me, "like this", food), or say nothing of who (daughter, the little one). */
     private val NOT_HERS = "בת הקטנה ככה אוכלת תורי אדוני חברי ידידי עלי עליי אלי אליי אותי איתי שלי הייתי לימודיי".split(' ').toSet()
+
+    /** Someone, whose woman's form is another one (a son, a daughter; her husband): with no subject before it, not the hearer turned. */
+    private val OTHER_ONE = "ילד בן בעל חבר נער בחור נכד תינוק תלמיד כלב חתול מלך נסיך דוד שכן".split(' ').map { plainEnd(it) }.toSet()
+
+    /** With up to two letters before it: הילד, לבעל, שהחבר. */
+    private fun otherOne(m: String) = plainEnd(m).let { e -> (0..2).any { k -> e.length > k && e.take(k).all { it in "הושכלבמ" } && e.drop(k) in OTHER_ONE } }
 
     private enum class Whose { Speaker, Hearer, Other, Unsaid }
 

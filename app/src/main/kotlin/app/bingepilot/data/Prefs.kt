@@ -13,8 +13,11 @@ class Prefs(context: Context) {
         }
 
     /** This install's own code, made at random. It is in every report ([Reports]), and the developer's list for [DevTools] goes by it. Not [clientId], which the server knows. */
+    /** Made once: two threads that both find none (the settings screen, a report) must not make two. One already made stays. */
     val installCode: String
-        get() = sp.getString("installCode", null) ?: app.bingepilot.core.Testers.newCode().also { sp.edit().putString("installCode", it).apply() }
+        get() = sp.getString("installCode", null) ?: synchronized(CODE_LOCK) {
+            sp.getString("installCode", null) ?: app.bingepilot.core.Testers.newCode().also { sp.edit().putString("installCode", it).apply() }
+        }
     var devTools: Boolean
         get() = sp.getBoolean("devTools", false)
         set(v) = sp.edit().putBoolean("devTools", v).apply()
@@ -317,5 +320,10 @@ class Prefs(context: Context) {
             }
         }
         e.commit()
+    }
+
+    private companion object {
+        /** One for every Prefs of this process: they share the one file. */
+        val CODE_LOCK = Any()
     }
 }
