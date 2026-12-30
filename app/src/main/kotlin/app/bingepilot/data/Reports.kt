@@ -11,6 +11,7 @@ import app.bingepilot.core.PlaybackIssues
 import app.bingepilot.core.ReportPost
 import app.bingepilot.core.ReportPrivacy
 import app.bingepilot.core.SubTries
+import app.bingepilot.core.Testers
 import app.bingepilot.diag.Mem
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -100,6 +101,8 @@ object Reports {
         // An allowlist (core/ReportPrivacy): ids, names, addresses and per-server lists stay out
         val prefs = ReportPrivacy.settings(ctx.getSharedPreferences("bingepilot", 0).all)
         return listOfNotNull(
+            // First: the mail shows the start of the report, and the developer adds a device to the list by it
+            "Device code" to Testers.shown(Prefs(ctx).installCode),
             "App" to "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})${if (BuildConfig.DEBUG) " debug" else ""}",
             "Platform" to "Android TV",
             "Device" to "${Build.MANUFACTURER} ${Build.MODEL} · Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT}) · ${Build.SUPPORTED_ABIS.joinToString()}",

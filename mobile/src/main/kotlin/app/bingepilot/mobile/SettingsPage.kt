@@ -7,6 +7,8 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
@@ -34,6 +36,7 @@ import app.bingepilot.core.ModelCard
 import app.bingepilot.core.OpenSubtitles
 import app.bingepilot.data.Connection
 import app.bingepilot.data.Connections
+import app.bingepilot.data.DevTools
 import app.bingepilot.data.Languages
 import app.bingepilot.data.Reports
 import app.bingepilot.data.SubLangs
@@ -51,8 +54,10 @@ import app.bingepilot.ui.screens.LICENSES_URL
 import app.bingepilot.ui.screens.SOURCE_URL
 import app.bingepilot.ui.screens.modelError
 import app.bingepilot.ui.screens.ownModelsCredit
+import app.bingepilot.ui.screens.paintLegend
 import app.bingepilot.ui.screens.rememberLibraryEdit
 import app.bingepilot.ui.screens.save
+import app.bingepilot.ui.screens.testerAnswer
 import app.bingepilot.ui.signOut
 import app.bingepilot.visibleEntries
 import kotlinx.coroutines.Dispatchers
@@ -68,6 +73,8 @@ private enum class Part(val title: Int, val icon: ImageVector) {
     Subtitles(R.string.subtitles, Lu.Captions), Libraries(R.string.choose_libraries, Lu.Library), Downloads(R.string.m_downloads, Lu.Download),
     Connections(R.string.settings_connections, Lu.Server),
     Diagnostics(R.string.diagnostics, Lu.Stethoscope), About(R.string.about, Lu.Info),
+    /** Testers' phones only ([DevTools]). */
+    Developer(R.string.dev_tools, Lu.Sliders),
 }
 
 private val SkipModes = listOf("button" to R.string.mode_button, "auto" to R.string.mode_auto, "off" to R.string.mode_off)
@@ -77,6 +84,8 @@ private val SkipModes = listOf("button" to R.string.mode_button, "auto" to R.str
 fun SettingsPage() {
     var open by rememberSaveable { mutableStateOf<String?>(null) }
     val nav = LocalNav.current
+    val dev by LocalContextApp().devTools.isOpen.collectAsState()
+    LaunchedEffect(dev) { if (!dev && open == Part.Developer.name) open = null }
     BackHandler(open != null) { open = null }
     AnimatedContent(open, label = "part", transitionSpec = { fadeIn(tween(160)) togetherWith fadeOut(tween(100)) }) { o ->
         val part = Part.entries.find { it.name == o }
@@ -98,6 +107,7 @@ fun SettingsPage() {
                     Part.Connections -> Servers()
                     Part.Diagnostics -> Diagnostics()
                     Part.About -> About()
+                    Part.Developer -> Developer()
                 }
             }
         }
@@ -148,6 +158,8 @@ private fun Front(onOpen: (Part) -> Unit) {
         row(Part.Connections, app.connections().map { kindName(it.kind) }.distinct().joinToString(", ").ifEmpty { kindName(pr.serverKind) })
         row(Part.Diagnostics, "")
         row(Part.About, stringResource(R.string.version, iso(BuildConfig.VERSION_NAME)))
+        val dev by app.devTools.isOpen.collectAsState()
+        if (dev) row(Part.Developer, "")
     }
 }
 
@@ -580,10 +592,14 @@ private fun Diagnostics() {
 @Composable
 private fun About() {
     val uri = LocalUriHandler.current
+    // The version pressed several times asks about the developer tools
+    var presses by remember { mutableIntStateOf(0) }
     Column(Modifier.fillMaxWidth().background(P.Surface, RoundedCornerShape(18.dp)).padding(16.dp)) {
         Txt(stringResource(R.string.app_name), 19f, 700, modifier = Modifier.fillMaxWidth())
-        Txt(stringResource(R.string.version, iso("${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")), 14f, color = P.Dim, modifier = Modifier.fillMaxWidth())
+        Txt(stringResource(R.string.version, iso("${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")), 14f, color = P.Dim,
+            modifier = Modifier.fillMaxWidth().clickable(remember { MutableInteractionSource() }, null) { presses++ })
     }
+    if (presses >= DevTools.PRESSES) DevToolsSheet { presses = 0 }
     Label(stringResource(R.string.about_source))
     Small(stringResource(R.string.about_license))
     Group { Row2("GitHub", iso(SOURCE_URL.removePrefix("https://")), { runCatching { uri.openUri(SOURCE_URL) } }, icon = Lu.External) }
@@ -591,6 +607,38 @@ private fun About() {
     ownModelsCredit()?.let { Small(iso(it)) }
     Small(stringResource(R.string.about_opus))
     Group { LicensesRow(LICENSES_URL) }
+}
+
+/** Turns the developer tools on, where the developer added this phone. */
+@Composable
+private fun DevToolsSheet(onDismiss: () -> Unit) {
+    val app = LocalContextApp()
+    val scope = rememberCoroutineScope()
+    var status by remember { mutableStateOf(if (app.devTools.isOpen.value) R.string.dev_opened else R.string.dev_note) }
+    val answered = status == R.string.dev_opened || status == R.string.dev_not_listed
+    Sheet(onDismiss) {
+        SheetTitle(stringResource(if (answered) R.string.dev_tools else R.string.dev_ask))
+        Txt(stringResource(status), 15f, color = P.Body, line = 1.5f, modifier = Modifier.padding(horizontal = 22.dp).fillMaxWidth())
+        if (status == R.string.dev_not_listed) Txt(stringResource(R.string.dev_code, iso(app.devTools.code)), 15f, 600, modifier = Modifier.padding(start = 22.dp, end = 22.dp, top = 8.dp).fillMaxWidth())
+        Row(Modifier.padding(start = 16.dp, end = 16.dp, top = 20.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            MainBtn(stringResource(if (answered) R.string.close else R.string.cancel), onDismiss, Modifier.weight(1f), second = true)
+            if (!answered) MainBtn(stringResource(R.string.dev_yes), {
+                status = R.string.update_checking
+                scope.launch { status = testerAnswer(app.devTools.check()) }
+            }, Modifier.weight(1f), enabled = status != R.string.update_checking)
+        }
+    }
+}
+
+@Composable
+private fun Developer() {
+    val app = LocalContextApp()
+    Group { Switch(stringResource(R.string.dev_paint), app.devTools.paintTags) { app.devTools.paintTags = it } }
+    Column(Modifier.padding(horizontal = 6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        paintLegend.forEach { (text, colour) -> Txt("● " + stringResource(text), 14f, color = colour ?: P.Text, modifier = Modifier.fillMaxWidth()) }
+    }
+    Small(stringResource(R.string.dev_paint_note))
+    Small(stringResource(R.string.dev_code, iso(app.devTools.code)))
 }
 
 @Composable

@@ -133,6 +133,25 @@ class ScreensTest : Drawn() {
         rule.onNodeWithText("Helsinki-NLP", substring = true).performScrollTo().assertIsDisplayed(); shot("35-settings-about")
         rule.onNodeWithText("Odin, Van Helsing © 2026 natilab", substring = true).assertExists() // from the cards
     }
+    /** Presses on the version show this phone's code; in the list, the developer tools are a part of the settings. */
+    @Test fun settingsDeveloper() {
+        val dev = app.devTools
+        dev.ask = { false }
+        fun press() { repeat(7) { rule.onNode(hasText("גרסה", substring = true) and hasClickAction()).performClick() }; rule.waitForIdle() }
+        fun wait(text: String) = rule.waitUntil(5000) { rule.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty() }
+        open(Screen.Home, Screen.Settings); rule.onNodeWithText("אודות").performScrollTo().performClick(); rule.waitForIdle()
+        press(); wait("להפעיל כלי דיבאג?"); shot("51-settings-dev-ask")
+        rule.onNodeWithText("כן").performClick(); wait("המכשיר עוד לא נוסף"); rule.onNodeWithText(dev.code, substring = true).assertIsDisplayed(); shot("51-settings-dev-no")
+        rule.onNodeWithText("סגירה").performClick(); rule.waitForIdle()
+        dev.ask = { true }
+        press(); rule.onNodeWithText("כן").performClick(); wait("כלי הדיבאג פתוחים")
+        rule.onNodeWithText("סגירה").performClick(); rule.waitForIdle()
+        rule.onNodeWithContentDescription("חזרה").performClick(); rule.waitForIdle()
+        rule.onNodeWithText("כלי דיבאג").performScrollTo().performClick(); rule.waitForIdle()
+        rule.onNodeWithText("צביעת השורות", substring = true).performClick(); rule.waitForIdle(); shot("52-settings-dev")
+        assertEquals(true, dev.paintTags)
+    }
+
     @Test fun settingsLibraries() { open(Screen.Home, Screen.Settings); rule.onAllNodesWithText("ספריות")[0].performClick(); rule.waitForIdle(); shot("21-settings-libraries") }
     @Test fun away() { show { CompositionLocalProvider(LocalNav provides Nav(Screen.Home)) { Problem(IOException(), Modifier.fillMaxSize(), bar = true) {} } }; shot("15-away") }
 

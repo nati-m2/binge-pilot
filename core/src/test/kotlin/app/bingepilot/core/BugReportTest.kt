@@ -114,6 +114,13 @@ class BugReportTest {
         assertTrue(Regex("BP-[2-9A-HJ-NP-Z]{4}").matches(c))
     }
 
+    @Test fun theDeviceCodeStays() {
+        // The developer reads it in the mail, which shows the start of the report
+        val shown = Testers.shown("K7QF2MXP")
+        val r = BugReport.build("BP-AAAA", listOf("Device code" to shown, "App" to "0.9.1"), null, null, "x", private = listOf("Living Room"))
+        assertEquals("Device code: K7QF-2MXP", r.lines()[1])
+    }
+
     @Test fun build() {
         val r = BugReport.build("BP-AAAA", listOf("App" to "0.3.6"), " it froze ", null, "x".repeat(BugReport.MAX_LOG + 10))
         assertTrue(r.startsWith("Binge Pilot report BP-AAAA\nApp: 0.3.6\n\n== What happened ==\nit froze\n"))

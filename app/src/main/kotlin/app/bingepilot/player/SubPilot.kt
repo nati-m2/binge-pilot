@@ -78,7 +78,7 @@ class SubPilot(private val server: MediaServer, private val store: LocalStore, p
     private fun mtKey(m: Item, lang: String) = "${m.id}-$lang"
 
     /** A translation kept for [m]: text, the English it came from ("" when it was made on another device, [takeUpload]), and when it was made. */
-    class Saved(val srt: String, val from: String, val at: Long, val checked: Boolean) {
+    class Saved(val srt: String, val from: String, val at: Long, val checked: Boolean, /** Made with what the tag step changed in colour (there may be nothing). */ val painted: Boolean) {
         fun outcome() = Outcome.Machine(srt, from, checked)
 
         /** What made it, from its own credit line: the model may have been switched since. */
@@ -87,18 +87,23 @@ class SubPilot(private val server: MediaServer, private val store: LocalStore, p
 
     fun savedMachine(m: Item, lang: String): Saved? = store.read("mt", mtKey(m, lang))?.let { s ->
         val head = s.substringBefore('\n').split('\t')
-        // One kept by a build that coloured the tagged lines is shown without the colours
-        Saved(s.substringAfter('\n').let { if (tr.paint) it else MachineTranslator.plain(it) }, head[0], head.getOrNull(1)?.toLongOrNull() ?: 0L, head.getOrNull(2) != "unchecked")
+        // Made with colours, and shown so only while they are on
+        Saved(s.substringAfter('\n').let { if (tr.paint()) it else MachineTranslator.plain(it) }, head[0], head.getOrNull(1)?.toLongOrNull() ?: 0L, head.getOrNull(2) != "unchecked", head.getOrNull(3) == "painted")
             // One kept by an older version gets its name now
             .also { store.name("mt", mtKey(m, lang), SubText.signed(m, it.by)) }
     }
 
     /** The translation kept for [m] when the model on this device is stronger than the one that made it: to be made again. */
-    fun weaker(m: Item, lang: String): Saved? = savedMachine(m, lang)?.takeIf { tr.betterThan(it.by, lang) }
+    fun weaker(m: Item, lang: String): Saved? = savedMachine(m, lang)?.takeIf { again(it, lang) }
 
-    private fun saveMachine(m: Item, lang: String, en: English, srt: String) =
-        store.write("mt", mtKey(m, lang), oneLine(en.name) + "\t" + System.currentTimeMillis() +
-            (if (en.checked) "" else "\tunchecked") + "\n" + srt, SubText.signed(m, SubText.creditedTo(srt)))
+    /** Also one without the colours asked for now. */
+    private fun again(s: Saved, lang: String) = tr.betterThan(s.by, lang) || (!s.painted && tr.paints(s.by, lang))
+
+    private fun saveMachine(m: Item, lang: String, en: English, srt: String) {
+        val by = SubText.creditedTo(srt)
+        val marks = (if (en.checked) "" else "unchecked") + (if (tr.paints(by, lang)) "\tpainted" else "")
+        store.write("mt", mtKey(m, lang), oneLine(en.name) + "\t" + System.currentTimeMillis() + (if (marks.isEmpty()) "" else "\t$marks") + "\n" + srt, SubText.signed(m, by))
+    }
 
     fun dropMachine(m: Item, lang: String) = MT_KINDS.forEach { store.delete(it, mtKey(m, lang)) }
 
@@ -590,7 +595,7 @@ class SubPilot(private val server: MediaServer, private val store: LocalStore, p
             val canMt = mt && tr.supports(lang)
             val search = human && (force || !skipHuman(m, lang))
             val saved = if (canMt && useSaved) savedMachine(m, lang) else null
-            val good = saved?.takeUnless { tr.betterThan(it.by, lang) }
+            val good = saved?.takeUnless { again(it, lang) }
             if (!search) good?.let { return@coroutineScope it.outcome() }
             step.on(Stage.Reference, 0f, 0, 0)
             // In a player, English that needs no download (kept, or inside the file) is translated at once,

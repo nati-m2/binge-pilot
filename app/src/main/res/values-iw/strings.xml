@@ -372,7 +372,7 @@
     <string name="report_what">מה קרה? (לא חובה)</string>
     <string name="close">סגירה</string>
     <string name="report_button_send">שליחת דוח</string>
-    <string name="report_note_send">נשלח למפתח: גרסת האפליקציה, המכשיר, ההגדרות, קריסות אחרונות, השעה (עם ההפרש מ-UTC), הפורמט והקידוד של קבצים שלא התנגנו, מה האפליקציה עשתה והלוג האחרון שלה. נכללים גם חיפושי הכתוביות האחרונים, עם שמות הסדרות, הפרקים והסרטים. לא נכללים: הכניסות שלך, הכתובות והשמות של השרתים, ושמות משתמשים ופרופילים.</string>
+    <string name="report_note_send">נשלח למפתח: גרסת האפליקציה, המכשיר, קוד אקראי של ההתקנה הזאת, ההגדרות, קריסות אחרונות, השעה (עם ההפרש מ-UTC), הפורמט והקידוד של קבצים שלא התנגנו, מה האפליקציה עשתה והלוג האחרון שלה. נכללים גם חיפושי הכתוביות האחרונים, עם שמות הסדרות, הפרקים והסרטים. לא נכללים: הכניסות שלך, הכתובות והשמות של השרתים, ושמות משתמשים ופרופילים.</string>
     <string name="report_send_go">שליחה</string>
     <string name="report_sending_net">שולח…</string>
     <string name="report_done">נשלח. קוד הדוח: %1$s</string>
@@ -448,4 +448,17 @@
     <string name="server_connected">בשימוש</string>
     <string name="server_forget_confirm">להתנתק מהשרת הזה במכשיר? שאר השרתים נשארים, וסדר הספריות שלו נשמר.</string>
     <string name="profile_unreachable">לא ניתן להתחבר: השרת הזה לא ענה ברשת הביתית</string>
+    <string name="dev_tools">כלי דיבאג</string>
+    <string name="dev_code">הקוד של המכשיר הזה: %1$s</string>
+    <string name="dev_ask">להפעיל כלי דיבאג?</string>
+    <string name="dev_yes">כן</string>
+    <string name="dev_note">הם מיועדים לבדיקת האפליקציה, ונפתחים רק במכשירים שהמפתח הוסיף.</string>
+    <string name="dev_not_listed">המכשיר עוד לא נוסף לרשימה. שליחת דוח אבחון (הגדרות › אבחון) מעבירה למפתח את הקוד שלו.</string>
+    <string name="dev_check_failed">הבדיקה לא הצליחה. כדאי לבדוק את החיבור לאינטרנט ולנסות שוב.</string>
+    <string name="dev_opened">כלי הדיבאג פתוחים: בסוף רשימת ההגדרות.</string>
+    <string name="dev_paint">צביעת השורות שהמתייג שינה</string>
+    <string name="dev_paint_tag">השתנתה בגלל התיוג: מי מדבר, או למי מדברים</string>
+    <string name="dev_paint_word">השתנתה בגלל מילה של הסדרה, שנכתבה לפי הצליל</string>
+    <string name="dev_paint_none">בלי צבע: בדיוק מה שהמתרגם כתב לבד</string>
+    <string name="dev_paint_note">רק בתרגום לעברית שנעשה במכשיר הזה, במודל שיש בו מתייג. פרק שכבר תורגם יתורגם שוב כשהוא מופעל. הצבעים לא נשלחים לשרת.</string>
 </resources>

@@ -59,11 +59,13 @@ class AppContainer(context: Context) {
         .connectionPool(ConnectionPool(4, 2, TimeUnit.MINUTES))
         .build()
 
+    val devTools = app.bingepilot.data.DevTools(prefs)
+
     val translator = app.bingepilot.data.MachineTranslator(
         app.bingepilot.data.OpusMt(java.io.File(context.noBackupFilesDir, "opus"), http, context.getExternalFilesDir("opus"),
             own = if (BuildConfig.DEBUG) app.bingepilot.data.OpusMt.ownCards(context.getExternalFilesDir("opus")) else emptyList())
             .also { o -> prefs.takeOldHebrewModel()?.let { o.choose(it) } })
-        .also { t -> if (BuildConfig.DEBUG) { t.paint = app.bingepilot.data.PAINT_TAGS; t.log = { l -> android.util.Log.i("BP-TAG", l) } } }
+        .also { t -> t.paint = { devTools.paintTags }; if (BuildConfig.DEBUG) t.log = { l -> android.util.Log.i("BP-TAG", l) } }
 
     /** This device as Jellyfin sees it (same device id as for Plex). */
     val jellyfinClient = JellyfinClient(clientInfo.clientId, version = clientInfo.version, device = clientInfo.deviceName)

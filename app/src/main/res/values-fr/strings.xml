@@ -371,7 +371,7 @@
     <string name="report_what">Que s\'est-il passé ? (facultatif)</string>
     <string name="close">Fermer</string>
     <string name="report_button_send">Envoyer un rapport</string>
-    <string name="report_note_send">Envoyé au développeur : version de l\'app, appareil, réglages, plantages récents, l\'heure (avec son décalage UTC), format et codecs des fichiers qui n\'ont pas pu être lus, ce que faisait l\'app et son journal récent. Les dernières recherches de sous-titres sont aussi incluses, avec les noms des séries, des épisodes et des films. Exclus : vos connexions, les adresses et noms des serveurs, et les noms d\'utilisateur et de profil.</string>
+    <string name="report_note_send">Envoyé au développeur : version de l\'app, appareil, un code aléatoire de cette installation, réglages, plantages récents, l\'heure (avec son décalage UTC), format et codecs des fichiers qui n\'ont pas pu être lus, ce que faisait l\'app et son journal récent. Les dernières recherches de sous-titres sont aussi incluses, avec les noms des séries, des épisodes et des films. Exclus : vos connexions, les adresses et noms des serveurs, et les noms d\'utilisateur et de profil.</string>
     <string name="report_send_go">Envoyer</string>
     <string name="report_sending_net">Envoi…</string>
     <string name="report_done">Envoyé. Code du rapport : %1$s</string>
@@ -447,4 +447,17 @@
     <string name="server_connected">Utilisée</string>
     <string name="server_forget_confirm">Se déconnecter de ce serveur sur cet appareil ? Les autres serveurs restent, et l\'ordre de ses bibliothèques est conservé.</string>
     <string name="profile_unreachable">Connexion impossible : ce serveur n\'a pas répondu sur le réseau domestique</string>
+    <string name="dev_tools">Outils de développement</string>
+    <string name="dev_code">Code de cet appareil : %1$s</string>
+    <string name="dev_ask">Activer les outils de développement ?</string>
+    <string name="dev_yes">Oui</string>
+    <string name="dev_note">Ils servent à tester l\'application et ne s\'ouvrent que sur les appareils ajoutés par le développeur.</string>
+    <string name="dev_not_listed">Cet appareil n\'a pas encore été ajouté. Un rapport de diagnostic (Paramètres › Diagnostic) donne son code au développeur.</string>
+    <string name="dev_check_failed">Vérification impossible. Vérifiez la connexion Internet et réessayez.</string>
+    <string name="dev_opened">Les outils de développement sont ouverts : en bas de la liste des paramètres.</string>
+    <string name="dev_paint">Colorer les lignes modifiées par l\'étiqueteur</string>
+    <string name="dev_paint_tag">Modifiée par l\'étiqueteur : qui parle, ou à qui l\'on parle</string>
+    <string name="dev_paint_word">Modifiée par un mot propre à la série, écrit comme il se prononce</string>
+    <string name="dev_paint_none">Sans couleur : exactement ce que le traducteur a écrit seul</string>
+    <string name="dev_paint_note">Seulement pour les traductions en hébreu faites sur cet appareil par un modèle avec étiqueteur. Un épisode déjà traduit est retraduit à la lecture. Les couleurs ne sont pas envoyées au serveur.</string>
 </resources>

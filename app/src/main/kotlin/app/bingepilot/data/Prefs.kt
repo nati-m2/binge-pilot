@@ -12,6 +12,16 @@ class Prefs(context: Context) {
             sp.edit().putString("clientId", it).apply()
         }
 
+    /** This install's own code, made at random. It is in every report ([Reports]), and the developer's list for [DevTools] goes by it. Not [clientId], which the server knows. */
+    val installCode: String
+        get() = sp.getString("installCode", null) ?: app.bingepilot.core.Testers.newCode().also { sp.edit().putString("installCode", it).apply() }
+    var devTools: Boolean
+        get() = sp.getBoolean("devTools", false)
+        set(v) = sp.edit().putBoolean("devTools", v).apply()
+    var devPaintTags: Boolean
+        get() = sp.getBoolean("devPaintTags", false)
+        set(v) = sp.edit().putBoolean("devPaintTags", v).apply()
+
     /** Language code from [Languages] ("en" default). Independent of the system language. */
     var language: String
         get() = sp.getString("lang", "en") ?: "en"

@@ -192,6 +192,38 @@ class BrowseTest {
         assertTrue("the answer was for the other choice", onAllNodesWithText(Strings.get(R.string.update_none)).fetchSemanticsNodes().isEmpty())
     }
 
+    /** The developer tools: asked for by presses on the version, and only for a device in the list. */
+    @Test fun developerTools() = screen(Screen.Settings, "iw") { _, _, app ->
+        val dev = app.container.devTools; val prefs = app.container.prefs
+        fun String.isThere() = onAllNodesWithText(this, substring = true).fetchSemanticsNodes().isNotEmpty()
+        val tools = Strings.get(R.string.dev_tools); val ask = Strings.get(R.string.dev_ask)
+        var asked = 0; var listed: Boolean? = false
+        dev.ask = { asked++; assertEquals(dev.code, Testers.shown(it)); listed ?: throw java.io.IOException("offline") }
+        fun opened() { kotlinx.coroutines.runBlocking { dev.recheck(1) }; waitForIdle() }
+        opened(); assertEquals("nobody else asks", 0, asked)
+        waitForFocus(); click(Strings.get(R.string.about))
+        val version = Strings.get(R.string.version).substringBefore("%")
+        val press = { n: Int -> repeat(n) { onAllNodes(hasText(version, substring = true) and hasClickAction()).onLast().performClick(); waitForIdle() } }
+        press(6); assertTrue("not before the seventh", !ask.isThere())
+        press(1); see(ask); shot("dev-ask-he"); assertEquals("not before the yes", 0, asked)
+        click(Strings.get(R.string.cancel)); assertTrue(!ask.isThere() && asked == 0)
+        press(7); click(Strings.get(R.string.dev_yes)); see(Strings.get(R.string.dev_not_listed)); see(dev.code); shot("dev-not-listed-he")
+        assertEquals(1, asked); click(Strings.get(R.string.close)); assertTrue(!tools.isThere() && !dev.isOpen.value)
+        listed = null; press(7); click(Strings.get(R.string.dev_yes)); see(Strings.get(R.string.dev_check_failed)); shot("dev-failed-he")
+        // Added to the list
+        listed = true; click(Strings.get(R.string.dev_yes)); see(Strings.get(R.string.dev_opened)); click(Strings.get(R.string.close))
+        onAllNodesWithText(tools).onFirst().performClick(); waitForIdle(); shot("dev-tools-he")
+        assertEquals(false, app.container.translator.paint())
+        click(Strings.get(R.string.dev_paint)); click(Strings.get(R.string.on)); mainClock.advanceTimeBy(300); waitForIdle(); shot("dev-tools-on-he")
+        assertEquals(true, app.container.translator.paint())
+        // Each time the app is opened: one that is still there stays, offline too; out of the list they go, and the switch with them
+        asked = 0; opened(); assertEquals(1, asked); assertTrue(dev.paintTags)
+        listed = null; opened(); assertEquals("a TV that just woke: more than one try", 4, asked); assertTrue(dev.paintTags)
+        listed = false; opened()
+        assertTrue(!dev.isOpen.value && !dev.paintTags && !prefs.devPaintTags); assertTrue("its group is gone", !tools.isThere()); see(Strings.get(R.string.about_opus))
+        assertTrue("a code of its own, not the server's", dev.code.replace("-", "") !in prefs.clientId.uppercase())
+    }
+
     /** What doesn't fit is scrolled with the arrows first; the download is at its end. */
     @Test fun aLongModelTextIsReadFirst() = runDesktopComposeUiTest(1600, 900) {
         val app = BingePilotApp(Config(File(dir, "config")))

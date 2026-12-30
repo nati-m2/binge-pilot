@@ -2,7 +2,10 @@ package app.bingepilot.ui.screens
 
 import app.bingepilot.data.Reports
 import app.bingepilot.ui.ReportDialog
+import app.bingepilot.data.DevTools
 import app.bingepilot.data.Languages
+import app.bingepilot.data.MachineTranslator
+import app.bingepilot.data.MachineTranslator.Change
 import app.bingepilot.data.OpusMt
 import android.app.Activity
 import androidx.compose.foundation.layout.*
@@ -45,6 +48,8 @@ private enum class Cat(val title: Int) {
     Subtitles(R.string.subtitles), Libraries(R.string.choose_libraries),
     Connections(R.string.settings_connections), Diagnostics(R.string.diagnostics),
     About(R.string.about),
+    /** Testers' devices only ([DevTools]). */
+    Developer(R.string.dev_tools),
 }
 
 /** What to tell the user of a translation model that did not come. */
@@ -60,6 +65,8 @@ fun SettingsScreen() {
     var subLangs by remember { mutableStateOf(app.prefs.subLangs) }
     var mem by remember { mutableStateOf(Mem.report(ctx)) }
     var cat by remember { mutableStateOf(Cat.General) }
+    val dev by app.devTools.isOpen.collectAsState()
+    LaunchedEffect(dev) { if (!dev && cat == Cat.Developer) cat = Cat.About }
     val firstCat = remember { FocusRequester() }
     LaunchedEffect(Unit) { runCatching { firstCat.requestFocus() } }
     LaunchedEffect(cat) { while (cat == Cat.Diagnostics) { delay(2000); mem = Mem.report(ctx) } }
@@ -67,7 +74,7 @@ fun SettingsScreen() {
     Row(Modifier.fillMaxSize().padding(start = 48.dp, end = 48.dp, top = 40.dp), horizontalArrangement = Arrangement.spacedBy(36.dp)) {
         Column(Modifier.width(230.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(stringResource(R.string.settings), style = Type.H1, modifier = Modifier.padding(bottom = 18.dp))
-            Cat.entries.forEachIndexed { i, c ->
+            Cat.entries.filter { it != Cat.Developer || dev }.forEachIndexed { i, c ->
                 CatRow(stringResource(c.title), c == cat, if (i == 0) Modifier.focusRequester(firstCat) else Modifier) { cat = c }
             }
         }
@@ -398,7 +405,7 @@ fun SettingsScreen() {
                 }
                 Cat.About -> {
             item { Text(stringResource(R.string.app_name), style = Type.Body) }
-            item { Text(stringResource(R.string.version, "\u2068${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})\u2069"), style = Type.Meta) }
+            item { VersionRow() }
             item { SubSection(stringResource(R.string.about_source)) }
             item { Text(stringResource(R.string.about_license), style = Type.Meta) }
             item { Text(SOURCE_URL, style = Type.Meta) }
@@ -407,8 +414,75 @@ fun SettingsScreen() {
             item { Text(stringResource(R.string.about_opus), style = Type.Meta) }
             item { Text(stringResource(R.string.mt_licenses) + ": \u2068$LICENSES_URL\u2069", style = Type.Meta) }
                 }
+                Cat.Developer -> {
+            item {
+                var v by remember { mutableStateOf(app.devTools.paintTags) }
+                OnOffRow(stringResource(R.string.dev_paint), v) { v = it; app.devTools.paintTags = it }
+            }
+            item {
+                Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    paintLegend.forEach { (text, colour) -> Text("● " + stringResource(text), style = Type.Meta.copy(color = colour ?: Pal.Text)) }
+                }
+            }
+            item { Text(stringResource(R.string.dev_paint_note), style = Type.Meta) }
+            item { Text(stringResource(R.string.dev_code, "\u2068${app.devTools.code}\u2069"), style = Type.Meta, modifier = Modifier.padding(top = 14.dp)) }
+                }
             }
         }
+    }
+}
+
+/** What the colours of a translation mean ([MachineTranslator.paint]), the last with none. */
+val paintLegend: List<Pair<Int, androidx.compose.ui.graphics.Color?>> = listOf(R.string.dev_paint_tag to Change.Tag, R.string.dev_paint_word to Change.Word, R.string.dev_paint_none to null)
+    .map { (text, c) -> text to c?.let { androidx.compose.ui.graphics.Color(0xFF000000 or it.colour.drop(1).toLong(16)) } }
+
+/** The answer about this device, in words ([DevTools.check]). */
+fun testerAnswer(on: Boolean?): Int = when (on) { true -> R.string.dev_opened; false -> R.string.dev_not_listed; null -> R.string.dev_check_failed }
+
+/** The version, as plain text; pressed [DevTools.PRESSES] times it asks about the developer tools. */
+@Composable
+private fun VersionRow() {
+    var presses by remember { mutableIntStateOf(0) }
+    androidx.tv.material3.Surface(
+        onClick = { presses++ },
+        shape = androidx.tv.material3.ClickableSurfaceDefaults.shape(androidx.compose.foundation.shape.RoundedCornerShape(6.dp)),
+        colors = androidx.tv.material3.ClickableSurfaceDefaults.colors(
+            containerColor = androidx.compose.ui.graphics.Color.Transparent, focusedContainerColor = androidx.compose.ui.graphics.Color(0x1FFFFFFF),
+            contentColor = Pal.TextDim, focusedContentColor = Pal.Text,
+        ),
+        scale = androidx.tv.material3.ClickableSurfaceDefaults.scale(focusedScale = 1f),
+    ) {
+        Text(stringResource(R.string.version, "\u2068${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})\u2069"),
+            style = Type.Meta.copy(color = androidx.compose.ui.graphics.Color.Unspecified), modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp))
+    }
+    if (presses >= DevTools.PRESSES) DevToolsDialog { presses = 0 }
+}
+
+/** Turns the developer tools on, where the developer added this device. */
+@Composable
+private fun DevToolsDialog(onDismiss: () -> Unit) {
+    val app = LocalContextApp()
+    val scope = rememberCoroutineScope()
+    var status by remember { mutableStateOf(if (app.devTools.isOpen.value) R.string.dev_opened else R.string.dev_note) }
+    val answered = status == R.string.dev_opened || status == R.string.dev_not_listed
+    androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss) {
+        val first = remember { FocusRequester() }
+        Column(Modifier.width(520.dp).background(Pal.Surface, androidx.compose.foundation.shape.RoundedCornerShape(10.dp)).padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(stringResource(if (answered) R.string.dev_tools else R.string.dev_ask), style = Type.H2)
+            Text(stringResource(status), style = Type.Body)
+            if (status == R.string.dev_not_listed) Text(stringResource(R.string.dev_code, "\u2068${app.devTools.code}\u2069"), style = Type.Meta)
+            Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                // One button that changes: a button that is taken away takes the focus with it
+                PillButton(stringResource(if (answered) R.string.close else R.string.dev_yes), {
+                    if (answered) onDismiss()
+                    else if (status != R.string.update_checking) { status = R.string.update_checking; scope.launch { status = testerAnswer(app.devTools.check()) } }
+                }, Modifier.focusRequester(first))
+                if (!answered) PillButton(stringResource(R.string.cancel), onDismiss)
+            }
+        }
+        val focus = androidx.compose.ui.platform.LocalFocusManager.current
+        LaunchedEffect(answered) { if (answered) focus.clearFocus(force = true); delay(50); runCatching { first.requestFocus() } }
     }
 }
 

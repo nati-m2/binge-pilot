@@ -374,7 +374,7 @@
     <string name="report_what">What happened? (optional)</string>
     <string name="close">Close</string>
     <string name="report_button_send">Send a report</string>
-    <string name="report_note_send">Sent to the developer: app version, device, settings, recent crashes, the time (with its offset from UTC), the format and codecs of files that failed to play, what the app was doing and its recent log. The last subtitle searches are included too, with the names of the shows, episodes and movies. Left out: your sign-ins, server addresses and names, and user and profile names.</string>
+    <string name="report_note_send">Sent to the developer: app version, device, a random code of this installation, settings, recent crashes, the time (with its offset from UTC), the format and codecs of files that failed to play, what the app was doing and its recent log. The last subtitle searches are included too, with the names of the shows, episodes and movies. Left out: your sign-ins, server addresses and names, and user and profile names.</string>
     <string name="report_send_go">Send</string>
     <string name="report_sending_net">Sending…</string>
     <string name="report_done">Sent. Report code: %1$s</string>
@@ -450,4 +450,18 @@
     <string name="server_connected">In use</string>
     <string name="server_forget_confirm">Sign out of this server on this device? The other servers stay, and its library order is kept.</string>
     <string name="profile_unreachable">Could not connect: this server didn\'t answer on the home network</string>
+    <!-- Developer tools (data/DevTools): testers' devices only -->
+    <string name="dev_tools">Developer tools</string>
+    <string name="dev_code">This device\'s code: %1$s</string>
+    <string name="dev_ask">Turn on the developer tools?</string>
+    <string name="dev_yes">Yes</string>
+    <string name="dev_note">They are for testing the app, and open only on devices the developer added.</string>
+    <string name="dev_not_listed">This device was not added yet. A diagnostics report (Settings › Diagnostics) gives the developer its code.</string>
+    <string name="dev_check_failed">Could not check. Check the internet connection and try again.</string>
+    <string name="dev_opened">Developer tools are open: last in the list of settings.</string>
+    <string name="dev_paint">Color the lines the tagger changed</string>
+    <string name="dev_paint_tag">Changed by the tagger: who speaks, or who is spoken to</string>
+    <string name="dev_paint_word">Changed by a word of the show\'s own, written by its sound</string>
+    <string name="dev_paint_none">No color: exactly what the translator wrote alone</string>
+    <string name="dev_paint_note">Only for translations into Hebrew made on this device, by a model with a tagger. An episode already translated is translated again when it plays. The colors are not sent to the server.</string>
 </resources>

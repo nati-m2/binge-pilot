@@ -371,7 +371,7 @@
     <string name="report_what">¿Qué pasó? (opcional)</string>
     <string name="close">Cerrar</string>
     <string name="report_button_send">Enviar un informe</string>
-    <string name="report_note_send">Se envía al desarrollador: versión de la app, dispositivo, ajustes, cierres inesperados recientes, la hora (con su diferencia respecto a UTC), formato y códecs de los archivos que no se pudieron reproducir, lo que estaba haciendo la app y su registro reciente. También incluye las últimas búsquedas de subtítulos, con los nombres de las series, los episodios y las películas. No incluye: tus inicios de sesión, direcciones y nombres de los servidores, ni nombres de usuarios y perfiles.</string>
+    <string name="report_note_send">Se envía al desarrollador: versión de la app, dispositivo, un código aleatorio de esta instalación, ajustes, cierres inesperados recientes, la hora (con su diferencia respecto a UTC), formato y códecs de los archivos que no se pudieron reproducir, lo que estaba haciendo la app y su registro reciente. También incluye las últimas búsquedas de subtítulos, con los nombres de las series, los episodios y las películas. No incluye: tus inicios de sesión, direcciones y nombres de los servidores, ni nombres de usuarios y perfiles.</string>
     <string name="report_send_go">Enviar</string>
     <string name="report_sending_net">Enviando…</string>
     <string name="report_done">Enviado. Código del informe: %1$s</string>
@@ -447,4 +447,17 @@
     <string name="server_connected">En uso</string>
     <string name="server_forget_confirm">¿Cerrar sesión en este servidor en este dispositivo? Los demás servidores se mantienen y se conserva el orden de sus bibliotecas.</string>
     <string name="profile_unreachable">No se pudo conectar: este servidor no respondió en la red doméstica</string>
+    <string name="dev_tools">Herramientas de desarrollo</string>
+    <string name="dev_code">Código de este dispositivo: %1$s</string>
+    <string name="dev_ask">¿Activar las herramientas de desarrollo?</string>
+    <string name="dev_yes">Sí</string>
+    <string name="dev_note">Sirven para probar la aplicación y solo se abren en los dispositivos añadidos por el desarrollador.</string>
+    <string name="dev_not_listed">Este dispositivo aún no se ha añadido. Un informe de diagnóstico (Ajustes › Diagnóstico) le da su código al desarrollador.</string>
+    <string name="dev_check_failed">No se pudo comprobar. Comprueba la conexión a Internet e inténtalo de nuevo.</string>
+    <string name="dev_opened">Las herramientas de desarrollo están abiertas: al final de la lista de ajustes.</string>
+    <string name="dev_paint">Colorear las líneas que cambió el etiquetador</string>
+    <string name="dev_paint_tag">Cambiada por el etiquetador: quién habla o a quién se habla</string>
+    <string name="dev_paint_word">Cambiada por una palabra propia de la serie, escrita como suena</string>
+    <string name="dev_paint_none">Sin color: exactamente lo que escribió el traductor solo</string>
+    <string name="dev_paint_note">Solo en traducciones al hebreo hechas en este dispositivo con un modelo que tenga etiquetador. Un episodio ya traducido se traduce de nuevo al reproducirlo. Los colores no se envían al servidor.</string>
 </resources>

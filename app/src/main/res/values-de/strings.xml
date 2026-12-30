@@ -371,7 +371,7 @@
     <string name="report_what">Was ist passiert? (optional)</string>
     <string name="close">Schließen</string>
     <string name="report_button_send">Bericht senden</string>
-    <string name="report_note_send">Wird an den Entwickler gesendet: App-Version, Gerät, Einstellungen, letzte Abstürze, die Uhrzeit (mit Abweichung von UTC), Format und Codecs von Dateien, die nicht abgespielt werden konnten, was die App gerade tat, und ihr aktuelles Protokoll. Enthalten sind auch die letzten Untertitelsuchen mit den Namen der Serien, Folgen und Filme. Nicht enthalten: deine Anmeldungen, Adressen und Namen der Server sowie Benutzer- und Profilnamen.</string>
+    <string name="report_note_send">Wird an den Entwickler gesendet: App-Version, Gerät, ein zufälliger Code dieser Installation, Einstellungen, letzte Abstürze, die Uhrzeit (mit Abweichung von UTC), Format und Codecs von Dateien, die nicht abgespielt werden konnten, was die App gerade tat, und ihr aktuelles Protokoll. Enthalten sind auch die letzten Untertitelsuchen mit den Namen der Serien, Folgen und Filme. Nicht enthalten: deine Anmeldungen, Adressen und Namen der Server sowie Benutzer- und Profilnamen.</string>
     <string name="report_send_go">Senden</string>
     <string name="report_sending_net">Wird gesendet…</string>
     <string name="report_done">Gesendet. Berichtscode: %1$s</string>
@@ -447,4 +447,17 @@
     <string name="server_connected">Aktiv</string>
     <string name="server_forget_confirm">Von diesem Server auf diesem Gerät abmelden? Die anderen Server bleiben, und die Reihenfolge seiner Mediatheken bleibt erhalten.</string>
     <string name="profile_unreachable">Keine Verbindung: Dieser Server hat im Heimnetz nicht geantwortet</string>
+    <string name="dev_tools">Entwicklerwerkzeuge</string>
+    <string name="dev_code">Code dieses Geräts: %1$s</string>
+    <string name="dev_ask">Entwicklerwerkzeuge einschalten?</string>
+    <string name="dev_yes">Ja</string>
+    <string name="dev_note">Sie dienen zum Testen der App und öffnen sich nur auf Geräten, die der Entwickler hinzugefügt hat.</string>
+    <string name="dev_not_listed">Dieses Gerät wurde noch nicht hinzugefügt. Ein Diagnosebericht (Einstellungen › Diagnose) gibt dem Entwickler seinen Code.</string>
+    <string name="dev_check_failed">Prüfung fehlgeschlagen. Prüfe die Internetverbindung und versuche es erneut.</string>
+    <string name="dev_opened">Die Entwicklerwerkzeuge sind offen: am Ende der Einstellungsliste.</string>
+    <string name="dev_paint">Vom Tagger geänderte Zeilen einfärben</string>
+    <string name="dev_paint_tag">Durch den Tagger geändert: wer spricht oder angesprochen wird</string>
+    <string name="dev_paint_word">Durch ein eigenes Wort der Serie geändert, nach dem Klang geschrieben</string>
+    <string name="dev_paint_none">Ohne Farbe: genau das, was der Übersetzer allein geschrieben hat</string>
+    <string name="dev_paint_note">Nur bei Übersetzungen ins Hebräische, die auf diesem Gerät mit einem Modell mit Tagger entstehen. Eine schon übersetzte Folge wird beim Abspielen neu übersetzt. Die Farben werden nicht an den Server gesendet.</string>
 </resources>

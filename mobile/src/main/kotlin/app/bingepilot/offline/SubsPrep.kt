@@ -9,6 +9,7 @@ import app.bingepilot.core.SubMatch
 import app.bingepilot.core.Track
 import app.bingepilot.core.TrackMatcher
 import app.bingepilot.core.TrackType
+import app.bingepilot.data.MachineTranslator
 import app.bingepilot.data.SubLangs
 import app.bingepilot.player.PilotRunner
 import app.bingepilot.player.ServerAudio
@@ -80,7 +81,7 @@ internal class SubsPrep(private val off: Offline) {
         // A translation's model is a big download of its own
         if (kept == null && mt && app.translator.supports(lang) && !app.translator.ready(lang) && !off.mayLoad()) return
         val own = when (val out = kept ?: pilot.run(m, v, lang, { _, _, _, _ -> }, mt = mt)) {
-            is SubPilot.Outcome.Machine -> own(r, lang, "SubPilot", out.srt)
+            is SubPilot.Outcome.Machine -> own(r, lang, "SubPilot", MachineTranslator.plain(out.srt))
             is SubPilot.Outcome.Human -> {
                 s.item(r.id)?.version?.let { files = copies(s, r, it) }
                 out.offsets?.takeIf { !RefSync.inSync(it) }?.let { own(r, lang, out.name, RefSync.shift(out.text, out.cues, it)) }

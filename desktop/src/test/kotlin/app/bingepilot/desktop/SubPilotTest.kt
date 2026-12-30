@@ -141,13 +141,20 @@ class SubPilotTest {
 
     private val store by lazy { LocalStore(File(dir, "files"), File(dir, "cache")) { 50 } }
     private var uploads = true
-    private fun uploading(s: Server) = SubPilot(s, store, MachineTranslator(OpusMt(File(dir, "opus"), OkHttpClient())), upload = { uploads })
+    private var painting = false
+    private fun uploading(s: Server) = SubPilot(s, store, MachineTranslator(OpusMt(File(dir, "opus"), OkHttpClient())).also { it.paint = { painting } }, upload = { uploads })
     /** A model on this device, by its files alone: it is there, but can't run. */
     private fun model(id: String) = app.bingepilot.core.ModelCard.FILES.forEach { File(dir, "opus/$id").apply { mkdirs() }.resolve(it).writeText("x") }
+    /** The same for its tag step. */
+    private fun tags(id: String) {
+        val card = File("../models/library/$id.json").readText(); File(dir, "opus/$id/card.json").writeText(card)
+        val t = app.bingepilot.core.ModelCard.of(kotlinx.serialization.json.Json.parseToJsonElement(card))!!.tagger!!
+        t.files.keys.forEach { File(dir, "opus/_tags/${t.id}").apply { mkdirs() }.resolve(it).writeText("x") }
+    }
     private fun srt(by: String, text: String = "שורה") = SubText.toSrt(SubText.withCredit(film.map { SubText.Cue(it.first, it.last, text) }, "he", by))
     /** A translation kept on this device. */
-    private fun keep(by: String, checked: Boolean = true, text: String = "שורה") =
-        store.write("mt", "e3-he", "English\t${System.currentTimeMillis()}${if (checked) "" else "\tunchecked"}\n" + srt(by, text))
+    private fun keep(by: String, checked: Boolean = true, text: String = "שורה", marks: String = if (checked) "" else "\tunchecked") =
+        store.write("mt", "e3-he", "English\t${System.currentTimeMillis()}$marks\n" + srt(by, text))
     /** The title a translation of the test's episode gets on the server. */
     private fun up(by: String) = "$show S01E03 - $by"
     private fun titles(s: Server) = s.placed.map { it.title }
@@ -169,15 +176,51 @@ class SubPilotTest {
         assertEquals(listOf("A file of the user's", "OpusSubPilot Alice", up("OpusSubPilot Dracula")), titles(s)); assertTrue("חדש" in s.textOf(s.placed.last()))
     }
 
-    /** The colours of a tag model's check: off in what is committed, and one kept with them is shown and sent without. */
-    @Test fun coloursOfATagCheckStayBehind() {
-        assertFalse("PAINT_TAGS is for a local debug build", app.bingepilot.data.PAINT_TAGS)
-        val s = Server(); val p = uploading(s); val m = s.item()
+    /** Only a line that is not what the translator wrote alone has a colour: the show's own words, and over them the tags. */
+    @Test fun onlyWhatChangedHasAColour() {
+        fun cues(vararg t: String) = t.mapIndexed { i, x -> SubText.Cue(i * 1000L, i * 1000L + 900, x) }
+        val alone = cues("אני עייף", "אתה בא?", "ריר, אתה בא?", "ריר", "שלום"); val named = cues("אני עייף", "אתה בא?", "סליים, אתה בא?", "סליים", "שלום")
+        val out = cues("אני עייפה", "אתה בא?", "סליים, את באה?", "סליים", "שלום")
+        val tr = MachineTranslator(OpusMt(File(dir, "opus"), OkHttpClient()))
+        assertEquals(out, tr.painted(out, named, alone))
+        tr.paint = { true }
+        assertEquals(cues("<font color=\"#8CF0A0\">אני עייפה</font>", "אתה בא?", "<font color=\"#8CF0A0\">סליים, את באה?</font>", "<font color=\"#7FC4FF\">סליים</font>", "שלום"),
+            tr.painted(out, named, alone))
+        assertEquals(alone, tr.painted(alone, alone, alone))
+    }
+
+    /** The colours of the changed lines (the developer tools): one kept with them is shown so only while they are on, and sent without. */
+    @Test fun coloursOfTheTagsStayBehind() {
+        assertFalse("off unless asked for", MachineTranslator(OpusMt(File(dir, "opus"), OkHttpClient())).paint())
         val own = "<font color=\"#112233\">שלט</font>"
-        keep("OpusSubPilot Dracula", text = "<font color=\"#FF9AD5\">היא $own\nאמרה</font>")
-        assertEquals(srt("OpusSubPilot Dracula", "היא $own\nאמרה"), p.savedMachine(m, "he")!!.srt)
-        runBlocking { p.publish(m, "he") }
-        assertEquals(srt("OpusSubPilot Dracula", "היא $own\nאמרה"), s.textOf(s.placed.last()))
+        val plain = srt("OpusSubPilot Dracula", "היא $own\nאמרה")
+        // Those of older debug builds too
+        for (c in MachineTranslator.Change.entries.map { it.colour } + "#FF9AD5") {
+            uploads = true; painting = false
+            val s = Server(); val p = uploading(s); val m = s.item(); val coloured = "<font color=\"$c\">היא $own\nאמרה</font>"
+            keep("OpusSubPilot Dracula", text = coloured)
+            assertEquals(plain, p.savedMachine(m, "he")!!.srt)
+            painting = true
+            assertEquals(srt("OpusSubPilot Dracula", coloured), p.savedMachine(m, "he")!!.srt)
+            runBlocking { p.publish(m, "he", made = true) }
+            assertEquals(plain, s.textOf(s.placed.last()))
+        }
+    }
+
+    /** With the colours on, one kept without them is made again, once; not in place of a stronger model's, nor by one that tags nothing. */
+    @Test fun colouredWhenAskedFor() {
+        val s = Server(); val p = uploading(s); val m = s.item()
+        model("he4"); tags("he4")
+        keep("OpusSubPilot Van Helsing"); assertNull(p.weaker(m, "he"))
+        painting = true
+        assertNotNull(p.weaker(m, "he"))
+        // Made with them, also where nothing changed and there is no colour to see
+        keep("OpusSubPilot Van Helsing", marks = "\t\tpainted"); assertNull(p.weaker(m, "he")); assertTrue(p.savedMachine(m, "he")!!.checked)
+        keep("OpusSubPilot Van Helsing", marks = "\tunchecked\tpainted"); assertNull(p.weaker(m, "he")); assertFalse(p.savedMachine(m, "he")!!.checked)
+        keep("OpusSubPilot Odin"); assertNull("another device's, by a stronger model", p.weaker(m, "he"))
+        keep("OpusSubPilot Zeus"); assertNull(p.weaker(m, "he"))
+        File(dir, "opus/he4").deleteRecursively(); model("he2")
+        keep("OpusSubPilot Dracula"); assertNull(p.weaker(m, "he"))
     }
 
     /** On this device the file says what it is, in place of the bare id of older versions; the id still finds it. */

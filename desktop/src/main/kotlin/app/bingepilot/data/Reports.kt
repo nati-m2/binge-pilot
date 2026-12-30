@@ -8,6 +8,7 @@ import app.bingepilot.core.PlaybackIssues
 import app.bingepilot.core.ReportPost
 import app.bingepilot.core.ReportPrivacy
 import app.bingepilot.core.SubTries
+import app.bingepilot.core.Testers
 import app.bingepilot.desktop.Config
 import app.bingepilot.desktop.SavedPrefs
 import kotlinx.coroutines.Dispatchers
@@ -61,11 +62,13 @@ object Reports {
 
     private lateinit var config: Config
 
-    private fun summary(): List<Pair<String, String>> {
+    private fun summary(ctx: Context): List<Pair<String, String>> {
         // An allowlist (core/ReportPrivacy): ids, names, addresses and per-server lists stay out
         val prefs = ReportPrivacy.settings(SavedPrefs(config).all)
         val rt = Runtime.getRuntime()
         return listOf(
+            // First: the mail shows the start of the report, and the developer adds a computer to the list by it
+            "Device code" to Testers.shown(Prefs(ctx).installCode),
             "App" to "${BuildConfig.VERSION_NAME}${if (BuildConfig.DEBUG) " debug" else ""}",
             "Platform" to "Windows",
             "System" to "${System.getProperty("os.name")} ${System.getProperty("os.version")} · ${System.getProperty("os.arch")} · Java ${System.getProperty("java.version")}",
@@ -81,7 +84,7 @@ object Reports {
             val code = BugReport.code()
             val crashFile = File(ctx.filesDir, "last-crash.txt")
             val crashLog = File(ctx.filesDir, "last-crash-log.txt")
-            val summary = summary() + listOfNotNull(Crumbs.text().takeIf { it.isNotBlank() }?.let { "Doing" to it.replace("\n", " | ") })
+            val summary = summary(ctx) + listOfNotNull(Crumbs.text().takeIf { it.isNotBlank() }?.let { "Doing" to it.replace("\n", " | ") })
             val body = BugReport.build(code, summary, message, crashFile.takeIf { it.exists() }?.readText(), log(), listOf(
                 "Playback problems" to PlaybackIssues.text(),
                 "Last subtitle searches" to SubTries.text(),

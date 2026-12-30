@@ -10,6 +10,8 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.tv.material3.Text
 import app.bingepilot.BuildConfig
 import app.bingepilot.LocalContextApp
@@ -27,11 +29,15 @@ object Updates {
 @Composable
 fun UpdateHost(dialog: @Composable (Updater.Release, () -> Unit) -> Unit = { rel, dismiss -> UpdateDialog(rel, dismiss) }) {
     val app = LocalContextApp()
-    // The translation models on offer, once a day
+    // The translation models on offer: once a day
     LaunchedEffect(Unit) {
         kotlinx.coroutines.delay(15_000)
         while (true) { app.translator.refreshLater(24 * 3_600_000L); kotlinx.coroutines.delay(3_600_000) }
     }
+    // On a tester's device, whether it still is one: each time the app comes to the front
+    var opened by remember { mutableIntStateOf(0) }
+    LifecycleEventEffect(Lifecycle.Event.ON_START) { opened++ }
+    LaunchedEffect(opened) { if (opened > 0) app.devTools.recheck() }
     LaunchedEffect(Unit) {
         if (Updates.checked || BuildConfig.DEBUG) return@LaunchedEffect
         Updates.checked = true

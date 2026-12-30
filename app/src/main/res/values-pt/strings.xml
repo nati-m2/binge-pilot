@@ -371,7 +371,7 @@
     <string name="report_what">O que aconteceu? (opcional)</string>
     <string name="close">Fechar</string>
     <string name="report_button_send">Enviar um relatório</string>
-    <string name="report_note_send">Enviado ao desenvolvedor: versão do app, dispositivo, configurações, falhas recentes, a hora (com a diferença para UTC), formato e codecs dos arquivos que não puderam ser reproduzidos, o que o app estava fazendo e o registro recente dele. Também inclui as últimas buscas de legendas, com os nomes das séries, dos episódios e dos filmes. Fica de fora: seus logins, endereços e nomes dos servidores, e nomes de usuários e perfis.</string>
+    <string name="report_note_send">Enviado ao desenvolvedor: versão do app, dispositivo, um código aleatório desta instalação, configurações, falhas recentes, a hora (com a diferença para UTC), formato e codecs dos arquivos que não puderam ser reproduzidos, o que o app estava fazendo e o registro recente dele. Também inclui as últimas buscas de legendas, com os nomes das séries, dos episódios e dos filmes. Fica de fora: seus logins, endereços e nomes dos servidores, e nomes de usuários e perfis.</string>
     <string name="report_send_go">Enviar</string>
     <string name="report_sending_net">Enviando…</string>
     <string name="report_done">Enviado. Código do relatório: %1$s</string>
@@ -447,4 +447,17 @@
     <string name="server_connected">Em uso</string>
     <string name="server_forget_confirm">Sair deste servidor neste dispositivo? Os outros servidores continuam e a ordem das bibliotecas dele é mantida.</string>
     <string name="profile_unreachable">Não foi possível conectar: este servidor não respondeu na rede doméstica</string>
+    <string name="dev_tools">Ferramentas de desenvolvimento</string>
+    <string name="dev_code">Código deste dispositivo: %1$s</string>
+    <string name="dev_ask">Ativar as ferramentas de desenvolvimento?</string>
+    <string name="dev_yes">Sim</string>
+    <string name="dev_note">Servem para testar o aplicativo e só abrem nos dispositivos adicionados pelo desenvolvedor.</string>
+    <string name="dev_not_listed">Este dispositivo ainda não foi adicionado. Um relatório de diagnóstico (Configurações › Diagnóstico) dá o código dele ao desenvolvedor.</string>
+    <string name="dev_check_failed">Não foi possível verificar. Verifique a conexão com a internet e tente novamente.</string>
+    <string name="dev_opened">As ferramentas de desenvolvimento estão abertas: no fim da lista de configurações.</string>
+    <string name="dev_paint">Colorir as linhas que o etiquetador mudou</string>
+    <string name="dev_paint_tag">Mudada pelo etiquetador: quem fala, ou com quem se fala</string>
+    <string name="dev_paint_word">Mudada por uma palavra própria da série, escrita como soa</string>
+    <string name="dev_paint_none">Sem cor: exatamente o que o tradutor escreveu sozinho</string>
+    <string name="dev_paint_note">Só em traduções para o hebraico feitas neste dispositivo por um modelo com etiquetador. Um episódio já traduzido é traduzido de novo ao ser reproduzido. As cores não são enviadas ao servidor.</string>
 </resources>
