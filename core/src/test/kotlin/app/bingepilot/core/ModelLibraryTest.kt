@@ -43,7 +43,7 @@ class ModelLibraryTest {
 
     @Test fun beforeAnyReadTheCardsBuiltIntoTheApp() {
         val l = library(null)
-        assertEquals(listOf("ar2", "ar", "de2", "de", "es2", "es", "fr2", "fr", "he2", "he", "he6", "he5", "he4", "pt2", "pt", "ru2", "ru"), ids(l))
+        assertEquals(listOf("ar2", "ar", "de2", "de", "es2", "es", "fr2", "fr", "he2", "he", "he6", "he5", "pt2", "pt", "ru2", "ru"), ids(l))
         val he = l.cards.first { it.lang == "he" }
         assertEquals(2, he.version); assertEquals("Dracula", he.name)
         assertEquals("https://github.com/nati-m2/binge-pilot/releases/download/opus-mt-2/he2-src.vocab", ModelLibrary.url(he, "src.vocab"))
@@ -66,14 +66,14 @@ class ModelLibraryTest {
     /** The credit line in About: a name changed in the library is the one shown, also where the model was downloaded under the old one. */
     @Test fun ourOwnModelsByTheNamesInTheirCards() {
         val built = library(null).cards
-        assertEquals(listOf("Loki", "Odin", "Van Helsing"), ModelCard.ours(built))
+        assertEquals(listOf("Loki", "Odin"), ModelCard.ours(built))
         val odin = built.first { it.id == "he5" }
         fun changed(json: String) = ModelCard.of(kotlinx.serialization.json.Json.parseToJsonElement(json))
         val renamed = changed(odin.json.replace("\"Odin\"", "\"Thor\""))!!
-        assertEquals(listOf("Loki", "Thor", "Van Helsing"), ModelCard.ours(built.map { if (it.id == "he5") renamed else it } + odin))
+        assertEquals(listOf("Loki", "Thor"), ModelCard.ours(built.map { if (it.id == "he5") renamed else it } + odin))
         // No longer on offer, still on this device; and a card from before the credits
         val nemo = changed(odin.json.replace("\"he5\"", "\"he3\"").replace("\"Odin\"", "\"Nemo\"").replace("\"version\":5", "\"version\":3").replace("\"credits\"", "\"was\""))!!
-        assertEquals(listOf("Loki", "Odin", "Van Helsing", "Nemo"), ModelCard.ours(built + nemo))
+        assertEquals(listOf("Loki", "Odin", "Nemo"), ModelCard.ours(built + nemo))
     }
 
     @Test fun theRecommendedOneIsFirstAndTheMarkCanMove() {

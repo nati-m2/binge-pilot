@@ -147,7 +147,9 @@ class SubPilotTest {
     private fun model(id: String) = app.bingepilot.core.ModelCard.FILES.forEach { File(dir, "opus/$id").apply { mkdirs() }.resolve(it).writeText("x") }
     /** The same for its tag step. */
     private fun tags(id: String) {
-        val card = File("../models/library/$id.json").readText(); File(dir, "opus/$id/card.json").writeText(card)
+        // One no longer offered (Van Helsing) from the test's own copy of its card
+        val card = File("../models/library/$id.json").takeIf { it.exists() }?.readText() ?: javaClass.getResource("/cards/$id.json")!!.readText()
+        File(dir, "opus/$id/card.json").writeText(card)
         val t = app.bingepilot.core.ModelCard.of(kotlinx.serialization.json.Json.parseToJsonElement(card))!!.tagger!!
         t.files.keys.forEach { File(dir, "opus/_tags/${t.id}").apply { mkdirs() }.resolve(it).writeText("x") }
     }

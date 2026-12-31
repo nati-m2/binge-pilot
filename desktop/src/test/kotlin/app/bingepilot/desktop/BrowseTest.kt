@@ -164,7 +164,7 @@ class BrowseTest {
             click(Strings.get(id)); shot("settings-$i")
         }
         see(Strings.get(R.string.about_opus)) // the credit the models' license asks for
-        see("Odin, Van Helsing © 2026 natilab") // and our own, by the names in their cards
+        see("Loki, Odin © 2026 natilab") // and our own, by the names in their cards
         click(Strings.get(R.string.subtitles))
         click(Strings.get(R.string.sub_color)); shot("settings-panel")
         click(Strings.get(R.string.color_yellow))
@@ -251,16 +251,16 @@ class BrowseTest {
     }
 
     /** A model is not downloaded before its window said what it does, and who made it. */
-    private fun modelWindow(lang: String, model: String, download: String) = screen(Screen.Settings, lang) { _, _, app ->
+    private fun modelWindow(lang: String, model: String, download: String, maker: String = "Helsinki-NLP") = screen(Screen.Settings, lang) { _, _, app ->
         fun untouched() = assertEquals(emptyMap<String, Int>(), app.container.translator.opus.downloading.value)
         waitForFocus(); click(Strings.get(R.string.subtitles))
         onAllNodes(hasScrollToNodeAction()).onLast().performScrollToNode(hasText(Strings.get(R.string.mt_models))); waitForIdle()
         click(Strings.get(R.string.mt_models)); see(model); shot("models-$lang")
-        onAllNodesWithText(model, substring = true).onFirst().performClick(); see("OpusSubPilot Gen"); see(Strings.get(R.string.mt_model_credits)); see("Helsinki-NLP"); see(download); shot("model-window-$lang")
-        onAllNodesWithText("Helsinki-NLP", substring = true).onLast().performClick(); see("Helsinki-NLP") // a click on the text leaves it open
+        onAllNodesWithText(model, substring = true).onFirst().performClick(); see("OpusSubPilot Gen"); see(Strings.get(R.string.mt_model_credits)); see(maker); see(download); shot("model-window-$lang")
+        onAllNodesWithText(maker, substring = true).onLast().performClick(); see(maker) // a click on the text leaves it open
         untouched(); click(Strings.get(R.string.cancel)); see(model); untouched()
     }
-    @Test fun modelWindowHebrew() = modelWindow("iw", "Van Helsing", "הורדה")
+    @Test fun modelWindowHebrew() = modelWindow("iw", "Loki", "הורדה", maker = "opus-mt")
     @Test fun modelWindowGerman() = modelWindow("de", "Dracula", "Herunterladen")
 
     @Test fun everyTextOfTheTvIsHere() {
