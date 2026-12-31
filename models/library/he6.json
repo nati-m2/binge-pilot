@@ -1,0 +1,98 @@
+{
+  "id": "he6",
+  "lang": "he",
+  "version": 6,
+  "name": "Loki",
+  "engine": 5,
+  "release": "opus-mt-7",
+  "strength": 4,
+  "experimental": true,
+  "steps": [
+    "translate",
+    "tags",
+    "lora"
+  ],
+  "tagger": {
+    "id": "he-tags4",
+    "release": "opus-mt-6",
+    "base": "ultrabert",
+    "from": [
+      0.85,
+      0.839,
+      0.759
+    ],
+    "files": {
+      "tags.ort": {
+        "size": 175384528,
+        "sha256": "90fc2cfb4932aa26377740b344b4ec6e358d68f4d0eaf145518c637b0056b03d"
+      },
+      "bpe.txt": {
+        "size": 884696,
+        "sha256": "863a4867a766d649c13dc98dde2b75670f21b84951a291544716eae2903be0f8"
+      },
+      "names.txt": {
+        "size": 356011,
+        "sha256": "752205a581edc73432dc84a269cc5002fdb938347a24c637d243104cd2b328d1"
+      },
+      "words.txt": {
+        "size": 559082,
+        "sha256": "c7ee5a3330b98ec5dab1f4363ac4e5ec21c06a484aab1d32cba971c854b1ea8e"
+      }
+    }
+  },
+  "lora": {
+    "from": 0.2
+  },
+  "label": {
+    "en": "genderless when unsure",
+    "he": "בלי מגדר כשלא ברור",
+    "es": "sin género si hay duda",
+    "fr": "sans genre en cas de doute",
+    "de": "ohne Geschlecht bei Zweifel",
+    "pt": "sem gênero se houver dúvida",
+    "ru": "без рода, если не ясно",
+    "ar": "بلا جنس عند الشك"
+  },
+  "about": {
+    "en": "Translation model, generation 6. Tags lines by gender and by singular or plural, and translates to fit. Where it is not clear who speaks or who is spoken to, the line is written without gender. Recognizes a show’s own terms. Measured on a Xiaomi TV box (2 GB), an episode of 357 lines, 3 runs: translation 163–167 s, memory 330–410 MB. Download: 295 MB.",
+    "he": "מודל תרגום, דור 6. תיוג שורות לפי מגדר ולפי יחיד או רבים, ותרגום בהתאם. כשלא ברור מי מדבר או אל מי, השורה נכתבת בלי מגדר. זיהוי מונחים של הסדרה. נמדד בסטרימר Xiaomi‏ (2GB), פרק של 357 שורות, 3 הרצות: תרגום 163–167 שניות, זיכרון 330–410MB. הורדה: 295MB.",
+    "es": "Modelo de traducción, generación 6. Etiqueta las líneas por género y por singular o plural, y traduce en consecuencia. Cuando no está claro quién habla o a quién, la línea se escribe sin género. Reconoce los términos propios de la serie. Medido en un TV box Xiaomi (2 GB), un episodio de 357 líneas, 3 pruebas: traducción 163–167 s, memoria 330–410 MB. Descarga: 295 MB.",
+    "fr": "Modèle de traduction, génération 6. Étiquette les lignes selon le genre et le singulier ou le pluriel, et traduit en conséquence. Quand on ne sait pas qui parle ni à qui, la ligne est écrite sans genre. Reconnaît les termes propres à la série. Mesuré sur un boîtier TV Xiaomi (2 Go), un épisode de 357 lignes, 3 essais : traduction 163–167 s, mémoire 330–410 Mo. Téléchargement : 295 Mo.",
+    "de": "Übersetzungsmodell, Generation 6. Markiert Zeilen nach Geschlecht und nach Einzahl oder Mehrzahl und übersetzt passend. Ist unklar, wer spricht oder zu wem, wird die Zeile ohne Geschlecht geschrieben. Erkennt eigene Begriffe der Serie. Gemessen auf einer Xiaomi-TV-Box (2 GB), eine Folge mit 357 Zeilen, 3 Durchläufe: Übersetzung 163–167 s, Speicher 330–410 MB. Download: 295 MB.",
+    "pt": "Modelo de tradução, geração 6. Etiqueta as linhas por gênero e por singular ou plural, e traduz de acordo. Quando não está claro quem fala ou com quem, a linha é escrita sem gênero. Reconhece os termos próprios da série. Medido numa TV box Xiaomi (2 GB), um episódio de 357 linhas, 3 testes: tradução 163–167 s, memória 330–410 MB. Download: 295 MB.",
+    "ru": "Модель перевода, поколение 6. Помечает строки по роду и по единственному или множественному числу и переводит соответственно. Если неясно, кто говорит или к кому, строка пишется без рода. Узнаёт термины сериала. Измерено на ТВ-приставке Xiaomi (2 ГБ), серия из 357 строк, 3 запуска: перевод 163–167 с, память 330–410 МБ. Загрузка: 295 МБ.",
+    "ar": "نموذج ترجمة، الجيل 6. يوسم الأسطر حسب الجنس وحسب المفرد أو الجمع، ويترجم وفق ذلك. حين لا يتضح من يتكلم أو إلى من، يُكتب السطر بلا جنس. يتعرّف على مصطلحات المسلسل. قيس على جهاز Xiaomi للتلفاز (2 GB)، حلقة من 357 سطرًا، 3 تشغيلات: الترجمة 163–167 ث، الذاكرة 330–410 MB. التنزيل: 295 MB."
+  },
+  "credits": {
+    "en": "Loki, by natilab © 2026, CC BY-NC 4.0\nBased on opus-mt and UltraBERT\nLicenses and credits:\nhttps://github.com/nati-m2/binge-pilot/tree/master/models/licenses",
+    "he": "לוקי של natilab‏ © 2026, ברישיון CC BY-NC 4.0\nמבוסס על opus-mt ו-UltraBERT\nרישיונות וקרדיטים:\nhttps://github.com/nati-m2/binge-pilot/tree/master/models/licenses",
+    "es": "Loki, de natilab © 2026, CC BY-NC 4.0\nBasado en opus-mt y UltraBERT\nLicencias y créditos:\nhttps://github.com/nati-m2/binge-pilot/tree/master/models/licenses",
+    "fr": "Loki, de natilab © 2026, CC BY-NC 4.0\nFondé sur opus-mt et UltraBERT\nLicences et crédits :\nhttps://github.com/nati-m2/binge-pilot/tree/master/models/licenses",
+    "de": "Loki, von natilab © 2026, CC BY-NC 4.0\nBasiert auf opus-mt und UltraBERT\nLizenzen und Quellen:\nhttps://github.com/nati-m2/binge-pilot/tree/master/models/licenses",
+    "pt": "Loki, da natilab © 2026, CC BY-NC 4.0\nBaseado em opus-mt e UltraBERT\nLicenças e créditos:\nhttps://github.com/nati-m2/binge-pilot/tree/master/models/licenses",
+    "ru": "Loki, natilab © 2026, CC BY-NC 4.0\nНа основе opus-mt и UltraBERT\nЛицензии и авторы:\nhttps://github.com/nati-m2/binge-pilot/tree/master/models/licenses",
+    "ar": "Loki من natilab © 2026، برخصة CC BY-NC 4.0\nمبني على opus-mt وUltraBERT\nالتراخيص والمصادر:\nhttps://github.com/nati-m2/binge-pilot/tree/master/models/licenses"
+  },
+  "files": {
+    "encoder_model.ort": {
+      "size": 36028776,
+      "sha256": "104b45e05e948d683712392af03b6b2d925d0f07fc17ed2797fee0688fdeceb4"
+    },
+    "decoder_model_merged.ort": {
+      "size": 70280472,
+      "sha256": "e3394d2554ea1d4588699349bb028a3a13277131ca3f7e3c0b6ace3d83e30bb2"
+    },
+    "src.vocab": {
+      "size": 1118330,
+      "sha256": "18eddb4b688010b8fe6fa669d88bb0eb53f72d16ca66fd8865b219475c37f067"
+    },
+    "tgt.vocab": {
+      "size": 396489,
+      "sha256": "81f68e74b9585bd1c19a6c1a791ce1ae6665f3634827fa3e3fc5e55ce303e0e6"
+    },
+    "lora.onnx_adapter": {
+      "size": 10235272,
+      "sha256": "1bbe09a4f636f77151653da0e21239515a0ac9449eac66aaf96ebbd25b04787e"
+    }
+  }
+}

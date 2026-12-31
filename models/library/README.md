@@ -31,6 +31,15 @@ and when Settings › Subtitles opens), so a change here reaches devices with no
 - **A tag step on another base** has `"engine": 4` and `"base": "ultrabert"` in its `"tagger"`: other token ids, its own `bpe.txt`, and up to
   256 lines read together (`TagBase` in `core`). Without `"base"`: ModernBERT, 32 lines. Apps before engine 4 (0.8 and older) leave such a card out,
   and a `"base"` an app does not know makes the card a bad one: read the wrong way, a tagger gives nonsense.
+- **`"steps"`** are what runs for a translation, in order, and nothing else does: the app loads a step's models only when its
+  card has it. They start with `"translate"`; a step an app does not know, or one twice, makes the card a bad one.
+- **A LoRA step** has `"engine": 5`, `"steps": ["translate", "tags", "lora"]`, `"lora": {"from": 0.2}` and the adapter
+  `lora.onnx_adapter` among its files, beside a decoder made to take one (with no adapter on, it is the plain decoder).
+  After the tag step, a line it left as it was, with a side scored from `"from"` up to that tag's threshold and that side's
+  gender showing in the Hebrew, is translated again with the adapter on and the side marked on its English. It needs the
+  tag step before it. Apps before engine 5 leave such a card out.
+- **A file another model already has** (same name, size and checksum in that model's card, e.g. Loki's encoder is Odin's)
+  is copied on the device, not downloaded again; a copy that fails its check is downloaded.
 - **`"from"`** in a `"tagger"`: the score each tag counts from, as measured for that tagger: she speaks, to a woman, to
   several, e.g. `[0.86, 0.81, 0.72]`. Without it, and in 0.6.0, which doesn't read it: 0.901, 0.825, 0.737.
 - **`"strength"`** is how good a model is beside its language's others, a whole number; without it, the version counts.
