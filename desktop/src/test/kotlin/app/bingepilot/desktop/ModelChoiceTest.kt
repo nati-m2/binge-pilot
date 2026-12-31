@@ -130,6 +130,9 @@ class ModelChoiceTest {
         tr.opus.refresh(0)
         assertEquals(listOf("he6"), tr.opus.offered("he"))
         assertEquals("only its own files", mine.sumOf { "he6 $it".length }.toLong(), tr.opus.toDownload("he6"))
+        val whole = (ModelCard.FILES + ModelCard.ADAPTER).sumOf { n -> (if (n in mine) "he6 $n" else "he5 $n").length.toLong() } +
+            ModelCard.TAG_FILES.sumOf { n -> tr.opus.cards.value.first { it.id == "he6" }.tagger!!.files.getValue(n).size }
+        assertEquals("the list shows the whole model, not what comes down", whole, tr.opus.size("he6"))
         tr.opus.install("he6")
         assertEquals("he6", tr.opus.model("he")); assertTrue(tr.ready("he")); assertEquals(listOf("he6"), tr.opus.installed("he"))
         assertEquals("he5 encoder_model.ort", File(dir, "opus/he6/encoder_model.ort").readText())
