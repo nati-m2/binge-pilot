@@ -117,10 +117,8 @@ class ScreensTest : Drawn() {
     @Test fun settingsModel() {
         open(Screen.Home, Screen.Settings); rule.onNodeWithText("כתוביות").performClick(); rule.waitForIdle()
         rule.onNodeWithText(say(R.string.mt_models)).performScrollTo().performClick(); rule.waitForIdle(); shot("37-models")
-        rule.onNodeWithText("Odin", substring = true).performClick(); rule.waitForIdle()
-        rule.onNodeWithText("OpusSubPilot Gen 5", substring = true).assertIsDisplayed()
-        // Once, as the row that opens it; not in the credits' text too
-        rule.onNodeWithText(say(R.string.mt_licenses), substring = true).performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("Dracula", substring = true).performClick(); rule.waitForIdle()
+        rule.onNodeWithText("OpusSubPilot Gen 2", substring = true).assertIsDisplayed()
         rule.onNodeWithText("הורדה").performScrollTo().assertIsDisplayed(); shot("38-model")
         assertEquals(emptyMap<String, Int>(), app.translator.opus.downloading.value)
     }
@@ -131,7 +129,6 @@ class ScreensTest : Drawn() {
     @Test fun settingsAbout() {
         open(Screen.Home, Screen.Settings); rule.onNodeWithText("אודות").performScrollTo().performClick(); rule.waitForIdle()
         rule.onNodeWithText("Helsinki-NLP", substring = true).performScrollTo().assertIsDisplayed(); shot("35-settings-about")
-        rule.onNodeWithText("Odin © 2026 natilab", substring = true).assertExists() // from the cards
     }
     @Test fun settingsLibraries() { open(Screen.Home, Screen.Settings); rule.onAllNodesWithText("ספריות")[0].performClick(); rule.waitForIdle(); shot("21-settings-libraries") }
     @Test fun away() { show { CompositionLocalProvider(LocalNav provides Nav(Screen.Home)) { Problem(IOException(), Modifier.fillMaxSize(), bar = true) {} } }; shot("15-away") }

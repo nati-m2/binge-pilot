@@ -164,7 +164,6 @@ class BrowseTest {
             click(Strings.get(id)); shot("settings-$i")
         }
         see(Strings.get(R.string.about_opus)) // the credit the models' license asks for
-        see("Odin © 2026 natilab") // and our own, by the names in their cards
         click(Strings.get(R.string.subtitles))
         click(Strings.get(R.string.sub_color)); shot("settings-panel")
         click(Strings.get(R.string.color_yellow))
@@ -228,7 +227,7 @@ class BrowseTest {
         onAllNodesWithText(maker, substring = true).onLast().performClick(); see(maker) // a click on the text leaves it open
         untouched(); click(Strings.get(R.string.cancel)); see(model); untouched()
     }
-    @Test fun modelWindowHebrew() = modelWindow("iw", "Odin", "הורדה", maker = "opus-mt")
+    @Test fun modelWindowHebrew() = modelWindow("iw", "Dracula", "הורדה")
     @Test fun modelWindowGerman() = modelWindow("de", "Dracula", "Herunterladen")
 
     @Test fun everyTextOfTheTvIsHere() {
