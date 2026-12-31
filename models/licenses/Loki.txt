@@ -74,11 +74,11 @@ decoder's format (part 1).
    Changed:  new. A low-rank adapter (rank 32) on the decoder of part 1, trained with the translator itself left as it is,
              on English lines marked with the side to write without gender ("[I] ", "[YOU] ", "[I+YOU] ") and Hebrew
              lines with no gender on that side. Its Hebrew came from (see below):
-             - people's subtitles: the OpenSubtitles corpus from OPUS, lines whose Hebrew already had no gender there;
+             - people's subtitles: the OpenSubtitles corpus from OPUS;
              - Gemma 4 26B-A4B (Google, Apache License 2.0) and DictaLM 3.0 24B (Dicta, Apache License 2.0), asked to
                write lines with no gender;
+             - Claude (Anthropic), which wrote lines with no gender, and kept or dropped the lines of the two models above;
              - the translator of part 1 itself, for lines where its own Hebrew has no gender to change.
-             No line of it was written by hand or by any other model.
 
 
 WHAT THE MODELS LEARNED FROM

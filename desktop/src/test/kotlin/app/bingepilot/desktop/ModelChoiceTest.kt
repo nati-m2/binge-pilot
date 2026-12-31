@@ -125,7 +125,10 @@ class ModelChoiceTest {
         }
         folder["he6.json"] = """{"id":"he6","lang":"he","version":6,"name":"Loki","engine":5,"release":"r","steps":["translate","tags","lora"],""" +
             """"tagger":{"id":"tags4","release":"t","files":{${files("tags4", ModelCard.TAG_FILES, true)}}},"lora":{"from":0.2},"files":{${loki()}}}"""
+        // Odin no longer offered: its card on the device is enough to find its files
+        folder.remove("he5.json")
         tr.opus.refresh(0)
+        assertEquals(listOf("he6"), tr.opus.offered("he"))
         assertEquals("only its own files", mine.sumOf { "he6 $it".length }.toLong(), tr.opus.toDownload("he6"))
         tr.opus.install("he6")
         assertEquals("he6", tr.opus.model("he")); assertTrue(tr.ready("he")); assertEquals(listOf("he6"), tr.opus.installed("he"))

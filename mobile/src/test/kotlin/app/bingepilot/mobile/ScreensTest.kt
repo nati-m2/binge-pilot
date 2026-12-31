@@ -117,8 +117,8 @@ class ScreensTest : Drawn() {
     @Test fun settingsModel() {
         open(Screen.Home, Screen.Settings); rule.onNodeWithText("כתוביות").performClick(); rule.waitForIdle()
         rule.onNodeWithText(say(R.string.mt_models)).performScrollTo().performClick(); rule.waitForIdle(); shot("37-models")
-        rule.onNodeWithText("Odin", substring = true).performClick(); rule.waitForIdle()
-        rule.onNodeWithText("OpusSubPilot Gen 5", substring = true).assertIsDisplayed()
+        rule.onNodeWithText("Loki", substring = true).performClick(); rule.waitForIdle()
+        rule.onNodeWithText("OpusSubPilot Gen 6", substring = true).assertIsDisplayed()
         // Once, as the row that opens it; not in the credits' text too
         rule.onNodeWithText(say(R.string.mt_licenses), substring = true).performScrollTo().assertIsDisplayed()
         rule.onNodeWithText("הורדה").performScrollTo().assertIsDisplayed(); shot("38-model")
@@ -131,7 +131,7 @@ class ScreensTest : Drawn() {
     @Test fun settingsAbout() {
         open(Screen.Home, Screen.Settings); rule.onNodeWithText("אודות").performScrollTo().performClick(); rule.waitForIdle()
         rule.onNodeWithText("Helsinki-NLP", substring = true).performScrollTo().assertIsDisplayed(); shot("35-settings-about")
-        rule.onNodeWithText("Loki, Odin © 2026 natilab", substring = true).assertExists() // from the cards
+        rule.onNodeWithText("Loki © 2026 natilab", substring = true).assertExists() // from the cards
     }
     /** Presses on the version show this phone's code; in the list, the developer tools are a part of the settings. */
     @Test fun settingsDeveloper() {

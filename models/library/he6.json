@@ -54,14 +54,14 @@
     "ar": "بلا جنس عند الشك"
   },
   "about": {
-    "en": "Translation model, generation 6. Tags lines by gender and by singular or plural, and translates to fit. Where it is not clear who speaks or who is spoken to, the line is written without gender. Recognizes a show’s own terms. Measured on a Xiaomi TV box (2 GB), an episode of 357 lines, 3 runs: translation 163–167 s, memory 330–410 MB. Download: 295 MB.",
-    "he": "מודל תרגום, דור 6. תיוג שורות לפי מגדר ולפי יחיד או רבים, ותרגום בהתאם. כשלא ברור מי מדבר או אל מי, השורה נכתבת בלי מגדר. זיהוי מונחים של הסדרה. נמדד בסטרימר Xiaomi‏ (2GB), פרק של 357 שורות, 3 הרצות: תרגום 163–167 שניות, זיכרון 330–410MB. הורדה: 295MB.",
-    "es": "Modelo de traducción, generación 6. Etiqueta las líneas por género y por singular o plural, y traduce en consecuencia. Cuando no está claro quién habla o a quién, la línea se escribe sin género. Reconoce los términos propios de la serie. Medido en un TV box Xiaomi (2 GB), un episodio de 357 líneas, 3 pruebas: traducción 163–167 s, memoria 330–410 MB. Descarga: 295 MB.",
-    "fr": "Modèle de traduction, génération 6. Étiquette les lignes selon le genre et le singulier ou le pluriel, et traduit en conséquence. Quand on ne sait pas qui parle ni à qui, la ligne est écrite sans genre. Reconnaît les termes propres à la série. Mesuré sur un boîtier TV Xiaomi (2 Go), un épisode de 357 lignes, 3 essais : traduction 163–167 s, mémoire 330–410 Mo. Téléchargement : 295 Mo.",
-    "de": "Übersetzungsmodell, Generation 6. Markiert Zeilen nach Geschlecht und nach Einzahl oder Mehrzahl und übersetzt passend. Ist unklar, wer spricht oder zu wem, wird die Zeile ohne Geschlecht geschrieben. Erkennt eigene Begriffe der Serie. Gemessen auf einer Xiaomi-TV-Box (2 GB), eine Folge mit 357 Zeilen, 3 Durchläufe: Übersetzung 163–167 s, Speicher 330–410 MB. Download: 295 MB.",
-    "pt": "Modelo de tradução, geração 6. Etiqueta as linhas por gênero e por singular ou plural, e traduz de acordo. Quando não está claro quem fala ou com quem, a linha é escrita sem gênero. Reconhece os termos próprios da série. Medido numa TV box Xiaomi (2 GB), um episódio de 357 linhas, 3 testes: tradução 163–167 s, memória 330–410 MB. Download: 295 MB.",
-    "ru": "Модель перевода, поколение 6. Помечает строки по роду и по единственному или множественному числу и переводит соответственно. Если неясно, кто говорит или к кому, строка пишется без рода. Узнаёт термины сериала. Измерено на ТВ-приставке Xiaomi (2 ГБ), серия из 357 строк, 3 запуска: перевод 163–167 с, память 330–410 МБ. Загрузка: 295 МБ.",
-    "ar": "نموذج ترجمة، الجيل 6. يوسم الأسطر حسب الجنس وحسب المفرد أو الجمع، ويترجم وفق ذلك. حين لا يتضح من يتكلم أو إلى من، يُكتب السطر بلا جنس. يتعرّف على مصطلحات المسلسل. قيس على جهاز Xiaomi للتلفاز (2 GB)، حلقة من 357 سطرًا، 3 تشغيلات: الترجمة 163–167 ث، الذاكرة 330–410 MB. التنزيل: 295 MB."
+    "en": "Translation model, generation 6. Tags lines by gender and by singular or plural, and translates to fit. Where it is not clear who speaks or who is spoken to, the line is written without gender. Recognizes a show’s own terms. Measured on a Xiaomi TV box (2 GB), an episode of 357 lines, 3 runs: translation 163–169 s, memory 330–340 MB. Download: 295 MB.",
+    "he": "מודל תרגום, דור 6. תיוג שורות לפי מגדר ולפי יחיד או רבים, ותרגום בהתאם. כשלא ברור מי מדבר או אל מי, השורה נכתבת בלי מגדר. זיהוי מונחים של הסדרה. נמדד בסטרימר Xiaomi‏ (2GB), פרק של 357 שורות, 3 הרצות: תרגום 163–169 שניות, זיכרון 330–340MB. הורדה: 295MB.",
+    "es": "Modelo de traducción, generación 6. Etiqueta las líneas por género y por singular o plural, y traduce en consecuencia. Cuando no está claro quién habla o a quién, la línea se escribe sin género. Reconoce los términos propios de la serie. Medido en un TV box Xiaomi (2 GB), un episodio de 357 líneas, 3 pruebas: traducción 163–169 s, memoria 330–340 MB. Descarga: 295 MB.",
+    "fr": "Modèle de traduction, génération 6. Étiquette les lignes selon le genre et le singulier ou le pluriel, et traduit en conséquence. Quand on ne sait pas qui parle ni à qui, la ligne est écrite sans genre. Reconnaît les termes propres à la série. Mesuré sur un boîtier TV Xiaomi (2 Go), un épisode de 357 lignes, 3 essais : traduction 163–169 s, mémoire 330–340 Mo. Téléchargement : 295 Mo.",
+    "de": "Übersetzungsmodell, Generation 6. Markiert Zeilen nach Geschlecht und nach Einzahl oder Mehrzahl und übersetzt passend. Ist unklar, wer spricht oder zu wem, wird die Zeile ohne Geschlecht geschrieben. Erkennt eigene Begriffe der Serie. Gemessen auf einer Xiaomi-TV-Box (2 GB), eine Folge mit 357 Zeilen, 3 Durchläufe: Übersetzung 163–169 s, Speicher 330–340 MB. Download: 295 MB.",
+    "pt": "Modelo de tradução, geração 6. Etiqueta as linhas por gênero e por singular ou plural, e traduz de acordo. Quando não está claro quem fala ou com quem, a linha é escrita sem gênero. Reconhece os termos próprios da série. Medido numa TV box Xiaomi (2 GB), um episódio de 357 linhas, 3 testes: tradução 163–169 s, memória 330–340 MB. Download: 295 MB.",
+    "ru": "Модель перевода, поколение 6. Помечает строки по роду и по единственному или множественному числу и переводит соответственно. Если неясно, кто говорит или к кому, строка пишется без рода. Узнаёт термины сериала. Измерено на ТВ-приставке Xiaomi (2 ГБ), серия из 357 строк, 3 запуска: перевод 163–169 с, память 330–340 МБ. Загрузка: 295 МБ.",
+    "ar": "نموذج ترجمة، الجيل 6. يوسم الأسطر حسب الجنس وحسب المفرد أو الجمع، ويترجم وفق ذلك. حين لا يتضح من يتكلم أو إلى من، يُكتب السطر بلا جنس. يتعرّف على مصطلحات المسلسل. قيس على جهاز Xiaomi للتلفاز (2 GB)، حلقة من 357 سطرًا، 3 تشغيلات: الترجمة 163–169 ث، الذاكرة 330–340 MB. التنزيل: 295 MB."
   },
   "credits": {
     "en": "Loki, by natilab © 2026, CC BY-NC 4.0\nBased on opus-mt and UltraBERT\nLicenses and credits:\nhttps://github.com/nati-m2/binge-pilot/tree/master/models/licenses",
@@ -92,7 +92,7 @@
     },
     "lora.onnx_adapter": {
       "size": 10235272,
-      "sha256": "1bbe09a4f636f77151653da0e21239515a0ac9449eac66aaf96ebbd25b04787e"
+      "sha256": "ef30e11461705930de68d996e686fb04d8e2fcfc0a6d81ab12d0630ea583f82d"
     }
   }
 }
