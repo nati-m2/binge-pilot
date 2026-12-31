@@ -82,6 +82,8 @@ android {
         isIncludeAndroidResources = true
         all { t ->
             t.maxHeapSize = "2g"
+            // No outside address from a test: the app reads its list of models at once where it has none (GitHub limits how often)
+            t.systemProperty("https.proxyHost", "127.0.0.1"); t.systemProperty("https.proxyPort", "9")
             t.systemProperty("java.io.tmpdir", t.temporaryDir.path) // downloads ask how much room there is: not a small /tmp
             t.systemProperty("robolectric.graphicsMode", "NATIVE")
             t.systemProperty("robolectric.pixelCopyRenderMode", "hardware")

@@ -299,6 +299,7 @@ fun SettingsScreen() {
                 var failed by remember { mutableStateOf(emptyMap<String, Int>()) } // what to say of each
                 val cards by tr.opus.cards.collectAsState()
                 val changes by tr.opus.changes.collectAsState()
+                val listing by tr.opus.listing.collectAsState()
                 LaunchedEffect(Unit) { tr.refreshLater(10 * 60_000L) }
                 // Again when a model came or left, also from outside this screen
                 LaunchedEffect(changes) { ready = tr.opus.installed().toSet() }
@@ -326,7 +327,7 @@ fun SettingsScreen() {
                     m to listOfNotNull(name(m), when {
                         m in busy -> downloading + (busy[m]?.takeIf { it > 0 }?.let { " $it%" } ?: "")
                         m in failed -> fails[failed[m]]
-                        c == null -> withdrawn
+                        c == null -> withdrawn.takeIf { listing == OpusMt.Listing.Ready } // with no list: not known to be withdrawn
                         else -> mark(c)
                     }, if (m in busy) null else size(m)).joinToString(" · ", way)
                 }
@@ -339,11 +340,16 @@ fun SettingsScreen() {
                     }
                 }
                 var ask by remember { mutableStateOf<ModelCard?>(null) } // its window: what it is, and the download or the delete
+                // No list yet (none ships inside the app): what stands in its place, where a language could be translated
+                val waiting = when (listing) { OpusMt.Listing.Searching -> R.string.mt_models_searching; OpusMt.Listing.Failed -> R.string.mt_models_none; else -> null }
+                if (models.isEmpty() && waiting != null && subLangs.any { it != "en" && it in SubLangs.codes })
+                    stringResource(waiting).let { w -> MultiRow(stringResource(R.string.mt_models), listOf("" to w), emptySet(), w) { } } // the panel says it too
                 // None: subtitles only in a language nothing is translated into
-                if (models.isNotEmpty()) MultiRow(stringResource(R.string.mt_models), options, ready,
+                else if (models.isNotEmpty()) MultiRow(stringResource(R.string.mt_models), options, ready,
                     models.filter { it in ready }.joinToString(", ") { name(it) }.ifEmpty { stringResource(R.string.sub_langs_none) }) { m ->
                     if (m in busy) return@MultiRow
-                    ask = cards.firstOrNull { it.id == m }
+                    // With no list, a model on the device still has its own card to tell of it
+                    ask = cards.firstOrNull { it.id == m } ?: tr.opus.card(m).takeIf { listing != OpusMt.Listing.Ready }
                     if (ask == null && m in ready) turn(m, false) // withdrawn: nothing to tell of it
                 }
                 ask?.let { c -> ModelDialog(c, name(c.id), listOfNotNull(c.label(uiLang), mark(c), size(c.id)), uiLang, c.id in ready, { turn(c.id, it) }) { ask = null } }

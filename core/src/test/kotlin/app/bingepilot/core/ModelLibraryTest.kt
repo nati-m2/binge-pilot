@@ -41,12 +41,25 @@ class ModelLibraryTest {
             ModelCard.FILES.joinToString(",") { """"$it":{"size":10,"sha256":"$sha"}""" } + "}}"
     private fun ids(l: ModelLibrary) = l.cards.map { it.id }
 
-    @Test fun beforeAnyReadTheCardsBuiltIntoTheApp() {
-        val l = library(null)
-        assertEquals(listOf("ar2", "ar", "de2", "de", "es2", "es", "fr2", "fr", "he2", "he", "he7", "he6", "pt2", "pt", "ru2", "ru"), ids(l))
-        val he = l.cards.first { it.lang == "he" }
-        assertEquals(2, he.version); assertEquals("Dracula", he.name)
-        assertEquals("https://github.com/nati-m2/binge-pilot/releases/download/opus-mt-2/he2-src.vocab", ModelLibrary.url(he, "src.vocab"))
+    /** None ships inside the app: before the folder was read once there is no list, also when the read fails; after it, the kept one. */
+    @Test fun beforeAnyReadThereIsNoList() {
+        val l = library()
+        assertFalse(l.listed); assertEquals(emptyList<String>(), ids(l))
+        down = true
+        assertTrue(runCatching { l.refresh(0) }.isFailure)
+        assertFalse(l.listed)
+        down = false; folder["he2.json"] = card("he2", "he", 2, recommended = true)
+        assertTrue(l.refresh(0)); assertTrue(l.listed)
+        assertEquals(listOf("he2"), ids(library()))
+        assertTrue(library().listed)
+    }
+
+    /** A kept list that can't be read is none: read at once, not after the wait. */
+    @Test fun aBadKeptListIsReadAgainAtOnce() {
+        folder["he2.json"] = card("he2", "he", 2)
+        cache.writeText("not json"); clock = cache.lastModified() + 1000 // written a second ago
+        val l = library(); assertFalse(l.listed)
+        assertTrue(l.refresh(10 * 60_000L)); assertEquals(listOf("he2"), ids(l))
     }
 
     /** Every card in the repo is one the app can read, named by its id; one of each language is recommended. */
@@ -65,7 +78,8 @@ class ModelLibraryTest {
 
     /** The credit line in About: a name changed in the library is the one shown, also where the model was downloaded under the old one. */
     @Test fun ourOwnModelsByTheNamesInTheirCards() {
-        val built = library(null).cards
+        File("../models/library").listFiles { f -> f.name.endsWith(".json") }!!.sortedBy { it.name }.forEach { folder[it.name] = it.readText() }
+        val built = library(null).also { it.refresh(0) }.cards
         assertEquals(listOf("Loki", "Loki Classic"), ModelCard.ours(built))
         val loki = built.first { it.id == "he7" }
         fun changed(json: String) = ModelCard.of(kotlinx.serialization.json.Json.parseToJsonElement(json))

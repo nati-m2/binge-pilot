@@ -54,6 +54,28 @@ class ModelChoiceTest {
     /** A model an older app version downloaded. */
     private fun installed(id: String) = ModelCard.FILES.forEach { File(dir, "opus/$id").apply { mkdirs() }.resolve(it).writeText("x") }
 
+    /** No list ships inside the app: searching until the folder is read, failed when it can't be; a model already here goes on with neither. */
+    @Test fun noListUntilTheFolderIsRead() = runBlocking {
+        fun opus() = OpusMt(File(dir, "opus"), OkHttpClient(), side, ModelLibrary(File(dir, "opus/models.json"), "$base/list", "$base/raw/"))
+        folder["he2.json"] = model("he2", recommended = true, name = "Dracula")
+        val first = opus()
+        assertEquals(OpusMt.Listing.Searching, first.listing.value); assertEquals(emptyList<ModelCard>(), first.cards.value)
+        first.refresh(0); assertEquals(OpusMt.Listing.Ready, first.listing.value)
+        first.install("he2")
+        // The kept list gone, and the folder can't be read now
+        File(dir, "opus/models.json").delete(); folder.clear()
+        val o = opus()
+        assertEquals(OpusMt.Listing.Searching, o.listing.value)
+        assertTrue(runCatching { o.refresh(0) }.isFailure)
+        assertEquals(OpusMt.Listing.Failed, o.listing.value)
+        assertEquals(listOf("he2"), o.installed("he")); assertEquals("he2", o.model("he"))
+        assertEquals("Dracula", o.card("he2")?.name); assertTrue(o.size("he2") > 0)
+        assertTrue(o.ready("he2")); assertTrue(o.supports("he"))
+        // Back: the list again
+        folder["he2.json"] = model("he2", recommended = true, name = "Dracula")
+        o.refresh(0); assertEquals(OpusMt.Listing.Ready, o.listing.value); assertEquals(listOf("he2"), o.offered("he"))
+    }
+
     @Test fun nothingOnTheDeviceChangesByItself() = runBlocking {
         installed("he")
         folder["he.json"] = model("he"); folder["he2.json"] = model("he2", recommended = true)

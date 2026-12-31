@@ -151,4 +151,8 @@ compose.desktop {
 }
 
 // The user's own server, read only: -PbpReal=true (RealServerTest)
-tasks.withType<Test>().configureEach { providers.gradleProperty("bpReal").orNull?.let { systemProperty("bp.real", it); outputs.upToDateWhen { false } } }
+tasks.withType<Test>().configureEach {
+    providers.gradleProperty("bpReal").orNull?.let { systemProperty("bp.real", it); outputs.upToDateWhen { false } }
+        // Else no outside address from a test: the app reads its list of models at once where it has none (GitHub limits how often)
+        ?: run { systemProperty("https.proxyHost", "127.0.0.1"); systemProperty("https.proxyPort", "9") }
+}

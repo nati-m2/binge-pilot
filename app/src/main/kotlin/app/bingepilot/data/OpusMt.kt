@@ -52,12 +52,23 @@ class OpusMt(private val dir: File, private val http: OkHttpClient, private val 
     /** Moves when a model came to the device or left it. */
     val changes: StateFlow<Int> = _changes
 
+    /** Where the list of models stands: none ships inside the app, so until it was read once there is none. */
+    enum class Listing { Searching, Failed, Ready }
+    private val _listing = MutableStateFlow(if (library.listed) Listing.Ready else Listing.Searching)
+    val listing: StateFlow<Listing> = _listing
+
     /** Reads the list of models again, if the last read is older than [maxAgeMs]. Throws when it can't. */
-    suspend fun refresh(maxAgeMs: Long) = withContext(Dispatchers.IO) { library.refresh(maxAgeMs); _cards.value = listed() }
+    suspend fun refresh(maxAgeMs: Long) = withContext(Dispatchers.IO) {
+        if (!library.listed) _listing.value = Listing.Searching
+        try { library.refresh(maxAgeMs) } catch (e: Exception) { if (!library.listed) _listing.value = Listing.Failed; throw e }
+        _cards.value = listed()
+        _listing.value = Listing.Ready
+    }
 
     /** Hebrew's old code is "iw"; a model's own id ("he2") stays as it is. */
     fun code(lang: String) = if (lang == "iw") "he" else lang
-    private fun card(id: String) = cards.value.firstOrNull { it.id == id } ?: held(id)
+    /** Its card on offer, else the one kept beside it on the device (also with no list). */
+    fun card(id: String) = cards.value.firstOrNull { it.id == id } ?: held(id)
 
     /** The cards of the models on this device as they were downloaded: one no longer on offer keeps its name and its tag step. */
     private var held: Map<String, ModelCard>? = null

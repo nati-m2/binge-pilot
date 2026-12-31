@@ -271,6 +271,8 @@
     <string name="mt_model_recommended">recomendado</string>
     <string name="mt_model_experimental">experimental</string>
     <string name="mt_model_old">não é mais oferecido</string>
+    <string name="mt_models_searching">Procurando…</string>
+    <string name="mt_models_none">Não encontrei nenhum modelo</string>
     <string name="mt_model_credits">Créditos</string>
     <string name="mt_licenses">Licenças e créditos</string>
     <string name="mt_model_dl">Baixar</string>

@@ -146,8 +146,8 @@ class ModelCard(val id: String, val lang: String, val version: Int, val name: St
 
 /**
  * The translation models on offer: the cards in the repo's models/library folder, read from GitHub. A card put
- * there offers its model, one taken out stops new downloads of it, with no new app version. Until the
- * folder was read once: the cards of the day this app was built. The last read is kept in [cache].
+ * there offers its model, one taken out stops new downloads of it, with no new app version. None ships inside the
+ * app: until the folder was read once there is no list ([listed]). The last read is kept in [cache].
  * Blocking calls; [refresh] throws when the folder can't be read, and the list stays as it was.
  */
 class ModelLibrary(private val cache: File?, private val listing: String = LISTING, private val raw: String = RAW,
@@ -155,8 +155,12 @@ class ModelLibrary(private val cache: File?, private val listing: String = LISTI
     /** Each file's name, git hash (only changed ones are read again) and text: a newer app may read what this one can't. */
     private class Entry(val name: String, val sha: String, val text: String) { val card = parse(name, text) }
 
-    @Volatile private var entries: List<Entry> = load() ?: bundled()
-    private var readAt = cache?.lastModified() ?: 0L
+    @Volatile private var entries: List<Entry> = load() ?: emptyList()
+    // A kept file that could not be read is no read: the folder is read at once
+    private var readAt = if (entries.isEmpty()) 0L else cache?.lastModified() ?: 0L
+
+    /** The folder was read, now or on an earlier run. */
+    val listed: Boolean get() = entries.isNotEmpty()
 
     /** Those this app can run; of a language, the recommended one first, then the newest, experimental ones last. */
     val cards: List<ModelCard> get() = entries.mapNotNull { it.card }.filter { it.engine <= ENGINE }
@@ -207,10 +211,6 @@ class ModelLibrary(private val cache: File?, private val listing: String = LISTI
         /** The file is named by its id, so a copy left behind under another name can't pass for a model. */
         private fun parse(name: String, text: String) =
             runCatching { Json.parseToJsonElement(text) }.getOrNull()?.let { ModelCard.of(it) }?.takeIf { it.id + ".json" == name }
-
-        private fun bundled(): List<Entry> = ModelLibrary::class.java.getResourceAsStream("/opus-models.json")?.use { s ->
-            Json.parseToJsonElement(s.readBytes().toString(Charsets.UTF_8)).jsonArray.mapNotNull { e -> ModelCard.of(e)?.let { Entry(it.id + ".json", "", e.toString()) } }
-        }.orEmpty()
 
         /** git's name for a file's content, as GitHub lists it. */
         fun gitHash(b: ByteArray): String = MessageDigest.getInstance("SHA-1").run {

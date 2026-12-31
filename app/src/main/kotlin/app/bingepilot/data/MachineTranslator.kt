@@ -48,6 +48,9 @@ class MachineTranslator(val opus: OpusMt) {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
+    // No list ships inside the app: one that has none yet reads it at once, not only when Settings open
+    init { if (opus.listing.value != OpusMt.Listing.Ready) refreshLater(0) }
+
     /** Reads the list of models in the background, unless read in the last [maxAgeMs]. Only the list: models come and go by the user. */
     fun refreshLater(maxAgeMs: Long) {
         scope.launch { runCatching { opus.refresh(maxAgeMs) } } // offline: the list stays

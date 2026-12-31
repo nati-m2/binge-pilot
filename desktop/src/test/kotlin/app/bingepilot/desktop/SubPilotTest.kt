@@ -24,6 +24,7 @@ import java.nio.file.Files
  */
 class SubPilotTest {
     private val dir = Files.createTempDirectory("bp-pilot-test").toFile()
+        .also { seedModels(File(it, "opus")) } // the repo's cards, as a device keeps them
     @After fun clean() { dir.deleteRecursively() }
 
     /** Line times of one cut of the film; another [seed] is another film. */

@@ -19,6 +19,8 @@ import app.bingepilot.AppContainer
 import app.bingepilot.app
 import app.bingepilot.data.Connection
 import app.bingepilot.data.Connections
+import app.bingepilot.data.MachineTranslator
+import app.bingepilot.data.OpusMt
 import app.bingepilot.offline.Offline
 import app.bingepilot.ui.LocalNav
 import app.bingepilot.ui.Nav
@@ -66,9 +68,10 @@ abstract class Drawn {
         app.prefs.autoDownloadSub = true
         app.prefs.setVisibleSections("demo/me", setOf("1", "2", "3"))
         app.tokens.serverToken = "t"
-        // The models' cards as built in; the list on GitHub may be another by now
-        val library = app.translator.opus.let { o -> o.javaClass.getDeclaredField("library").apply { isAccessible = true }.get(o) }
-        library.javaClass.getDeclaredField("readAt").apply { isAccessible = true }.setLong(library, System.currentTimeMillis())
+        // The repo's cards, as a device keeps them (none ships inside the app), not read again: the list on GitHub may be another by now
+        val opus = java.io.File(ctx.noBackupFilesDir, "opus").also { seedModels(it) }
+        AppContainer::class.java.getDeclaredField("translator").apply { isAccessible = true }
+            .set(app, MachineTranslator(OpusMt(opus, app.http)))
     }
 
     /** What is on the screen, sheets included. */

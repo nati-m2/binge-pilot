@@ -271,6 +271,8 @@
     <string name="mt_model_recommended">рекомендуется</string>
     <string name="mt_model_experimental">экспериментальная</string>
     <string name="mt_model_old">больше не предлагается</string>
+    <string name="mt_models_searching">Поиск…</string>
+    <string name="mt_models_none">Не удалось найти модель</string>
     <string name="mt_model_credits">Авторы</string>
     <string name="mt_licenses">Лицензии и авторы</string>
     <string name="mt_model_dl">Скачать</string>

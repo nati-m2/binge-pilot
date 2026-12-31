@@ -69,10 +69,11 @@ class BrowseTest {
 
     private fun screen(start: Screen, lang: String = "en", server: Server = Server(), test: ComposeUiTest.(Server, Nav, BingePilotApp) -> Unit) =
         runDesktopComposeUiTest(1600, 900) {
+            seedModels(File(dir, "config/opus"))
             val app = BingePilotApp(Config(File(dir, "config")))
             AppContainer::class.java.getDeclaredField("server").apply { isAccessible = true }.set(app.container, server)
             app.container.prefs.run { language = lang; serverId = "s"; serverName = "Test" }
-            // The models' cards as built in; the list on GitHub may be another by now
+            // The repo's cards, not read again: the list on GitHub may be another by now
             val library = app.container.translator.opus.let { o -> o.javaClass.getDeclaredField("library").apply { isAccessible = true }.get(o) }
             library.javaClass.getDeclaredField("readAt").apply { isAccessible = true }.setLong(library, System.currentTimeMillis())
             val main = MainActivity().also { it.launch(app, Intent(app, MainActivity::class.java)); it.applyPrefs() }

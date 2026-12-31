@@ -38,6 +38,7 @@ import app.bingepilot.data.Connection
 import app.bingepilot.data.Connections
 import app.bingepilot.data.DevTools
 import app.bingepilot.data.Languages
+import app.bingepilot.data.OpusMt
 import app.bingepilot.data.Reports
 import app.bingepilot.data.SubLangs
 import app.bingepilot.data.Updater
@@ -323,6 +324,7 @@ private fun Models(langs: List<String>) {
     val busy by tr.opus.downloading.collectAsState()
     val cards by tr.opus.cards.collectAsState()
     val changes by tr.opus.changes.collectAsState()
+    val listing by tr.opus.listing.collectAsState()
     var ready by remember { mutableStateOf(emptySet<String>()) }
     var failed by remember { mutableStateOf(emptyMap<String, Int>()) } // what to say of each
     LaunchedEffect(Unit) { tr.refreshLater(10 * 60_000L) }
@@ -345,7 +347,12 @@ private fun Models(langs: List<String>) {
     }
     var ask by remember { mutableStateOf<ModelCard?>(null) }
     var open by remember { mutableStateOf(false) }
-    if (models.isEmpty()) return // subtitles only in a language nothing is translated into
+    if (models.isEmpty()) {
+        // No list yet (none ships inside the app): what stands in its place, where a language could be translated
+        val waiting = when (listing) { OpusMt.Listing.Searching -> R.string.mt_models_searching; OpusMt.Listing.Failed -> R.string.mt_models_none; else -> null }
+        if (waiting != null && langs.any { it != "en" && it in SubLangs.codes }) Row2(stringResource(R.string.mt_models), stringResource(waiting), {}, icon = null)
+        return // else: subtitles only in a language nothing is translated into
+    }
     val now = busy.entries.firstOrNull { it.key in models }
     Row2(stringResource(R.string.mt_models), if (now != null) "${name(now.key)} · ${stringResource(R.string.mt_downloading)} ${now.value}%"
         else models.filter { it in ready }.joinToString(", ") { name(it) }.ifEmpty { stringResource(R.string.sub_langs_none) }, { open = true })
@@ -356,11 +363,12 @@ private fun Models(langs: List<String>) {
             val state = listOfNotNull(when {
                 m in busy -> stringResource(R.string.mt_downloading) + (busy[m]?.takeIf { it > 0 }?.let { " $it%" } ?: "")
                 m in failed -> stringResource(failed.getValue(m))
-                c == null -> stringResource(R.string.mt_model_old)
+                c == null -> if (listing == OpusMt.Listing.Ready) stringResource(R.string.mt_model_old) else null // with no list: not known to be withdrawn
                 else -> mark(c)
             }, if (m in busy) null else size(m)).joinToString(" · ")
             SheetRow(null, name(m), {
-                if (m !in busy) { ask = c; if (c == null && m in ready) turn(m, false) } // withdrawn: nothing to tell of it
+                // With no list, a model on the device still has its own card to tell of it
+                if (m !in busy) { ask = c ?: tr.opus.card(m).takeIf { listing != OpusMt.Listing.Ready }; if (ask == null && m in ready) turn(m, false) } // withdrawn: nothing to tell of it
             }, on = m in ready, detail = state.ifEmpty { null }, content = true,
                 end = if (m in busy) ({ Spinner(size = 20.dp) }) else if (m in ready) null else ({ Ico(Lu.Download, 20.dp, P.Dim) }))
         } }

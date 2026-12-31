@@ -271,6 +271,8 @@
     <string name="mt_model_recommended">מומלץ</string>
     <string name="mt_model_experimental">ניסיוני</string>
     <string name="mt_model_old">לא מוצע יותר</string>
+    <string name="mt_models_searching">מחפש...</string>
+    <string name="mt_models_none">לא הצלחתי למצוא מודל</string>
     <string name="mt_model_credits">קרדיטים</string>
     <string name="mt_licenses">רישיונות וקרדיטים</string>
     <string name="mt_model_dl">הורדה</string>
