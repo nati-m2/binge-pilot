@@ -131,7 +131,7 @@ class ScreensTest : Drawn() {
     @Test fun settingsAbout() {
         open(Screen.Home, Screen.Settings); rule.onNodeWithText("אודות").performScrollTo().performClick(); rule.waitForIdle()
         rule.onNodeWithText("Helsinki-NLP", substring = true).performScrollTo().assertIsDisplayed(); shot("35-settings-about")
-        rule.onNodeWithText("Odin, Van Helsing © 2026 natilab", substring = true).assertExists() // from the cards
+        rule.onNodeWithText("Loki, Odin © 2026 natilab", substring = true).assertExists() // from the cards
     }
     /** Presses on the version show this phone's code; in the list, the developer tools are a part of the settings. */
     @Test fun settingsDeveloper() {
