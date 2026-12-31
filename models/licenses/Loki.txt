@@ -2,7 +2,8 @@ LOKI (English to Hebrew subtitle translation for Binge Pilot): LICENSES, PART BY
 
 Loki is several files with different origins, so no single license covers all of it. Each part below has its own.
 The app, Binge Pilot, is a separate work under the GNU GPL, version 3; nothing here changes that.
-File names may start with the model's id ("he6-", "he-tags4-").
+It covers two models: Loki (he7) and Loki Classic (he6). They differ only in the adapter (part 8).
+File names may start with the model's id ("he6-", "he7-", "he-tags4-").
 Loki is Odin (he5) with one more part, the adapter (part 8). Parts 1 to 6 are Odin's, unchanged but for the
 decoder's format (part 1).
 
@@ -79,6 +80,8 @@ decoder's format (part 1).
                write lines with no gender;
              - Claude (Anthropic), which wrote lines with no gender, and kept or dropped the lines of the two models above;
              - the translator of part 1 itself, for lines where its own Hebrew has no gender to change.
+             Loki's adapter (he7) learned from the same lines as Loki Classic's (he6), with many orders written again
+             in the way people say them: Gemma 4 26B-A4B wrote the wordings, and Claude kept or dropped them.
 
 
 WHAT THE MODELS LEARNED FROM

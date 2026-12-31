@@ -16,5 +16,6 @@
   "he3": {"name": "Nemo", "release": "opus-mt-4", "experimental": true, "tagger": {"id": "he-tags2", "release": "opus-mt-4", "from": [0.8612, 0.8098, 0.7209]}},
   "he4": {"name": "Van Helsing", "release": "opus-mt-5", "experimental": true, "strength": 3, "tagger": {"id": "he-tags3", "release": "opus-mt-5", "from": [0.8567, 0.8059, 0.7599]}},
   "he5": {"name": "Odin", "release": "opus-mt-6", "experimental": true, "strength": 4, "tagger": {"id": "he-tags4", "release": "opus-mt-6", "base": "ultrabert", "from": [0.85, 0.839, 0.759]}},
-  "he6": {"name": "Loki", "release": "opus-mt-7", "experimental": true, "strength": 4, "tagger": {"id": "he-tags4", "release": "opus-mt-6", "base": "ultrabert", "from": [0.85, 0.839, 0.759]}, "lora": {"from": 0.2}}
+  "he6": {"name": "Loki Classic", "release": "opus-mt-7", "experimental": true, "strength": 4, "tagger": {"id": "he-tags4", "release": "opus-mt-6", "base": "ultrabert", "from": [0.85, 0.839, 0.759]}, "lora": {"from": 0.2}},
+  "he7": {"name": "Loki", "release": "opus-mt-8", "experimental": true, "strength": 4, "tagger": {"id": "he-tags4", "release": "opus-mt-6", "base": "ultrabert", "from": [0.85, 0.839, 0.759]}, "lora": {"from": 0.2}}
 }

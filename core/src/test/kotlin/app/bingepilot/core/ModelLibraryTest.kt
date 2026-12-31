@@ -43,7 +43,7 @@ class ModelLibraryTest {
 
     @Test fun beforeAnyReadTheCardsBuiltIntoTheApp() {
         val l = library(null)
-        assertEquals(listOf("ar2", "ar", "de2", "de", "es2", "es", "fr2", "fr", "he2", "he", "he6", "pt2", "pt", "ru2", "ru"), ids(l))
+        assertEquals(listOf("ar2", "ar", "de2", "de", "es2", "es", "fr2", "fr", "he2", "he", "he7", "he6", "pt2", "pt", "ru2", "ru"), ids(l))
         val he = l.cards.first { it.lang == "he" }
         assertEquals(2, he.version); assertEquals("Dracula", he.name)
         assertEquals("https://github.com/nati-m2/binge-pilot/releases/download/opus-mt-2/he2-src.vocab", ModelLibrary.url(he, "src.vocab"))
@@ -66,14 +66,14 @@ class ModelLibraryTest {
     /** The credit line in About: a name changed in the library is the one shown, also where the model was downloaded under the old one. */
     @Test fun ourOwnModelsByTheNamesInTheirCards() {
         val built = library(null).cards
-        assertEquals(listOf("Loki"), ModelCard.ours(built))
-        val loki = built.first { it.id == "he6" }
+        assertEquals(listOf("Loki", "Loki Classic"), ModelCard.ours(built))
+        val loki = built.first { it.id == "he7" }
         fun changed(json: String) = ModelCard.of(kotlinx.serialization.json.Json.parseToJsonElement(json))
         val renamed = changed(loki.json.replace("\"Loki\"", "\"Thor\""))!!
-        assertEquals(listOf("Thor"), ModelCard.ours(built.map { if (it.id == "he6") renamed else it } + loki))
+        assertEquals(listOf("Thor", "Loki Classic"), ModelCard.ours(built.map { if (it.id == "he7") renamed else it } + loki))
         // No longer on offer, still on this device; and a card from before the credits
-        val nemo = changed(loki.json.replace("\"he6\"", "\"he3\"").replace("\"Loki\"", "\"Nemo\"").replace("\"version\":6", "\"version\":3").replace("\"credits\"", "\"was\""))!!
-        assertEquals(listOf("Loki", "Nemo"), ModelCard.ours(built + nemo))
+        val nemo = changed(loki.json.replace("\"he7\"", "\"he3\"").replace("\"Loki\"", "\"Nemo\"").replace("\"version\":7", "\"version\":3").replace("\"credits\"", "\"was\""))!!
+        assertEquals(listOf("Loki", "Loki Classic", "Nemo"), ModelCard.ours(built + nemo))
     }
 
     @Test fun theRecommendedOneIsFirstAndTheMarkCanMove() {

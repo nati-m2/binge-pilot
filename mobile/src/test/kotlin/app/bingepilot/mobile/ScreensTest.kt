@@ -12,6 +12,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ViewRootForTest
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.unit.dp
@@ -117,8 +119,8 @@ class ScreensTest : Drawn() {
     @Test fun settingsModel() {
         open(Screen.Home, Screen.Settings); rule.onNodeWithText("כתוביות").performClick(); rule.waitForIdle()
         rule.onNodeWithText(say(R.string.mt_models)).performScrollTo().performClick(); rule.waitForIdle(); shot("37-models")
-        rule.onNodeWithText("Loki", substring = true).performClick(); rule.waitForIdle()
-        rule.onNodeWithText("OpusSubPilot Gen 6", substring = true).assertIsDisplayed()
+        rule.onAllNodesWithText("Loki", substring = true).onFirst().performClick(); rule.waitForIdle()
+        rule.onNodeWithText("OpusSubPilot Gen 7", substring = true).assertIsDisplayed()
         // Once, as the row that opens it; not in the credits' text too
         rule.onNodeWithText(say(R.string.mt_licenses), substring = true).performScrollTo().assertIsDisplayed()
         rule.onNodeWithText("הורדה").performScrollTo().assertIsDisplayed(); shot("38-model")
@@ -131,7 +133,7 @@ class ScreensTest : Drawn() {
     @Test fun settingsAbout() {
         open(Screen.Home, Screen.Settings); rule.onNodeWithText("אודות").performScrollTo().performClick(); rule.waitForIdle()
         rule.onNodeWithText("Helsinki-NLP", substring = true).performScrollTo().assertIsDisplayed(); shot("35-settings-about")
-        rule.onNodeWithText("Loki © 2026 natilab", substring = true).assertExists() // from the cards
+        rule.onNodeWithText("Loki, Loki Classic © 2026 natilab", substring = true).assertExists() // from the cards
     }
     /** Presses on the version show this phone's code; in the list, the developer tools are a part of the settings. */
     @Test fun settingsDeveloper() {
