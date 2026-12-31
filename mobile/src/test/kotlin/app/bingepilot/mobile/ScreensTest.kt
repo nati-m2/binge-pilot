@@ -131,7 +131,7 @@ class ScreensTest : Drawn() {
     @Test fun settingsAbout() {
         open(Screen.Home, Screen.Settings); rule.onNodeWithText("אודות").performScrollTo().performClick(); rule.waitForIdle()
         rule.onNodeWithText("Helsinki-NLP", substring = true).performScrollTo().assertIsDisplayed(); shot("35-settings-about")
-        rule.onNodeWithText("Odin, Van Helsing © 2026 natilab", substring = true).assertExists() // from the cards
+        rule.onNodeWithText("Odin © 2026 natilab", substring = true).assertExists() // from the cards
     }
     @Test fun settingsLibraries() { open(Screen.Home, Screen.Settings); rule.onAllNodesWithText("ספריות")[0].performClick(); rule.waitForIdle(); shot("21-settings-libraries") }
     @Test fun away() { show { CompositionLocalProvider(LocalNav provides Nav(Screen.Home)) { Problem(IOException(), Modifier.fillMaxSize(), bar = true) {} } }; shot("15-away") }
